@@ -1138,7 +1138,9 @@ namespace LostArkMultiTool::Core::SelfTest
                 && BossTimerDetector::FindRaidSize(L"욕망의 주인, 에키드나") == 8 && BossTimerDetector::FindRaidSize(L"관신의 인도자, 아르세노스") == 4
                 && BossTimerDetector::IsGuardianStage(L"아게오로스의 잔영 3단계") && BossTimerDetector::IsGuardianStage(L"스콜라키아의 진영 2단계")
                 && BossTimerDetector::IsGuardianStage(L"루엔발리고의 진영 3단계") && !BossTimerDetector::IsGuardianStage(L"재입장")
-                && !BossTimerDetector::IsGuardianStage(L"종막 : 최후의 날");
+                && !BossTimerDetector::IsGuardianStage(L"종막 : 최후의 날")
+                && BossTimerDetector::IsGuardianStage(L"드렉탈라스") && BossTimerDetector::IsGuardianStage(L"드렉탈리스")   // v1.12.4 목표 가디언 칸에 이름만 (한 글자 오인식)
+                && BossTimerDetector::FindRaidSize(L"드렉탈라스") == 4 && BossTimerDetector::FindRaidSize(L"크라티오스") == 4;   // 체력바 위 가디언 이름
             reporter.Check(isRaidSize, "콘텐츠 인원 (카제로스 · 에키드나 · 벨가르딘 8 · 세르카 · 성당 4 · 가디언 토벌 잔영 4 · 목록 밖 모름)");
             const bool isShort = Views::DamagePanel::FormatShort(85'451'000'000) == L"854.51억"
                 && Views::DamagePanel::FormatShort(982'000'000) == L"9.82억" && Views::DamagePanel::FormatShort(1'230'000'000'000) == L"1.23조"
@@ -1162,7 +1164,8 @@ namespace LostArkMultiTool::Core::SelfTest
                 SizeCase{ *folder / L"raid_serka_full.webp", 4 },                      // 고통의 마녀, 세르카
                 SizeCase{ *folder / L"raid_belgardin_full.webp", 8 },                  // 죽음의 계율자, 벨가르딘
                 SizeCase{ *folder / L"raid_cathedral1_full.webp", 4 },                 // 대주교, 아르세노스 (지평의 성당 1관문)
-                SizeCase{ *folder / L"raid_cathedral2_game.webp", 4 } };               // 광신의 인도자, 아르세노스 (2관문)
+                SizeCase{ *folder / L"raid_cathedral2_game.webp", 4 },                 // 광신의 인도자, 아르세노스 (2관문)
+                SizeCase{ *folder / L"guardian_drektalas.webp", 4 } };                 // 드렉탈라스 (목표 가디언 칸에 이름만, v1.12.4)
                 // raid_cathedral2_full.webp (광신의 인도자, 아르세노스)는 해상도 낮은 영상 캡처라 이름이 10px로 뭉개져 정답 검사에서 뺌
             std::vector<std::optional<int>> sizes(sizeCases.size());                   // 읽은 인원
             std::vector<std::string> sizeOcr(sizeCases.size());                        // 틀렸을 때 볼 글자
