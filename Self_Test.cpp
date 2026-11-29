@@ -902,10 +902,10 @@ namespace LostArkMultiTool::Core::SelfTest
             const auto shadeRows = [](const std::optional<Vision::BossHealthReading>& reading)      // 막대 색 줄 수가 숫자 높이 + 위아래 여백인지
                 {
                     if (!reading || !reading->m_textBounds) return false;                       // 위치 모름
-                    return std::cmp_equal(reading->m_barShade.size(), reading->m_textBounds->m_height + Vision::BossHealthDetector::SHADE_MARGIN * 2);
+                    return std::cmp_equal(reading->m_barColumns.size(), reading->m_textBounds->m_width + Vision::BossHealthDetector::COLUMN_EXTRA * 2);
                 };
-            reporter.Check(shadeRows(readings[0]) && shadeRows(readings[1]) && shadeRows(readings[2]), "보스 체력 · 숫자 양옆 막대 색 줄 (v1.12.1 덮개를 막대처럼 칠함)",
-                std::format("{} / {} / {}줄", readings[0] ? readings[0]->m_barShade.size() : 0, readings[1] ? readings[1]->m_barShade.size() : 0, readings[2] ? readings[2]->m_barShade.size() : 0));
+            reporter.Check(shadeRows(readings[0]) && shadeRows(readings[1]) && shadeRows(readings[2]), "보스 체력 · 숫자 위아래 막대 색 열 (v1.12.6 숫자 자리에 막대를 다시 그림)",
+                std::format("{} / {} / {}열", readings[0] ? readings[0]->m_barColumns.size() : 0, readings[1] ? readings[1]->m_barColumns.size() : 0, readings[2] ? readings[2]->m_barColumns.size() : 0));
 
             // 수련장 루메루스 (v1.12.2): 줄 수 없는 체력바 · 쉼표를 마침표로 읽어도 1000억 체력
             constexpr std::int64_t LUMERUS_CURRENT{ 99'156'250'680 };                  // 화면 체력

@@ -5,6 +5,7 @@ import LostArkMultiTool.Core.NumberFormat;  // 쉼표 숫자 가져오기
 import LostArkMultiTool.Core.Renderer;  // 렌더러 가져오기
 import LostArkMultiTool.Views.OverlayPanel;  // 패널 기반 가져오기
 import LostArkMultiTool.Views.Theme;  // 색 가져오기
+import LostArkMultiTool.Vision.BossHealthDetector;  // 막대 색 열 · 여백 가져오기
 import LostArkMultiTool.Vision.ScreenWatcher;  // 보스 체력 형식 가져오기
 
 namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
@@ -46,7 +47,11 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr float ANCHOR_RADIUS{ 4.0f };               // 조작 모드 테두리 모서리
         constexpr float ANCHOR_FONT_RATIO{ 1.35f };          // 글자 크기 = 게임 숫자 높이 × 이 값 (숫자 높이는 글꼴 크기의 약 0.74 → 게임 체력 글자와 같은 크기)
         constexpr float COVER_RADIUS{ 3.0f };                // 바탕 모서리
-        constexpr Core::Color COVER_COLOR{ 0.0f, 0.0f, 0.0f, 0.60f };   // 바탕 (검정 반투명 60%: 게임 흰 숫자는 흐려지고 막대 색은 비쳐 보임, v1.12.4의 82%는 너무 진함)
+        constexpr Core::Color COVER_COLOR{ 0.0f, 0.0f, 0.0f, 0.60f };   // 막대 색을 못 읽었을 때만 쓰는 바탕 (검정 반투명 60%)
+        constexpr int RUN_TOLERANCE{ 6 };                    // 이웃 열과 색 차이가 이 안이면 한 덩어리로 칠함 (채운 부분 · 빈 부분 경계는 끊김)
+        constexpr int VERTICAL_STEPS{ 8 };                   // 위 → 아래 색을 나눠 칠할 단계 (막대 위아래 그늘)
+        constexpr float STEP_OVERLAP{ 0.5f };                // 칠한 조각 사이 틈이 보이지 않게 겹칠 폭 (DIP)
+        constexpr float COLOR_SCALE{ 255.0f };               // 0 ~ 255 → 0 ~ 1
         constexpr float MIN_ANCHOR_FONT{ 11.0f };            // 글자 크기 하한
         constexpr float DPS_FONT_RATIO{ 0.8f };              // 아래 DPS 글자 크기 비율
         constexpr float DPS_OFFSET_RATIO{ 1.9f };            // 아래 DPS 줄 위치 (숫자 높이 배수만큼 아래, 막대 아래)
@@ -77,6 +82,47 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr Core::TextStyle HEALTH_STYLE{ HEALTH_FONT_SIZE, Core::FontWeight::BOLD };                                  // 체력
         constexpr Core::TextStyle DETAIL_STYLE{ DETAIL_FONT_SIZE };                                                          // 둘째 줄 왼쪽
         constexpr Core::TextStyle DETAIL_RIGHT_STYLE{ DETAIL_FONT_SIZE, Core::FontWeight::NORMAL, Core::TextAlign::TRAILING };   // 둘째 줄 오른쪽
+    }
+
+    void BossPanel::DrawBarReplica(Core::Renderer& renderer, const Vision::BossHealthReading& reading) const
+    {
+        const auto& text = *reading.m_textBounds;                                            // 게임 숫자 자리 (픽셀)
+        const float top = static_cast<float>(text.m_y - Vision::BossHealthDetector::SHADE_MARGIN) * m_dipPerPixel;   // 다시 그릴 막대 위 (DIP)
+        const float bottom = static_cast<float>(text.GetBottom() + Vision::BossHealthDetector::SHADE_MARGIN) * m_dipPerPixel;   // 아래
+        const float left = static_cast<float>(text.m_x - Vision::BossHealthDetector::COLUMN_EXTRA) * m_dipPerPixel;   // 왼쪽
+        if (reading.m_barColumns.empty())                                                    // 막대 색을 못 읽음 → 반투명 검정
+        {
+            renderer.FillRoundedRect(Core::RectF{ left, top, static_cast<float>(text.GetRight() + Vision::BossHealthDetector::COLUMN_EXTRA) * m_dipPerPixel, bottom },
+                COVER_RADIUS, COVER_COLOR);
+            return;
+        }
+        const auto toColor = [](const std::array<std::uint8_t, 3>& rgb) { return Core::Color{ rgb[0] / COLOR_SCALE, rgb[1] / COLOR_SCALE, rgb[2] / COLOR_SCALE, FULL_ALPHA }; };   // 0 ~ 255 → 색
+        const auto isClose = [](const Vision::BarColumn& a, const Vision::BarColumn& b)      // 같은 덩어리로 칠해도 되는지
+            {
+                for (std::size_t channel = 0; channel < a.m_top.size(); ++channel)
+                    if (std::abs(a.m_top[channel] - b.m_top[channel]) > RUN_TOLERANCE || std::abs(a.m_bottom[channel] - b.m_bottom[channel]) > RUN_TOLERANCE) return false;
+                return true;
+            };
+        const float stepHeight = (bottom - top) / static_cast<float>(VERTICAL_STEPS);         // 한 단계 높이
+        std::size_t start = 0;                                                               // 덩어리 시작 열
+        while (start < reading.m_barColumns.size())                                          // 덩어리마다
+        {
+            std::size_t end = start + 1;                                                     // 덩어리 끝 (다음 열)
+            while (end < reading.m_barColumns.size() && isClose(reading.m_barColumns[start], reading.m_barColumns[end])) ++end;   // 비슷한 열까지
+            const Vision::BarColumn& run = reading.m_barColumns[start];                      // 덩어리 색
+            const float runLeft = left + static_cast<float>(start) * m_dipPerPixel;          // 왼쪽
+            const float runRight = left + static_cast<float>(end) * m_dipPerPixel + STEP_OVERLAP;   // 오른쪽 (조금 겹침)
+            for (int step = 0; step < VERTICAL_STEPS; ++step)                                // 위 → 아래
+            {
+                const float amount = (static_cast<float>(step) + ANCHOR_HALF) / static_cast<float>(VERTICAL_STEPS);   // 섞는 정도
+                const Core::Color upper = toColor(run.m_top);                                // 위 색
+                const Core::Color lower = toColor(run.m_bottom);                             // 아래 색
+                const Core::Color mixed{ upper.m_red + (lower.m_red - upper.m_red) * amount, upper.m_green + (lower.m_green - upper.m_green) * amount, upper.m_blue + (lower.m_blue - upper.m_blue) * amount, FULL_ALPHA };   // 섞은 색
+                const float stepTop = top + stepHeight * static_cast<float>(step);           // 단계 위
+                renderer.FillRect(Core::RectF{ runLeft, stepTop, runRight, stepTop + stepHeight + STEP_OVERLAP }, mixed);   // 칠하기
+            }
+            start = end;                                                                     // 다음 덩어리
+        }
     }
 
     BossPanel::BossPanel(std::function<std::optional<Vision::BossHealthSample>()> provider)
@@ -180,7 +226,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 
         std::optional<Core::OpacityScope> fade;                                              // 요소 투명도
         if (GetAlpha() < FULL_ALPHA) fade.emplace(renderer, GetAlpha());
-        renderer.FillRoundedRect(labelRect, COVER_RADIUS, COVER_COLOR);                       // 검은 반투명 바탕 (게임 숫자가 겹쳐 보이지 않게)
+        DrawBarReplica(renderer, reading);                                                   // 숫자 자리에 체력바를 그대로 다시 그림 (게임 흰 숫자만 가림)
         if (isInteractive) renderer.DrawRoundedRect(labelRect, ANCHOR_RADIUS, Theme::ACCENT_COLOR, ANCHOR_BORDER_WIDTH);   // 조작 모드 표시
         DrawGameText(renderer, label, labelRect, style);                                     // 흰 글자 + 검은 테두리 (게임 체력 글자 모양 · 크기)
 

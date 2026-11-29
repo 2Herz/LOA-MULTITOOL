@@ -3,6 +3,7 @@
 import std;  // 표준 라이브러리 모듈 가져오기
 import LostArkMultiTool.Core.Renderer;  // 렌더러 가져오기
 import LostArkMultiTool.Views.OverlayPanel;  // 패널 기반 가져오기
+import LostArkMultiTool.Vision.BossHealthDetector;  // 보스 체력 · 막대 색 열 형식 가져오기
 import LostArkMultiTool.Vision.ScreenWatcher;  // 보스 체력 형식 가져오기
 
 // 오버레이 보스 체력 패널: 체력바 숫자를 조 · 억 · 만 단위로, 남은 비율(소수 둘째 자리) · 줄 수 · 공대 DPS · 처치 예상 · 광폭화(토벌) 남은 시간
@@ -42,6 +43,7 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         };
 
         [[nodiscard]] std::optional<double> GetDamagePerSecond() const;   // 공대 DPS (기록이 모자라면 nullopt)
+        void DrawBarReplica(Core::Renderer& renderer, const Vision::BossHealthReading& reading) const;   // 게임 숫자 자리에 체력바를 열마다 다시 그림 (흰 숫자만 가림)
         [[nodiscard]] std::wstring FormatDamageLine(double damagePerSecond) const;   // "공대 DPS · 처치 예상 · 광폭(남은) 시간" 줄
 
         std::function<std::optional<Vision::BossHealthSample>()> m_provider;   // 보스 체력 함수

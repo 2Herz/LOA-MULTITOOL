@@ -21,10 +21,9 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         constexpr int DECIMAL_BASE{ 10 };               // 십진수
         constexpr int MIN_HEALTH_DIGITS{ 4 };           // 최대 체력 최소 자릿수 (짧으면 다른 숫자)
         constexpr int MAX_LINES{ 999 };                 // 줄 수 상한
+        constexpr std::size_t MEDIAN_RADIUS{ 6 };       // 막대 색 열을 이웃 열 가운데 값으로 다듬을 반지름 (13열, 막대 무늬 · 글자 조각 줄무늬 없애기, 채운 경계는 그대로)
         constexpr std::size_t GROUP_SIZE{ 3 };          // 쉼표 사이 자릿수
         constexpr wchar_t COMMA_AS_ONE{ L'1' };         // OCR이 쉼표를 이 글자로 읽기도 함 (자릿수가 하나 늘어 10배)
-        constexpr int SHADE_GAP{ 3 };                   // 막대 색을 읽을 때 숫자에서 떨어질 칸 (글자 테두리 · 그림자 피하기)
-        constexpr int SHADE_WIDTH{ 3 };                 // 막대 색을 평균할 칸 수
         constexpr std::array<std::wstring_view, 4> LINE_MARKS{ L")(", L"X", L"x", L"×" };   // 줄 수 앞 표시 (OCR이 X를 ")("로 읽기도 함)
         constexpr std::wstring_view ZERO_LOOKALIKES{ L"이OoD" };   // OCR이 이 숫자 글꼴의 0을 이렇게 읽기도 함
         constexpr double LINES_LEFT_RATIO{ 0.585 };     // 줄 수 영역 왼쪽 (화면 가로 비율, 체력바 오른쪽 끝)
@@ -193,30 +192,48 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
                 reading->m_barColor = std::array<std::uint8_t, RGB_COUNT>{ static_cast<std::uint8_t>(sum[0] / count),
                     static_cast<std::uint8_t>(sum[1] / count), static_cast<std::uint8_t>(sum[2] / count) };   // 평균
         }
-        if (reading->m_textBounds)                                              // 숫자 양옆 막대 색 (줄마다, 오버레이 덮개가 막대 무늬 · 그늘을 그대로 따라가게)
+        if (reading->m_textBounds)                                              // 숫자 바로 위 · 아래 막대 색 (열마다, 오버레이가 숫자 자리에 막대를 그대로 다시 그리게)
         {
             constexpr int CHANNEL_RED{ 2 };                                     // BGRA 빨강
             constexpr int CHANNEL_GREEN{ 1 };                                   // BGRA 초록
             constexpr int CHANNEL_BLUE{ 0 };                                    // BGRA 파랑
+            constexpr int TEXT_LEVEL{ 150 };                                    // 세 채널이 모두 이 이상이면 흰 글자 (막대가 아님)
+            constexpr int OUTLINE_LEVEL{ 60 };                                  // 세 채널이 모두 이 미만이면 글자 검은 테두리 · 그림자 (막대가 아님)
             const PixelRect& bounds = *reading->m_textBounds;                   // 숫자 줄
             const auto pixels = frame.GetPixels();                              // BGRA
-            const auto sampleSide = [&](int y, int nearX, int step) -> std::array<std::uint8_t, 3>   // 숫자 바깥 몇 칸 평균
+            const int topY = std::clamp(bounds.m_y - SHADE_MARGIN, 0, frame.GetHeight() - 1);          // 숫자 바로 위 줄
+            const int bottomY = std::clamp(bounds.GetBottom() + SHADE_MARGIN - 1, 0, frame.GetHeight() - 1);   // 숫자 바로 아래 줄
+            const auto readPixel = [&](int x, int y, const std::array<std::uint8_t, 3>& fallback) -> std::array<std::uint8_t, 3>   // 한 칸 (흰 글자가 걸리면 옆 열 색)
                 {
-                    std::array<int, 3> sum{};                                   // R · G · B 합
-                    int count = 0;                                              // 픽셀 수
-                    for (int offset = SHADE_GAP; offset < SHADE_GAP + SHADE_WIDTH; ++offset)   // 숫자에서 조금 떨어진 곳부터
-                    {
-                        const int x = std::clamp(nearX + step * offset, 0, frame.GetWidth() - 1);   // 프레임 안
-                        const std::size_t at = (static_cast<std::size_t>(y) * frame.GetWidth() + x) * FrameImage::BYTES_PER_PIXEL;
-                        sum[0] += pixels[at + CHANNEL_RED]; sum[1] += pixels[at + CHANNEL_GREEN]; sum[2] += pixels[at + CHANNEL_BLUE];   // 막대 색
-                        ++count;
-                    }
-                    return { static_cast<std::uint8_t>(sum[0] / count), static_cast<std::uint8_t>(sum[1] / count), static_cast<std::uint8_t>(sum[2] / count) };   // 평균
+                    const std::size_t at = (static_cast<std::size_t>(y) * frame.GetWidth() + x) * FrameImage::BYTES_PER_PIXEL;   // 위치
+                    const std::array<std::uint8_t, 3> color{ pixels[at + CHANNEL_RED], pixels[at + CHANNEL_GREEN], pixels[at + CHANNEL_BLUE] };   // R · G · B
+                    return std::ranges::min(color) >= TEXT_LEVEL || std::ranges::max(color) < OUTLINE_LEVEL ? fallback : color;   // 글자 · 테두리 조각이면 옆 열
                 };
-            const int top = std::max(0, bounds.m_y - SHADE_MARGIN);             // 위 (숫자보다 조금 위)
-            const int bottom = std::min(frame.GetHeight(), bounds.GetBottom() + SHADE_MARGIN);   // 아래
-            for (int y = top; y < bottom; ++y)                                  // 줄마다
-                reading->m_barShade.push_back(BarShadeRow{ sampleSide(y, bounds.m_x, -1), sampleSide(y, bounds.GetRight() - 1, 1) });   // 왼쪽 · 오른쪽
+            BarColumn previous{};                                               // 옆 열 (처음엔 검정)
+            for (int x = bounds.m_x - COLUMN_EXTRA; x < bounds.GetRight() + COLUMN_EXTRA; ++x)   // 열마다
+            {
+                const int column = std::clamp(x, 0, frame.GetWidth() - 1);      // 프레임 안
+                previous = BarColumn{ readPixel(column, topY, previous.m_top), readPixel(column, bottomY, previous.m_bottom) };   // 위 · 아래
+                reading->m_barColumns.push_back(previous);                      // 기록
+            }
+            const std::vector<BarColumn> raw = reading->m_barColumns;           // 다듬기 전
+            const auto median = [&raw](std::size_t center, bool isTop, std::size_t channel) -> std::uint8_t   // 이웃 열 가운데 값
+                {
+                    std::array<std::uint8_t, MEDIAN_RADIUS * 2 + 1> values{};    // 이웃 값
+                    for (std::size_t offset = 0; offset < values.size(); ++offset)
+                    {
+                        const std::size_t index = std::clamp(center + offset, MEDIAN_RADIUS, raw.size() - 1 + MEDIAN_RADIUS) - MEDIAN_RADIUS;   // 끝은 끝 열로
+                        values[offset] = isTop ? raw[index].m_top[channel] : raw[index].m_bottom[channel];
+                    }
+                    std::ranges::nth_element(values, values.begin() + MEDIAN_RADIUS);  // 가운데 값
+                    return values[MEDIAN_RADIUS];
+                };
+            for (std::size_t column = 0; column < raw.size(); ++column)         // 열마다 (경계는 그대로 · 한두 열 튄 색만 사라짐)
+                for (std::size_t channel = 0; channel < raw[column].m_top.size(); ++channel)
+                {
+                    reading->m_barColumns[column].m_top[channel] = median(column, true, channel);
+                    reading->m_barColumns[column].m_bottom[channel] = median(column, false, channel);
+                }
         }
         if (!reading->m_lines && reading->m_textBounds)                         // 줄 수를 못 읽음 → 오른쪽만 3배로 다시
         {
