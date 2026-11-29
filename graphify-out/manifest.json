@@ -660,15 +660,15 @@
     "semantic_hash": ""
   },
   "Visual.html": {
-    "mtime": 1795966236.685138,
-    "seen": 1795968768.5446444,
-    "ast_hash": "3fc052eb6583ccb6670afe407557e204",
+    "mtime": 1795968769.634802,
+    "seen": 1795969414.0682113,
+    "ast_hash": "bf15e50373eb3fedea2a98f274ec6d96",
     "semantic_hash": ""
   },
   "\ud328\uce58\ub178\ud2b8.md": {
-    "mtime": 1795968755.8212695,
-    "seen": 1795968768.5446525,
-    "ast_hash": "30b7d8878b1e712d41cf103d2a1a9d86",
+    "mtime": 1795969392.4794827,
+    "seen": 1795969414.068216,
+    "ast_hash": "1e92db42fdcac0b52ef56c091532fd8a",
     "semantic_hash": ""
   },
   "API_Key_Dialog.ixx": {
@@ -1742,9 +1742,9 @@
     "language": "language=.cpp"
   },
   "Self_Test.cpp": {
-    "mtime": 1795966191.595127,
-    "seen": 1795966235.1192904,
-    "ast_hash": "20ab6dfe2ea99870ebbdd958d87c2d78",
+    "mtime": 1795969188.9357595,
+    "seen": 1795969414.0676038,
+    "ast_hash": "c60b6b929a032261bf806f4933fa34b0",
     "semantic_hash": ""
   },
   "Self_Test.ixx": {
@@ -2408,9 +2408,9 @@
     "semantic_hash": ""
   },
   "Boss_Timer_Detector.cpp": {
-    "mtime": 1795837526.38055,
-    "seen": 1795837836.2087624,
-    "ast_hash": "3205472982f64b859f882b7cd28f433d",
+    "mtime": 1795968820.5797262,
+    "seen": 1795969414.0648587,
+    "ast_hash": "99eef71fe22aee60d8f85d97e3798109",
     "semantic_hash": ""
   },
   "Boss_Timer_Detector.ixx": {

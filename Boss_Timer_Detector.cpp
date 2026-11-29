@@ -55,6 +55,8 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         constexpr double NAME_AREA_BOTTOM_RATIO{ 0.085 }; // 아래쪽
         constexpr std::wstring_view STAGE_KEYWORD{ L"단계" };   // 가디언 토벌 "n단계"
         constexpr std::wstring_view SHADOW_KEYWORD{ L"잔영" };  // 가디언 토벌 로테이션 "…의 잔영 n단계"
+        constexpr std::size_t GUARDIAN_NAME_DISTANCE{ 1 };      // 가디언 이름만 있는 줄: 한 글자 오인식까지
+        constexpr std::size_t GUARDIAN_NAME_EXTRA{ 1 };         // 가디언 이름만 있는 줄: 이름보다 이만큼까지만 길어도 됨 (다른 문장 속 이름은 빼기)
         // 2부 엔드 콘텐츠 보스 이름 (띄어쓰기 · 쉼표 없이) → 인원 (정재가 준 범위, 목록에 없는 콘텐츠는 인원을 모름)
         struct RaidBoss { std::wstring_view m_name; int m_size{}; };
         constexpr std::array<RaidBoss, 12> RAID_BOSSES{ {
@@ -249,12 +251,19 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
             const std::size_t allowed = std::max(MAX_NAME_DISTANCE, (boss.m_name.size() + 1) / NAME_DISTANCE_DIVISOR);   // 허용 (이름 길이의 1/3 반올림, 빨간 글씨는 OCR이 자주 틀림)
             if (distance <= allowed && distance < bestDistance) { bestDistance = distance; best = boss.m_size; }
         }
+        for (const std::wstring_view guardian : GUARDIANS)                            // 가디언 토벌 고정 가디언 (체력바 위 이름이 가디언 이름 그대로)
+        {
+            const std::size_t distance = OCRTextParser::FindDistance(guardian, compact);  // 편집 거리
+            if (compact.size() <= guardian.size() + GUARDIAN_NAME_EXTRA && distance <= GUARDIAN_NAME_DISTANCE && distance < bestDistance) { bestDistance = distance; best = RAID_SIZE_FOUR; }   // 4인
+        }
         return best;                                                                  // 목록에 없으면 nullopt (2부에서 쓰지 않는 콘텐츠)
     }
 
     bool BossTimerDetector::IsGuardianStage(std::wstring_view line)
     {
         const std::wstring compact = OCRTextParser::Compact(line);                    // 띄어쓰기 없이
+        if (std::ranges::any_of(GUARDIANS, [&compact](std::wstring_view name)        // 목표 가디언 칸에 고정 가디언 이름만 있음 ("드렉탈라스", 단계 표시 없음)
+            { return compact.size() <= name.size() + GUARDIAN_NAME_EXTRA && OCRTextParser::FindDistance(name, compact) <= GUARDIAN_NAME_DISTANCE; })) return true;
         const std::size_t stage = compact.find(STAGE_KEYWORD);                        // "단계"
         if (stage == std::wstring::npos || stage == 0) return false;                  // 단계 없음
         const wchar_t before = compact[stage - 1];                                    // 단계 앞 글자
