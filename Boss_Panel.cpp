@@ -72,6 +72,9 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             }
             renderer.DrawString(text, rect, GAME_TEXT_COLOR, style);        // 글자
         }
+        constexpr Core::TextStyle HEALTH_STYLE{ HEALTH_FONT_SIZE, Core::FontWeight::BOLD };                                  // 체력
+        constexpr Core::TextStyle DETAIL_STYLE{ DETAIL_FONT_SIZE };                                                          // 둘째 줄 왼쪽
+        constexpr Core::TextStyle DETAIL_RIGHT_STYLE{ DETAIL_FONT_SIZE, Core::FontWeight::NORMAL, Core::TextAlign::TRAILING };   // 둘째 줄 오른쪽
     }
 
     BossPanel::BossPanel(std::function<std::optional<Vision::BossHealthSample>()> provider)
