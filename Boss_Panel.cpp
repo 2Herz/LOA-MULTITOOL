@@ -55,7 +55,12 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr float ANCHOR_SIDES{ 2.0f };                // 양쪽
         constexpr float ANCHOR_BORDER_WIDTH{ 1.0f };         // 조작 모드 테두리
         constexpr float FULL_ALPHA{ 1.0f };                  // 불투명
-        constexpr std::wstring_view ANCHOR_FORMAT{ L"{} / {}  ({:.2f}%)" };   // 체력바 위 글자
+        constexpr std::wstring_view ANCHOR_FORMAT{ L"{} / {}" };              // 체력바 위 글자 (현재 / 최대)
+        constexpr std::wstring_view ANCHOR_PERCENT_FORMAT{ L"  ({:.2f}%)" };  // 체력바 위 남은 비율 (노란 글자)
+        constexpr std::wstring_view SHORT_FORMAT{ L"{:.2f}" };                // 단위로 나눈 소수 두 자리
+        constexpr std::wstring_view TRAILING_ZEROS{ L"0" };                   // 소수 끝 0
+        constexpr wchar_t DECIMAL_POINT{ L'.' };                              // 소수점
+        constexpr Core::Color PERCENT_TEXT_COLOR{ 1.0f, 0.86f, 0.28f, 1.0f }; // 남은 비율 (노랑)
         constexpr float SHADOW_OFFSET{ 1.0f };               // 글자 그림자 거리 (게임 글자처럼 검은 테두리 느낌)
         constexpr Core::Color GAME_TEXT_COLOR{ 1.0f, 1.0f, 1.0f, 1.0f };     // 게임 체력 글자 (흰색)
         constexpr Core::Color GAME_SHADOW_COLOR{ 0.0f, 0.0f, 0.0f, 0.85f };  // 게임 글자 그림자 (검정)
@@ -66,15 +71,15 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr float SEGMENT_CENTER{ 0.5f };              // 조각 가운데 (색 섞는 위치)
         constexpr std::array<std::array<float, 2>, 4> OUTLINE_OFFSETS{ { { -1.0f, -1.0f }, { 1.0f, -1.0f }, { -1.0f, 1.0f }, { 1.0f, 1.0f } } };   // 검은 테두리 방향 (게임 글자처럼)
 
-        // 흰 글자 + 검은 테두리 (게임 체력바 글자 모양, 막대 무늬 위에서도 읽히게)
-        void DrawGameText(Core::Renderer& renderer, std::wstring_view text, const Core::RectF& rect, const Core::TextStyle& style)
+        // 흰 글자(또는 지정 색) + 검은 테두리 (게임 체력바 글자 모양, 막대 무늬 위에서도 읽히게)
+        void DrawGameText(Core::Renderer& renderer, std::wstring_view text, const Core::RectF& rect, const Core::TextStyle& style, const Core::Color& color = GAME_TEXT_COLOR)
         {
             for (const auto& [dx, dy] : OUTLINE_OFFSETS)                    // 네 방향
             {
                 const Core::RectF outline{ rect.m_left + dx * SHADOW_OFFSET, rect.m_top + dy * SHADOW_OFFSET, rect.m_right + dx * SHADOW_OFFSET, rect.m_bottom + dy * SHADOW_OFFSET };   // 테두리 자리
                 renderer.DrawString(text, outline, GAME_SHADOW_COLOR, style);   // 테두리
             }
-            renderer.DrawString(text, rect, GAME_TEXT_COLOR, style);        // 글자
+            renderer.DrawString(text, rect, color, style);                  // 글자
         }
 
         // 0 ~ 255 색 두 개를 섞기 (amount 0 = 왼쪽, 1 = 오른쪽)
@@ -122,6 +127,26 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         return text;                                                                             // "831억 1912만 458"
     }
 
+    std::wstring BossPanel::FormatShortHealth(std::int64_t value)
+    {
+        struct ShortUnit
+        {
+            std::int64_t m_size;          // 단위 크기
+            std::wstring_view m_name;     // 단위 글자
+        };
+        constexpr std::array<ShortUnit, 3> UNITS{ { { TRILLION, L"조" }, { HUNDRED_MILLION, L"억" }, { TEN_THOUSAND, L"만" } } };   // 큰 단위부터
+        for (const ShortUnit& unit : UNITS)                                                      // 가장 큰 단위 하나로
+        {
+            if (value < unit.m_size) continue;                                                   // 이 단위보다 작음
+            const std::int64_t hundredths = value / (unit.m_size / static_cast<std::int64_t>(PERCENT_SCALE));   // 소수 둘째 자리까지 (반올림하지 않음 → 1000억에 못 미치면 999.99억)
+            std::wstring text = std::format(SHORT_FORMAT, static_cast<double>(hundredths) / PERCENT_SCALE);   // "987.46"
+            while (text.ends_with(TRAILING_ZEROS) && text.contains(DECIMAL_POINT)) text.pop_back();   // "1000.00" → "1000."
+            if (text.ends_with(DECIMAL_POINT)) text.pop_back();                                 // "1000." → "1000"
+            return text + std::wstring{ unit.m_name };                                           // "987.46억"
+        }
+        return std::to_wstring(std::max<std::int64_t>(value, 0));                               // 만 미만은 그대로
+    }
+
     void BossPanel::Update(double deltaSeconds)
     {
         m_refreshElapsed += deltaSeconds;                                                    // 시간 누적
@@ -163,9 +188,13 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         const float height = native.GetHeight();                                             // 숫자 높이
         const float centerX = (native.m_left + native.m_right) * ANCHOR_HALF;                       // 가운데
         const double ratio = reading.m_maximum > 0 ? static_cast<double>(reading.m_current) / static_cast<double>(reading.m_maximum) : 0.0;   // 남은 비율
-        const std::wstring label = std::format(ANCHOR_FORMAT, FormatKoreanNumber(reading.m_current), FormatKoreanNumber(reading.m_maximum), ratio * PERCENT_SCALE);   // 글자
+        const std::wstring label = std::format(ANCHOR_FORMAT, FormatShortHealth(reading.m_current), FormatShortHealth(reading.m_maximum));   // "987.46억 / 1000억"
+        const std::wstring percent = std::format(ANCHOR_PERCENT_FORMAT, ratio * PERCENT_SCALE);   // "  (98.75%)"
         const Core::TextStyle style{ std::max(MIN_ANCHOR_FONT, height * ANCHOR_FONT_RATIO), Core::FontWeight::BOLD, Core::TextAlign::CENTER };   // 글자 모양
-        const float labelWidth = std::max(native.GetWidth(), renderer.MeasureString(label, style, MEASURE_WIDTH).m_width) + ANCHOR_PADDING_X * ANCHOR_SIDES;   // 글자 폭 (게임 숫자보다 좁지 않게)
+        const Core::TextStyle leftStyle{ style.m_size, Core::FontWeight::BOLD, Core::TextAlign::LEADING };   // 두 조각을 이어 쓸 때 (왼쪽 맞춤)
+        const float mainWidth = renderer.MeasureString(label, leftStyle, MEASURE_WIDTH).m_width;      // 체력 글자 폭
+        const float percentWidth = renderer.MeasureString(percent, leftStyle, MEASURE_WIDTH).m_width; // 비율 글자 폭
+        const float labelWidth = std::max(native.GetWidth(), mainWidth + percentWidth) + ANCHOR_PADDING_X * ANCHOR_SIDES;   // 글자 폭 (게임 숫자보다 좁지 않게)
         const float margin = static_cast<float>(Vision::BossHealthDetector::SHADE_MARGIN) * m_dipPerPixel;   // 막대 색 줄 위아래 여백 (DIP)
         const float extra = static_cast<float>(COVER_EXTRA_PIXELS) * m_dipPerPixel;        // 덮개 양옆 여유 (DIP)
         const Core::RectF cover{ native.m_left - extra, native.m_top - margin, native.m_right + extra, native.m_bottom + margin };   // 덮개 = 게임 숫자 자리만
@@ -197,7 +226,9 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             renderer.FillRect(cover, coverColor);                                            // 게임 숫자 가리기
         }
         if (isInteractive) renderer.DrawRoundedRect(labelRect, ANCHOR_RADIUS, Theme::ACCENT_COLOR, ANCHOR_BORDER_WIDTH);   // 조작 모드 표시
-        DrawGameText(renderer, label, labelRect, style);                                     // 조 · 억 · 만 · % (게임 글자 모양)
+        const float textLeft = centerX - (mainWidth + percentWidth) * ANCHOR_HALF;           // 두 조각을 합쳐 가운데
+        DrawGameText(renderer, label, Core::RectF{ textLeft, labelRect.m_top, textLeft + mainWidth + ANCHOR_PADDING_X, labelRect.m_bottom }, leftStyle);   // 현재 / 최대 (흰 글자)
+        DrawGameText(renderer, percent, Core::RectF{ textLeft + mainWidth, labelRect.m_top, textLeft + mainWidth + percentWidth + ANCHOR_PADDING_X, labelRect.m_bottom }, leftStyle, PERCENT_TEXT_COLOR);   // 남은 % (노란 글자)
 
         if (const auto dps = GetDamagePerSecond())                                           // 공대 DPS
         {
