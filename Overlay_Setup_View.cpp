@@ -9,7 +9,6 @@ import LostArkMultiTool.Core.TextEncoding;  // UTF-8 → 넓은 글자 가져오
 import LostArkMultiTool.Views.BossPanel;  // 보스 체력 패널 이름 가져오기
 import LostArkMultiTool.Views.CalculatorManager;  // 현재 캐릭터 · 화면 인식 상태 형식 가져오기
 import LostArkMultiTool.Views.CharacterPanel;  // 현재 캐릭터 패널 이름 가져오기
-import LostArkMultiTool.Views.MaterialPanel;  // 재료 패널 이름 가져오기
 import LostArkMultiTool.Views.MiniToolPanel;  // 미니 탭 패널 이름 가져오기
 import LostArkMultiTool.Views.OverlayManager;  // 오버레이 요소 형식 가져오기
 import LostArkMultiTool.Views.PageLayout;  // 카드 · 배치 도우미 가져오기
@@ -41,7 +40,6 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         const std::array<ElementSpec, OverlaySetupView::ELEMENT_COUNT> ELEMENT_SPECS{ {
             { CharacterPanel::PANEL_ID, L"현재 캐릭터", L"이름 · 직업 · 아이템 레벨 · 알아본 방법 (조작 모드에서 [변경]) · 기본: 왼쪽 위" },
             { BossPanel::PANEL_ID, L"보스 체력", L"게임 체력바 위에 고정: 조 · 억 · 만 · 남은 %, 막대 아래 공대 DPS · 남은 시간 (보스가 보일 때만)" },
-            { MaterialPanel::PANEL_ID, L"재료 시세 · 자산", L"재료 수량 · 단가 · 가치 · 캐릭터/원정대 자산 · 기본: 오른쪽 위" },
             { ParadisePanel::PANEL_ID, L"낙원력 주간 현황", L"이번 주차 캐릭터별 낙원력 (미기록 강조) · 기본: 오른쪽 위" },
             { MiniToolPanel::PANEL_ID, L"탭 미니 모드", L"멀티툴 탭을 게임 위에서 그대로 (◀ ▶ · 크기 조절) · 기본: 화면 가운데" },
         } };

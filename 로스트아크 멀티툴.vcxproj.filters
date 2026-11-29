@@ -308,9 +308,6 @@
     <Filter Include="4. 뷰\15. 오버레이\3. 딜지분">
       <UniqueIdentifier>{228b8d96-71d9-4a34-a437-f204304d28aa}</UniqueIdentifier>
     </Filter>
-    <Filter Include="4. 뷰\15. 오버레이\4. 재료">
-      <UniqueIdentifier>{0a4e7676-9c4f-4a47-9c38-94b38b0bc675}</UniqueIdentifier>
-    </Filter>
     <Filter Include="4. 뷰\15. 오버레이\5. 미니모드">
       <UniqueIdentifier>{df3d5f3f-7e25-40d9-b33a-7687f1e98dc2}</UniqueIdentifier>
     </Filter>
@@ -1338,12 +1335,6 @@
     </ClCompile>
     <ClCompile Include="Damage_Panel.cpp">
       <Filter>4. 뷰\15. 오버레이\3. 딜지분</Filter>
-    </ClCompile>
-    <ClCompile Include="Material_Panel.ixx">
-      <Filter>4. 뷰\15. 오버레이\4. 재료</Filter>
-    </ClCompile>
-    <ClCompile Include="Material_Panel.cpp">
-      <Filter>4. 뷰\15. 오버레이\4. 재료</Filter>
     </ClCompile>
     <ClCompile Include="Mini_Tool_Panel.ixx">
       <Filter>4. 뷰\15. 오버레이\5. 미니모드</Filter>

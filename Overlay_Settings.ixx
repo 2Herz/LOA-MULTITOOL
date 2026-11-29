@@ -10,7 +10,7 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
     // 패널 하나의 저장 상태 (위치 · 크기는 오버레이 왼쪽 위 기준 DIP)
     struct OverlayPanelState
     {
-        std::string m_id;          // 패널 이름 ("material" · "paradise" · "mini")
+        std::string m_id;          // 패널 이름 ("paradise" · "mini" 등)
         bool m_isVisible{};        // 보이는지
         float m_x{};               // 왼쪽
         float m_y{};               // 위쪽
