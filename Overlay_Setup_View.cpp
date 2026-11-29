@@ -39,7 +39,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         };
         const std::array<ElementSpec, OverlaySetupView::ELEMENT_COUNT> ELEMENT_SPECS{ {
             { CharacterPanel::PANEL_ID, L"현재 캐릭터", L"이름 · 직업 · 아이템 레벨 · 알아본 방법 (조작 모드에서 [변경]) · 기본: 왼쪽 위" },
-            { BossPanel::PANEL_ID, L"보스 체력", L"게임 체력바 위에 고정: 조 · 억 · 만 · 남은 %, 막대 아래 공대 DPS · 남은 시간 (보스가 보일 때만)" },
+            { BossPanel::PANEL_ID, L"보스 체력 표시", L"보스 체력바의 숫자 자리 (체력바에 붙어 있어요) · 조 · 억 · 만 · 남은 %, 막대 아래 공대 DPS · 남은 시간" },
             { ParadisePanel::PANEL_ID, L"낙원력 주간 현황", L"이번 주차 캐릭터별 낙원력 (미기록 강조) · 기본: 오른쪽 위" },
             { MiniToolPanel::PANEL_ID, L"탭 미니 모드", L"멀티툴 탭을 게임 위에서 그대로 (◀ ▶ · 크기 조절) · 기본: 화면 가운데" },
         } };
