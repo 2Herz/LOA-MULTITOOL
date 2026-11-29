@@ -815,6 +815,18 @@ namespace LostArkMultiTool::Core::SelfTest
             const bool isParsed = spaced && spaced->m_current == SAMPLE_HEALTH && spaced->m_maximum == SAMPLE_HEALTH && spaced->m_lines == SAMPLE_LINES
                 && bracket && bracket->m_current == 41'559'560'229 && bracket->m_lines == SAMPLE_LINES && !broken && !reversed;
             reporter.Check(isParsed, "보스 체력 · 글자 해석 (쉼표 오인식 · X 오인식 · '/' 없음 · 현재 > 최대 제외)");
+            // 쉼표를 "1"로 읽어 최대 체력이 10배 (v1.12.2 드렉탈라스 1456억 / 14.71조)
+            const auto commaMax = parse({ L"145,626,123,456/1471123,456,789", L"X 99" });            // 최대 체력 쉼표 하나가 1
+            const auto commaBoth = parse({ L"1451626,123,456/1471123,456,789", L"X 99" });           // 현재 · 최대 둘 다
+            const auto realLong = parse({ L"141,123,456/1,471,123,456", L"X 99" });                  // 진짜 숫자는 그대로
+            const bool isCommaFixed = Vision::BossHealthDetector::RepairCommaDigits(L"1471123,456,789") == 147'123'456'789
+                && !Vision::BossHealthDetector::RepairCommaDigits(L"145,626,123,456").has_value()
+                && !Vision::BossHealthDetector::RepairCommaDigits(L"99.156250680").has_value()
+                && commaMax && commaMax->m_current == 145'626'123'456 && commaMax->m_maximum == 147'123'456'789
+                && commaBoth && commaBoth->m_current == 145'626'123'456 && commaBoth->m_maximum == 147'123'456'789
+                && realLong && realLong->m_current == 141'123'456 && realLong->m_maximum == 1'471'123'456;
+            reporter.Check(isCommaFixed, "보스 체력 · 쉼표를 1로 읽은 자릿수 고치기 (14.71조 → 1471.23억)",
+                commaMax ? std::format("{} / {}", commaMax->m_current, commaMax->m_maximum) : std::string{ "못 읽음" });
 
             const bool isFormatted = Views::BossPanel::FormatKoreanNumber(SAMPLE_HEALTH) == L"831억 1912만 458"
                 && Views::BossPanel::FormatKoreanNumber(1'234'056'789'012) == L"1조 2340억 5678만 9012"

@@ -64,6 +64,7 @@ export namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 �
         [[nodiscard]] static FrameImage MakeTextMask(const FrameImage& image);                            // 흰 글자만 검게, 나머지는 흰 바탕 (여백 포함)
         [[nodiscard]] static std::optional<BossHealthReading> Parse(const TextResult& text);              // OCR 결과 해석
         [[nodiscard]] static std::optional<std::int64_t> ParseDigits(std::wstring_view text) noexcept;   // 숫자만 이어 붙이기 ("83.1 19.1 20.458" → 83119120458)
+        [[nodiscard]] static std::optional<std::int64_t> RepairCommaDigits(std::wstring_view text);      // 쉼표를 "1"로 읽은 숫자 고치기 ("1471123,456,789" → 147123456789, 고칠 곳이 없으면 nullopt)
         [[nodiscard]] static std::optional<BossHealthReading> Detect(const FrameImage& frame, const TextRecognizer& text);   // 프레임에서 읽기
     };
 }
