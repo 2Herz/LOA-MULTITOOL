@@ -46,7 +46,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr float ANCHOR_RADIUS{ 4.0f };               // 조작 모드 테두리 모서리
         constexpr float ANCHOR_FONT_RATIO{ 1.35f };          // 글자 크기 = 게임 숫자 높이 × 이 값 (숫자 높이는 글꼴 크기의 약 0.74 → 게임 체력 글자와 같은 크기)
         constexpr float COVER_RADIUS{ 3.0f };                // 바탕 모서리
-        constexpr Core::Color COVER_COLOR{ 0.0f, 0.0f, 0.0f, 0.82f };   // 바탕 (검정 반투명: 게임 흰 숫자가 비치지 않을 만큼만 진하게, 막대 색은 살짝 보임)
+        constexpr Core::Color COVER_COLOR{ 0.0f, 0.0f, 0.0f, 0.60f };   // 바탕 (검정 반투명 60%: 게임 흰 숫자는 흐려지고 막대 색은 비쳐 보임, v1.12.4의 82%는 너무 진함)
         constexpr float MIN_ANCHOR_FONT{ 11.0f };            // 글자 크기 하한
         constexpr float DPS_FONT_RATIO{ 0.8f };              // 아래 DPS 글자 크기 비율
         constexpr float DPS_OFFSET_RATIO{ 1.9f };            // 아래 DPS 줄 위치 (숫자 높이 배수만큼 아래, 막대 아래)
