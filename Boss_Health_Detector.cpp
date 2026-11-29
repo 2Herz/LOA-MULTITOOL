@@ -21,6 +21,8 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         constexpr int DECIMAL_BASE{ 10 };               // 십진수
         constexpr int MIN_HEALTH_DIGITS{ 4 };           // 최대 체력 최소 자릿수 (짧으면 다른 숫자)
         constexpr int MAX_LINES{ 999 };                 // 줄 수 상한
+        constexpr int SHADE_GAP{ 3 };                   // 막대 색을 읽을 때 숫자에서 떨어질 칸 (글자 테두리 · 그림자 피하기)
+        constexpr int SHADE_WIDTH{ 3 };                 // 막대 색을 평균할 칸 수
         constexpr std::array<std::wstring_view, 4> LINE_MARKS{ L")(", L"X", L"x", L"×" };   // 줄 수 앞 표시 (OCR이 X를 ")("로 읽기도 함)
         constexpr std::wstring_view ZERO_LOOKALIKES{ L"이OoD" };   // OCR이 이 숫자 글꼴의 0을 이렇게 읽기도 함
         constexpr double LINES_LEFT_RATIO{ 0.585 };     // 줄 수 영역 왼쪽 (화면 가로 비율, 체력바 오른쪽 끝)
@@ -142,6 +144,31 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
             if (count > 0)
                 reading->m_barColor = std::array<std::uint8_t, RGB_COUNT>{ static_cast<std::uint8_t>(sum[0] / count),
                     static_cast<std::uint8_t>(sum[1] / count), static_cast<std::uint8_t>(sum[2] / count) };   // 평균
+        }
+        if (reading->m_textBounds)                                              // 숫자 양옆 막대 색 (줄마다, 오버레이 덮개가 막대 무늬 · 그늘을 그대로 따라가게)
+        {
+            constexpr int CHANNEL_RED{ 2 };                                     // BGRA 빨강
+            constexpr int CHANNEL_GREEN{ 1 };                                   // BGRA 초록
+            constexpr int CHANNEL_BLUE{ 0 };                                    // BGRA 파랑
+            const PixelRect& bounds = *reading->m_textBounds;                   // 숫자 줄
+            const auto pixels = frame.GetPixels();                              // BGRA
+            const auto sampleSide = [&](int y, int nearX, int step) -> std::array<std::uint8_t, 3>   // 숫자 바깥 몇 칸 평균
+                {
+                    std::array<int, 3> sum{};                                   // R · G · B 합
+                    int count = 0;                                              // 픽셀 수
+                    for (int offset = SHADE_GAP; offset < SHADE_GAP + SHADE_WIDTH; ++offset)   // 숫자에서 조금 떨어진 곳부터
+                    {
+                        const int x = std::clamp(nearX + step * offset, 0, frame.GetWidth() - 1);   // 프레임 안
+                        const std::size_t at = (static_cast<std::size_t>(y) * frame.GetWidth() + x) * FrameImage::BYTES_PER_PIXEL;
+                        sum[0] += pixels[at + CHANNEL_RED]; sum[1] += pixels[at + CHANNEL_GREEN]; sum[2] += pixels[at + CHANNEL_BLUE];   // 막대 색
+                        ++count;
+                    }
+                    return { static_cast<std::uint8_t>(sum[0] / count), static_cast<std::uint8_t>(sum[1] / count), static_cast<std::uint8_t>(sum[2] / count) };   // 평균
+                };
+            const int top = std::max(0, bounds.m_y - SHADE_MARGIN);             // 위 (숫자보다 조금 위)
+            const int bottom = std::min(frame.GetHeight(), bounds.GetBottom() + SHADE_MARGIN);   // 아래
+            for (int y = top; y < bottom; ++y)                                  // 줄마다
+                reading->m_barShade.push_back(BarShadeRow{ sampleSide(y, bounds.m_x, -1), sampleSide(y, bounds.GetRight() - 1, 1) });   // 왼쪽 · 오른쪽
         }
         if (!reading->m_lines && reading->m_textBounds)                         // 줄 수를 못 읽음 → 오른쪽만 3배로 다시
         {
