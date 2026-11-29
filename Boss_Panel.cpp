@@ -61,6 +61,8 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr float ANCHOR_BORDER_WIDTH{ 1.0f };         // 조작 모드 테두리
         constexpr float FULL_ALPHA{ 1.0f };                  // 불투명
         constexpr std::wstring_view ANCHOR_FORMAT{ L"{} / {}" };              // 체력바 위 글자 (현재 / 최대)
+        constexpr std::wstring_view ANCHOR_PERCENT_FORMAT{ L"  ({:.2f}%)" };  // 체력바 위 남은 비율 (노란 글자)
+        constexpr Core::Color PERCENT_TEXT_COLOR{ 1.0f, 0.86f, 0.28f, 1.0f }; // 남은 비율 (노랑)
         constexpr std::wstring_view SHORT_FORMAT{ L"{:.2f}" };                // 단위로 나눈 소수 두 자리
         constexpr std::wstring_view TRAILING_ZEROS{ L"0" };                   // 소수 끝 0
         constexpr wchar_t DECIMAL_POINT{ L'.' };                              // 소수점
@@ -70,14 +72,14 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::array<std::array<float, 2>, 4> OUTLINE_OFFSETS{ { { -1.0f, -1.0f }, { 1.0f, -1.0f }, { -1.0f, 1.0f }, { 1.0f, 1.0f } } };   // 검은 테두리 방향 (게임 글자처럼)
 
         // 흰 글자 + 검은 테두리 (게임 체력바 글자 모양, 막대 무늬 위에서도 읽히게)
-        void DrawGameText(Core::Renderer& renderer, std::wstring_view text, const Core::RectF& rect, const Core::TextStyle& style)
+        void DrawGameText(Core::Renderer& renderer, std::wstring_view text, const Core::RectF& rect, const Core::TextStyle& style, const Core::Color& color = GAME_TEXT_COLOR)
         {
             for (const auto& [dx, dy] : OUTLINE_OFFSETS)                    // 네 방향
             {
                 const Core::RectF outline{ rect.m_left + dx * SHADOW_OFFSET, rect.m_top + dy * SHADOW_OFFSET, rect.m_right + dx * SHADOW_OFFSET, rect.m_bottom + dy * SHADOW_OFFSET };   // 테두리 자리
                 renderer.DrawString(text, outline, GAME_SHADOW_COLOR, style);   // 테두리
             }
-            renderer.DrawString(text, rect, GAME_TEXT_COLOR, style);        // 글자
+            renderer.DrawString(text, rect, color, style);                  // 글자 (흰색 · 비율은 노랑)
         }
         constexpr Core::TextStyle HEALTH_STYLE{ HEALTH_FONT_SIZE, Core::FontWeight::BOLD };                                  // 체력
         constexpr Core::TextStyle DETAIL_STYLE{ DETAIL_FONT_SIZE };                                                          // 둘째 줄 왼쪽
@@ -221,14 +223,21 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         const float centerX = (native.m_left + native.m_right) * ANCHOR_HALF;                       // 가운데
         const std::wstring label = std::format(ANCHOR_FORMAT, FormatShortHealth(reading.m_current), FormatShortHealth(reading.m_maximum));   // "1456.26억 / 1471.23억" (조 · 억 · 만 단위만)
         const Core::TextStyle style{ std::max(MIN_ANCHOR_FONT, height * ANCHOR_FONT_RATIO), Core::FontWeight::BOLD, Core::TextAlign::CENTER };   // 글자 모양
-        const float labelWidth = std::max(native.GetWidth(), renderer.MeasureString(label, style, MEASURE_WIDTH).m_width) + ANCHOR_PADDING_X * ANCHOR_SIDES;   // 글자 폭 (게임 숫자보다 좁지 않게)
+        const double ratio = reading.m_maximum > 0 ? static_cast<double>(reading.m_current) / static_cast<double>(reading.m_maximum) : 0.0;   // 남은 비율
+        const std::wstring percent = std::format(ANCHOR_PERCENT_FORMAT, ratio * PERCENT_SCALE);   // "  (98.75%)"
+        const Core::TextStyle leftStyle{ style.m_size, Core::FontWeight::BOLD, Core::TextAlign::LEADING };   // 두 조각을 이어 쓸 때 (왼쪽 맞춤)
+        const float mainWidth = renderer.MeasureString(label, leftStyle, MEASURE_WIDTH).m_width;      // 체력 글자 폭
+        const float percentWidth = renderer.MeasureString(percent, leftStyle, MEASURE_WIDTH).m_width; // 비율 글자 폭
+        const float labelWidth = std::max(native.GetWidth(), mainWidth + percentWidth) + ANCHOR_PADDING_X * ANCHOR_SIDES;   // 글자 폭 (게임 숫자보다 좁지 않게)
         const Core::RectF labelRect{ centerX - labelWidth * ANCHOR_HALF, native.m_top - ANCHOR_PADDING_Y, centerX + labelWidth * ANCHOR_HALF, native.m_bottom + ANCHOR_PADDING_Y };   // 글자 · 바탕 자리 (게임 숫자를 모두 덮음)
 
         std::optional<Core::OpacityScope> fade;                                              // 요소 투명도
         if (GetAlpha() < FULL_ALPHA) fade.emplace(renderer, GetAlpha());
         DrawBarReplica(renderer, reading);                                                   // 숫자 자리에 체력바를 그대로 다시 그림 (게임 흰 숫자만 가림)
         if (isInteractive) renderer.DrawRoundedRect(labelRect, ANCHOR_RADIUS, Theme::ACCENT_COLOR, ANCHOR_BORDER_WIDTH);   // 조작 모드 표시
-        DrawGameText(renderer, label, labelRect, style);                                     // 흰 글자 + 검은 테두리 (게임 체력 글자 모양 · 크기)
+        const float textLeft = centerX - (mainWidth + percentWidth) * ANCHOR_HALF;           // 두 조각을 합쳐 가운데
+        DrawGameText(renderer, label, Core::RectF{ textLeft, labelRect.m_top, textLeft + mainWidth + ANCHOR_PADDING_X, labelRect.m_bottom }, leftStyle);   // 현재 / 최대 (흰 글자 + 검은 테두리)
+        DrawGameText(renderer, percent, Core::RectF{ textLeft + mainWidth, labelRect.m_top, textLeft + mainWidth + percentWidth + ANCHOR_PADDING_X, labelRect.m_bottom }, leftStyle, PERCENT_TEXT_COLOR);   // 남은 % (노란 글자)
 
         if (const auto dps = GetDamagePerSecond())                                           // 공대 DPS
         {
