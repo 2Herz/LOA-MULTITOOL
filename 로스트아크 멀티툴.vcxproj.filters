@@ -1180,22 +1180,10 @@
     <ClCompile Include="Slot_Templates.cpp">
       <Filter>3. 서비스\17. 화면인식</Filter>
     </ClCompile>
-    <ClCompile Include="Material_Slot_Detector.ixx">
-      <Filter>3. 서비스\17. 화면인식</Filter>
-    </ClCompile>
-    <ClCompile Include="Material_Slot_Detector.cpp">
-      <Filter>3. 서비스\17. 화면인식</Filter>
-    </ClCompile>
     <ClCompile Include="Combat_Analyzer_Detector.ixx">
       <Filter>3. 서비스\17. 화면인식</Filter>
     </ClCompile>
     <ClCompile Include="Combat_Analyzer_Detector.cpp">
-      <Filter>3. 서비스\17. 화면인식</Filter>
-    </ClCompile>
-    <ClCompile Include="Gem_Tooltip_Detector.ixx">
-      <Filter>3. 서비스\17. 화면인식</Filter>
-    </ClCompile>
-    <ClCompile Include="Gem_Tooltip_Detector.cpp">
       <Filter>3. 서비스\17. 화면인식</Filter>
     </ClCompile>
     <ClCompile Include="Boss_Health_Detector.ixx">
@@ -1240,22 +1228,10 @@
     <ClCompile Include="OCR_Text_Parser.cpp">
       <Filter>3. 서비스\17. 화면인식</Filter>
     </ClCompile>
-    <ClCompile Include="Tooltip_Detector.ixx">
-      <Filter>3. 서비스\17. 화면인식</Filter>
-    </ClCompile>
-    <ClCompile Include="Tooltip_Detector.cpp">
-      <Filter>3. 서비스\17. 화면인식</Filter>
-    </ClCompile>
     <ClCompile Include="Paradise_Detector.ixx">
       <Filter>3. 서비스\17. 화면인식</Filter>
     </ClCompile>
     <ClCompile Include="Paradise_Detector.cpp">
-      <Filter>3. 서비스\17. 화면인식</Filter>
-    </ClCompile>
-    <ClCompile Include="Shard_Bar_Detector.ixx">
-      <Filter>3. 서비스\17. 화면인식</Filter>
-    </ClCompile>
-    <ClCompile Include="Shard_Bar_Detector.cpp">
       <Filter>3. 서비스\17. 화면인식</Filter>
     </ClCompile>
     <ClCompile Include="Text_Recognizer.ixx">
@@ -1342,7 +1318,13 @@
     <ClCompile Include="Mini_Tool_Panel.cpp">
       <Filter>4. 뷰\15. 오버레이\5. 미니모드</Filter>
     </ClCompile>
+    <ClCompile Include="Vision_Manager.ixx">
+      <Filter>4. 뷰\15. 오버레이\0. 매니저</Filter>
+    </ClCompile>
     <ClCompile Include="Overlay_Manager.ixx">
+      <Filter>4. 뷰\15. 오버레이\0. 매니저</Filter>
+    </ClCompile>
+    <ClCompile Include="Vision_Manager.cpp">
       <Filter>4. 뷰\15. 오버레이\0. 매니저</Filter>
     </ClCompile>
     <ClCompile Include="Overlay_Manager.cpp">

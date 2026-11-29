@@ -3,7 +3,7 @@
 import std;  // 표준 라이브러리 모듈 가져오기
 import LostArkMultiTool.Core.Input;  // 입력 이벤트 가져오기
 import LostArkMultiTool.Core.Renderer;  // 렌더러 가져오기
-import LostArkMultiTool.Views.CalculatorManager;  // 현재 캐릭터 요약 형식 가져오기
+import LostArkMultiTool.Views.VisionManager;  // 현재 캐릭터 요약 형식 가져오기
 import LostArkMultiTool.Views.OverlayPanel;  // 패널 기반 가져오기
 
 // 오버레이 현재 캐릭터 패널: "현재 캐릭터 : 이름 · 직업 · 레벨" + 알아본 방법 · 경고
@@ -35,7 +35,7 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         [[nodiscard]] bool CanRefresh() const noexcept;                                        // [갱신]을 보일 때인지
         void UpdateHeight();                                                                   // 내용에 맞춘 높이
 
-        std::function<CurrentCharacterSummary()> m_provider;   // 요약 함수 (계산기 매니저)
+        std::function<CurrentCharacterSummary()> m_provider;   // 요약 함수 (화면 인식 매니저)
         std::function<void(std::size_t)> m_onPick;              // [변경]으로 골랐을 때
         std::function<void()> m_onRefresh;                      // [갱신]
         CurrentCharacterSummary m_summary;                      // 마지막 요약

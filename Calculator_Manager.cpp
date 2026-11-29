@@ -26,19 +26,6 @@ import LostArkMultiTool.Services.AssetCalculationService;
 import LostArkMultiTool.Services.JSONDataRepository;
 import LostArkMultiTool.Views.CalculatorView;
 import LostArkMultiTool.Views.UI.LineChart;
-import LostArkMultiTool.Views.TrackerManager;          // 낙원력을 기록할 트래커
-import LostArkMultiTool.Views.ArkGemFinderManager;     // 귀속 젬 계산기 (화면 인식 젬 값)
-import LostArkMultiTool.Models.BoundGemData;           // 젬 · 등급 이름
-import LostArkMultiTool.Vision.GemTooltipDetector;     // 귀속 젬 툴팁 인식기
-import LostArkMultiTool.Vision.MaterialSlotDetector;   // 창고 · 소지품 슬롯 인식기
-import LostArkMultiTool.Vision.CharacterDetector;      // 현재 캐릭터 인식 결과 이름
-import LostArkMultiTool.Vision.NameplateMemory;        // 이름표 모양 기억
-import LostArkMultiTool.Vision.OCRTextParser;          // 인식 값 이름 해석 ("Dest/top")
-import LostArkMultiTool.Vision.ParadiseDetector;       // 낙원력 인식기
-import LostArkMultiTool.Vision.ScreenWatcher;          // 화면 인식 감시기
-import LostArkMultiTool.Vision.ShardBarDetector;       // 상단바 파편 인식기
-import LostArkMultiTool.Vision.TooltipDetector;        // 재료 툴팁 인식기
-import LostArkMultiTool.Vision.VisionSettings;         // 화면 인식 켜기 설정
 
 namespace LostArkMultiTool::Views
 {
@@ -83,34 +70,6 @@ namespace LostArkMultiTool::Views
         constexpr std::wstring_view ROSTER_DONE_FORMAT{ L"총 {}개의 캐릭터 연동 완료!" };
         constexpr std::wstring_view UNKNOWN_ERROR_TEXT{ L"(알 수 없는 오류)" };
         constexpr std::wstring_view TRIM_CHARACTERS{ L" \u3000" };   // 일반 공백 · 전각 공백
-
-        // ===== 화면 인식 안내 =====
-        constexpr std::wstring_view VISION_ON_TEXT{ L"화면 인식을 켰어요. 게임에서 재료 툴팁 · 상단바 파편 · 현재 낙원력 위에 마우스를 잠깐 올려 두면, 지금 접속한 캐릭터에 반영돼요." };
-        constexpr std::wstring_view VISION_WAIT_CHARACTER_TEXT{ L"화면 인식: 지금 접속한 캐릭터를 확인하는 중이라 반영하지 않았어요. 머리 위 이름이 보이게 하거나 캐릭터 정보 창(P)을 한 번 열어 주세요." };
-        constexpr std::wstring_view CURRENT_CHARACTER_FORMAT{ L"현재 캐릭터: {}" };   // 캐릭터를 확인했을 때 안내
-        constexpr std::wstring_view MANUAL_CHARACTER_FORMAT{ L"현재 캐릭터를 {}(으)로 바꿨어요." };   // [변경]으로 골랐을 때
-        constexpr std::wstring_view ALIAS_SAVED_FORMAT{ L"'{}'(으)로 읽히는 이름을 {}(으)로 기억했어요. 다음부터는 바로 알아봐요." };   // 별칭 기억
-        constexpr std::wstring_view SHAPE_SAVED_FORMAT{ L"{}의 머리 위 이름표 모양을 기억했어요. 다음부터는 바로 알아봐요." };   // 이름표 모양 기억
-        constexpr std::wstring_view REFRESH_NO_CHARACTER_TEXT{ L"현재 캐릭터를 아직 모르겠어요. 먼저 [변경]으로 골라 주세요." };       // [갱신] 실패
-        constexpr std::chrono::seconds ALIAS_CANDIDATE_LIFETIME{ 120 };   // 못 맞춘 이름을 별칭 후보로 쓰는 시간 (정보 창을 본 뒤 이 안에 고르면 기억)
-        constexpr double ITEM_LEVEL_TOLERANCE{ 0.005 };                   // 아이템 레벨이 이만큼 넘게 다르면 [갱신] 필요
-        constexpr std::wstring_view VISION_OFF_TEXT{ L"화면 인식을 껐어요." };
-        constexpr std::wstring_view VISION_NO_CHARACTER_TEXT{ L"화면 인식: 먼저 캐릭터를 골라 주세요." };
-        constexpr std::wstring_view VISION_SAVE_FAILED_TEXT{ L"화면 인식 설정을 저장하지 못했어요." };
-        constexpr std::wstring_view SCAN_MATERIAL_FORMAT{ L"{} · {}{} {}개 반영" };          // 캐릭터 · 재료 · (상/하) · 수량
-        constexpr std::wstring_view SCAN_PARADISE_FORMAT{ L"{} · 낙원력 {} 기록 (이번 주차)" };   // 캐릭터 · 낙원력
-        constexpr std::wstring_view SCAN_GEM_FORMAT{ L"{} · {} ({}) {}개 반영 ({})" };         // 캐릭터 · 젬 · 등급 · 합계 · 읽은 종류
-        constexpr std::array<std::wstring_view, 3> GEM_KIND_LABELS{ L"귀속", L"거래 가능", L"가공 젬 +1" };   // GemStockKind 순서
-        constexpr std::wstring_view SCAN_GEM_NO_CHARACTER_FORMAT{ L"귀속 젬 계산기에 '{}' 캐릭터가 없어요. 젬 시세 검색기에서 원정대 동기화를 먼저 해 주세요." };
-        constexpr std::wstring_view SCAN_GEM_SAVE_FAILED_TEXT{ L"귀속 젬 수량을 저장하지 못했어요." };
-        constexpr std::wstring_view SCAN_PARADISE_NO_CHARACTER_FORMAT{ L"낙원력 트래커에 '{}' 캐릭터가 없어서 기록하지 못했어요." };
-        constexpr std::wstring_view SCAN_PARADISE_NO_WEEK_TEXT{ L"낙원력 트래커에 이번 주차가 없어서 기록하지 못했어요." };
-        constexpr std::wstring_view SCAN_PARADISE_DECREASED_FORMAT{ L"읽은 낙원력 {}이 기록보다 작아서 건너뛰었어요." };
-        constexpr std::wstring_view TIER_TOP_LABEL{ L"(상)" };        // 상위 재료 표시
-        constexpr std::wstring_view TIER_BOTTOM_LABEL{ L"(하)" };     // 하위 재료 표시
-        constexpr int SCAN_NUMBER_DECIMALS{ 0 };                       // 안내 숫자 소수 자리
-        constexpr std::array<std::wstring_view, Core::APPConstants::MAT_COLUMN_COUNT> MATERIAL_LABELS{
-            L"", L"운명의 파편", L"파괴석", L"수호석", L"돌파석", L"융화 재료", L"용암의 숨결", L"빙하의 숨결" };   // MAT_KEYS 순서의 안내 이름
 
         // 예외 메시지(UTF-8) → 화면 문구 (변환할 수 없으면 기본 문구)
         [[nodiscard]] std::wstring ToWideMessage(const char* message)
@@ -181,13 +140,6 @@ namespace LostArkMultiTool::Views
         m_view->SetOnCharacterSelected([this] { SelectCharacter(); });
         m_view->SetOnResetInput([this] { ResetInput(); });
         m_view->SetOnQuantityEdited([this](MaterialTier tier, std::size_t materialIndex, double quantity) { EditQuantity(tier, materialIndex, quantity); });
-        m_view->SetOnVisionChanged([this](bool isEnabled) { SetVision(isEnabled); });
-
-        // 화면 인식: 지난번에 켜 두었으면 바로 시작
-        m_visionSettings = std::make_unique<Vision::VisionSettings>();
-        m_nameplateMemory = std::make_shared<Vision::NameplateMemory>();   // 이름표 모양 기억 (꺼져 있어도 설정 탭에서 개수 · 초기화)
-        m_view->SetVisionChecked(m_visionSettings->IsEnabled());
-        if (m_visionSettings->IsEnabled()) StartVision();
 
         // 저장 파일이 손상돼 복구했으면 알림 (원본 Form1_Load)
         if (const std::optional<std::string>& warning{ m_repository->GetLoadWarning() }; warning.has_value())
@@ -206,9 +158,6 @@ namespace LostArkMultiTool::Views
         m_isAutoRefreshEnabled = false;
         m_refreshTask.Wait();
         m_rosterTask.Wait();
-        m_screenWatcher.reset();     // 감시 스레드를 멈추고 기다림 (저장소를 지우기 전에)
-        m_visionSettings.reset();
-        m_nameplateMemory.reset();   // 감시 스레드가 끝난 뒤 놓음
 
         m_view.reset();
         m_calculator.reset();
@@ -236,300 +185,6 @@ namespace LostArkMultiTool::Views
         if (m_refreshTask.IsReady()) FinishRefresh();
         if (m_rosterTask.IsReady()) FinishRosterSync();
         if (m_autoRefreshTimer.Poll()) StartRefresh(true);
-        if (m_screenWatcher) ApplyScanResults();   // 화면 인식 결과 반영
-    }
-
-    // [화면 인식] 켜기 · 끄기 → 감시 시작 · 멈춤 + 설정 저장
-    void CalculatorManager::SetVision(bool isEnabled)
-    {
-        if (!m_visionSettings) return;                                      // 초기화 전
-        m_visionSettings->SetEnabled(isEnabled);                            // 설정 바꾸기
-        try
-        {
-            m_visionSettings->Save();                                       // 저장
-        }
-        catch (const std::exception&)
-        {
-            m_context->m_notifier.ShowToast(std::wstring{ VISION_SAVE_FAILED_TEXT }, Core::NoticeKind::NOTICE_WARNING);   // 저장 실패 안내 (켜기 · 끄기는 그대로)
-        }
-
-        if (isEnabled) StartVision();                                       // 감시 시작
-        else m_screenWatcher.reset();                                       // 감시 멈춤 (스레드 정리)
-        ClearCurrentCharacter();                                            // 켜고 끌 때마다 현재 캐릭터는 다시 확인
-        m_context->m_notifier.ShowToast(std::wstring{ isEnabled ? VISION_ON_TEXT : VISION_OFF_TEXT }, Core::NoticeKind::NOTICE_INFO);   // 안내
-    }
-
-    // 감시기를 만들고 인식기(툴팁 · 상단바 파편 · 낙원력)를 등록해 시작
-    void CalculatorManager::StartVision()
-    {
-        if (m_screenWatcher) return;                                        // 이미 감시 중
-        m_screenWatcher = std::make_unique<Vision::ScreenWatcher>();        // 감시기
-        m_screenWatcher->AddDetector(std::make_unique<Vision::TooltipDetector>());    // 재료 툴팁
-        m_screenWatcher->AddDetector(std::make_unique<Vision::ShardBarDetector>());   // 상단바 운명의 파편
-        m_screenWatcher->AddDetector(std::make_unique<Vision::ParadiseDetector>());   // 현재 낙원력
-        m_screenWatcher->AddDetector(std::make_unique<Vision::GemTooltipDetector>()); // 귀속 젬 툴팁
-        m_screenWatcher->AddFrameDetector(std::make_unique<Vision::MaterialSlotDetector>());   // 창고 · 소지품 슬롯 (융화 재료 · 숨결, 마우스 없이)
-        PushCharacterNames();                                               // 현재 캐릭터 비교용 원정대 이름 · 별칭
-        m_screenWatcher->SetCharacterScanEnabled(m_visionSettings->IsCharacterAutoEnabled());   // 자동 인식을 껐으면 캐릭터 확인 안 함
-        m_screenWatcher->SetCharacterInterval(std::chrono::seconds{ m_visionSettings->GetCharacterIntervalSeconds() });   // 확인 간격
-        m_screenWatcher->SetPreviewEnabled(m_isPreviewWanted);              // 설정 탭 미리 보기
-        m_screenWatcher->SetCombatScanEnabled(m_isCombatWanted);            // 딜 지분 패널 전투 분석기
-        m_screenWatcher->SetBuffScanEnabled(m_isBuffWanted);                // 버프 타이머 패널 버프 · 디버프
-        m_screenWatcher->Start();                                           // 감시 스레드 시작
-    }
-
-    // 감시기에 원정대 이름 넘기기 (원정대를 다시 불러오면 다시 부름)
-    void CalculatorManager::PushCharacterNames()
-    {
-        if (!m_screenWatcher) return;                                       // 화면 인식이 꺼져 있음
-        std::vector<std::wstring> names;                                    // 넓은 글자 이름들
-        names.reserve(m_characterNames.size());                             // 자리 확보
-        for (const std::string& name : m_characterNames) names.push_back(Core::TextEncoding::UTF8ToWide(name));   // UTF-8 → 넓은 글자
-        std::vector<Vision::CharacterAlias> aliases;                        // 별칭 (넓은 글자)
-        for (const Vision::SavedCharacterAlias& alias : m_visionSettings->GetCharacterAliases())   // 저장된 별칭마다
-        {
-            if (std::ranges::find(m_characterNames, alias.m_name) == m_characterNames.end()) continue;   // 원정대에 없는 캐릭터는 뺌
-            aliases.push_back(Vision::CharacterAlias{ Core::TextEncoding::UTF8ToWide(alias.m_readText), Core::TextEncoding::UTF8ToWide(alias.m_name) });
-        }
-        m_screenWatcher->SetCharacterNames(std::move(names), std::move(aliases), m_nameplateMemory);   // 넘기기 (모양 기억은 공유)
-    }
-
-    // 현재 캐릭터 바꾸기 → 계산기 선택 · 오버레이 패널도 그 캐릭터로 (같은 캐릭터면 알아본 방법 · 읽은 레벨만 갱신)
-    void CalculatorManager::SetCurrentCharacter(const std::string& name, CurrentCharacterSource source, std::optional<double> readItemLevel)
-    {
-        const bool isChanged{ m_currentCharacter != name };                 // 다른 캐릭터로 바뀌는지
-        m_currentSource = source;                                           // 알아본 방법
-        if (isChanged) m_readItemLevel = readItemLevel;                     // 새 캐릭터면 읽은 레벨도 새로
-        else if (readItemLevel.has_value()) m_readItemLevel = readItemLevel;   // 같은 캐릭터면 새로 읽었을 때만 바꿈
-        if (!isChanged) return;                                             // 같은 캐릭터
-        m_currentCharacter = name;                                          // 기록
-        m_isWaitNoticeShown = false;                                        // 다음 확인 대기 때 다시 안내
-        SelectCharacterByName(name);                                        // 계산기에서도 고름
-        if (source != CurrentCharacterSource::SOURCE_MANUAL)                // 자동으로 알아봤을 때만 (직접 고르면 따로 안내)
-            m_context->m_notifier.ShowToast(std::format(CURRENT_CHARACTER_FORMAT, Core::TextEncoding::UTF8ToWide(name)), Core::NoticeKind::NOTICE_INFO);
-    }
-
-    void CalculatorManager::ClearCurrentCharacter()
-    {
-        m_currentCharacter.reset();                                         // 다시 확인
-        m_readItemLevel.reset();                                            // 읽은 레벨
-        m_isWaitNoticeShown = false;                                        // 안내 초기화
-    }
-
-    // [변경]: 후보 번호로 현재 캐릭터를 직접 고르기 (방금 정보 창에서 못 맞춘 이름이 있으면 그 글자를 이 캐릭터로 기억)
-    void CalculatorManager::PickCurrentCharacter(std::size_t index)
-    {
-        if (index >= m_characterNames.size()) return;                       // 경계 검사
-        const std::string name{ m_characterNames[index] };                  // 고른 캐릭터
-        const bool isRecentUnknown{ m_lastUnknownName.has_value()
-            && std::chrono::steady_clock::now() - m_lastUnknownAt <= ALIAS_CANDIDATE_LIFETIME };   // 방금 못 맞춘 이름
-        if (isRecentUnknown && m_visionSettings)                            // 별칭으로 기억
-        {
-            m_visionSettings->AddCharacterAlias(*m_lastUnknownName, name);  // "읽은 글자 → 캐릭터"
-            try
-            {
-                m_visionSettings->Save();                                   // 저장
-            }
-            catch (const std::exception&)
-            {
-                m_context->m_notifier.ShowToast(std::wstring{ VISION_SAVE_FAILED_TEXT }, Core::NoticeKind::NOTICE_WARNING);   // 저장 실패 안내
-            }
-            m_context->m_notifier.ShowToast(std::format(ALIAS_SAVED_FORMAT, Core::TextEncoding::UTF8ToWide(*m_lastUnknownName),
-                Core::TextEncoding::UTF8ToWide(name)), Core::NoticeKind::NOTICE_SUCCESS);   // 안내
-            m_lastUnknownName.reset();                                      // 한 번만
-            PushCharacterNames();                                           // 감시기에 새 별칭
-        }
-        if (m_nameplateMemory && m_nameplateMemory->LearnPending(name, ALIAS_CANDIDATE_LIFETIME))   // 방금 본 내 이름표 모양을 이 캐릭터로 기억
-            m_context->m_notifier.ShowToast(std::format(SHAPE_SAVED_FORMAT, Core::TextEncoding::UTF8ToWide(name)), Core::NoticeKind::NOTICE_SUCCESS);   // 안내
-        SetCurrentCharacter(name, CurrentCharacterSource::SOURCE_MANUAL, std::nullopt);   // 직접 고름
-        if (m_screenWatcher) m_screenWatcher->NotifyCharacterPicked();      // 이름표를 못 봐도 붙잡은 값을 내보내게
-        m_context->m_notifier.ShowToast(std::format(MANUAL_CHARACTER_FORMAT, Core::TextEncoding::UTF8ToWide(name)), Core::NoticeKind::NOTICE_INFO);   // 안내
-    }
-
-    // [갱신]: 현재 캐릭터 이름으로 원정대 정보를 다시 받음 (아이템 레벨 · 직업 · 새 캐릭터)
-    void CalculatorManager::RefreshCurrentCharacter()
-    {
-        if (!m_currentCharacter.has_value())                                // 현재 캐릭터를 모름
-        {
-            m_context->m_notifier.ShowToast(std::wstring{ REFRESH_NO_CHARACTER_TEXT }, Core::NoticeKind::NOTICE_WARNING);   // 안내
-            return;                                                         // 끝
-        }
-        SyncRoster(Core::TextEncoding::UTF8ToWide(*m_currentCharacter));    // 원정대 동기화와 같은 흐름 (끝나면 목록 · 레벨 갱신)
-    }
-
-    // 이름으로 캐릭터 고르기 (이미 고른 캐릭터면 그대로)
-    void CalculatorManager::SelectCharacterByName(const std::string& name)
-    {
-        const auto found{ std::ranges::find(m_characterNames, name) };     // 선택 목록에서 찾기
-        if (found == m_characterNames.end()) return;                        // 목록에 없음
-        const std::size_t index{ static_cast<std::size_t>(found - m_characterNames.begin()) };   // 선택 번호 = 이름 번호
-        if (m_view->GetSelectedCharacterIndex() == index) return;           // 이미 고름
-        m_view->SelectCharacterIndex(index);                                // 표시 바꾸기
-        SelectCharacter();                                                  // 수량 표시 · 계산 (손으로 고를 때와 같은 흐름)
-    }
-
-    // 인식 값을 넣을 캐릭터 = 화면에서 확인한 현재 캐릭터 (모르면 다른 캐릭터에 잘못 넣지 않도록 건너뜀)
-    std::optional<std::string> CalculatorManager::GetScanTarget()
-    {
-        if (!m_currentCharacter.has_value())                                // 아직 확인 못 함
-        {
-            if (!m_isWaitNoticeShown)                                       // 안내는 한 번만
-            {
-                m_context->m_notifier.ShowToast(std::wstring{ VISION_WAIT_CHARACTER_TEXT }, Core::NoticeKind::NOTICE_WARNING);   // 안내
-                m_isWaitNoticeShown = true;                                 // 띄움
-            }
-            return std::nullopt;                                            // 넣지 않음
-        }
-        SelectCharacterByName(*m_currentCharacter);                         // 손으로 다른 캐릭터를 골라 뒀어도 현재 캐릭터로
-        return m_currentCharacter;                                          // 현재 캐릭터
-    }
-
-    // 오버레이 현재 캐릭터 패널용 상태
-    CurrentCharacterSummary CalculatorManager::GetCurrentCharacter() const
-    {
-        CurrentCharacterSummary summary;                                    // 결과 (기본: 화면 인식 꺼짐)
-        if (!m_screenWatcher) return summary;                               // 꺼짐
-        if (m_characterNames.empty()) { summary.m_state = CurrentCharacterState::CHARACTER_NO_ROSTER; return summary; }       // 원정대 없음
-        summary.m_isAutoEnabled = m_visionSettings && m_visionSettings->IsCharacterAutoEnabled();   // 자동 인식
-        summary.m_aliasCount = m_visionSettings ? m_visionSettings->GetCharacterAliases().size() : 0;   // 별칭 수
-        summary.m_shapeCount = m_nameplateMemory ? m_nameplateMemory->GetCharacterCount() : 0;           // 모양을 기억한 캐릭터 수
-        summary.m_isSyncing = m_rosterTask.IsRunning();                     // 원정대 갱신 중
-        summary.m_candidates.reserve(m_characterNames.size());              // 자리 확보
-        for (const std::string& name : m_characterNames) summary.m_candidates.push_back(Core::TextEncoding::UTF8ToWide(name));   // [변경] 후보
-        if (!m_currentCharacter.has_value()) { summary.m_state = CurrentCharacterState::CHARACTER_CHECKING; return summary; }  // 확인 중
-        summary.m_state = CurrentCharacterState::CHARACTER_KNOWN;           // 확인됨
-        summary.m_source = m_currentSource;                                 // 알아본 방법
-        summary.m_name = Core::TextEncoding::UTF8ToWide(*m_currentCharacter);   // 이름
-        if (const auto found{ std::ranges::find(m_characterNames, *m_currentCharacter) }; found != m_characterNames.end())
-            summary.m_currentIndex = static_cast<std::size_t>(found - m_characterNames.begin());   // 후보 중 번호
-        summary.m_readItemLevel = m_readItemLevel;                          // 정보 창에서 읽은 레벨
-        if (const Models::Character* character{ m_repository ? m_repository->GetData().FindCharacter(*m_currentCharacter) : nullptr }; character != nullptr)   // 저장된 캐릭터
-        {
-            if (const auto& className{ character->GetClassName() }; className.has_value()) summary.m_className = Core::TextEncoding::UTF8ToWide(*className);   // 직업
-            summary.m_itemLevel = character->GetItemLevel();                // 레벨
-            summary.m_isOutdated = m_readItemLevel.has_value() && std::abs(*m_readItemLevel - summary.m_itemLevel) > ITEM_LEVEL_TOLERANCE;   // 저장된 정보가 옛날 것
-        }
-        return summary;   // 상태
-    }
-
-    bool CalculatorManager::IsVisionEnabled() const noexcept
-    {
-        return m_screenWatcher != nullptr;   // 감시 중이면 켜짐
-    }
-
-    void CalculatorManager::SetVisionEnabled(bool isEnabled)
-    {
-        if (IsVisionEnabled() == isEnabled) return;   // 그대로
-        SetVision(isEnabled);                         // 계산기 [화면 인식]과 같은 흐름 (설정 저장 · 안내)
-        if (m_view) m_view->SetVisionChecked(isEnabled);   // 계산기 체크 상자도 맞춤
-    }
-
-    void CalculatorManager::RestartVision()
-    {
-        if (!m_screenWatcher) return;                 // 꺼져 있으면 할 일 없음
-        m_screenWatcher.reset();                      // 감시 멈춤 (스레드 정리)
-        ClearCurrentCharacter();                      // 현재 캐릭터도 다시 확인
-        StartVision();                                // 처음부터 다시 (게임 창 다시 찾기)
-    }
-
-    void CalculatorManager::SetCharacterAutoEnabled(bool isEnabled)
-    {
-        if (!m_visionSettings || m_visionSettings->IsCharacterAutoEnabled() == isEnabled) return;   // 그대로
-        m_visionSettings->SetCharacterAutoEnabled(isEnabled);                         // 바꾸기
-        try
-        {
-            m_visionSettings->Save();                                                 // 저장
-        }
-        catch (const std::exception&)
-        {
-            m_context->m_notifier.ShowToast(std::wstring{ VISION_SAVE_FAILED_TEXT }, Core::NoticeKind::NOTICE_WARNING);   // 저장 실패 안내
-        }
-        if (m_screenWatcher) m_screenWatcher->SetCharacterScanEnabled(isEnabled);     // 감시 반영 (끄면 화면 전체 OCR 안 함)
-    }
-
-    void CalculatorManager::ClearNameplateShapes()
-    {
-        if (m_nameplateMemory) m_nameplateMemory->Clear();   // 모두 지움 (저장 포함)
-    }
-
-    void CalculatorManager::ClearCharacterAliases()
-    {
-        if (!m_visionSettings) return;                       // 초기화 전
-        m_visionSettings->ClearCharacterAliases();           // 모두 지움
-        try
-        {
-            m_visionSettings->Save();                        // 저장
-        }
-        catch (const std::exception&)
-        {
-            m_context->m_notifier.ShowToast(std::wstring{ VISION_SAVE_FAILED_TEXT }, Core::NoticeKind::NOTICE_WARNING);   // 저장 실패 안내
-        }
-        PushCharacterNames();                                // 감시기에도 반영
-    }
-
-    int CalculatorManager::GetCharacterIntervalSeconds() const noexcept
-    {
-        return m_visionSettings ? m_visionSettings->GetCharacterIntervalSeconds() : Vision::VisionSettings::DEFAULT_CHARACTER_INTERVAL_SECONDS;   // 확인 간격
-    }
-
-    void CalculatorManager::SetCharacterIntervalSeconds(int seconds)
-    {
-        if (!m_visionSettings) return;                                                // 초기화 전
-        m_visionSettings->SetCharacterIntervalSeconds(seconds);                       // 바꾸기 (범위 제한)
-        try
-        {
-            m_visionSettings->Save();                                                 // 저장
-        }
-        catch (const std::exception&)
-        {
-            m_context->m_notifier.ShowToast(std::wstring{ VISION_SAVE_FAILED_TEXT }, Core::NoticeKind::NOTICE_WARNING);   // 저장 실패 안내
-        }
-        if (m_screenWatcher) m_screenWatcher->SetCharacterInterval(std::chrono::seconds{ m_visionSettings->GetCharacterIntervalSeconds() });   // 감시 반영
-    }
-
-    void CalculatorManager::SetVisionPreview(bool isEnabled)
-    {
-        m_isPreviewWanted = isEnabled;                                    // 기억 (감시를 다시 만들 때도)
-        if (m_screenWatcher) m_screenWatcher->SetPreviewEnabled(isEnabled);   // 감시 반영
-    }
-
-    std::optional<VisionStatusSnapshot> CalculatorManager::GetVisionStatus() const
-    {
-        if (!m_screenWatcher) return std::nullopt;                        // 꺼짐
-        VisionStatusSnapshot snapshot;                                    // 결과
-        snapshot.m_status = m_screenWatcher->GetStatus();                 // 상태
-        snapshot.m_diagnostics = m_screenWatcher->GetDiagnostics();       // 진단
-        snapshot.m_topBar = Vision::ShardBarDetector::GetBarArea(snapshot.m_diagnostics.m_frameWidth, snapshot.m_diagnostics.m_frameHeight);   // 재화 줄
-        return snapshot;                                                  // 상태
-    }
-
-    std::optional<Vision::BossHealthSample> CalculatorManager::GetBossHealth() const
-    {
-        return m_screenWatcher ? m_screenWatcher->GetBossHealth() : std::nullopt;   // 감시 중일 때만
-    }
-
-    std::optional<Vision::CombatSample> CalculatorManager::GetCombatStats() const
-    {
-        return m_screenWatcher ? m_screenWatcher->GetCombatStats() : std::nullopt;  // 감시 중일 때만
-    }
-
-    void CalculatorManager::SetCombatScan(bool isEnabled)
-    {
-        if (m_isCombatWanted == isEnabled) return;                                  // 그대로
-        m_isCombatWanted = isEnabled;                                               // 기억 (감시를 다시 만들 때도)
-        if (m_screenWatcher) m_screenWatcher->SetCombatScanEnabled(isEnabled);      // 감시 반영
-    }
-
-    std::optional<Vision::BuffSample> CalculatorManager::GetBuffs() const
-    {
-        return m_screenWatcher ? m_screenWatcher->GetBuffs() : std::nullopt;        // 감시 중일 때만
-    }
-
-    void CalculatorManager::SetBuffScan(bool isEnabled)
-    {
-        if (m_isBuffWanted == isEnabled) return;                                    // 그대로
-        m_isBuffWanted = isEnabled;                                                 // 기억 (감시를 다시 만들 때도)
-        if (m_screenWatcher) m_screenWatcher->SetBuffScanEnabled(isEnabled);        // 감시 반영
     }
 
     void CalculatorManager::RequestRefresh()
@@ -537,147 +192,30 @@ namespace LostArkMultiTool::Views
         if (m_view) StartRefresh(false);   // [시세 갱신]과 같은 흐름 (끝나면 알림)
     }
 
-    std::size_t CalculatorManager::GetRosterCount() const noexcept
+    // ===== 원정대 목록 (오버레이 화면 인식이 현재 캐릭터 비교에 씀) =====
+    const std::vector<std::string>& CalculatorManager::GetRosterNames() const noexcept
     {
-        return m_characterNames.size();   // 원정대 캐릭터 수
+        return m_characterNames;   // 캐릭터 선택 순서의 이름
     }
 
-    // 확정된 인식 결과를 화면 스레드에서 반영 (모델은 이 스레드에서만 바뀜)
-    void CalculatorManager::ApplyScanResults()
+    std::uint64_t CalculatorManager::GetRosterRevision() const noexcept
     {
-        const Vision::WatcherStatus status{ m_screenWatcher->GetStatus() };   // 감시 상태
-        if (status.m_state == Vision::WatcherState::WATCHER_UNSUPPORTED)      // 이 PC에서 못 씀 (창 캡처 · OCR 없음)
-        {
-            m_context->m_notifier.ShowToast(ToWideMessage(status.m_message.c_str()), Core::NoticeKind::NOTICE_WARNING);   // 이유 안내
-            m_screenWatcher.reset();                                          // 감시 정리
-            m_view->SetVisionChecked(false);                                  // 체크 해제 (설정은 그대로 → 환경을 고치면 다음 실행에 다시 시도)
-            return;                                                           // 끝
-        }
-
-        for (const Vision::ScanResult& result : m_screenWatcher->TakeResults())   // 확정 결과마다 (들어온 순서대로)
-        {
-            const bool isAuto{ m_visionSettings->IsCharacterAutoEnabled() };      // 자동 인식 (끄면 직접 고른 캐릭터 유지)
-            if (result.m_screenName == Vision::CharacterDetector::LOADING_SCREEN_NAME)   // 로딩 화면 → 캐릭터가 바뀌었을 수 있음
-            {
-                if (isAuto) ClearCurrentCharacter();                              // 다시 확인
-                continue;                                                         // 다음 결과
-            }
-            if (result.m_screenName == Vision::CharacterDetector::UNKNOWN_SCREEN_NAME)   // 정보 창 이름을 못 맞춤 → [변경] 때 별칭 후보
-            {
-                m_lastUnknownName = result.m_characterName;                       // 읽은 글자
-                m_lastUnknownAt = std::chrono::steady_clock::now();               // 시각
-                continue;                                                         // 다음 결과
-            }
-            if (result.m_screenName == Vision::CharacterDetector::SCREEN_NAME)    // 현재 캐릭터 확인
-            {
-                if (!isAuto) continue;                                            // 자동 인식 꺼짐
-                CurrentCharacterSource source{ CurrentCharacterSource::SOURCE_NAMEPLATE };   // 알아본 방법
-                std::optional<double> readItemLevel;                              // 정보 창 레벨
-                for (const Vision::ScanValue& value : result.m_values)            // 값마다
-                {
-                    if (value.m_key == Vision::CharacterDetector::SOURCE_VALUE_KEY
-                        && value.m_value == static_cast<std::int64_t>(Vision::CharacterSource::SOURCE_INFO_WINDOW)) source = CurrentCharacterSource::SOURCE_INFO_WINDOW;   // 정보 창
-                    if (value.m_key == Vision::CharacterDetector::ITEM_LEVEL_VALUE_KEY)
-                        readItemLevel = static_cast<double>(value.m_value) / Vision::CharacterDetector::ITEM_LEVEL_SCALE;   // 아이템 레벨
-                }
-                SetCurrentCharacter(result.m_characterName, source, readItemLevel);   // 반영
-                continue;                                                         // 다음 결과
-            }
-            for (const Vision::ScanValue& value : result.m_values)                // 값마다
-            {
-                if (const auto gem{ Vision::GemTooltipDetector::ParseValueKey(value.m_key) })   // 젬
-                    ApplyGemScan(*gem, static_cast<int>(value.m_value));
-                else if (value.m_key == Vision::ParadiseDetector::VALUE_KEY) ApplyParadiseScan(static_cast<double>(value.m_value));   // 낙원력
-                else ApplyMaterialScan(value.m_key, static_cast<double>(value.m_value));                                         // 재료 수량
-            }
-        }
+        return m_rosterRevision;   // 목록을 다시 만들 때마다 1씩 늘어남
     }
 
-    // 재료 수량 → 고른 캐릭터의 계산기 칸 (손 입력과 같은 EditQuantity 흐름 → 증감 표시 · 저장 · 재계산)
-    void CalculatorManager::ApplyMaterialScan(const std::string& valueKey, double quantity)
+    const Models::Character* CalculatorManager::FindCharacter(const std::string& name) const
     {
-        const auto parsed{ Vision::OCRTextParser::SplitMaterialValueKey(valueKey) };   // "Dest/top" → 키 · 구분
-        if (!parsed.has_value()) return;                                               // 모르는 값
-        const auto keyIt{ std::ranges::find(Core::APPConstants::MAT_KEYS, std::string_view{ parsed->first }) };   // 재료 열
-        if (keyIt == Core::APPConstants::MAT_KEYS.end() || parsed->first.empty()) return;                        // 모르는 재료
-        const std::size_t materialIndex{ static_cast<std::size_t>(keyIt - Core::APPConstants::MAT_KEYS.begin()) };   // 열 번호
-
-        const std::optional<std::string> name{ GetScanTarget() };                      // 현재 캐릭터 (모르면 안내 후 건너뜀)
-        if (!name.has_value()) return;                                                 // 반영 안 함
-        const Models::Character* character{ m_repository->GetData().FindCharacter(*name) };   // 캐릭터 데이터
-        if (character == nullptr)                                                      // 저장소에 없음 (원정대를 다시 불러온 직후 등)
-        {
-            m_context->m_notifier.ShowToast(std::wstring{ VISION_NO_CHARACTER_TEXT }, Core::NoticeKind::NOTICE_WARNING);   // 안내
-            return;                                                                    // 반영 안 함
-        }
-
-        // 상위 · 하위: 이름으로 정해진 재료는 그대로, 숨결 · 파편은 캐릭터 레벨로 (레벨을 모르면 상위)
-        const bool isLevelTop{ character->GetItemLevel() <= 0.0 || character->GetItemLevel() >= Core::APPConstants::TOP_MATERIAL_MIN_LEVEL };
-        const bool isTop{ parsed->second == Vision::OCRTextParser::MaterialTierHint::TIER_TOP
-            || (parsed->second == Vision::OCRTextParser::MaterialTierHint::TIER_BY_LEVEL && isLevelTop) };
-        const Models::ItemData& item{ character->GetMaterial(Core::APPConstants::MAT_KEYS[materialIndex]) };     // 지금 수량
-        if ((isTop ? item.GetTopQty() : item.GetBottomQty()) == quantity) return;                               // 같은 수량이면 조용히 넘어감 (같은 재료를 다시 올려 봄)
-        EditQuantity(isTop ? MaterialTier::TIER_TOP : MaterialTier::TIER_BOTTOM, materialIndex, quantity);   // 반영
-
-        const std::wstring_view tierLabel{ parsed->second == Vision::OCRTextParser::MaterialTierHint::TIER_BY_LEVEL ? std::wstring_view{}
-            : (isTop ? TIER_TOP_LABEL : TIER_BOTTOM_LABEL) };                          // (상) · (하) (숨결 · 파편은 생략)
-        m_context->m_notifier.ShowToast(std::format(SCAN_MATERIAL_FORMAT, Core::TextEncoding::UTF8ToWide(*name), MATERIAL_LABELS[materialIndex],
-            tierLabel, Core::NumberFormat::FormatNumber(quantity, SCAN_NUMBER_DECIMALS)), Core::NoticeKind::NOTICE_SUCCESS);   // 반영 안내
+        return m_repository ? m_repository->GetData().FindCharacter(name) : nullptr;   // 저장된 캐릭터 (없으면 nullptr)
     }
 
-    // 귀속 젬 → 젬 시세 검색기의 귀속 젬 계산기 (현재 캐릭터 칸)
-    void CalculatorManager::ApplyGemScan(const Vision::GemValueKey& key, int quantity)
+    bool CalculatorManager::IsRosterSyncing() const noexcept
     {
-        const std::size_t gemIndex{ key.m_gemIndex };                                  // 젬
-        const std::size_t gradeIndex{ key.m_gradeIndex };                              // 등급
-        const std::optional<std::string> name{ GetScanTarget() };                      // 현재 캐릭터 (모르면 안내 후 건너뜀)
-        if (!name.has_value()) return;                                                 // 반영 안 함
-        const std::wstring wideName{ Core::TextEncoding::UTF8ToWide(*name) };          // 안내용 이름
-        using GemScanResult = ArkGemFinderManager::GemScanResult;                      // 결과 종류
-        const auto outcome{ ArkGemFinderManager::GetInstance().ApplyScannedGem(*name, gemIndex, gradeIndex, key.m_kind, quantity, key.m_processedKey) };   // 젬 계산기에 넣기
-        switch (outcome.m_result)
-        {
-        case GemScanResult::GEM_APPLIED:                                               // 넣음
-            m_context->m_notifier.ShowToast(std::format(SCAN_GEM_FORMAT, wideName, Core::TextEncoding::UTF8ToWide(Models::BoundGemData::GEM_NAMES[gemIndex]),
-                Core::TextEncoding::UTF8ToWide(Models::BoundGemData::GRADE_NAMES[gradeIndex]), outcome.m_total,
-                GEM_KIND_LABELS[static_cast<std::size_t>(key.m_kind)]), Core::NoticeKind::NOTICE_SUCCESS);
-            break;
-        case GemScanResult::GEM_NO_CHARACTER:                                          // 계산기에 없는 캐릭터
-            m_context->m_notifier.ShowToast(std::format(SCAN_GEM_NO_CHARACTER_FORMAT, wideName), Core::NoticeKind::NOTICE_WARNING);
-            break;
-        case GemScanResult::GEM_SAVE_FAILED:                                           // 저장 실패
-            m_context->m_notifier.ShowToast(std::wstring{ SCAN_GEM_SAVE_FAILED_TEXT }, Core::NoticeKind::NOTICE_WARNING);
-            break;
-        case GemScanResult::GEM_UNCHANGED:                                             // 같은 수량 → 조용히
-            break;
-        }
+        return m_rosterTask.IsRunning();   // 원정대 불러오는 중
     }
 
-    // 낙원력 → 낙원력 트래커의 고른 캐릭터 이번 주차
-    void CalculatorManager::ApplyParadiseScan(double score)
+    void CalculatorManager::RefreshRoster(const std::wstring& mainCharacterName)
     {
-        const std::optional<std::string> name{ GetScanTarget() };                      // 현재 캐릭터 (모르면 안내 후 건너뜀)
-        if (!name.has_value()) return;                                                 // 반영 안 함
-
-        const std::wstring wideName{ Core::TextEncoding::UTF8ToWide(*name) };          // 안내용 이름
-        const std::wstring scoreText{ Core::NumberFormat::FormatNumber(score, SCAN_NUMBER_DECIMALS) };   // 안내용 점수
-        switch (TrackerManager::GetInstance().ApplyScannedScore(*name, score))         // 트래커에 기록
-        {
-        case ScanApplyResult::SCAN_APPLIED:                                            // 기록함
-            m_context->m_notifier.ShowToast(std::format(SCAN_PARADISE_FORMAT, wideName, scoreText), Core::NoticeKind::NOTICE_SUCCESS);
-            break;
-        case ScanApplyResult::SCAN_NO_CHARACTER:                                       // 트래커에 없는 캐릭터
-            m_context->m_notifier.ShowToast(std::format(SCAN_PARADISE_NO_CHARACTER_FORMAT, wideName), Core::NoticeKind::NOTICE_WARNING);
-            break;
-        case ScanApplyResult::SCAN_NO_WEEK:                                            // 이번 주차 없음
-            m_context->m_notifier.ShowToast(std::wstring{ SCAN_PARADISE_NO_WEEK_TEXT }, Core::NoticeKind::NOTICE_WARNING);
-            break;
-        case ScanApplyResult::SCAN_DECREASED:                                          // 줄어든 값 (오인식으로 봄)
-            m_context->m_notifier.ShowToast(std::format(SCAN_PARADISE_DECREASED_FORMAT, scoreText), Core::NoticeKind::NOTICE_WARNING);
-            break;
-        case ScanApplyResult::SCAN_UNCHANGED:                                          // 같은 값 → 조용히 넘어감
-            break;
-        }
+        if (m_context) SyncRoster(mainCharacterName);   // [원정대 불러오기]와 같은 흐름 (끝나면 목록 · 레벨 갱신)
     }
 
     void CalculatorManager::Render(Core::Renderer& renderer, const Core::RectF& contentArea)
@@ -945,18 +483,11 @@ namespace LostArkMultiTool::Views
             items.push_back(MakeDisplayName(*name, *character));
         }
 
-        // 기본 선택은 첫 번째 캐릭터, 화면 인식으로 확인한 현재 캐릭터가 있으면 그 캐릭터 (캐릭터가 없으면 선택 없음)
-        std::optional<std::size_t> selectedIndex{ m_characterNames.empty() ? std::nullopt : std::optional<std::size_t>{ FIRST_CHARACTER_INDEX } };
-        if (m_currentCharacter.has_value())                                    // 현재 캐릭터를 알면
-        {
-            if (const auto found{ std::ranges::find(m_characterNames, *m_currentCharacter) }; found != m_characterNames.end())
-                selectedIndex = static_cast<std::size_t>(found - m_characterNames.begin());   // 현재 캐릭터
-            else m_currentCharacter.reset();                                                     // 원정대에서 빠짐 → 다시 확인
-        }
+        // 기본 선택은 첫 번째 캐릭터 (캐릭터가 없으면 선택 없음)
+        const std::optional<std::size_t> selectedIndex{ m_characterNames.empty() ? std::nullopt : std::optional<std::size_t>{ FIRST_CHARACTER_INDEX } };
         m_view->SetCharacterItems(std::move(items), selectedIndex);
         SelectCharacter();
-        if (m_nameplateMemory) m_nameplateMemory->RemoveMissing(m_characterNames);   // 원정대에서 빠진 캐릭터 모양은 지움
-        PushCharacterNames();   // 화면 인식에 새 이름 목록
+        ++m_rosterRevision;   // 목록이 바뀜 (화면 인식이 이름을 다시 받아 감)
     }
 
     // 단가 · 재료값 · 합계 · 그래프 · 트레이 글자 갱신 (원본 RefreshUI)

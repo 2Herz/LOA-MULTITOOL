@@ -11,7 +11,6 @@ module LostArkMultiTool.Core.SelfTest;
 import std;
 import LostArkMultiTool.Core.APPConstants;
 import LostArkMultiTool.Core.CombatRegression;
-import LostArkMultiTool.Models.BoundGemData;  // 젬 수량 종류별 합계
 import LostArkMultiTool.Models.CombatCoefficientData;
 import LostArkMultiTool.Models.Season;  // 낙원력 이번 주차 계산
 import LostArkMultiTool.Models.RefineData;
@@ -28,8 +27,6 @@ import LostArkMultiTool.Vision.BuffTemplates;  // 버프 종류
 import LostArkMultiTool.Views.BossPanel;
 import LostArkMultiTool.Vision.CombatAnalyzerDetector;  // 전투 분석기 인식기
 import LostArkMultiTool.Views.DamagePanel;  // 딜 지분 계산
-import LostArkMultiTool.Vision.MaterialSlotDetector;  // 창고 · 소지품 슬롯 인식기
-import LostArkMultiTool.Vision.GemTooltipDetector;
 import LostArkMultiTool.Vision.CharacterDetector;
 import LostArkMultiTool.Vision.DigitReader;
 import LostArkMultiTool.Vision.NameplateMemory;
@@ -38,8 +35,6 @@ import LostArkMultiTool.Vision.ImageFile;
 import LostArkMultiTool.Vision.OCRTextParser;
 import LostArkMultiTool.Vision.ParadiseDetector;
 import LostArkMultiTool.Vision.ScreenCaptureService;
-import LostArkMultiTool.Vision.ShardBarDetector;
-import LostArkMultiTool.Vision.TooltipDetector;
 import LostArkMultiTool.Core.Renderer;
 import LostArkMultiTool.Views.DX11Renderer;
 import LostArkMultiTool.Views.OverlayWindow;
@@ -588,12 +583,7 @@ namespace LostArkMultiTool::Core::SelfTest
         };
 
         constexpr std::array VISION_SAMPLES{
-            VisionSample{ L"tooltip_dest_top.png", 0.5, 0.5, "Dest/top", 163439 },      // 파괴석 결정 툴팁
-            VisionSample{ L"tooltip_guard_top.png", 0.5, 0.5, "Guard/top", 363321 },    // 수호석 결정 툴팁
-            VisionSample{ L"tooltip_guard_top_bound.png", 0.5, 0.5, "Guard/top", 17482 },   // 수호석 결정 (귀속) 툴팁 ("1 7 482개"로 띄어 읽음)
-            VisionSample{ L"tooltip_leap_top.png", 0.5, 0.5, "Leap/top", 12501 },       // 위대한 돌파석 툴팁
-            VisionSample{ L"paradise.webp", 0.85, 0.1, "paradise", 29492422 },          // 낙원 UI (현재 낙원력 숫자 근처)
-            VisionSample{ L"topbar_shard.webp", 0.5, 0.9, "Shard/level", 24615414 } };  // 상단바 운명의 파편 (커서가 화면 아래쪽이어도 읽어야 함)
+            VisionSample{ L"paradise.webp", 0.85, 0.1, "paradise", 29492422 } };        // 낙원 UI (현재 낙원력 숫자 근처)
 
         // 실행 파일 위쪽 폴더에서 샘플 폴더 찾기
         [[nodiscard]] std::optional<std::filesystem::path> FindSampleFolder(const std::filesystem::path& start)
@@ -618,10 +608,8 @@ namespace LostArkMultiTool::Core::SelfTest
             const auto text = recognizer.Recognize(frame.Crop(hoverArea));                // OCR
             if (!text) return std::nullopt;                                                // OCR 실패
             const Vision::DetectorContext context{ layouts, recognizer, *text, hoverArea, cursor };   // 인식기 공용 도구
-            Vision::TooltipDetector tooltip;                                               // 툴팁 인식기
             Vision::ParadiseDetector paradise;                                             // 낙원 인식기
-            Vision::ShardBarDetector shard;                                                // 상단바 인식기
-            for (Vision::ScreenDetector* detector : std::array<Vision::ScreenDetector*, 3>{ &tooltip, &paradise, &shard })   // 인식기마다
+            for (Vision::ScreenDetector* detector : std::array<Vision::ScreenDetector*, 1>{ &paradise })   // 인식기마다
             {
                 const auto result = detector->Detect(frame, context);                      // 읽기
                 if (!result) continue;                                                     // 이 화면이 아님
@@ -984,30 +972,10 @@ namespace LostArkMultiTool::Core::SelfTest
                             return &frames.at(key);
                         };
 
-                    // 툴팁 · 낙원 · 상단바 (커서 주변 OCR + 인식기)
+                    // 낙원 (커서 주변 OCR + 인식기)
                     for (int run = 0; run < RUNS; ++run)
                         for (const VisionSample& sample : VISION_SAMPLES)
                             if (const auto* frame = frameOf(sample.m_file)) measure("커서 주변", [&] { return ReadSample(*frame, sample, recognizer, layouts) == sample.m_expected; });
-
-                    // 젬 툴팁
-                    struct GemCase { std::wstring_view m_file; std::string m_key; std::int64_t m_value; };   // 젬 샘플
-                    const std::array gems{ GemCase{ L"gem_order_stable_common_417.png", Vision::GemTooltipDetector::MakeValueKey(0, 0), 417 },
-                        GemCase{ L"gem_order_stable_rare_17.png", Vision::GemTooltipDetector::MakeValueKey(0, 1), 17 },
-                        GemCase{ L"gem_order_solid_hero_processed.png", Vision::GemTooltipDetector::MakeValueKey(1, 2, Models::GemStockKind::STOCK_PROCESSED, {}), 1 } };
-                    for (int run = 0; run < RUNS; ++run)
-                        for (const GemCase& gem : gems)
-                            if (const auto* frame = frameOf(gem.m_file))
-                                measure("젬 툴팁", [&]
-                                    {
-                                        const auto text = recognizer.Recognize(*frame);  // OCR
-                                        const Vision::TextResult empty;                  // 실패 때
-                                        const Vision::DetectorContext context{ layouts, recognizer, text ? *text : empty,
-                                            Vision::PixelRect{ 0, 0, frame->GetWidth(), frame->GetHeight() }, Vision::PixelPoint{} };
-                                        Vision::GemTooltipDetector detector;             // 젬 인식기
-                                        const auto result = detector.Detect(*frame, context);   // 읽기
-                                        return result && !result->m_values.empty() && result->m_values.front().m_key.starts_with(gem.m_key)
-                                            && result->m_values.front().m_value == gem.m_value;
-                                    });
 
                     // 보스 체력 · 전투 분석기
                     struct BossCase { std::wstring_view m_file; std::int64_t m_current; std::optional<std::int64_t> m_damage; };   // 보스 샘플
@@ -1021,14 +989,6 @@ namespace LostArkMultiTool::Core::SelfTest
                                 measure("보스 체력", [&] { const auto reading = Vision::BossHealthDetector::Detect(*frame, recognizer); return reading && reading->m_current == boss.m_current; });
                                 measure("전투 분석기", [&] { const auto reading = Vision::CombatAnalyzerDetector::Detect(*frame, recognizer, &combatStrips[&boss - bosses.data()]); return boss.m_damage ? (reading && reading->m_damage == boss.m_damage) : !reading; });
                             }
-
-                    // 창고 슬롯 (마우스 없이)
-                    struct SlotCase { std::wstring_view m_file; std::size_t m_count; };       // 슬롯 샘플 (읽은 재료 수)
-                    const std::array slots{ SlotCase{ L"storage.png", 3 }, SlotCase{ L"storage_fusion.png", 3 }, SlotCase{ L"boss_hp.webp", 0 } };
-                    for (int run = 0; run < RUNS; ++run)
-                        for (const SlotCase& slot : slots)
-                            if (const auto* frame = frameOf(slot.m_file))
-                                measure("창고 슬롯", [&] { const auto result = Vision::MaterialSlotDetector::DetectFrame(*frame, &recognizer); return (result ? result->m_values.size() : 0) == slot.m_count; });
 
                     // 현재 캐릭터 (이름표 글자 확인 · 기억한 모양)
                     const std::vector<std::wstring> roster{ L"외숡모", L"당숡모", L"읾모", L"핢머니", L"정찻" };   // 원정대
@@ -1084,89 +1044,6 @@ namespace LostArkMultiTool::Core::SelfTest
             for (const std::string& miss : misses) missText += " " + miss;
             reporter.Check(accuracy >= TARGET_ACCURACY, "화면 인식 측정 · 정답률 99% 이상",
                 std::format("{}/{} ({:.1f}%) · 단계 평균 합 {:.1f}ms · {}{}", correct, total, accuracy * PERCENT, sumMs, summary, missText.empty() ? "" : " · 틀림:" + missText));
-        }
-
-        // 감시 한 주기 예전 방식 → 지금 방식 (v1.10.8): 같은 실행 안에서 번갈아 재고 가장 빠른 값으로 비교 (게임 등 PC 부하에 덜 흔들리게)
-        // 한 주기 = 커서 주변 두 번 읽기(확정) + 보스 체력 + 전투 분석기 + 창고 슬롯 + 캡처 복사
-        void CheckWatchCycleSpeed(Reporter& reporter, const std::filesystem::path& reportPath)
-        {
-            const auto folder = FindSampleFolder(reportPath.parent_path());           // 샘플 폴더
-            if (!folder) { reporter.Note("감시 주기 측정 건너뜀 (Verify/screens 없음)"); return; }
-            constexpr int RUNS{ 4 };                                                   // 반복 (가장 빠른 값)
-            constexpr double TARGET_GAIN{ 0.30 };                                      // 목표: 30% 이상 빨라짐
-            constexpr double PERCENT{ 100.0 };                                         // 백분율
-            constexpr int OLD_COMBAT_SCALE{ 2 };                                       // 예전 전투 분석기: 넓은 영역 2배
-            using Clock = std::chrono::steady_clock;                                   // 시계
-            double bestOld = std::numeric_limits<double>::max();                       // 예전 방식 가장 빠른 한 주기
-            double bestNew = std::numeric_limits<double>::max();                       // 지금 방식 가장 빠른 한 주기
-            bool isLoaded = false;                                                     // 샘플을 읽었는지
-            std::thread worker{ [&]
-                {
-                    const Vision::VisionApartment apartment;                           // WinRT 준비
-                    const Vision::TextRecognizer recognizer;                           // OCR
-                    const Vision::ScreenLayoutStore layouts;                           // 배치
-                    const auto tooltip = Vision::ImageFile::Load(*folder / L"tooltip_dest_top.png");   // 커서 주변 (툴팁)
-                    const auto boss = Vision::ImageFile::Load(*folder / L"boss_hp_half.webp");         // 보스 · 전투 분석기 (1080p)
-                    const auto storage = Vision::ImageFile::Load(*folder / L"storage.png");            // 창고
-                    if (!tooltip || !boss || !storage) return;                         // 샘플 없음
-                    isLoaded = true;
-                    const Vision::PixelRect hoverArea{ 0, 0, tooltip->GetWidth(), tooltip->GetHeight() };   // 툴팁 그림 전체
-                    constexpr int WINDOW_WIDTH{ 1936 };                                // 캡처 창 가로
-                    constexpr int WINDOW_HEIGHT{ 1119 };                               // 캡처 창 세로
-                    constexpr int BORDER{ 8 };                                         // 테두리
-                    constexpr int TITLE{ 31 };                                         // 제목 줄
-                    constexpr int GAME_WIDTH{ 1920 };                                  // 게임 가로
-                    constexpr int GAME_HEIGHT{ 1080 };                                 // 게임 세로
-                    constexpr std::uint8_t GRAY{ 128 };                                // 채울 값
-                    const std::vector<std::uint8_t> buffer(static_cast<std::size_t>(WINDOW_WIDTH) * WINDOW_HEIGHT * Vision::FrameImage::BYTES_PER_PIXEL, GRAY);
-                    const int pitch = WINDOW_WIDTH * Vision::FrameImage::BYTES_PER_PIXEL;   // 줄 간격
-                    const Vision::PixelRect client{ BORDER, TITLE, GAME_WIDTH, GAME_HEIGHT };   // 게임 영역
-                    const auto readTooltip = [&](const Vision::TextResult& text, bool isZoomed)   // 툴팁 수량
-                        {
-                            if (!isZoomed) return Vision::OCRTextParser::FindQuantityAfter(text, L"전체 보유 수량", 2, hoverArea.m_width);   // 예전: 1배만
-                            return Vision::OCRTextParser::ResolveTooltipQuantity(*tooltip, hoverArea, text, recognizer, L"전체 보유 수량", 2);   // 지금: 3배 다시 읽기
-                        };
-                    Vision::MaterialSlotDetector slotDetector;                         // 지금: 슬롯 자리 기억
-                    const Vision::TextResult noText;                                   // 주기 인식기용 빈 OCR
-                    const Vision::DetectorContext slotContext{ layouts, recognizer, noText, Vision::PixelRect{ 0, 0, storage->GetWidth(), storage->GetHeight() }, Vision::PixelPoint{} };
-                    (void)slotDetector.Detect(*storage, slotContext);                  // 처음 한 번 찾음 (감시기도 처음 한 번은 화면 전체)
-                    std::optional<Vision::PixelRect> combatStrip;                      // 지금: 전투 분석기 띠 기억
-                    (void)Vision::CombatAnalyzerDetector::Detect(*boss, recognizer, &combatStrip);   // 처음 한 번 찾음
-                    Vision::RegionChangeDetector hoverChange;                          // 지금: 커서 주변 변경 감지
-                    for (int run = 0; run < RUNS; ++run)
-                    {
-                        // 예전 방식
-                        auto start = Clock::now();
-                        for (int scan = 0; scan < 2; ++scan)                           // 커서 주변 두 번 (확정) → 매번 OCR
-                            if (const auto text = recognizer.Recognize(*tooltip)) (void)readTooltip(*text, false);
-                        (void)Vision::BossHealthDetector::Detect(*boss, recognizer);   // 보스
-                        (void)recognizer.Recognize(Vision::BossHealthDetector::MakeTextMask(boss->Crop(Vision::CombatAnalyzerDetector::GetArea(boss->GetWidth(), boss->GetHeight()))), OLD_COMBAT_SCALE);   // 전투 분석기 넓은 영역 2배
-                        (void)Vision::MaterialSlotDetector::DetectFrame(*storage);     // 창고 화면 전체 찾기
-                        (void)Vision::FrameImage::FromRows(WINDOW_WIDTH, WINDOW_HEIGHT, buffer, pitch).Crop(client);   // 창 전체 복사 → 다시 잘라 복사
-                        bestOld = std::min(bestOld, std::chrono::duration<double, std::milli>(Clock::now() - start).count());
-
-                        // 지금 방식
-                        start = Clock::now();
-                        std::optional<Vision::TextResult> hoverText;                   // 커서 주변 OCR
-                        hoverChange.Reset();                                           // 새 멈춤
-                        for (int scan = 0; scan < 2; ++scan)                           // 두 번째는 같은 화면이면 OCR 건너뜀
-                        {
-                            if (!hoverChange.IsSame(*tooltip, hoverArea) || !hoverText) hoverText = recognizer.Recognize(*tooltip);
-                            if (hoverText) (void)readTooltip(*hoverText, true);
-                        }
-                        (void)Vision::BossHealthDetector::Detect(*boss, recognizer);   // 보스
-                        (void)Vision::CombatAnalyzerDetector::Detect(*boss, recognizer, &combatStrip);   // 전투 분석기 띠만
-                        (void)slotDetector.Detect(*storage, slotContext);              // 창고 슬롯 자리만
-                        const std::size_t offset = (static_cast<std::size_t>(client.m_y) * WINDOW_WIDTH + client.m_x) * Vision::FrameImage::BYTES_PER_PIXEL;
-                        (void)Vision::FrameImage::FromRows(GAME_WIDTH, GAME_HEIGHT, std::span{ buffer }.subspan(offset), pitch);   // 게임 영역만 한 번 복사
-                        bestNew = std::min(bestNew, std::chrono::duration<double, std::milli>(Clock::now() - start).count());
-                    }
-                } };
-            worker.join();                                                             // 기다림
-            if (!isLoaded) { reporter.Note("감시 주기 측정 건너뜀 (샘플 없음)"); return; }
-            const double gain = bestOld > 0.0 ? bestOld / bestNew - 1.0 : 0.0;         // 빨라진 정도 (처리량)
-            reporter.Check(gain >= TARGET_GAIN, "감시 한 주기 속도 (예전 → 지금, 30% 이상 빨라짐)",
-                std::format("{:.1f}ms → {:.1f}ms · {:.0f}% 빨라짐 (시간 {:.0f}% 줄어듦)", bestOld, bestNew, gain * PERCENT, (1.0 - bestNew / bestOld) * PERCENT));
         }
 
         // 낙원력 이번 주차 (v1.10.7): 지금 게임 시즌 기간(2026.9.9 수 ~ 12.16)으로 계산, 수요일 06시(게임 날짜)에 다음 주차
@@ -1398,136 +1275,6 @@ namespace LostArkMultiTool::Core::SelfTest
                 std::format("{}/{}{}", textPassed, texts.size(), textFailures));
         }
 
-        void CheckMaterialSlots(Reporter& reporter, const std::filesystem::path& reportPath)
-        {
-            Vision::CharacterValueGate gate;                                           // 값 붙잡기 문
-            const auto start = Vision::CharacterValueGate::Clock::now();               // 기준 시각
-            Vision::ScanResult sample;                                                 // 아무 결과
-            sample.m_screenName = "tooltip";
-            gate.Hold(sample, start);                                                  // 하나
-            gate.Hold(sample, start + std::chrono::seconds{ 1 });                      // 둘
-            const std::size_t early = gate.ReleaseExpired(start + std::chrono::seconds{ 2 }).size();   // 아직 기다림
-            const std::size_t expired = gate.ReleaseExpired(start + Vision::CharacterValueGate::MAX_HOLD).size();   // 첫째만
-            const std::size_t released = gate.Release().size();                        // 남은 하나
-            gate.Hold(sample, start);
-            gate.Discard();                                                            // 로딩 → 버림
-            reporter.Check(early == 0 && expired == 1 && released == 1 && !gate.HasPending(), "캐릭터 확인 전 값 붙잡기 (같은 캐릭터 → 내보냄 · 오래 기다림 → 내보냄 · 로딩 → 버림)");
-
-            const auto folder = FindSampleFolder(reportPath.parent_path());           // 샘플 폴더
-            if (!folder) { reporter.Note("슬롯 샘플 검사 건너뜀 (Verify/screens 없음)"); return; }
-            struct SlotSample
-            {
-                std::wstring_view m_file;                                              // 파일
-                std::string_view m_expected;                                           // 기대 값 ("키=값 ...")
-            };
-            constexpr std::array samples{
-                SlotSample{ L"storage.png", "Bing/level=3024 Fusion/top=1178 Yong/level=2720" },             // 창고 (파괴석 · 수호석 9999+는 건너뜀)
-                SlotSample{ L"tooltip_guard_top_bound.png", "Fusion/bottom=4 Fusion/top=207 Yong/level=1423" },             // 툴팁이 일부 가린 창고
-                SlotSample{ L"storage_inventory.webp", "Bing/level=920 Fusion/bottom=100 Yong/level=590" },                      // 창고 + 소지품 (불꽃 빛이 숫자에 섞인 590)
-                SlotSample{ L"storage_fusion.png", "Bing/level=1030 Fusion/bottom=2017 Yong/level=418" },       // 일반 아비도스 융화 재료 (파란 바탕)
-                SlotSample{ L"tooltip_fusion_bound.png", "없음" },                                             // 툴팁 (위 끝에 잘려 숫자가 안 보이는 슬롯은 건너뜀)
-                SlotSample{ L"boss_hp.webp", "없음" },                                                          // 1080p 전투 화면 (창고 없음 → 오탐 없어야 함)
-                SlotSample{ L"character_info.webp", "없음" } };                                                 // 1080p 캐릭터 정보 창
-            std::vector<std::string> outcomes(samples.size());                         // 결과 글자
-            std::vector<std::string> timings(samples.size());                          // 크기 · 처리 시간
-            std::thread worker{ [&]                                                    // 같은 방식으로 일꾼 스레드
-                {
-                    const Vision::VisionApartment apartment;                           // WinRT 준비 (숫자 띠 3배 OCR)
-                    const Vision::TextRecognizer recognizer;                           // OCR
-                    for (std::size_t index = 0; index < samples.size(); ++index)
-                    {
-                        const auto frame = Vision::ImageFile::Load(*folder / samples[index].m_file);   // 이미지
-                        if (!frame) { outcomes[index] = "파일을 못 읽음"; continue; }
-                        const auto scanStart = std::chrono::steady_clock::now();      // 처리 시간 재기
-                        const auto result = Vision::MaterialSlotDetector::DetectFrame(*frame, &recognizer);   // 읽기 (글자 모양 + 3배 OCR 대조)
-                        const auto elapsedMs = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - scanStart).count();   // 밀리초
-                        std::string text;                                              // "키=값 ..."
-                        if (result) for (const Vision::ScanValue& value : result->m_values) text += std::format("{}{}={}", text.empty() ? "" : " ", value.m_key, value.m_value);
-                        outcomes[index] = text.empty() ? std::string{ "없음" } : text;
-                        timings[index] = std::format("{}x{} · {}ms", frame->GetWidth(), frame->GetHeight(), elapsedMs);   // 크기 · 시간
-                    }
-                } };
-            worker.join();                                                             // 기다림
-            for (std::size_t index = 0; index < samples.size(); ++index)
-                reporter.Check(outcomes[index] == samples[index].m_expected, "슬롯 샘플",
-                    std::format("{} : {} ({})", std::string(samples[index].m_file.begin(), samples[index].m_file.end()), outcomes[index], timings[index]));
-        }
-
-        // 젬 툴팁 (v1.10.1~): 실제 화면 샘플 다섯 장 (가공 중인 영웅 젬은 v1.10.2부터 한 개로 셈)
-        void CheckGemTooltips(Reporter& reporter, const std::filesystem::path& reportPath)
-        {
-            using Models::GemStockKind;
-            const auto processedKey = Vision::GemTooltipDetector::ParseValueKey(Vision::GemTooltipDetector::MakeValueKey(2, 1, GemStockKind::STOCK_PROCESSED, "4.99.1"));
-            const bool isKey = Vision::GemTooltipDetector::ParseValueKey(Vision::GemTooltipDetector::MakeValueKey(1, 2)) == std::optional{ Vision::GemValueKey{ 1, 2 } }
-                && Vision::GemTooltipDetector::ParseValueKey(Vision::GemTooltipDetector::MakeValueKey(1, 2, GemStockKind::STOCK_TRADABLE)) == std::optional{ Vision::GemValueKey{ 1, 2, GemStockKind::STOCK_TRADABLE } }
-                && processedKey == std::optional{ Vision::GemValueKey{ 2, 1, GemStockKind::STOCK_PROCESSED, "4.99.1" } }
-                && Vision::GemTooltipDetector::ParseValueKey("Gem/1/2") == std::optional{ Vision::GemValueKey{ 1, 2 } }
-                && !Vision::GemTooltipDetector::ParseValueKey("Dest/top").has_value() && !Vision::GemTooltipDetector::ParseValueKey("Gem/9/0").has_value()
-                && !Vision::GemTooltipDetector::ParseValueKey("Gem/1/2/X").has_value();
-            reporter.Check(isKey, "젬 · 값 이름 (귀속 · 거래 가능 · 가공 · 예전 모양 · 범위 밖 · 다른 값 제외)");
-            Models::BoundGemData stock;                                                // 종류별 합계
-            stock.SetQuantity(0, 0, 5);                                                // 예전에 손으로 넣은 5개 (내역 없음)
-            const int afterBound = stock.ApplyScan(0, 0, GemStockKind::STOCK_BOUND, 3, {}, Core::APPConstants::MAX_BOUND_GEM_COUNT);       // 귀속 툴팁 전체 3
-            const int afterTradable = stock.ApplyScan(0, 0, GemStockKind::STOCK_TRADABLE, 5, {}, Core::APPConstants::MAX_BOUND_GEM_COUNT); // 거래 가능 툴팁 전체 5 (같은 이름 합계라 더하지 않음)
-            const int afterProcessed = stock.ApplyScan(0, 0, GemStockKind::STOCK_PROCESSED, 1, "4.99", Core::APPConstants::MAX_BOUND_GEM_COUNT);   // + 가공 1
-            const int afterSame = stock.ApplyScan(0, 0, GemStockKind::STOCK_PROCESSED, 1, "4.99", Core::APPConstants::MAX_BOUND_GEM_COUNT);        // 같은 가공 젬 다시
-            const int afterBoundAgain = stock.ApplyScan(0, 0, GemStockKind::STOCK_BOUND, 6, {}, Core::APPConstants::MAX_BOUND_GEM_COUNT);  // 전체 6으로 바뀜
-            reporter.Check(afterBound == 3 && afterTradable == 5 && afterProcessed == 6 && afterSame == 6 && afterBoundAgain == 7 && stock.GetQuantity(0, 0) == 7,
-                "젬 수량 · 전체 보유 수량(거래 타입 구분 없음) + 가공 젬 (같은 가공 젬은 한 번만)",
-                std::format("{} → {} → {} → {} → {}", afterBound, afterTradable, afterProcessed, afterSame, afterBoundAgain));
-            const bool isQuantity = Vision::OCRTextParser::ParseQuantity(L": 417개") == 417 && Vision::OCRTextParser::ParseQuantity(L": 41774") == 417
-                && Vision::OCRTextParser::ParseQuantity(L": 1774") == 17 && Vision::OCRTextParser::ParseQuantity(L": 1 77h") == 17
-                && Vision::OCRTextParser::ParseQuantity(L": 163,439개") == 163439 && Vision::OCRTextParser::ParseQuantity(L": 74개") == 74
-                && Vision::OCRTextParser::ParseQuantity(L": 1 7 482개") == 17482 && !Vision::OCRTextParser::ParseQuantity(L": 1 7 482").has_value();
-            reporter.Check(isQuantity, "수량 읽기 · '개'를 74 · 7h로 읽은 경우 (417개 → 41774 · 17개 → 1 77h) · 쉼표를 놓친 경우 (1 7 482개)");
-
-            const auto folder = FindSampleFolder(reportPath.parent_path());           // 샘플 폴더
-            if (!folder) { reporter.Note("귀속 젬 샘플 검사 건너뜀 (Verify/screens 없음)"); return; }
-            struct GemSample
-            {
-                std::wstring_view m_file;                  // 파일
-                std::optional<std::string> m_valueKey;     // 기대 값 이름 (없으면 건너뛰어야 함, "Gem/0/1/P/"처럼 /로 끝나면 앞부분만 비교)
-                std::int64_t m_quantity;                   // 기대 수량
-            };
-            const std::array samples{
-                GemSample{ L"gem_order_stable_common_2.png", Vision::GemTooltipDetector::MakeValueKey(0, 0), 2 },
-                GemSample{ L"gem_order_solid_common_1.png", Vision::GemTooltipDetector::MakeValueKey(1, 0), 1 },
-                GemSample{ L"gem_order_stable_common_417.png", Vision::GemTooltipDetector::MakeValueKey(0, 0), 417 },
-                GemSample{ L"gem_order_stable_rare_17.png", Vision::GemTooltipDetector::MakeValueKey(0, 1), 17 },
-                GemSample{ L"gem_order_solid_hero_processed.png", Vision::GemTooltipDetector::MakeValueKey(1, 2, Models::GemStockKind::STOCK_PROCESSED, {}), 1 } };   // 질서 안정 · 불변, 고급 · 희귀, 가공 중인 영웅 (한 개)
-            std::vector<std::string> outcomes(samples.size());                         // 결과 글자
-            std::vector<bool> passes(samples.size());                                  // 통과
-            std::thread worker{ [&]                                                    // OCR 일꾼 스레드
-                {
-                    const Vision::VisionApartment apartment;                           // WinRT 준비
-                    const Vision::TextRecognizer recognizer;                           // OCR
-                    const Vision::ScreenLayoutStore layouts;                           // 배치 (안 씀)
-                    Vision::GemTooltipDetector detector;                               // 젬 인식기
-                    for (std::size_t index = 0; index < samples.size(); ++index)       // 샘플마다
-                    {
-                        const auto frame = Vision::ImageFile::Load(*folder / samples[index].m_file);   // 이미지
-                        if (!frame) { outcomes[index] = "파일을 못 읽음"; continue; }
-                        const Vision::PixelRect area{ 0, 0, frame->GetWidth(), frame->GetHeight() };   // 툴팁만 있는 그림 전체
-                        const auto text = recognizer.Recognize(*frame);                // OCR
-                        const Vision::TextResult empty;                                // 실패 때
-                        const Vision::DetectorContext context{ layouts, recognizer, text ? *text : empty, area, Vision::PixelPoint{ frame->GetWidth() / 2, frame->GetHeight() / 2 } };
-                        const auto result = detector.Detect(*frame, context);          // 읽기
-                        const std::optional<Vision::ScanValue> value = result && !result->m_values.empty() ? std::optional{ result->m_values.front() } : std::nullopt;
-                        outcomes[index] = value ? std::format("{} = {}", value->m_key, value->m_value) : std::string{ "건너뜀" };
-                        const auto isKeyMatched = [&](const std::string& expected)    // 값 이름 비교 (가공 젬은 구분 글자 앞까지)
-                            {
-                                if (!value) return false;
-                                if (expected.ends_with('/')) return value->m_key.starts_with(expected) && value->m_key.size() > expected.size();
-                                return value->m_key == expected;
-                            };
-                        passes[index] = samples[index].m_valueKey ? (isKeyMatched(*samples[index].m_valueKey) && value->m_value == samples[index].m_quantity) : !value;
-                    }
-                } };
-            worker.join();                                                             // 기다림
-            for (std::size_t index = 0; index < samples.size(); ++index)
-                reporter.Check(passes[index], "귀속 젬 샘플", std::format("{} : {}", std::string(samples[index].m_file.begin(), samples[index].m_file.end()), outcomes[index]));
-        }
-
         // 설정 탭 부품 · 요소 투명도 · 프로그램 아이콘 (v1.9.3)
         void CheckOverlaySetup(Reporter& reporter)
         {
@@ -1621,14 +1368,11 @@ namespace LostArkMultiTool::Core::SelfTest
             CheckMiniToolPanel(reporter);                        // 인게임 오버레이 미니 모드
             CheckOverlaySetup(reporter);                         // 설정 탭 부품 · 요소 투명도 · 아이콘
             CheckBossHealth(reporter, reportPath);               // 보스 체력바
-            CheckGemTooltips(reporter, reportPath);              // 귀속 젬 툴팁
             CheckCombatAnalyzer(reporter, reportPath);           // 전투 분석기 · 딜 지분
-            CheckMaterialSlots(reporter, reportPath);            // 창고 · 소지품 슬롯 · 값 붙잡기
             CheckBuffTimer(reporter, reportPath);                // 버프 타이머
             CheckBossTimer(reporter, reportPath);                // 광폭화 · 토벌 남은 시간
             CheckParadiseWeek(reporter);                         // 낙원력 이번 주차
             CheckVisionBenchmark(reporter, reportPath);          // 화면 인식 정답률 · 속도 측정
-            CheckWatchCycleSpeed(reporter, reportPath);          // 감시 한 주기 예전 → 지금
         }
         catch (const std::exception& exception)
         {

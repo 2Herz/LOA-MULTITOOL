@@ -4,7 +4,7 @@ import std;  // 표준 라이브러리 모듈 가져오기
 import LostArkMultiTool.Core.Input;  // 입력 이벤트 가져오기
 import LostArkMultiTool.Core.Platform;  // 플랫폼 가져오기
 import LostArkMultiTool.Core.Renderer;  // 렌더러 가져오기
-import LostArkMultiTool.Views.CalculatorManager;  // 현재 캐릭터 · 화면 인식 상태 형식 가져오기
+import LostArkMultiTool.Views.VisionManager;  // 현재 캐릭터 · 화면 인식 상태 형식 가져오기
 import LostArkMultiTool.Views.OverlayManager;  // 오버레이 요소 형식 가져오기
 import LostArkMultiTool.Views.UI.Button;  // 버튼 부품 가져오기
 import LostArkMultiTool.Views.UI.CheckBox;  // 체크 상자 부품 가져오기
