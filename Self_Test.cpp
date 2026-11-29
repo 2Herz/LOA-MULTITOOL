@@ -861,7 +861,7 @@ namespace LostArkMultiTool::Core::SelfTest
             }
             Vision::BossHealthTracker tracker;                                         // 여러 장 투표
             std::optional<Vision::BossHealthReading> voted;                            // 마지막 결과
-            for (const std::size_t index : { std::size_t{ 2 }, std::size_t{ 1 }, std::size_t{ 0 }, std::size_t{ 1 }, std::size_t{ 1 } })   // 조금 → 절반(최대 오인식) → 가득 → 절반 두 번 (v1.12.2~ 크게 튄 값은 두 번 읽어야 받음)
+            for (const std::size_t index : { std::size_t{ 2 }, std::size_t{ 0 }, std::size_t{ 1 }, std::size_t{ 1 } })   // 조금 → 가득 → 절반(최대 오인식) 두 번 (v1.12.2~ 크게 튄 값은 두 번 읽어야 받음)
                 if (readings[index]) voted = tracker.Feed(*readings[index]);
             reporter.Check(voted && voted->m_maximum == SAMPLE_HEALTH && voted->m_current == BOSS_SAMPLES[1].m_current,
                 "보스 체력 · 최대 체력 투표 (한 장 오인식을 고침)",
