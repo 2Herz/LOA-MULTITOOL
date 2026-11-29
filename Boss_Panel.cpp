@@ -5,6 +5,7 @@ import LostArkMultiTool.Core.NumberFormat;  // 쉼표 숫자 가져오기
 import LostArkMultiTool.Core.Renderer;  // 렌더러 가져오기
 import LostArkMultiTool.Views.OverlayPanel;  // 패널 기반 가져오기
 import LostArkMultiTool.Views.Theme;  // 색 가져오기
+import LostArkMultiTool.Vision.BossHealthDetector;  // 막대 색 줄 형식 · 여백 가져오기
 import LostArkMultiTool.Vision.ScreenWatcher;  // 보스 체력 형식 가져오기
 
 namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
@@ -59,13 +60,28 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr Core::Color GAME_TEXT_COLOR{ 1.0f, 1.0f, 1.0f, 1.0f };     // 게임 체력 글자 (흰색)
         constexpr Core::Color GAME_SHADOW_COLOR{ 0.0f, 0.0f, 0.0f, 0.85f };  // 게임 글자 그림자 (검정)
         constexpr float COLOR_SCALE{ 255.0f };               // 0 ~ 255 → 0 ~ 1
+        constexpr int COVER_EXTRA_PIXELS{ 1 };               // 덮개를 게임 숫자 자리보다 양옆으로 더 넓힐 칸 (글자 끝 테두리까지 가림)
+        constexpr int SHADE_SEGMENTS{ 12 };                  // 한 줄을 왼쪽 → 오른쪽 색으로 나눠 칠할 조각 수
+        constexpr float SHADE_OVERLAP{ 0.5f };               // 조각 사이 틈이 보이지 않게 겹칠 폭 (DIP)
+        constexpr float SEGMENT_CENTER{ 0.5f };              // 조각 가운데 (색 섞는 위치)
+        constexpr std::array<std::array<float, 2>, 4> OUTLINE_OFFSETS{ { { -1.0f, -1.0f }, { 1.0f, -1.0f }, { -1.0f, 1.0f }, { 1.0f, 1.0f } } };   // 검은 테두리 방향 (게임 글자처럼)
 
-        // 흰 글자 + 검은 그림자 (게임 체력바 글자 모양)
+        // 흰 글자 + 검은 테두리 (게임 체력바 글자 모양, 막대 무늬 위에서도 읽히게)
         void DrawGameText(Core::Renderer& renderer, std::wstring_view text, const Core::RectF& rect, const Core::TextStyle& style)
         {
-            const Core::RectF shadow{ rect.m_left + SHADOW_OFFSET, rect.m_top + SHADOW_OFFSET, rect.m_right + SHADOW_OFFSET, rect.m_bottom + SHADOW_OFFSET };   // 그림자 자리
-            renderer.DrawString(text, shadow, GAME_SHADOW_COLOR, style);    // 그림자
+            for (const auto& [dx, dy] : OUTLINE_OFFSETS)                    // 네 방향
+            {
+                const Core::RectF outline{ rect.m_left + dx * SHADOW_OFFSET, rect.m_top + dy * SHADOW_OFFSET, rect.m_right + dx * SHADOW_OFFSET, rect.m_bottom + dy * SHADOW_OFFSET };   // 테두리 자리
+                renderer.DrawString(text, outline, GAME_SHADOW_COLOR, style);   // 테두리
+            }
             renderer.DrawString(text, rect, GAME_TEXT_COLOR, style);        // 글자
+        }
+
+        // 0 ~ 255 색 두 개를 섞기 (amount 0 = 왼쪽, 1 = 오른쪽)
+        [[nodiscard]] Core::Color MixColor(const std::array<std::uint8_t, 3>& left, const std::array<std::uint8_t, 3>& right, float amount) noexcept
+        {
+            const auto channel = [amount](std::uint8_t from, std::uint8_t to) { return (from + (to - from) * amount) / COLOR_SCALE; };   // 한 채널
+            return Core::Color{ channel(left[0], right[0]), channel(left[1], right[1]), channel(left[2], right[2]), FULL_ALPHA };   // 불투명
         }
         constexpr Core::TextStyle HEALTH_STYLE{ HEALTH_FONT_SIZE, Core::FontWeight::BOLD };                                  // 체력
         constexpr Core::TextStyle DETAIL_STYLE{ DETAIL_FONT_SIZE };                                                          // 둘째 줄 왼쪽
@@ -149,17 +165,39 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         const double ratio = reading.m_maximum > 0 ? static_cast<double>(reading.m_current) / static_cast<double>(reading.m_maximum) : 0.0;   // 남은 비율
         const std::wstring label = std::format(ANCHOR_FORMAT, FormatKoreanNumber(reading.m_current), FormatKoreanNumber(reading.m_maximum), ratio * PERCENT_SCALE);   // 글자
         const Core::TextStyle style{ std::max(MIN_ANCHOR_FONT, height * ANCHOR_FONT_RATIO), Core::FontWeight::BOLD, Core::TextAlign::CENTER };   // 글자 모양
-        const float labelWidth = std::max(native.GetWidth(), renderer.MeasureString(label, style, MEASURE_WIDTH).m_width) + ANCHOR_PADDING_X * ANCHOR_SIDES;   // 덮개 폭 (게임 숫자보다 좁지 않게)
-        const Core::RectF cover{ centerX - labelWidth * ANCHOR_HALF, native.m_top - ANCHOR_PADDING_Y, centerX + labelWidth * ANCHOR_HALF, native.m_bottom + ANCHOR_PADDING_Y };   // 덮개
+        const float labelWidth = std::max(native.GetWidth(), renderer.MeasureString(label, style, MEASURE_WIDTH).m_width) + ANCHOR_PADDING_X * ANCHOR_SIDES;   // 글자 폭 (게임 숫자보다 좁지 않게)
+        const float margin = static_cast<float>(Vision::BossHealthDetector::SHADE_MARGIN) * m_dipPerPixel;   // 막대 색 줄 위아래 여백 (DIP)
+        const float extra = static_cast<float>(COVER_EXTRA_PIXELS) * m_dipPerPixel;        // 덮개 양옆 여유 (DIP)
+        const Core::RectF cover{ native.m_left - extra, native.m_top - margin, native.m_right + extra, native.m_bottom + margin };   // 덮개 = 게임 숫자 자리만
+        const Core::RectF labelRect{ centerX - labelWidth * ANCHOR_HALF, cover.m_top, centerX + labelWidth * ANCHOR_HALF, cover.m_bottom };   // 글자 자리 (덮개보다 넓으면 막대 위로 이어짐)
 
         std::optional<Core::OpacityScope> fade;                                              // 요소 투명도
         if (GetAlpha() < FULL_ALPHA) fade.emplace(renderer, GetAlpha());
-        const Core::Color coverColor = reading.m_barColor
-            ? Core::Color{ (*reading.m_barColor)[0] / COLOR_SCALE, (*reading.m_barColor)[1] / COLOR_SCALE, (*reading.m_barColor)[2] / COLOR_SCALE, FULL_ALPHA }   // 게임 막대 색 그대로
-            : Core::WithAlpha(Theme::BACKGROUND_COLOR, std::max(ANCHOR_BACK_ALPHA, backOpacity));   // 막대 색을 모르면 어두운 바탕
-        renderer.FillRoundedRect(cover, ANCHOR_RADIUS, coverColor);                          // 게임 숫자 가리기 (막대와 같은 색)
-        if (isInteractive) renderer.DrawRoundedRect(cover, ANCHOR_RADIUS, Theme::ACCENT_COLOR, ANCHOR_BORDER_WIDTH);   // 조작 모드 표시
-        DrawGameText(renderer, label, cover, style);                                         // 조 · 억 · 만 · % (게임 글자 모양)
+        if (!reading.m_barShade.empty())                                                     // 줄마다 숫자 양옆 막대 색을 이어 칠함 (막대 그늘 · 채워진 경계를 따라감, 따로 바탕 없음)
+        {
+            const float rowHeight = cover.GetHeight() / static_cast<float>(reading.m_barShade.size());   // 한 줄 높이
+            const float segmentWidth = cover.GetWidth() / static_cast<float>(SHADE_SEGMENTS);   // 한 조각 폭
+            for (std::size_t row = 0; row < reading.m_barShade.size(); ++row)                // 줄마다
+            {
+                const Vision::BarShadeRow& shade = reading.m_barShade[row];                  // 이 줄 양옆 색
+                const float top = cover.m_top + rowHeight * static_cast<float>(row);         // 위
+                for (int segment = 0; segment < SHADE_SEGMENTS; ++segment)                   // 조각마다
+                {
+                    const float left = cover.m_left + segmentWidth * static_cast<float>(segment);   // 왼쪽
+                    const float amount = (static_cast<float>(segment) + SEGMENT_CENTER) / static_cast<float>(SHADE_SEGMENTS);   // 왼쪽 → 오른쪽 섞는 정도
+                    renderer.FillRect(Core::RectF{ left, top, left + segmentWidth + SHADE_OVERLAP, top + rowHeight + SHADE_OVERLAP }, MixColor(shade.m_left, shade.m_right, amount));   // 칠하기
+                }
+            }
+        }
+        else                                                                                 // 막대 색을 못 읽음 → 평균 색 · 어두운 바탕
+        {
+            const Core::Color coverColor = reading.m_barColor
+                ? Core::Color{ (*reading.m_barColor)[0] / COLOR_SCALE, (*reading.m_barColor)[1] / COLOR_SCALE, (*reading.m_barColor)[2] / COLOR_SCALE, FULL_ALPHA }   // 평균 막대 색
+                : Core::WithAlpha(Theme::BACKGROUND_COLOR, std::max(ANCHOR_BACK_ALPHA, backOpacity));   // 어두운 바탕
+            renderer.FillRect(cover, coverColor);                                            // 게임 숫자 가리기
+        }
+        if (isInteractive) renderer.DrawRoundedRect(labelRect, ANCHOR_RADIUS, Theme::ACCENT_COLOR, ANCHOR_BORDER_WIDTH);   // 조작 모드 표시
+        DrawGameText(renderer, label, labelRect, style);                                     // 조 · 억 · 만 · % (게임 글자 모양)
 
         if (const auto dps = GetDamagePerSecond())                                           // 공대 DPS
         {

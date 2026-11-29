@@ -12,6 +12,13 @@ import LostArkMultiTool.Vision.TextRecognizer;  // 글자 인식 가져오기
 // 감시 스레드가 커서와 상관없이 짧은 주기로 부름 (보스가 없으면 nullopt)
 export namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 내보내기 시작
 {
+    // 체력 숫자 자리 한 줄(픽셀 한 줄)의 막대 색: 숫자 왼쪽 · 오른쪽 바로 바깥 (R · G · B)
+    struct BarShadeRow
+    {
+        std::array<std::uint8_t, 3> m_left{};    // 숫자 왼쪽 바깥 막대 색
+        std::array<std::uint8_t, 3> m_right{};   // 숫자 오른쪽 바깥 막대 색
+    };
+
     // 한 번 읽은 보스 체력
     struct BossHealthReading
     {
@@ -19,7 +26,8 @@ export namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 �
         std::int64_t m_maximum{};     // 최대 체력
         std::optional<int> m_lines;   // 남은 줄 수 ("X 100" → 100, 못 읽으면 nullopt)
         std::optional<PixelRect> m_textBounds;   // 체력 글자 줄 위치 (프레임 기준, 줄 수를 다시 읽을 때 씀)
-        std::optional<std::array<std::uint8_t, 3>> m_barColor;   // 체력 숫자 뒤 막대 색 (R · G · B, 오버레이 덮개를 게임 색으로 칠할 때)
+        std::optional<std::array<std::uint8_t, 3>> m_barColor;   // 체력 숫자 뒤 막대 색 (R · G · B, 평균)
+        std::vector<BarShadeRow> m_barShade;     // 숫자 자리 위(SHADE_MARGIN)부터 아래까지 줄마다 양옆 막대 색 (오버레이가 숫자만 막대처럼 덮어 칠할 때)
     };
 
     // 여러 번 읽은 보스 체력을 모아 믿을 만한 값만 내는 추적기 (감시 스레드 전용)
@@ -46,6 +54,7 @@ export namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 �
     {
     public:
         static constexpr int MASK_PADDING{ 20 };   // 흑백 그림 둘레 여백 (OCR이 가장자리 글자를 잘 읽게, OCR 위치를 프레임 기준으로 바꿀 때 뺌)
+        static constexpr int SHADE_MARGIN{ 2 };    // 막대 색 줄(m_barShade)을 숫자 자리 위아래로 더 읽는 칸 (오버레이 덮개도 이만큼 넓힘)
         [[nodiscard]] static PixelRect GetBarArea(int frameWidth, int frameHeight) noexcept;              // 체력바를 찾을 영역 (위쪽 가운데)
         [[nodiscard]] static FrameImage MakeTextMask(const FrameImage& image);                            // 흰 글자만 검게, 나머지는 흰 바탕 (여백 포함)
         [[nodiscard]] static std::optional<BossHealthReading> Parse(const TextResult& text);              // OCR 결과 해석

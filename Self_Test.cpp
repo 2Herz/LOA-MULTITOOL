@@ -867,6 +867,13 @@ namespace LostArkMultiTool::Core::SelfTest
                 { return reading && reading->m_barColor && (*reading->m_barColor)[2] > (*reading->m_barColor)[0]; };
             reporter.Check(isWarm(readings[0]) && isWarm(readings[1]) && isBlue(readings[2]), "보스 체력 · 숫자 뒤 막대 색 (주황 · 노랑 · 파랑 → 오버레이 덮개 색)",
                 std::format("{} / {} / {}", describeColor(readings[0]), describeColor(readings[1]), describeColor(readings[2])));
+            const auto shadeRows = [](const std::optional<Vision::BossHealthReading>& reading)      // 막대 색 줄 수가 숫자 높이 + 위아래 여백인지
+                {
+                    if (!reading || !reading->m_textBounds) return false;                       // 위치 모름
+                    return std::cmp_equal(reading->m_barShade.size(), reading->m_textBounds->m_height + Vision::BossHealthDetector::SHADE_MARGIN * 2);
+                };
+            reporter.Check(shadeRows(readings[0]) && shadeRows(readings[1]) && shadeRows(readings[2]), "보스 체력 · 숫자 양옆 막대 색 줄 (v1.12.1 덮개를 막대처럼 칠함)",
+                std::format("{} / {} / {}줄", readings[0] ? readings[0]->m_barShade.size() : 0, readings[1] ? readings[1]->m_barShade.size() : 0, readings[2] ? readings[2]->m_barShade.size() : 0));
         }
 
         // 전투 분석기 · 딜 지분 (v1.10.2): 단위 글자 해석 · 보스 샘플 세 장 · 지분 계산
