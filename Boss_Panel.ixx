@@ -27,6 +27,7 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         void SetPixelScale(float dipPerPixel) noexcept;                               // 게임 화면 픽셀 → 오버레이 DIP 배율 (화면 배율이 바뀔 때)
 
         [[nodiscard]] static std::wstring FormatKoreanNumber(std::int64_t value);     // 83119120458 → "831억 1,912만" (자체 검사용으로도 공개)
+        [[nodiscard]] static std::wstring FormatShortHealth(std::int64_t value);      // 98746250721 → "987.46억", 100000000000 → "1000억" (체력바 위 글자)
 
     protected:
         void RenderContent(Core::Renderer& renderer, const Core::RectF& content) override;   // 체력 · 비율 · DPS

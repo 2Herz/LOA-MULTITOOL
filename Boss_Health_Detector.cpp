@@ -216,9 +216,22 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         if (best && bestVotes >= MIN_VOTES && bestVotes > confirmedVotes) m_confirmed = best;   // 더 많이 받은 값이 있을 때만 바꿈 (같으면 그대로 → 오인식이 두 번 나와도 안 흔들림)
         if (!m_confirmed) return std::nullopt;                                  // 아직 정한 값 없음 (두 번 같게 읽어야 함)
         reading.m_maximum = *m_confirmed;                                       // 최대 체력 고치기 (한 장 오인식)
-        if (reading.m_current > reading.m_maximum) return std::nullopt;         // 현재 체력 자릿수 오인식
+        const bool hasLast = m_lastAccepted && m_lastAccepted->m_maximum == reading.m_maximum;   // 같은 보스의 지난 값
+        if (reading.m_current > reading.m_maximum) return hasLast ? m_lastAccepted : std::nullopt;   // 현재 체력 자릿수 오인식 → 지난 값
+        const double maximum = static_cast<double>(reading.m_maximum);          // 최대 체력
+        if (hasLast && std::abs(static_cast<double>(reading.m_current - m_lastAccepted->m_current)) > maximum * JUMP_RATIO)   // 크게 튐
+        {
+            const bool isAgreed = m_pendingCurrent && std::abs(static_cast<double>(reading.m_current - *m_pendingCurrent)) <= maximum * AGREE_RATIO;   // 지난번에도 비슷하게 읽음
+            if (!isAgreed)
+            {
+                m_pendingCurrent = reading.m_current;                           // 한 번 더 보기
+                return m_lastAccepted;                                          // 그동안 지난 값
+            }
+        }
+        m_pendingCurrent.reset();                                               // 받음
         if (reading.m_lines) m_lastLines = reading.m_lines;                     // 줄 수 기록
         else reading.m_lines = m_lastLines;                                     // 못 읽었으면 지난 줄 수
+        m_lastAccepted = reading;                                               // 기록
         return reading;                                                         // 믿을 만한 값
     }
 
@@ -227,5 +240,7 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         m_maxima.clear();        // 투표 초기화
         m_confirmed.reset();     // 정한 값 초기화
         m_lastLines.reset();     // 줄 수 초기화
+        m_lastAccepted.reset();  // 지난 값 초기화
+        m_pendingCurrent.reset();   // 튄 값 초기화
     }
 }

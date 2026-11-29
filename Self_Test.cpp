@@ -821,6 +821,13 @@ namespace LostArkMultiTool::Core::SelfTest
                 && Views::BossPanel::FormatKoreanNumber(100'000'050'003) == L"1000억 5만 3"
                 && Views::BossPanel::FormatKoreanNumber(50'000) == L"5만";
             reporter.Check(isFormatted, "보스 체력 · 1의 자리까지 (831억 1912만 458 · 1조 2340억 5678만 9012)");
+            const bool isShort = Views::BossPanel::FormatShortHealth(98'746'250'721) == L"987.46억"
+                && Views::BossPanel::FormatShortHealth(100'000'000'000) == L"1000억"
+                && Views::BossPanel::FormatShortHealth(99'999'999'999) == L"999.99억"
+                && Views::BossPanel::FormatShortHealth(1'234'056'789'012) == L"1.23조"
+                && Views::BossPanel::FormatShortHealth(50'000) == L"5만"
+                && Views::BossPanel::FormatShortHealth(1'200) == L"1200";
+            reporter.Check(isShort, "보스 체력 · 체력바 위 짧은 글자 (987.46억 · 1000억 · 999.99억 · 1.23조 · 5만)");
 
             const auto folder = FindSampleFolder(reportPath.parent_path());           // 샘플 폴더
             if (!folder) { reporter.Note("보스 체력 샘플 검사 건너뜀 (Verify/screens 없음)"); return; }
@@ -854,11 +861,24 @@ namespace LostArkMultiTool::Core::SelfTest
             }
             Vision::BossHealthTracker tracker;                                         // 여러 장 투표
             std::optional<Vision::BossHealthReading> voted;                            // 마지막 결과
-            for (const std::size_t index : { std::size_t{ 2 }, std::size_t{ 1 }, std::size_t{ 0 }, std::size_t{ 1 } })   // 조금 → 절반(최대 오인식) → 가득 → 절반
+            for (const std::size_t index : { std::size_t{ 2 }, std::size_t{ 1 }, std::size_t{ 0 }, std::size_t{ 1 }, std::size_t{ 1 } })   // 조금 → 절반(최대 오인식) → 가득 → 절반 두 번 (v1.12.2~ 크게 튄 값은 두 번 읽어야 받음)
                 if (readings[index]) voted = tracker.Feed(*readings[index]);
             reporter.Check(voted && voted->m_maximum == SAMPLE_HEALTH && voted->m_current == BOSS_SAMPLES[1].m_current,
                 "보스 체력 · 최대 체력 투표 (한 장 오인식을 고침)",
                 voted ? std::format("{} / {}", voted->m_current, voted->m_maximum) : std::string{ "결과 없음" });
+            if (voted)                                                                 // 숫자 한 자리를 놓친 값 · 최대보다 큰 값은 지난 값으로 (표시가 튀거나 사라지지 않게)
+            {
+                constexpr std::int64_t DIGIT_DROP{ 10 };                               // 한 자리 놓침 = 10분의 1
+                Vision::BossHealthReading dropped = *voted;                            // 한 자리 놓친 값
+                dropped.m_current = voted->m_current / DIGIT_DROP;
+                Vision::BossHealthReading over = *voted;                               // 최대보다 큰 값
+                over.m_current = voted->m_maximum + 1;
+                const auto afterDrop = tracker.Feed(dropped);                          // 한 번 → 지난 값
+                const auto afterOver = tracker.Feed(over);                             // 최대 초과 → 지난 값
+                reporter.Check(afterDrop && afterDrop->m_current == voted->m_current && afterOver && afterOver->m_current == voted->m_current,
+                    "보스 체력 · 튄 값 거르기 (한 자리 놓침 · 최대 초과 → 지난 값 유지)",
+                    std::format("{} / {}", afterDrop ? afterDrop->m_current : -1, afterOver ? afterOver->m_current : -1));
+            }
             const auto describeColor = [](const std::optional<Vision::BossHealthReading>& reading)   // 막대 색 글자
                 { return reading && reading->m_barColor ? std::format("{},{},{}", (*reading->m_barColor)[0], (*reading->m_barColor)[1], (*reading->m_barColor)[2]) : std::string{ "없음" }; };
             const auto isWarm = [](const std::optional<Vision::BossHealthReading>& reading)     // 빨강 · 주황 · 노랑 쪽 (빨강 > 파랑)
@@ -874,6 +894,20 @@ namespace LostArkMultiTool::Core::SelfTest
                 };
             reporter.Check(shadeRows(readings[0]) && shadeRows(readings[1]) && shadeRows(readings[2]), "보스 체력 · 숫자 양옆 막대 색 줄 (v1.12.1 덮개를 막대처럼 칠함)",
                 std::format("{} / {} / {}줄", readings[0] ? readings[0]->m_barShade.size() : 0, readings[1] ? readings[1]->m_barShade.size() : 0, readings[2] ? readings[2]->m_barShade.size() : 0));
+
+            // 수련장 루메루스 (v1.12.2): 줄 수 없는 체력바 · 쉼표를 마침표로 읽어도 1000억 체력
+            constexpr std::int64_t LUMERUS_CURRENT{ 99'156'250'680 };                  // 화면 체력
+            constexpr std::int64_t LUMERUS_MAXIMUM{ 100'000'000'000 };                 // 최대 체력
+            std::optional<Vision::BossHealthReading> lumerus;                          // 읽은 값
+            std::thread lumerusWorker{ [&]                                             // OCR 일꾼 스레드
+                {
+                    const Vision::VisionApartment apartment;                           // WinRT 준비
+                    const Vision::TextRecognizer recognizer;                           // OCR
+                    if (const auto frame = Vision::ImageFile::Load(*folder / L"boss_lumerus_missed.webp")) lumerus = Vision::BossHealthDetector::Detect(*frame, recognizer);
+                } };
+            lumerusWorker.join();                                                      // 기다림
+            reporter.Check(lumerus && lumerus->m_current == LUMERUS_CURRENT && lumerus->m_maximum == LUMERUS_MAXIMUM, "보스 체력 샘플 (루메루스 · 1000억)",
+                lumerus ? std::format("{} / {}", lumerus->m_current, lumerus->m_maximum) : std::string{ "못 읽음" });
         }
 
         // 전투 분석기 · 딜 지분 (v1.10.2): 단위 글자 해석 · 보스 샘플 세 장 · 지분 계산

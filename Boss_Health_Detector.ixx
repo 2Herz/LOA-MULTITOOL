@@ -32,13 +32,16 @@ export namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 �
 
     // 여러 번 읽은 보스 체력을 모아 믿을 만한 값만 내는 추적기 (감시 스레드 전용)
     // - 최대 체력: 최근 몇 번 읽은 값 중 가장 많이 나온 값 (두 번 이상, 같으면 최근 값) → 한 장 오인식은 고쳐짐
-    // - 현재 체력이 정한 최대 체력보다 크면 버림 (자릿수 오인식)
+    // - 현재 체력이 정한 최대 체력보다 크면 버리고 지난 값을 냄 (자릿수 오인식, 표시가 깜빡이지 않게)
+    // - 현재 체력이 지난 값에서 크게 튀면 두 번 연속 비슷하게 읽어야 받음 (그 사이엔 지난 값, 숫자 한두 자리 오인식)
     // - 줄 수를 못 읽은 번에는 지난 줄 수를 씀
     class BossHealthTracker
     {
     public:
         static constexpr std::size_t VOTE_WINDOW{ 4 };   // 최대 체력 투표에 쓰는 최근 읽기 수
         static constexpr int MIN_VOTES{ 2 };             // 이만큼 같아야 최대 체력으로 정함
+        static constexpr double JUMP_RATIO{ 0.10 };      // 현재 체력이 최대 체력의 이 비율보다 크게 바뀌면 "튐"으로 봄
+        static constexpr double AGREE_RATIO{ 0.02 };     // 튄 값을 다시 읽었을 때 이 안이면 같은 값으로 봄
 
         [[nodiscard]] std::optional<BossHealthReading> Feed(BossHealthReading reading);   // 한 번 읽은 값 넣기 → 믿을 만하면 고친 값
         void Reset() noexcept;                                                            // 보스가 사라졌을 때
@@ -47,6 +50,8 @@ export namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 �
         std::deque<std::int64_t> m_maxima;    // 최근 최대 체력들 (오래된 것이 앞)
         std::optional<std::int64_t> m_confirmed;   // 정한 최대 체력
         std::optional<int> m_lastLines;       // 지난 줄 수
+        std::optional<BossHealthReading> m_lastAccepted;   // 마지막으로 받은 값 (오인식일 때 대신 냄)
+        std::optional<std::int64_t> m_pendingCurrent;      // 크게 튄 현재 체력 (한 번 더 비슷하게 읽으면 받음)
     };
 
     // 보스 체력바 인식기 (상태 없는 함수 모음)
