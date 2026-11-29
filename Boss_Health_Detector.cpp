@@ -21,6 +21,8 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         constexpr int DECIMAL_BASE{ 10 };               // 십진수
         constexpr int MIN_HEALTH_DIGITS{ 4 };           // 최대 체력 최소 자릿수 (짧으면 다른 숫자)
         constexpr int MAX_LINES{ 999 };                 // 줄 수 상한
+        constexpr std::size_t GROUP_SIZE{ 3 };          // 쉼표 사이 자릿수
+        constexpr wchar_t COMMA_AS_ONE{ L'1' };         // OCR이 쉼표를 이 글자로 읽기도 함 (자릿수가 하나 늘어 10배)
         constexpr int SHADE_GAP{ 3 };                   // 막대 색을 읽을 때 숫자에서 떨어질 칸 (글자 테두리 · 그림자 피하기)
         constexpr int SHADE_WIDTH{ 3 };                 // 막대 색을 평균할 칸 수
         constexpr std::array<std::wstring_view, 4> LINE_MARKS{ L")(", L"X", L"x", L"×" };   // 줄 수 앞 표시 (OCR이 X를 ")("로 읽기도 함)
@@ -78,6 +80,36 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         return value;                                                           // 숫자
     }
 
+    std::optional<std::int64_t> BossHealthDetector::RepairCommaDigits(std::wstring_view text)
+    {
+        std::vector<std::wstring> groups(1);                                    // 구분자로 나눈 숫자 묶음
+        for (wchar_t character : text)                                          // 글자마다
+        {
+            if (character >= L'0' && character <= L'9') groups.back() += character;                     // 숫자
+            else if (ZERO_LOOKALIKES.find(character) != std::wstring_view::npos) groups.back() += L'0';  // 0을 잘못 읽은 글자
+            else if (!groups.back().empty()) groups.emplace_back();             // 구분자 → 다음 묶음
+        }
+        bool isRepaired = false;                                                // 고친 곳이 있는지
+        std::wstring digits;                                                    // 고친 숫자
+        for (const std::wstring& group : groups)                                // 묶음마다
+        {
+            std::wstring rest = group;                                          // 남은 글자
+            std::wstring fixed;                                                 // 고친 묶음
+            bool isValid = rest.size() > GROUP_SIZE;                            // 세 자리보다 길어야 고칠 대상
+            while (isValid && rest.size() > GROUP_SIZE)                         // 오른쪽부터 세 자리씩
+            {
+                fixed.insert(0, rest.substr(rest.size() - GROUP_SIZE));        // 세 자리
+                rest.resize(rest.size() - GROUP_SIZE);                          // 떼어냄
+                isValid = rest.size() > 1 && rest.back() == COMMA_AS_ONE;      // 쉼표 자리 글자가 "1"이고 앞에 숫자가 남아야 함
+                if (isValid) rest.pop_back();                                   // 쉼표로 보고 뺌
+            }
+            if (isValid && !rest.empty()) { digits += rest + fixed; isRepaired = true; }   // 고침
+            else digits += group;                                               // 그대로
+        }
+        if (!isRepaired || digits.empty() || digits.size() > static_cast<std::size_t>(MAX_DIGITS)) return std::nullopt;   // 고칠 곳 없음 · 너무 긺
+        return ParseDigits(digits);                                             // 숫자
+    }
+
     std::optional<BossHealthReading> BossHealthDetector::Parse(const TextResult& text)
     {
         std::optional<BossHealthReading> best;                                  // 결과
@@ -95,9 +127,25 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
             }
             const std::size_t slash = content.find(L'/');                       // 현재 / 최대
             if (slash == std::wstring_view::npos) continue;                     // 체력 줄이 아님
-            const auto current = ParseDigits(content.substr(0, slash));         // 현재
-            const auto maximum = ParseDigits(content.substr(slash + 1));        // 최대
-            if (!current || !maximum || *maximum <= 0 || *current > *maximum) continue;   // 앞뒤가 안 맞음 (오인식)
+            // 현재 · 최대를 그대로 읽은 값과 "쉼표를 1로 읽은 것"을 고친 값 중, 현재 ≤ 최대이고 자릿수가 가장 가까운 짝 (같으면 더 많이 고친 짝)
+            const std::array<std::optional<std::int64_t>, 2> currents{ ParseDigits(content.substr(0, slash)), RepairCommaDigits(content.substr(0, slash)) };   // 현재 (그대로 · 고침)
+            const std::array<std::optional<std::int64_t>, 2> maxima{ ParseDigits(content.substr(slash + 1)), RepairCommaDigits(content.substr(slash + 1)) };   // 최대 (그대로 · 고침)
+            const auto countDigits = [](std::int64_t value) { return static_cast<int>(std::to_string(value).size()); };   // 자릿수
+            std::optional<std::int64_t> current;                                // 고른 현재
+            std::optional<std::int64_t> maximum;                                // 고른 최대
+            int bestGap = std::numeric_limits<int>::max();                      // 자릿수 차이
+            int bestFixes = -1;                                                 // 고친 수
+            for (std::size_t currentKind = 0; currentKind < currents.size(); ++currentKind)
+                for (std::size_t maximumKind = 0; maximumKind < maxima.size(); ++maximumKind)
+                {
+                    const auto& candidateCurrent = currents[currentKind];       // 현재 후보
+                    const auto& candidateMaximum = maxima[maximumKind];         // 최대 후보
+                    if (!candidateCurrent || !candidateMaximum || *candidateMaximum <= 0 || *candidateCurrent > *candidateMaximum) continue;   // 앞뒤가 안 맞음
+                    const int gap = countDigits(*candidateMaximum) - countDigits(*candidateCurrent);   // 자릿수 차이
+                    const int fixes = static_cast<int>(currentKind + maximumKind);   // 고친 수
+                    if (gap < bestGap || (gap == bestGap && fixes > bestFixes)) { bestGap = gap; bestFixes = fixes; current = candidateCurrent; maximum = candidateMaximum; }
+                }
+            if (!current || !maximum) continue;                                 // 앞뒤가 안 맞음 (오인식)
             if (std::to_string(*maximum).size() < static_cast<std::size_t>(MIN_HEALTH_DIGITS)) continue;   // 너무 작은 숫자 (다른 글자)
             best = BossHealthReading{ *current, *maximum, std::nullopt, line.m_bounds };   // 체력 (글자 줄 위치는 OCR 그림 기준)
         }
