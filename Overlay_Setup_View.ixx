@@ -69,7 +69,7 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
     class OverlaySetupView
     {
     public:
-        static constexpr std::size_t ELEMENT_COUNT{ 5 };   // 설정할 요소 수 (현재 캐릭터 · 보스 체력 · 재료 · 낙원력 · 미니 탭)
+        static constexpr std::size_t ELEMENT_COUNT{ 4 };   // 설정할 요소 수 (현재 캐릭터 · 보스 체력 · 낙원력 · 미니 탭)
 
         explicit OverlaySetupView(Core::Platform& platform);   // 생성자: 부품을 만들어 호스트에 추가
         ~OverlaySetupView();                                    // 소멸자

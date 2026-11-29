@@ -128,7 +128,7 @@
   <header>
     <div>
       <h1>로스트아크 멀티툴 구조도</h1>
-      <div class="sub">C++23 모듈 · v1.11.4 · Win32 + Direct3D 11 / Direct2D 자체 UI · Lost Ark Open API · 기준 2026-11-28</div>
+      <div class="sub">C++23 모듈 · v1.11.5 · Win32 + Direct3D 11 / Direct2D 자체 UI · Lost Ark Open API · 기준 2026-11-29</div>
     </div>
     <button class="theme-btn" id="themeBtn" type="button">테마 전환</button>
   </header>
@@ -985,16 +985,14 @@ const MODULES = [
    "LostArkMultiTool.Vision.ShardBarDetector",
    "LostArkMultiTool.Vision.TooltipDetector"
   ],
-  "lines": 207,
-  "cppLines": 1181,
+  "lines": 185,
+  "cppLines": 1146,
   "hasCpp": true,
   "filter": "1. 코어\\1. 기반\\7. 매니저\\2. 객체\\1. 귀속재료 계산기 매니저",
-  "desc": "인게임 오버레이 재료 패널 한 줄",
+  "desc": "화면 인식으로 알아낸 현재 캐릭터 상태",
   "types": [
-   "CalculatorOverlayRow",
    "CurrentCharacterSummary",
    "VisionStatusSnapshot",
-   "CalculatorOverlaySummary",
    "CalculatorManager"
   ]
  },
@@ -2542,27 +2540,6 @@ const MODULES = [
   ]
  },
  {
-  "file": "Material_Panel.ixx",
-  "module": "LostArkMultiTool.Views.MaterialPanel",
-  "imports": [
-   "LostArkMultiTool.Core.Renderer",
-   "LostArkMultiTool.Views.CalculatorManager",
-   "LostArkMultiTool.Views.OverlayPanel"
-  ],
-  "cppImports": [
-   "LostArkMultiTool.Core.NumberFormat",
-   "LostArkMultiTool.Views.Theme"
-  ],
-  "lines": 32,
-  "cppLines": 136,
-  "hasCpp": true,
-  "filter": "4. 뷰\\15. 오버레이\\4. 재료",
-  "desc": "오버레이 재료 패널: 귀속재료 계산기에서 고른 캐릭터의 재료 수량 · 단가 · 재료값 + 캐릭터 · 원정대 자산 (읽기 전용)",
-  "types": [
-   "MaterialPanel"
-  ]
- },
- {
   "file": "Material_Slot_Detector.ixx",
   "module": "LostArkMultiTool.Vision.MaterialSlotDetector",
   "imports": [
@@ -2715,7 +2692,6 @@ const MODULES = [
    "LostArkMultiTool.Views.CalculatorManager",
    "LostArkMultiTool.Views.CharacterPanel",
    "LostArkMultiTool.Views.DamagePanel",
-   "LostArkMultiTool.Views.MaterialPanel",
    "LostArkMultiTool.Views.MiniToolPanel",
    "LostArkMultiTool.Views.ParadisePanel",
    "LostArkMultiTool.Views.Theme",
@@ -2724,7 +2700,7 @@ const MODULES = [
    "LostArkMultiTool.Vision.GameWindowFinder"
   ],
   "lines": 115,
-  "cppLines": 584,
+  "cppLines": 574,
   "hasCpp": true,
   "filter": "4. 뷰\\15. 오버레이\\0. 매니저",
   "desc": "인게임 오버레이 매니저 (프로그램에 하나 → 싱글톤, 탭이 아니라 Application이 직접 부름)",
@@ -2863,7 +2839,6 @@ const MODULES = [
    "LostArkMultiTool.Core.TextEncoding",
    "LostArkMultiTool.Views.BossPanel",
    "LostArkMultiTool.Views.CharacterPanel",
-   "LostArkMultiTool.Views.MaterialPanel",
    "LostArkMultiTool.Views.MiniToolPanel",
    "LostArkMultiTool.Views.PageLayout",
    "LostArkMultiTool.Views.ParadisePanel",
@@ -2872,7 +2847,7 @@ const MODULES = [
    "LostArkMultiTool.Vision.ScreenWatcher"
   ],
   "lines": 161,
-  "cppLines": 674,
+  "cppLines": 672,
   "hasCpp": true,
   "filter": "4. 뷰\\15. 오버레이\\10. 인식",
   "desc": "오버레이 · 인식 설정 탭 화면 (세 쪽)",
