@@ -3,7 +3,7 @@
 import std;  // 표준 라이브러리 모듈 가져오기
 import LostArkMultiTool.Core.Input;  // 입력 이벤트 가져오기
 import LostArkMultiTool.Core.Renderer;  // 렌더러 가져오기
-import LostArkMultiTool.Views.CalculatorManager;  // 현재 캐릭터 요약 형식 가져오기
+import LostArkMultiTool.Views.VisionManager;  // 현재 캐릭터 요약 형식 가져오기
 import LostArkMultiTool.Views.OverlayPanel;  // 패널 기반 가져오기
 import LostArkMultiTool.Views.Theme;  // 색 가져오기
 
@@ -40,7 +40,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view CHECKING_TEXT{ L"캐릭터 확인 중..." };                  // 확인 중
         constexpr std::wstring_view CHECKING_HINT{ L"머리 위 이름이 보이게 하거나 캐릭터 정보(P) 창을 열어 주세요" };
         constexpr std::wstring_view VISION_OFF_TEXT{ L"화면 인식이 꺼져 있어요" };          // 꺼짐
-        constexpr std::wstring_view VISION_OFF_HINT{ L"귀속재료 계산기에서 [화면 인식]을 켜 주세요" };
+        constexpr std::wstring_view VISION_OFF_HINT{ L"오버레이 · 인식 설정 탭에서 [화면 인식]을 켜 주세요" };
         constexpr std::wstring_view NO_ROSTER_TEXT{ L"원정대를 아직 불러오지 않았어요" };   // 원정대 없음
         constexpr std::wstring_view NO_ROSTER_HINT{ L"귀속재료 계산기에서 원정대를 불러와 주세요" };
         constexpr std::wstring_view DETAIL_FORMAT{ L"{} · {:.2f}" };                       // 직업 · 레벨

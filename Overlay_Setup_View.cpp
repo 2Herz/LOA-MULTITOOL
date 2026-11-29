@@ -7,7 +7,7 @@ import LostArkMultiTool.Core.Platform;  // 플랫폼 가져오기
 import LostArkMultiTool.Core.Renderer;  // 렌더러 가져오기
 import LostArkMultiTool.Core.TextEncoding;  // UTF-8 → 넓은 글자 가져오기
 import LostArkMultiTool.Views.BossPanel;  // 보스 체력 패널 이름 가져오기
-import LostArkMultiTool.Views.CalculatorManager;  // 현재 캐릭터 · 화면 인식 상태 형식 가져오기
+import LostArkMultiTool.Views.VisionManager;  // 현재 캐릭터 · 화면 인식 상태 형식 가져오기
 import LostArkMultiTool.Views.CharacterPanel;  // 현재 캐릭터 패널 이름 가져오기
 import LostArkMultiTool.Views.MiniToolPanel;  // 미니 탭 패널 이름 가져오기
 import LostArkMultiTool.Views.OverlayManager;  // 오버레이 요소 형식 가져오기
@@ -91,10 +91,10 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view PREVIEW_HINT{ L"1초마다 갱신 · 이 PC 안에서만 보여 줘요" };
         constexpr std::wstring_view PREVIEW_EMPTY_TITLE{ L"게임 화면이 아직 없어요" };
         constexpr std::wstring_view PREVIEW_EMPTY_HINT{ L"화면 인식을 켜고 게임을 맨 앞에 두면 여기에 보여요" };
-        constexpr std::wstring_view LEGEND_TEXT{ L"■ 초록: 내 이름표   ■ 노랑: 마우스 주변 읽기   ■ 파랑: 맨 위 재화 줄 (운명의 파편)" };
+        constexpr std::wstring_view LEGEND_TEXT{ L"■ 초록: 내 이름표   ■ 노랑: 마우스 주변 읽기" };
         constexpr std::wstring_view STATUS_EYEBROW{ L"STATUS" };
         constexpr std::wstring_view STATUS_TITLE{ L"인식 정보" };
-        constexpr std::wstring_view VISION_TEXT{ L"화면 인식 켜기 (귀속재료 계산기 [화면 인식]과 같아요)" };
+        constexpr std::wstring_view VISION_TEXT{ L"화면 인식 켜기 (현재 캐릭터 · 보스 체력 · 딜 지분 · 버프 · 낙원력)" };
         constexpr std::wstring_view RESTART_TEXT{ L"다시 찾기" };
         constexpr std::wstring_view INTERVAL_LABEL_TEXT{ L"캐릭터 확인 간격" };
 
@@ -623,7 +623,6 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         renderer.DrawImage(*preview, image, FULL_OPACITY);                                               // 게임 화면
         renderer.DrawRect(image, Theme::GRID_LINE_COLOR, PREVIEW_BORDER);                                // 테두리
         const float frameScale = width / static_cast<float>(vision->m_diagnostics.m_frameWidth);         // 프레임 → 그림 배율
-        renderer.DrawRect(MapRect(vision->m_topBar, image, frameScale), Theme::DOWN_TEXT_COLOR, BOX_STROKE);   // 재화 줄 (파랑)
         if (vision->m_diagnostics.m_hoverArea) renderer.DrawRect(MapRect(*vision->m_diagnostics.m_hoverArea, image, frameScale), Theme::HIGHLIGHT_TEXT_COLOR, BOX_STROKE);   // 마우스 주변 (노랑)
         if (vision->m_diagnostics.m_nameplate) renderer.DrawRect(MapRect(*vision->m_diagnostics.m_nameplate, image, frameScale), Theme::NOTICE_SUCCESS_COLOR, BOX_STROKE);   // 내 이름표 (초록)
     }

@@ -128,7 +128,7 @@
   <header>
     <div>
       <h1>로스트아크 멀티툴 구조도</h1>
-      <div class="sub">C++23 모듈 · v1.11.5 · Win32 + Direct3D 11 / Direct2D 자체 UI · Lost Ark Open API · 기준 2026-11-29</div>
+      <div class="sub">C++23 모듈 · v1.12.0 · Win32 + Direct3D 11 / Direct2D 자체 UI · Lost Ark Open API · 기준 2026-11-29</div>
     </div>
     <button class="theme-btn" id="themeBtn" type="button">테마 전환</button>
   </header>
@@ -478,10 +478,11 @@ const MODULES = [
    "LostArkMultiTool.Views.ServerCheckDialog",
    "LostArkMultiTool.Views.Theme",
    "LostArkMultiTool.Views.TrackerManager",
-   "LostArkMultiTool.Views.TransferManager"
+   "LostArkMultiTool.Views.TransferManager",
+   "LostArkMultiTool.Views.VisionManager"
   ],
   "lines": 149,
-  "cppLines": 1287,
+  "cppLines": 1288,
   "hasCpp": true,
   "filter": "소스 파일\\1. 앱",
   "desc": "프로그램 본체 (xmind의 Main)",
@@ -527,14 +528,13 @@ const MODULES = [
    "LostArkMultiTool.Views.PriceHistoryChart",
    "LostArkMultiTool.Views.UI.LineChart"
   ],
-  "lines": 124,
-  "cppLines": 803,
+  "lines": 105,
+  "cppLines": 759,
   "hasCpp": true,
   "filter": "1. 코어\\1. 기반\\7. 매니저\\2. 객체\\7. 젬 시세 검색기 매니저",
   "desc": "젬 시세 검색기 최상위 매니저 (이 툴의 화면구성 · 렌더링 · 모델을 묶어서 관리)",
   "types": [
-   "ArkGemFinderManager",
-   "GemScanOutcome"
+   "ArkGemFinderManager"
   ]
  },
  {
@@ -560,8 +560,8 @@ const MODULES = [
    "LostArkMultiTool.Views.PageLayout",
    "LostArkMultiTool.Views.Theme"
   ],
-  "lines": 162,
-  "cppLines": 848,
+  "lines": 157,
+  "cppLines": 829,
   "hasCpp": true,
   "filter": "4. 뷰\\11. 젬검색기",
   "desc": "젬 표 한 행 (값이 0이면 \"-\"로 표시)",
@@ -813,13 +813,12 @@ const MODULES = [
   "module": "LostArkMultiTool.Models.BoundGemData",
   "imports": [],
   "cppImports": [],
-  "lines": 63,
-  "cppLines": 65,
+  "lines": 36,
+  "cppLines": 19,
   "hasCpp": true,
   "filter": "2. 모델\\1. 데이터\\9. 젬",
-  "desc": "화면 인식으로 읽은 젬 수량의 종류 (계산기 칸 = 전체 보유 수량(귀속 · 거래 가능 구분 없음) + 가공 젬 개수)",
+  "desc": "귀속 젬 보유 수량 (젬 6종 × 등급 3단계, 귀속 젬 계산기의 저장 데이터)",
   "types": [
-   "GemScanSlot",
    "BoundGemData"
   ]
  },
@@ -952,12 +951,7 @@ const MODULES = [
    "LostArkMultiTool.Core.ToolManager",
    "LostArkMultiTool.Models.Character",
    "LostArkMultiTool.Models.CharacterInfo",
-   "LostArkMultiTool.Views.CalculatorView",
-   "LostArkMultiTool.Vision.FrameImage",
-   "LostArkMultiTool.Vision.GemTooltipDetector",
-   "LostArkMultiTool.Vision.NameplateMemory",
-   "LostArkMultiTool.Vision.ScreenWatcher",
-   "LostArkMultiTool.Vision.VisionSettings"
+   "LostArkMultiTool.Views.CalculatorView"
   ],
   "cppImports": [
    "LostArkMultiTool.Core.APPConstants",
@@ -968,31 +962,20 @@ const MODULES = [
    "LostArkMultiTool.Core.NumberFormat",
    "LostArkMultiTool.Core.Platform",
    "LostArkMultiTool.Core.TextEncoding",
-   "LostArkMultiTool.Models.BoundGemData",
    "LostArkMultiTool.Models.ItemData",
    "LostArkMultiTool.Models.PriceData",
    "LostArkMultiTool.Models.RateLimitState",
    "LostArkMultiTool.Models.UserData",
    "LostArkMultiTool.Services.AssetCalculationService",
    "LostArkMultiTool.Services.JSONDataRepository",
-   "LostArkMultiTool.Views.ArkGemFinderManager",
-   "LostArkMultiTool.Views.TrackerManager",
-   "LostArkMultiTool.Views.UI.LineChart",
-   "LostArkMultiTool.Vision.CharacterDetector",
-   "LostArkMultiTool.Vision.MaterialSlotDetector",
-   "LostArkMultiTool.Vision.OCRTextParser",
-   "LostArkMultiTool.Vision.ParadiseDetector",
-   "LostArkMultiTool.Vision.ShardBarDetector",
-   "LostArkMultiTool.Vision.TooltipDetector"
+   "LostArkMultiTool.Views.UI.LineChart"
   ],
-  "lines": 185,
-  "cppLines": 1146,
+  "lines": 98,
+  "cppLines": 677,
   "hasCpp": true,
   "filter": "1. 코어\\1. 기반\\7. 매니저\\2. 객체\\1. 귀속재료 계산기 매니저",
-  "desc": "화면 인식으로 알아낸 현재 캐릭터 상태",
+  "desc": "귀속재료 계산기 최상위 매니저 (이 툴의 화면구성 · 렌더링 · 모델을 묶어서 관리)",
   "types": [
-   "CurrentCharacterSummary",
-   "VisionStatusSnapshot",
    "CalculatorManager"
   ]
  },
@@ -1017,8 +1000,8 @@ const MODULES = [
    "LostArkMultiTool.Views.PageLayout",
    "LostArkMultiTool.Views.Theme"
   ],
-  "lines": 128,
-  "cppLines": 571,
+  "lines": 123,
+  "cppLines": 546,
   "hasCpp": true,
   "filter": "4. 뷰\\5. 계산기",
   "desc": "재료 등급 (표의 상위 · 하위 행)",
@@ -1104,8 +1087,8 @@ const MODULES = [
   "imports": [
    "LostArkMultiTool.Core.Input",
    "LostArkMultiTool.Core.Renderer",
-   "LostArkMultiTool.Views.CalculatorManager",
-   "LostArkMultiTool.Views.OverlayPanel"
+   "LostArkMultiTool.Views.OverlayPanel",
+   "LostArkMultiTool.Views.VisionManager"
   ],
   "cppImports": [
    "LostArkMultiTool.Views.Theme"
@@ -1985,29 +1968,6 @@ const MODULES = [
   ]
  },
  {
-  "file": "Gem_Tooltip_Detector.ixx",
-  "module": "LostArkMultiTool.Vision.GemTooltipDetector",
-  "imports": [
-   "LostArkMultiTool.Models.BoundGemData",
-   "LostArkMultiTool.Vision.FrameImage",
-   "LostArkMultiTool.Vision.ScreenWatcher",
-   "LostArkMultiTool.Vision.TextRecognizer"
-  ],
-  "cppImports": [
-   "LostArkMultiTool.Core.TextEncoding",
-   "LostArkMultiTool.Vision.OCRTextParser"
-  ],
-  "lines": 45,
-  "cppLines": 150,
-  "hasCpp": true,
-  "filter": "3. 서비스\\17. 화면인식",
-  "desc": "창고 · 소지품의 젬에 마우스를 올렸을 때 뜨는 툴팁 읽기 (귀속재료 툴팁과 같은 방식)",
-  "types": [
-   "GemValueKey",
-   "GemTooltipDetector"
-  ]
- },
- {
   "file": "Gist_Server_Config_Checker.ixx",
   "module": "LostArkMultiTool.Services.GistServerConfigChecker",
   "imports": [
@@ -2198,7 +2158,7 @@ const MODULES = [
    "LostArkMultiTool.Services.JSONValue"
   ],
   "lines": 32,
-  "cppLines": 202,
+  "cppLines": 176,
   "hasCpp": true,
   "filter": "3. 서비스\\1. JSON",
   "desc": "귀속 젬 보유 수량 JSON 저장소 (BoundGemData.json, 사용자 데이터 폴더)",
@@ -2540,28 +2500,6 @@ const MODULES = [
   ]
  },
  {
-  "file": "Material_Slot_Detector.ixx",
-  "module": "LostArkMultiTool.Vision.MaterialSlotDetector",
-  "imports": [
-   "LostArkMultiTool.Vision.FrameImage",
-   "LostArkMultiTool.Vision.ScreenWatcher",
-   "LostArkMultiTool.Vision.TextRecognizer"
-  ],
-  "cppImports": [
-   "LostArkMultiTool.Vision.BossHealthDetector",
-   "LostArkMultiTool.Vision.SlotTemplates"
-  ],
-  "lines": 49,
-  "cppLines": 534,
-  "hasCpp": true,
-  "filter": "3. 서비스\\17. 화면인식",
-  "desc": "창고 · 소지품이 열려 있으면 마우스를 올리지 않아도 슬롯 아이콘 + 오른쪽 위 숫자로 재료 수량 읽기",
-  "types": [
-   "SlotReading",
-   "MaterialSlotDetector"
-  ]
- },
- {
   "file": "Message_Dialog.ixx",
   "module": "LostArkMultiTool.Views.UI.MessageDialog",
   "imports": [
@@ -2689,13 +2627,13 @@ const MODULES = [
   "cppImports": [
    "LostArkMultiTool.Views.BossPanel",
    "LostArkMultiTool.Views.BuffPanel",
-   "LostArkMultiTool.Views.CalculatorManager",
    "LostArkMultiTool.Views.CharacterPanel",
    "LostArkMultiTool.Views.DamagePanel",
    "LostArkMultiTool.Views.MiniToolPanel",
    "LostArkMultiTool.Views.ParadisePanel",
    "LostArkMultiTool.Views.Theme",
    "LostArkMultiTool.Views.TrackerManager",
+   "LostArkMultiTool.Views.VisionManager",
    "LostArkMultiTool.Vision.FrameImage",
    "LostArkMultiTool.Vision.GameWindowFinder"
   ],
@@ -2807,8 +2745,8 @@ const MODULES = [
   ],
   "cppImports": [
    "LostArkMultiTool.Core.Notifier",
-   "LostArkMultiTool.Views.CalculatorManager",
-   "LostArkMultiTool.Views.OverlayManager"
+   "LostArkMultiTool.Views.OverlayManager",
+   "LostArkMultiTool.Views.VisionManager"
   ],
   "lines": 49,
   "cppLines": 148,
@@ -2826,13 +2764,13 @@ const MODULES = [
    "LostArkMultiTool.Core.Input",
    "LostArkMultiTool.Core.Platform",
    "LostArkMultiTool.Core.Renderer",
-   "LostArkMultiTool.Views.CalculatorManager",
    "LostArkMultiTool.Views.OverlayManager",
    "LostArkMultiTool.Views.UI.Button",
    "LostArkMultiTool.Views.UI.CheckBox",
    "LostArkMultiTool.Views.UI.ComboBox",
    "LostArkMultiTool.Views.UI.ControlHost",
-   "LostArkMultiTool.Views.UI.Slider"
+   "LostArkMultiTool.Views.UI.Slider",
+   "LostArkMultiTool.Views.VisionManager"
   ],
   "cppImports": [
    "LostArkMultiTool.Core.LocalTime",
@@ -2847,7 +2785,7 @@ const MODULES = [
    "LostArkMultiTool.Vision.ScreenWatcher"
   ],
   "lines": 161,
-  "cppLines": 672,
+  "cppLines": 671,
   "hasCpp": true,
   "filter": "4. 뷰\\15. 오버레이\\10. 인식",
   "desc": "오버레이 · 인식 설정 탭 화면 (세 쪽)",
@@ -3537,7 +3475,6 @@ const MODULES = [
    "LostArkMultiTool.Core.Renderer",
    "LostArkMultiTool.Core.TextEncoding",
    "LostArkMultiTool.Core.ToolManager",
-   "LostArkMultiTool.Models.BoundGemData",
    "LostArkMultiTool.Models.CharacterArmory",
    "LostArkMultiTool.Models.CombatCoefficientData",
    "LostArkMultiTool.Models.RefineData",
@@ -3563,22 +3500,18 @@ const MODULES = [
    "LostArkMultiTool.Vision.CombatAnalyzerDetector",
    "LostArkMultiTool.Vision.DigitReader",
    "LostArkMultiTool.Vision.FrameImage",
-   "LostArkMultiTool.Vision.GemTooltipDetector",
    "LostArkMultiTool.Vision.ImageFile",
-   "LostArkMultiTool.Vision.MaterialSlotDetector",
    "LostArkMultiTool.Vision.NameplateMemory",
    "LostArkMultiTool.Vision.OCRTextParser",
    "LostArkMultiTool.Vision.ParadiseDetector",
    "LostArkMultiTool.Vision.ScreenCaptureService",
    "LostArkMultiTool.Vision.ScreenLayout",
    "LostArkMultiTool.Vision.ScreenWatcher",
-   "LostArkMultiTool.Vision.ShardBarDetector",
    "LostArkMultiTool.Vision.TemplateMatcher",
-   "LostArkMultiTool.Vision.TextRecognizer",
-   "LostArkMultiTool.Vision.TooltipDetector"
+   "LostArkMultiTool.Vision.TextRecognizer"
   ],
   "lines": 15,
-  "cppLines": 1644,
+  "cppLines": 1388,
   "hasCpp": true,
   "filter": "1. 코어\\1. 기반\\4. 시간",
   "desc": "데이터 자체 검사 (실행 파일에 --self-test 인자를 주면 화면 없이 실행 → build_all.bat이 빌드 직후 호출)",
@@ -3636,26 +3569,6 @@ const MODULES = [
   "desc": "원격 설정(점검 스위치 + 최신 버전 + 공지) 확인 인터페이스",
   "types": [
    "ServerConfigChecker"
-  ]
- },
- {
-  "file": "Shard_Bar_Detector.ixx",
-  "module": "LostArkMultiTool.Vision.ShardBarDetector",
-  "imports": [
-   "LostArkMultiTool.Vision.FrameImage",
-   "LostArkMultiTool.Vision.ScreenWatcher"
-  ],
-  "cppImports": [
-   "LostArkMultiTool.Vision.OCRTextParser",
-   "LostArkMultiTool.Vision.TextRecognizer"
-  ],
-  "lines": 28,
-  "cppLines": 158,
-  "hasCpp": true,
-  "filter": "3. 서비스\\17. 화면인식",
-  "desc": "게임 화면 맨 위 재화 줄에서 운명의 파편 수량 읽기",
-  "types": [
-   "ShardBarDetector"
   ]
  },
  {
@@ -3846,26 +3759,6 @@ const MODULES = [
   "desc": "최상위 매니저 인터페이스 (귀속재료 계산기 · 보석 최저가 검색기 · 낙원력 트래커 매니저가 각각 구현)",
   "types": [
    "ToolManager"
-  ]
- },
- {
-  "file": "Tooltip_Detector.ixx",
-  "module": "LostArkMultiTool.Vision.TooltipDetector",
-  "imports": [
-   "LostArkMultiTool.Vision.FrameImage",
-   "LostArkMultiTool.Vision.ScreenWatcher"
-  ],
-  "cppImports": [
-   "LostArkMultiTool.Vision.OCRTextParser",
-   "LostArkMultiTool.Vision.TextRecognizer"
-  ],
-  "lines": 23,
-  "cppLines": 46,
-  "hasCpp": true,
-  "filter": "3. 서비스\\17. 화면인식",
-  "desc": "창고 · 인벤토리 재료에 마우스를 올렸을 때 뜨는 툴팁 읽기",
-  "types": [
-   "TooltipDetector"
   ]
  },
  {
@@ -4087,6 +3980,38 @@ const MODULES = [
   "desc": "저장 파일 전체 (캐릭터 목록 + 날짜별 원정대 자산 기록)",
   "types": [
    "UserData"
+  ]
+ },
+ {
+  "file": "Vision_Manager.ixx",
+  "module": "LostArkMultiTool.Views.VisionManager",
+  "imports": [
+   "LostArkMultiTool.Core.Singleton",
+   "LostArkMultiTool.Core.ToolContext",
+   "LostArkMultiTool.Vision.FrameImage",
+   "LostArkMultiTool.Vision.NameplateMemory",
+   "LostArkMultiTool.Vision.ScreenWatcher",
+   "LostArkMultiTool.Vision.VisionSettings"
+  ],
+  "cppImports": [
+   "LostArkMultiTool.Core.Notifier",
+   "LostArkMultiTool.Core.NumberFormat",
+   "LostArkMultiTool.Core.TextEncoding",
+   "LostArkMultiTool.Models.Character",
+   "LostArkMultiTool.Views.CalculatorManager",
+   "LostArkMultiTool.Views.TrackerManager",
+   "LostArkMultiTool.Vision.CharacterDetector",
+   "LostArkMultiTool.Vision.ParadiseDetector"
+  ],
+  "lines": 123,
+  "cppLines": 417,
+  "hasCpp": true,
+  "filter": "4. 뷰\\15. 오버레이\\0. 매니저",
+  "desc": "화면 인식 매니저: 게임 화면 감시기를 맡아 오버레이(현재 캐릭터 · 보스 체력 · 딜 지분 · 버프)와 낙원력 트래커에 결과를 넘김",
+  "types": [
+   "CurrentCharacterSummary",
+   "VisionStatusSnapshot",
+   "VisionManager"
   ]
  },
  {

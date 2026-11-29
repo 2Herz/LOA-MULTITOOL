@@ -8,7 +8,7 @@ import LostArkMultiTool.Core.ToolManager;  // 탭 매니저 가져오기
 import LostArkMultiTool.Vision.FrameImage;  // 픽셀 사각형 가져오기
 import LostArkMultiTool.Vision.GameWindowFinder;  // 게임 창 찾기 가져오기
 import LostArkMultiTool.Views.BossPanel;  // 보스 체력 패널
-import LostArkMultiTool.Views.CalculatorManager;  // 재료 요약 · 현재 캐릭터 · 보스 체력
+import LostArkMultiTool.Views.VisionManager;  // 현재 캐릭터 · 보스 체력 · 전투 분석기 · 버프 (화면 인식)
 import LostArkMultiTool.Views.CharacterPanel;  // 현재 캐릭터 패널
 import LostArkMultiTool.Views.BuffPanel;  // 버프 타이머 패널
 import LostArkMultiTool.Views.DamagePanel;  // 딜 지분 패널
@@ -110,20 +110,20 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             m_panels.push_back(std::move(mini));                                         // 추가
         }
         m_panels.push_back(std::make_unique<ParadisePanel>([] { return TrackerManager::GetInstance().GetOverlaySummary(); }));
-        m_panels.push_back(std::make_unique<BossPanel>([] { return CalculatorManager::GetInstance().GetBossHealth(); }));   // 보스 체력
+        m_panels.push_back(std::make_unique<BossPanel>([] { return VisionManager::GetInstance().GetBossHealth(); }));   // 보스 체력
         auto damage = std::make_unique<DamagePanel>(
-            [] { const auto& calculator = CalculatorManager::GetInstance(); return DamageShareSource{ calculator.GetBossHealth(), calculator.GetCombatStats() }; },   // 보스 체력 · 전투 분석기
+            [] { const auto& vision = VisionManager::GetInstance(); return DamageShareSource{ vision.GetBossHealth(), vision.GetCombatStats() }; },   // 보스 체력 · 전투 분석기
             [this] { return m_settings->GetRaidSize(); },                                       // 8인 · 4인
             [this](int raidSize) { m_settings->SetRaidSize(raidSize); SaveSettings(); });       // 바꾸면 저장
         damage->SetVisible(false);                                                       // 처음엔 숨김 (도구 막대로 켬)
         m_panels.push_back(std::move(damage));                                           // 딜 지분
-        auto buff = std::make_unique<BuffPanel>([] { return CalculatorManager::GetInstance().GetBuffs(); });   // 버프 · 디버프
+        auto buff = std::make_unique<BuffPanel>([] { return VisionManager::GetInstance().GetBuffs(); });   // 버프 · 디버프
         buff->SetVisible(false);                                                         // 처음엔 숨김 (도구 막대로 켬)
         m_panels.push_back(std::move(buff));                                             // 버프 타이머
         m_panels.push_back(std::make_unique<CharacterPanel>(
-            [] { return CalculatorManager::GetInstance().GetCurrentCharacter(); },                        // 현재 캐릭터 요약
-            [](std::size_t index) { CalculatorManager::GetInstance().PickCurrentCharacter(index); },      // [변경]으로 고름
-            [] { CalculatorManager::GetInstance().RefreshCurrentCharacter(); }));                         // [갱신]
+            [] { return VisionManager::GetInstance().GetCurrentCharacter(); },                        // 현재 캐릭터 요약
+            [](std::size_t index) { VisionManager::GetInstance().PickCurrentCharacter(index); },      // [변경]으로 고름
+            [] { VisionManager::GetInstance().RefreshCurrentCharacter(); }));                         // [갱신]
         LoadPanelStates();                                                               // 저장된 위치 · 표시
 
         // 조작 모드 도구 막대
@@ -366,9 +366,9 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         m_renderElapsed += deltaSeconds;
         TrackGameWindow();                                                     // 게임 창 따라가기
         const auto* damagePanel = FindPanel(DamagePanel::PANEL_ID);            // 딜 지분 패널
-        CalculatorManager::GetInstance().SetCombatScan(m_isVisible && damagePanel != nullptr && damagePanel->IsVisible());   // 보일 때만 전투 분석기 읽기
+        VisionManager::GetInstance().SetCombatScan(m_isVisible && damagePanel != nullptr && damagePanel->IsVisible());   // 보일 때만 전투 분석기 읽기
         const auto* buffPanel = FindPanel(BuffPanel::PANEL_ID);                // 버프 타이머 패널
-        CalculatorManager::GetInstance().SetBuffScan(m_isVisible && buffPanel != nullptr && buffPanel->IsVisible());          // 보일 때만 버프 · 디버프 읽기
+        VisionManager::GetInstance().SetBuffScan(m_isVisible && buffPanel != nullptr && buffPanel->IsVisible());          // 보일 때만 버프 · 디버프 읽기
         if (!m_isVisible) return;                                              // 안 보이면 패널 갱신도 쉼
 
         if (!m_isPlaced) PlaceDefaultPanels();                                 // 처음 보일 때 기본 위치

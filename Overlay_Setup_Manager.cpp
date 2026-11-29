@@ -5,7 +5,7 @@ import LostArkMultiTool.Core.Input;  // 입력 이벤트 가져오기
 import LostArkMultiTool.Core.Notifier;  // 알림 가져오기
 import LostArkMultiTool.Core.Renderer;  // 렌더러 가져오기
 import LostArkMultiTool.Core.ToolContext;  // 공용 서비스 가져오기
-import LostArkMultiTool.Views.CalculatorManager;  // 화면 인식 · 현재 캐릭터
+import LostArkMultiTool.Views.VisionManager;  // 화면 인식 · 현재 캐릭터
 import LostArkMultiTool.Views.OverlayManager;  // 오버레이 배치
 import LostArkMultiTool.Views.OverlaySetupView;  // 설정 화면
 
@@ -42,11 +42,11 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         m_view = std::make_unique<OverlaySetupView>(context.m_platform);         // 화면
         OverlaySetupCallbacks callbacks;                                         // 동작 연결
         callbacks.m_onPageChanged = [this](SetupPage) { UpdatePreview(); Refresh(); };   // 쪽이 바뀌면 미리 보기 · 상태
-        callbacks.m_onAutoChanged = [this](bool isEnabled) { CalculatorManager::GetInstance().SetCharacterAutoEnabled(isEnabled); Refresh(); };
-        callbacks.m_onPickCharacter = [this](std::size_t index) { CalculatorManager::GetInstance().PickCurrentCharacter(index); Refresh(); };
-        callbacks.m_onRefreshCharacter = [this] { CalculatorManager::GetInstance().RefreshCurrentCharacter(); Refresh(); };
-        callbacks.m_onClearShapes = [this] { CalculatorManager::GetInstance().ClearNameplateShapes(); ShowToast(std::wstring{ SHAPES_CLEARED_TEXT }); Refresh(); };
-        callbacks.m_onClearAliases = [this] { CalculatorManager::GetInstance().ClearCharacterAliases(); ShowToast(std::wstring{ ALIASES_CLEARED_TEXT }); Refresh(); };
+        callbacks.m_onAutoChanged = [this](bool isEnabled) { VisionManager::GetInstance().SetCharacterAutoEnabled(isEnabled); Refresh(); };
+        callbacks.m_onPickCharacter = [this](std::size_t index) { VisionManager::GetInstance().PickCurrentCharacter(index); Refresh(); };
+        callbacks.m_onRefreshCharacter = [this] { VisionManager::GetInstance().RefreshCurrentCharacter(); Refresh(); };
+        callbacks.m_onClearShapes = [this] { VisionManager::GetInstance().ClearNameplateShapes(); ShowToast(std::wstring{ SHAPES_CLEARED_TEXT }); Refresh(); };
+        callbacks.m_onClearAliases = [this] { VisionManager::GetInstance().ClearCharacterAliases(); ShowToast(std::wstring{ ALIASES_CLEARED_TEXT }); Refresh(); };
         callbacks.m_onOverlayEnabled = [this](bool isEnabled) { OverlayManager::GetInstance().SetEnabled(isEnabled); Refresh(); };
         callbacks.m_onCaptureHidden = [this](bool isHidden) { OverlayManager::GetInstance().SetCaptureHidden(isHidden); Refresh(); };
         callbacks.m_onEditing = [this](bool isEditing)                           // 편집 · 잠금
@@ -59,15 +59,15 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         callbacks.m_onElementAlpha = [this](std::string_view id, float alpha, bool isCommit) { OverlayManager::GetInstance().SetElementAlpha(id, alpha, isCommit); Refresh(); };
         callbacks.m_onElementReset = [this](std::string_view id) { OverlayManager::GetInstance().ResetElementPosition(id); Refresh(); };
         callbacks.m_onBackOpacity = [this](float opacity, bool isCommit) { OverlayManager::GetInstance().SetBackOpacity(opacity, isCommit); Refresh(); };
-        callbacks.m_onVisionEnabled = [this](bool isEnabled) { CalculatorManager::GetInstance().SetVisionEnabled(isEnabled); UpdatePreview(); Refresh(); };
-        callbacks.m_onRestartVision = [this] { CalculatorManager::GetInstance().RestartVision(); UpdatePreview(); ShowToast(std::wstring{ RESTARTED_TEXT }); Refresh(); };
-        callbacks.m_onIntervalChanged = [this](int seconds) { CalculatorManager::GetInstance().SetCharacterIntervalSeconds(seconds); Refresh(); };
+        callbacks.m_onVisionEnabled = [this](bool isEnabled) { VisionManager::GetInstance().SetVisionEnabled(isEnabled); UpdatePreview(); Refresh(); };
+        callbacks.m_onRestartVision = [this] { VisionManager::GetInstance().RestartVision(); UpdatePreview(); ShowToast(std::wstring{ RESTARTED_TEXT }); Refresh(); };
+        callbacks.m_onIntervalChanged = [this](int seconds) { VisionManager::GetInstance().SetCharacterIntervalSeconds(seconds); Refresh(); };
         m_view->SetCallbacks(std::move(callbacks));                              // 연결
     }
 
     void OverlaySetupManager::Shutdown()
     {
-        if (m_isPreviewOn) CalculatorManager::GetInstance().SetVisionPreview(false);   // 미리 보기 끔
+        if (m_isPreviewOn) VisionManager::GetInstance().SetVisionPreview(false);   // 미리 보기 끔
         m_isPreviewOn = false;                                                   // 기록
         m_view.reset();                                                          // 화면 정리
         m_context = nullptr;                                                     // 공용 서비스 놓기
@@ -93,25 +93,25 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         const bool isWanted = m_isActive && m_view && m_view->GetPage() == SetupPage::PAGE_VISION;   // 인식 설정 쪽이 보일 때만
         if (isWanted == m_isPreviewOn) return;                                   // 그대로
         m_isPreviewOn = isWanted;                                                // 기록
-        CalculatorManager::GetInstance().SetVisionPreview(isWanted);             // 감시기에 알림
+        VisionManager::GetInstance().SetVisionPreview(isWanted);             // 감시기에 알림
     }
 
     OverlaySetupSnapshot OverlaySetupManager::BuildSnapshot() const
     {
-        CalculatorManager& calculator = CalculatorManager::GetInstance();        // 화면 인식 · 현재 캐릭터
+        VisionManager& vision = VisionManager::GetInstance();                    // 화면 인식 · 현재 캐릭터
         OverlayManager& overlay = OverlayManager::GetInstance();                 // 오버레이
         OverlaySetupSnapshot snapshot;                                           // 결과
-        snapshot.m_character = calculator.GetCurrentCharacter();                 // 현재 캐릭터
-        snapshot.m_rosterCount = calculator.GetRosterCount();                    // 원정대 수
+        snapshot.m_character = vision.GetCurrentCharacter();                 // 현재 캐릭터
+        snapshot.m_rosterCount = vision.GetRosterCount();                    // 원정대 수
         snapshot.m_isOverlayEnabled = overlay.IsEnabled();                       // 오버레이 켜짐
         snapshot.m_isCaptureHidden = overlay.IsCaptureHidden();                  // 캡처 숨기기
         snapshot.m_isEditing = overlay.IsEditing();                              // 편집 중
         snapshot.m_isGameFound = overlay.IsGameFound();                          // 게임 창
         snapshot.m_backOpacity = overlay.GetBackOpacity();                       // 바탕 진하기
         snapshot.m_elements = overlay.GetElements();                             // 요소들
-        snapshot.m_isVisionEnabled = calculator.IsVisionEnabled();               // 화면 인식
-        snapshot.m_vision = calculator.GetVisionStatus();                        // 화면 인식 상태
-        snapshot.m_characterIntervalSeconds = calculator.GetCharacterIntervalSeconds();   // 확인 간격
+        snapshot.m_isVisionEnabled = vision.IsVisionEnabled();               // 화면 인식
+        snapshot.m_vision = vision.GetVisionStatus();                        // 화면 인식 상태
+        snapshot.m_characterIntervalSeconds = vision.GetCharacterIntervalSeconds();   // 확인 간격
         return snapshot;                                                         // 상태
     }
 

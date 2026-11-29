@@ -43,6 +43,7 @@ import LostArkMultiTool.Views.UI.Dialog;
 import LostArkMultiTool.Views.UI.OverlayNotifier;
 import LostArkMultiTool.Views.UI.TextBox;
 import LostArkMultiTool.Views.OverlayManager;   // 인게임 오버레이
+import LostArkMultiTool.Views.VisionManager;   // 화면 인식 (오버레이 · 낙원력)
 
 namespace LostArkMultiTool::Views
 {
@@ -651,9 +652,7 @@ namespace LostArkMultiTool::Views
             tool.Initialize(*m_toolContext);
             ++m_initializedToolCount;
         }
-        ArkGemFinderManager::GetInstance().SetVisionControl(                                     // 젬 탭 [화면 인식] = 귀속재료 계산기 [화면 인식]
-            [] { return CalculatorManager::GetInstance().IsVisionEnabled(); },
-            [](bool isEnabled) { CalculatorManager::GetInstance().SetVisionEnabled(isEnabled); });
+        VisionManager::GetInstance().Initialize(*m_toolContext);   // 화면 인식 (원정대 이름은 귀속재료 계산기가 먼저 불러 둠)
     }
 
     // 인게임 오버레이 준비: 탭 목록 넘기기 · 메뉴 버튼 글자 · 토스트를 게임 위에도
@@ -688,6 +687,7 @@ namespace LostArkMultiTool::Views
     void Application::ShutdownTools()
     {
         OverlayManager::GetInstance().Shutdown();   // 오버레이 먼저 (미니 모드가 탭 매니저를 그리고 있을 수 있음)
+        VisionManager::GetInstance().Shutdown();    // 화면 인식 감시 스레드 정리 (탭 매니저를 쓰므로 그보다 먼저)
 
         // 초기화한 역순으로 정리, 하나가 실패해도 나머지는 끝까지 저장하고 첫 예외만 다시 던짐
         std::exception_ptr firstError;
@@ -1043,6 +1043,7 @@ namespace LostArkMultiTool::Views
         if (!m_isMaintenanceLocked)
         {
             for (Core::ToolManager& tool : m_tools) tool.Update(deltaSeconds);
+            VisionManager::GetInstance().Update(deltaSeconds);   // 화면 인식 결과 반영 (현재 캐릭터 · 낙원력)
         }
         UpdateCursor();   // 대화상자가 닫히는 등 마우스를 움직이지 않아도 커서가 바뀔 수 있음
     }
