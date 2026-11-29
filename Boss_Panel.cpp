@@ -44,7 +44,9 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr float ANCHOR_PADDING_X{ 8.0f };            // 체력 숫자 자리 좌우 여백 (DIP)
         constexpr float ANCHOR_PADDING_Y{ 2.0f };            // 위아래 여백
         constexpr float ANCHOR_RADIUS{ 4.0f };               // 조작 모드 테두리 모서리
-        constexpr float ANCHOR_FONT_RATIO{ 0.95f };          // 글자 크기 = 게임 숫자 높이 × 이 값
+        constexpr float ANCHOR_FONT_RATIO{ 1.35f };          // 글자 크기 = 게임 숫자 높이 × 이 값 (숫자 높이는 글꼴 크기의 약 0.74 → 게임 체력 글자와 같은 크기)
+        constexpr float COVER_RADIUS{ 3.0f };                // 바탕 모서리
+        constexpr Core::Color COVER_COLOR{ 0.0f, 0.0f, 0.0f, 0.82f };   // 바탕 (검정 반투명: 게임 흰 숫자가 비치지 않을 만큼만 진하게, 막대 색은 살짝 보임)
         constexpr float MIN_ANCHOR_FONT{ 11.0f };            // 글자 크기 하한
         constexpr float DPS_FONT_RATIO{ 0.8f };              // 아래 DPS 글자 크기 비율
         constexpr float DPS_OFFSET_RATIO{ 1.9f };            // 아래 DPS 줄 위치 (숫자 높이 배수만큼 아래, 막대 아래)
@@ -174,12 +176,13 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         const std::wstring label = std::format(ANCHOR_FORMAT, FormatShortHealth(reading.m_current), FormatShortHealth(reading.m_maximum));   // "1456.26억 / 1471.23억" (조 · 억 · 만 단위만)
         const Core::TextStyle style{ std::max(MIN_ANCHOR_FONT, height * ANCHOR_FONT_RATIO), Core::FontWeight::BOLD, Core::TextAlign::CENTER };   // 글자 모양
         const float labelWidth = std::max(native.GetWidth(), renderer.MeasureString(label, style, MEASURE_WIDTH).m_width) + ANCHOR_PADDING_X * ANCHOR_SIDES;   // 글자 폭 (게임 숫자보다 좁지 않게)
-        const Core::RectF labelRect{ centerX - labelWidth * ANCHOR_HALF, native.m_top - ANCHOR_PADDING_Y, centerX + labelWidth * ANCHOR_HALF, native.m_bottom + ANCHOR_PADDING_Y };   // 글자 자리 (게임 숫자에 겹침)
+        const Core::RectF labelRect{ centerX - labelWidth * ANCHOR_HALF, native.m_top - ANCHOR_PADDING_Y, centerX + labelWidth * ANCHOR_HALF, native.m_bottom + ANCHOR_PADDING_Y };   // 글자 · 바탕 자리 (게임 숫자를 모두 덮음)
 
         std::optional<Core::OpacityScope> fade;                                              // 요소 투명도
         if (GetAlpha() < FULL_ALPHA) fade.emplace(renderer, GetAlpha());
+        renderer.FillRoundedRect(labelRect, COVER_RADIUS, COVER_COLOR);                       // 검은 반투명 바탕 (게임 숫자가 겹쳐 보이지 않게)
         if (isInteractive) renderer.DrawRoundedRect(labelRect, ANCHOR_RADIUS, Theme::ACCENT_COLOR, ANCHOR_BORDER_WIDTH);   // 조작 모드 표시
-        DrawGameText(renderer, label, labelRect, style);                                     // 바탕 없이 흰 글자 + 검은 테두리 (게임 체력 글자 모양)
+        DrawGameText(renderer, label, labelRect, style);                                     // 흰 글자 + 검은 테두리 (게임 체력 글자 모양 · 크기)
 
         if (const auto dps = GetDamagePerSecond())                                           // 공대 DPS
         {
