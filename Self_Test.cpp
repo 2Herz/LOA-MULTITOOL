@@ -727,7 +727,7 @@ namespace LostArkMultiTool::Core::SelfTest
                     outcomes.emplace_back("이름표 → 캐릭터A (이름표만 3배 OCR · 자모 비교) : " + describe(plate),
                         plate && plate->m_signal == Vision::CharacterSignal::SIGNAL_NAME && plate->m_name == L"캐릭터A");
                     const bool isLearned = blob && memory->Match(blob->m_shape) == std::optional<std::string>{ Core::TextEncoding::WideToUTF8(L"캐릭터A") };   // 모양 기억
-                    outcomes.emplace_back("이름표 모양 기억 → 다음부터 OCR 없이 캐릭터A", isLearned);
+                    outcomes.emplace_back("이름표 모양 기억 → 다음부터 모양으로 캐릭터A (글자로 한 번 더 확인)", isLearned);
 
                     const auto manual = std::make_shared<Vision::NameplateMemory>(Vision::MemoryStorage::STORAGE_NONE);   // [변경]으로 고를 때 흐름
                     if (blob) manual->SetPending(blob->m_shape);                          // 못 알아본 모양 대기
@@ -739,6 +739,12 @@ namespace LostArkMultiTool::Core::SelfTest
                     const auto verified = plateFrame ? std::optional{ wrongMemory.Detect(*plateFrame, recognizer, false, true) } : std::nullopt;   // 로딩 직후 확인
                     outcomes.emplace_back("로딩 직후 다시 확인 → 모양이 다른 캐릭터로 기억돼 있어도 이름표 글자로 캐릭터A : " + describe(verified),
                         verified && verified->m_signal == Vision::CharacterSignal::SIGNAL_NAME && verified->m_name == L"캐릭터A");
+                    // v1.12.8: 기억한 모양과 닮아도 그 자리 글자가 원정대 이름이 아니면 바꾸지 않음 (창고 창 노란 글자 → '캐릭터18'로 읽히던 문제)
+                    const std::vector<std::wstring> otherRoster{ L"달밝이", L"별밝이", L"삶터", L"솔바람" };   // 캐릭터A가 없는 원정대
+                    const Vision::CharacterDetector strangerPlate{ otherRoster, {}, manual }; // 이 모양을 달밝이로 기억한 상태
+                    const auto stranger = plateFrame ? std::optional{ strangerPlate.Detect(*plateFrame, recognizer, false, false) } : std::nullopt;   // 평소 확인
+                    outcomes.emplace_back("모양은 달밝이와 같아도 글자가 원정대 이름이 아니면 바꾸지 않음 : " + describe(stranger),
+                        stranger && !(stranger->m_signal == Vision::CharacterSignal::SIGNAL_NAME && stranger->m_name == L"달밝이"));
 
                     const auto info = read(L"character_info.webp");                      // 캐릭터 정보 창 ("Lv." 줄 위 이름)
                     const bool isInfoRead = info && (info->m_signal == Vision::CharacterSignal::SIGNAL_NAME ? info->m_name == L"캐릭터A"

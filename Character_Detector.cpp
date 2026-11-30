@@ -42,6 +42,7 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         constexpr std::size_t ITEM_LEVEL_DECIMALS{ 2 };                // 소수 자리 (1775.00)
         constexpr std::size_t MAX_ITEM_LEVEL_DIGITS{ 4 };              // 정수 자리 최대
         constexpr int PLATE_TEXT_OCR_SCALE{ 3 };                       // 이름표만 잘라 OCR할 때 배율 (작은 글자)
+        constexpr std::size_t MIN_PLATE_WORD_LENGTH{ 2 };              // 이름표 자리에서 이만큼 이상 읽혀야 "글자를 읽음"으로 봄 (한 글자 잡티 제외)
         constexpr double PLATE_PADDING_RATIO{ 1.0 };                   // 이름표 OCR 여백 (글자 높이 배수)
         constexpr std::size_t MIN_NAME_LENGTH{ 2 };                    // 이름 글자 수 하한 (별칭 후보)
         constexpr std::size_t MAX_NAME_LENGTH{ 12 };                   // 이름 글자 수 상한 (별칭 후보)
@@ -415,19 +416,24 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
                     known_reading.m_plateBounds = blob->m_bounds;                                    // 이름표 위치
                     return known_reading;
                 };
-            if (shapeName && isExactShape && !isVerifyRequired) return shapeResult();               // 확실 → OCR 없이
-
-            // 3) 처음 보는 모양 → 이름표만 잘라 3배 OCR (겹받침 이름은 자모 단위로 맞춤)
+            // 3) 이름표만 잘라 3배 OCR로 확인 (겹받침 이름은 자모 단위로 맞춤)
+            //    v1.12.8~ 닮은 모양이 있어도 늘 글자로 확인: 창고 같은 창의 연한 노란 글자가 기억한 모양과 닮아 엉뚱한 캐릭터로 바뀌던 문제
+            bool hasPlateWord = false;                                                               // 이름표 자리에서 글자를 읽었는지 (원정대 이름이 아니면 모양 결과를 믿지 않음)
             const int padding = std::max(1, static_cast<int>(blob->m_bounds.m_height * PLATE_PADDING_RATIO));   // 여백
             const PixelRect area = ClampRect(PixelRect{ blob->m_bounds.m_x - padding, blob->m_bounds.m_y - padding,
                 blob->m_bounds.m_width + padding * 2, blob->m_bounds.m_height + padding * 2 }, width, height);   // OCR 영역
             if (const auto plateText = text.Recognize(frame.Crop(area), PLATE_TEXT_OCR_SCALE))       // 이름표 OCR
             {
                 std::wstring longest;                                                                // 가장 긴 단어 (별칭 후보)
+                const double plateTop = static_cast<double>(blob->m_bounds.m_y - area.m_y);          // 잘라 낸 그림 안 이름표 위
+                const double plateBottom = plateTop + blob->m_bounds.m_height;                       // 아래
                 for (const TextLine& line : plateText->m_lines)                                      // 줄마다
                 {
                     for (const TextWord& word : line.m_words)                                        // 단어마다
                     {
+                        const double wordCenterY = word.m_bounds.m_y + word.m_bounds.m_height * HALF;  // 단어 세로 가운데
+                        const bool isOnPlate = wordCenterY >= plateTop && wordCenterY <= plateBottom;   // 노란 글자 줄의 단어 (위 칭호 줄은 뺌)
+                        if (isOnPlate && OCRTextParser::Compact(word.m_text).size() >= MIN_PLATE_WORD_LENGTH) hasPlateWord = true;   // 이름표 자리에서 글자를 읽음
                         if (auto matched = MatchName(word.m_text))                                   // 원정대 이름
                         {
                             if (m_memory) m_memory->Learn(Core::TextEncoding::WideToUTF8(matched->first), blob->m_shape);   // 모양 기억
@@ -441,7 +447,7 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
                 }
                 if (longest.size() >= MIN_NAME_LENGTH && longest.size() <= MAX_NAME_LENGTH) reading.m_unknownName = longest;   // 별칭 후보
             }
-            if (shapeName && (isExactShape || !isVerifyRequired)) return shapeResult();             // 글자는 못 읽음 → 모양 결과 (로딩 직후엔 거의 같은 모양만)
+            if (shapeName && !hasPlateWord && (isExactShape || !isVerifyRequired)) return shapeResult();   // 글자를 아예 못 읽었을 때만 모양 결과 (읽은 글자가 원정대 이름이 아니면 내 이름표가 아님, 로딩 직후엔 거의 같은 모양만)
             if (m_memory) m_memory->SetPending(blob->m_shape);                                       // 직접 고르면 기억하도록 대기
             reading.m_hasUnknownPlate = true;                                                        // 누군지 모르는 내 이름표
             reading.m_plateBounds = blob->m_bounds;                                                  // 이름표 위치
