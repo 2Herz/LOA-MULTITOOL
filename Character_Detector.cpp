@@ -25,6 +25,8 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
 
         // ----- 로딩 화면 (OCR 보조) -----
         constexpr std::wstring_view LOADING_TIP_TEXT{ L"팁" };          // 로딩 화면 아래쪽 제목
+        constexpr std::array<std::wstring_view, 2> STORAGE_TITLES{ L"원정대창고", L"개인창고" };   // 창고 창 제목 (띄어쓰기 없이, 보이면 이름 인식을 건너뜀)
+        constexpr std::size_t STORAGE_TITLE_DISTANCE{ 1 };             // 창고 창 제목 한 글자 오인식까지
         constexpr double LOADING_TIP_MIN_Y_RATIO{ 0.70 };              // "팁"은 화면 아래쪽 (위에서 이 비율보다 아래)
         constexpr double LOADING_TIP_MIN_X_RATIO{ 0.35 };              // "팁" 가로 가운데 범위 시작
         constexpr double LOADING_TIP_MAX_X_RATIO{ 0.65 };              // "팁" 가로 가운데 범위 끝
@@ -42,7 +44,6 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         constexpr std::size_t ITEM_LEVEL_DECIMALS{ 2 };                // 소수 자리 (1775.00)
         constexpr std::size_t MAX_ITEM_LEVEL_DIGITS{ 4 };              // 정수 자리 최대
         constexpr int PLATE_TEXT_OCR_SCALE{ 3 };                       // 이름표만 잘라 OCR할 때 배율 (작은 글자)
-        constexpr std::size_t MIN_PLATE_WORD_LENGTH{ 2 };              // 이름표 자리에서 이만큼 이상 읽혀야 "글자를 읽음"으로 봄 (한 글자 잡티 제외)
         constexpr double PLATE_PADDING_RATIO{ 1.0 };                   // 이름표 OCR 여백 (글자 높이 배수)
         constexpr std::size_t MIN_NAME_LENGTH{ 2 };                    // 이름 글자 수 하한 (별칭 후보)
         constexpr std::size_t MAX_NAME_LENGTH{ 12 };                   // 이름 글자 수 상한 (별칭 후보)
@@ -302,6 +303,15 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
 
         CharacterReading reading;                                                                    // 결과 (기본: 못 찾음)
 
+        // 창고 창이 열려 있으면 이름을 찾지 않음 (창고 · 소지품 글자를 원정대 이름으로 잘못 읽어 다른 캐릭터로 바뀌던 문제, 지금 캐릭터 유지)
+        const bool isStorageOpen = std::ranges::any_of(text.m_lines, [](const TextLine& line)
+            {
+                const std::wstring compact = OCRTextParser::Compact(line.m_text);                    // 띄어쓰기 없이
+                return compact.size() <= STORAGE_TITLES[0].size() + STORAGE_TITLE_DISTANCE           // 제목만 있는 짧은 줄
+                    && std::ranges::any_of(STORAGE_TITLES, [&compact](std::wstring_view title) { return OCRTextParser::FindDistance(title, compact) <= STORAGE_TITLE_DISTANCE; });
+            });
+        if (isStorageOpen) return reading;                                                           // 건너뜀
+
         // 2) 캐릭터 정보 창: "Lv." 줄 바로 위가 이름 (직업 · 이름 · 레벨 순서, 1배 OCR은 창 제목을 자주 틀려서 제목 대신 이 모양으로 찾음)
         for (const TextLine& levelLine : text.m_lines)                                               // 줄마다
         {
@@ -380,7 +390,7 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         return reading;   // 결과 (못 찾으면 SIGNAL_NONE + 정보 창 레벨 · 별칭 후보)
     }
 
-    CharacterReading CharacterDetector::Detect(const FrameImage& frame, const TextRecognizer& text, bool isFullScanAllowed, bool isVerifyRequired) const
+    CharacterReading CharacterDetector::Detect(const FrameImage& frame, const TextRecognizer& text, bool isFullScanAllowed, [[maybe_unused]] bool isVerifyRequired) const
     {
         const int width = frame.GetWidth();                                                          // 프레임 가로
         const int height = frame.GetHeight();                                                        // 프레임 세로
@@ -395,45 +405,18 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
             };
         if (blob)
         {
-            // 2) 기억한 모양과 비교 (아주 똑같으면 OCR 없이 끝, 덜 닮았거나 로딩 직후면 아래에서 글자로 다시 확인)
-            std::optional<std::wstring> shapeName;                                                   // 모양으로 찾은 캐릭터
-            bool isExactShape = false;                                                               // 기억한 모양과 거의 같음
-            if (m_memory)
-            {
-                if (const auto known = m_memory->MatchWithScore(blob->m_shape))                      // 닮은 모양
-                {
-                    std::wstring name = Core::TextEncoding::UTF8ToWide(known->first);               // 넓은 글자
-                    if (std::ranges::find(m_names, name) != m_names.end())                          // 원정대 캐릭터
-                    {
-                        shapeName = std::move(name);                                                 // 후보
-                        isExactShape = known->second >= NameplateMemory::SAME_SHAPE_SCORE;           // 거의 같음
-                    }
-                }
-            }
-            const auto shapeResult = [&]                                                             // 모양 결과
-                {
-                    CharacterReading known_reading = toResult(*shapeName, CharacterSource::SOURCE_NAMEPLATE);   // 결과
-                    known_reading.m_plateBounds = blob->m_bounds;                                    // 이름표 위치
-                    return known_reading;
-                };
-            // 3) 이름표만 잘라 3배 OCR로 확인 (겹받침 이름은 자모 단위로 맞춤)
-            //    v1.12.8~ 닮은 모양이 있어도 늘 글자로 확인: 창고 같은 창의 연한 노란 글자가 기억한 모양과 닮아 엉뚱한 캐릭터로 바뀌던 문제
-            bool hasPlateWord = false;                                                               // 이름표 자리에서 글자를 읽었는지 (원정대 이름이 아니면 모양 결과를 믿지 않음)
+            // 2) 이름표만 잘라 3배 OCR로 확인 (겹받침 이름은 자모 단위로 맞춤, 맞으면 그 모양을 기억)
+            //    v1.12.9~ 기억한 모양만으로는 정하지 않음: 창고의 노란 아이템 아이콘이 기억한 이름표 모양과 닮아 엉뚱한 캐릭터로 바뀌던 문제
             const int padding = std::max(1, static_cast<int>(blob->m_bounds.m_height * PLATE_PADDING_RATIO));   // 여백
             const PixelRect area = ClampRect(PixelRect{ blob->m_bounds.m_x - padding, blob->m_bounds.m_y - padding,
                 blob->m_bounds.m_width + padding * 2, blob->m_bounds.m_height + padding * 2 }, width, height);   // OCR 영역
             if (const auto plateText = text.Recognize(frame.Crop(area), PLATE_TEXT_OCR_SCALE))       // 이름표 OCR
             {
                 std::wstring longest;                                                                // 가장 긴 단어 (별칭 후보)
-                const double plateTop = static_cast<double>(blob->m_bounds.m_y - area.m_y);          // 잘라 낸 그림 안 이름표 위
-                const double plateBottom = plateTop + blob->m_bounds.m_height;                       // 아래
                 for (const TextLine& line : plateText->m_lines)                                      // 줄마다
                 {
                     for (const TextWord& word : line.m_words)                                        // 단어마다
                     {
-                        const double wordCenterY = word.m_bounds.m_y + word.m_bounds.m_height * HALF;  // 단어 세로 가운데
-                        const bool isOnPlate = wordCenterY >= plateTop && wordCenterY <= plateBottom;   // 노란 글자 줄의 단어 (위 칭호 줄은 뺌)
-                        if (isOnPlate && OCRTextParser::Compact(word.m_text).size() >= MIN_PLATE_WORD_LENGTH) hasPlateWord = true;   // 이름표 자리에서 글자를 읽음
                         if (auto matched = MatchName(word.m_text))                                   // 원정대 이름
                         {
                             if (m_memory) m_memory->Learn(Core::TextEncoding::WideToUTF8(matched->first), blob->m_shape);   // 모양 기억
@@ -447,7 +430,6 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
                 }
                 if (longest.size() >= MIN_NAME_LENGTH && longest.size() <= MAX_NAME_LENGTH) reading.m_unknownName = longest;   // 별칭 후보
             }
-            if (shapeName && !hasPlateWord && (isExactShape || !isVerifyRequired)) return shapeResult();   // 글자를 아예 못 읽었을 때만 모양 결과 (읽은 글자가 원정대 이름이 아니면 내 이름표가 아님, 로딩 직후엔 거의 같은 모양만)
             if (m_memory) m_memory->SetPending(blob->m_shape);                                       // 직접 고르면 기억하도록 대기
             reading.m_hasUnknownPlate = true;                                                        // 누군지 모르는 내 이름표
             reading.m_plateBounds = blob->m_bounds;                                                  // 이름표 위치
