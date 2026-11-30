@@ -739,6 +739,20 @@ namespace LostArkMultiTool::Core::SelfTest
                     const auto verified = plateFrame ? std::optional{ wrongMemory.Detect(*plateFrame, recognizer, false, true) } : std::nullopt;   // 로딩 직후 확인
                     outcomes.emplace_back("로딩 직후 다시 확인 → 모양이 다른 캐릭터로 기억돼 있어도 이름표 글자로 핢머니 : " + describe(verified),
                         verified && verified->m_signal == Vision::CharacterSignal::SIGNAL_NAME && verified->m_name == L"핢머니");
+                    // v1.12.9: 창고 화면 (실제 캡처) — 노란 아이템 아이콘을 이름표로 잡고 모양만 닮아 '외숡부'로 바뀌던 문제 · 창고 창 제목이 보이면 이름 인식 건너뜀
+                    const auto storageFrame = load(L"character_storage_wrong.webp");     // 창고 화면
+                    const auto storageBlob = storageFrame ? Vision::NameplateMemory::FindOwnNameplate(*storageFrame) : std::nullopt;   // 노란 아이템 아이콘 (이름표로 잡힘)
+                    const auto storageMemory = std::make_shared<Vision::NameplateMemory>(Vision::MemoryStorage::STORAGE_NONE);   // 그 모양을 외숡모로 잘못 기억한 상태
+                    if (storageBlob) storageMemory->Learn(Core::TextEncoding::WideToUTF8(L"외숡모"), storageBlob->m_shape);
+                    const Vision::CharacterDetector storageDetector{ roster, {}, storageMemory };   // 인식기
+                    const auto storageIcon = storageFrame ? std::optional{ storageDetector.Detect(*storageFrame, recognizer, false, false) } : std::nullopt;   // 이름표 덩어리만 (전체 OCR 없이)
+                    outcomes.emplace_back("창고의 노란 아이콘 모양이 기억돼 있어도 글자가 없으면 바꾸지 않음 : " + describe(storageIcon),
+                        storageBlob && storageIcon && storageIcon->m_signal != Vision::CharacterSignal::SIGNAL_NAME);
+                    Vision::TextResult storageText;                                       // 창고 창 제목 + 원정대 이름이 같이 보이는 OCR 결과
+                    for (const std::wstring_view line : { L"원정대 창고", L"개인창고", L"소지품", L"외숡모" })
+                        storageText.m_lines.push_back(Vision::TextLine{ std::wstring{ line }, Vision::PixelRect{ 960, 400, 40, 13 }, { Vision::TextWord{ std::wstring{ line }, Vision::PixelRect{ 960, 400, 40, 13 } } } });
+                    const auto storageParsed = detector.Parse(storageText, 1920, 1080);   // 해석
+                    outcomes.emplace_back("창고 창 제목이 보이면 이름 인식 건너뜀", storageParsed.m_signal != Vision::CharacterSignal::SIGNAL_NAME);
                     // v1.12.8: 기억한 모양과 닮아도 그 자리 글자가 원정대 이름이 아니면 바꾸지 않음 (창고 창 노란 글자 → '외숡부'로 읽히던 문제)
                     const std::vector<std::wstring> otherRoster{ L"외숡모", L"당숡모", L"읾모", L"정찻" };   // 핢머니가 없는 원정대
                     const Vision::CharacterDetector strangerPlate{ otherRoster, {}, manual }; // 이 모양을 외숡모로 기억한 상태
