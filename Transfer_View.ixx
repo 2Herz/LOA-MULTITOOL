@@ -79,6 +79,7 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         void ShowCard(TransferCard card, const std::vector<TransferRow>& rows);   // 카드 표 채우기
         void SetCardHint(TransferCard card, std::wstring hint);                   // 카드 머리말 오른쪽 안내
         void SetNote(std::wstring note);                                          // 맨 아래 안내 문구
+        void SetUpdateNotice(std::wstring text, bool isApplied);                  // 맨 위 2부 업데이트 날짜 안내 (적용 뒤면 일반 글자색)
 
         // ===== 프레임 =====
         void Update(double deltaSeconds);  // 프레임 갱신
@@ -124,6 +125,7 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         UI::Label& m_scrollLabel;        // 주문서 요약
         UI::Label& m_gemLabel;           // 성휘 요약
         UI::Label& m_noteLabel;          // 맨 아래 안내
+        UI::Label& m_updateLabel;        // 맨 위 2부 업데이트 날짜 안내
         std::array<TableCard, static_cast<std::size_t>(TransferCard::CARD_COUNT)> m_cards;   // 표 카드들
 
         static constexpr std::size_t CAPTION_COUNT{ 4 };       // 지금 · 이관 뒤 · 주문서 · 성휘

@@ -88,6 +88,8 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr float VALUE_HEIGHT{ 32.0f };          // 큰 값 줄 높이
         constexpr float NOTE_LINE_COUNT{ 2.0f };        // 안내 문구 줄 수
         constexpr float NOTE_LINE_HEIGHT{ 17.0f };      // 안내 문구 한 줄 높이
+        constexpr float UPDATE_LINE_HEIGHT{ 20.0f };    // 맨 위 2부 업데이트 안내 한 줄 높이
+        constexpr float UPDATE_LINE_GAP{ 6.0f };        // 업데이트 안내와 결과 카드 사이 간격
         constexpr float RESULT_FRACTION_CURRENT{ 0.22f };    // 지금 평균 칸 너비 비율
         constexpr float RESULT_FRACTION_ARROW{ 0.04f };      // 화살표 칸 너비 비율
         constexpr float RESULT_FRACTION_TRANSFER{ 0.26f };   // 이관 뒤 평균 칸 너비 비율
@@ -100,6 +102,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr Core::TextStyle CAPTION_STYLE{ Theme::FONT_SIZE_SMALL, Core::FontWeight::NORMAL, Core::TextAlign::LEADING };        // 이름표 글자 모양
         constexpr Core::TextStyle ARROW_STYLE{ Theme::FONT_SIZE_TITLE, Core::FontWeight::BOLD, Core::TextAlign::CENTER };             // 화살표 글자 모양
         constexpr Core::TextStyle NOTE_TEXT_STYLE{ Theme::FONT_SIZE_SMALL, Core::FontWeight::NORMAL, Core::TextAlign::LEADING };      // 안내 문구 글자 모양
+        constexpr Core::TextStyle UPDATE_TEXT_STYLE{ Theme::FONT_SIZE_NORMAL, Core::FontWeight::BOLD, Core::TextAlign::LEADING };     // 업데이트 안내 글자 모양
 
         // 카드 정의 → 표 열 (첫 열은 왼쪽, 나머지는 가운데 정렬)
         [[nodiscard]] std::vector<UI::GridColumn> MakeColumns(const CardSpec& spec)
@@ -149,6 +152,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         , m_scrollLabel{ m_host.Emplace<UI::Label>(std::wstring{}, SUB_VALUE_STYLE, Theme::TEXT_COLOR) }  // 주문서 요약
         , m_gemLabel{ m_host.Emplace<UI::Label>(std::wstring{}, SUB_VALUE_STYLE, Theme::TEXT_COLOR) }  // 성휘 요약
         , m_noteLabel{ m_host.Emplace<UI::Label>(std::wstring{}, NOTE_TEXT_STYLE, Theme::MUTED_TEXT_COLOR) }  // 안내 문구
+        , m_updateLabel{ m_host.Emplace<UI::Label>(std::wstring{}, UPDATE_TEXT_STYLE, Theme::HIGHLIGHT_TEXT_COLOR) }  // 업데이트 날짜 안내 (금색)
         , m_barPanel{ Core::RectF{}, std::wstring{} }  // 결과 카드 (머리말 없음)
     {
         m_nameBox.SetMaxLength(NAME_MAX_LENGTH);   // 이름 최대 글자 수
@@ -230,6 +234,12 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         m_noteLabel.SetText(std::move(note));  // 글자 반영
     }
 
+    void TransferView::SetUpdateNotice(std::wstring text, bool isApplied)  // 맨 위 2부 업데이트 날짜 안내
+    {
+        m_updateLabel.SetText(std::move(text));  // 글자 반영
+        m_updateLabel.SetColor(isApplied ? Theme::TEXT_COLOR : Theme::HIGHLIGHT_TEXT_COLOR);  // 적용 전은 금색, 적용 뒤는 일반 글자색
+    }
+
     void TransferView::Update(double deltaSeconds)  // 프레임 갱신
     {
         m_host.Update(deltaSeconds);  // 부품 갱신
@@ -269,7 +279,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         if (const auto onSearch{ m_onSearch }) onSearch(m_nameBox.GetText());  // 콜백이 있으면 이름 알림
     }
 
-    // 맨 위 결과 카드 / 3 x 2 카드 / 맨 아래 안내 문구
+    // 맨 위 업데이트 안내 / 결과 카드 / 3 x 2 카드 / 맨 아래 안내 문구
     void TransferView::Layout(const Core::RectF& contentArea)
     {
         if (m_hasLayout && m_layoutArea == contentArea) return;  // 영역이 같으면 건너뜀
@@ -280,7 +290,8 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             std::max(contentArea.m_right - PAGE_PADDING, contentArea.m_left + PAGE_PADDING), contentArea.m_bottom - PAGE_PADDING }) };  // 본문 열
         const float left{ column.m_left };                 // 화면 왼쪽
         const float right{ std::max(column.m_right, left) };   // 화면 오른쪽
-        const float barTop{ column.m_top };                // 결과 카드 위쪽
+        m_updateLabel.SetBounds(Core::RectF{ left, column.m_top, right, column.m_top + UPDATE_LINE_HEIGHT });   // 맨 위 업데이트 안내 한 줄
+        const float barTop{ column.m_top + UPDATE_LINE_HEIGHT + UPDATE_LINE_GAP };   // 결과 카드 위쪽 (업데이트 안내 아래)
         const float innerLeft{ left + PageLayout::CARD_PADDING };   // 결과 카드 안쪽 왼쪽
         const float innerRight{ std::max(right - PageLayout::CARD_PADDING, innerLeft) };   // 결과 카드 안쪽 오른쪽
 

@@ -39,11 +39,14 @@ model: inherit
       - 메시지는 scratchpad의 `commit_msg.txt`에 쓰고 `git commit -F`로 넘긴다.
       - 빼고 커밋: `git add -A && git reset -q -- All_Code_Create.bat resource.h 요약.pdf graphify-out/cache/last_query_stamp graphify-out/cache/hook_sessions`
       - `.claude/agents/`와 `.claude/settings.json` 변경도 같이 커밋한다. (`settings.local.json`은 전역 ignore라 안 올라간다)
-   7. 사용자에게 **"build_all 돌렸어?"**를 묻는다. build_all은 직접 돌리지 않는다.
+   7. **build_all 실행** (묻지 않고 직접): PowerShell에서 아래 명령을 백그라운드로 돌린다. 끝에 `pause`가 있어서 `< nul`이 필요해. Debug · Release Rebuild와 자체 검사까지 해 줘. 실패하면 원인 → 수정 → 결과로 보고.
+      ```
+      $env:_MSPDBSRV_ENDPOINT_ = "LoaMultiToolBuild"; cmd /c "`"$PWD\빌드\build_all.bat`" < nul"
+      ```
    8. Release 확인
       - exe 버전과 시각을 확인하고 `--self-test`를 돌린다(FAILED 0).
       - `x64\Release\LostArk-MultiTool.zip`으로 압축한다.
-   9. 사용자에게 **"올려도 돼?"**를 묻는다.
+   9. 배포는 **승인 없이 바로** 진행한다 (CLAUDE.md 11-7).
    10. 푸시와 릴리스
        - `git push origin master`
        - `gh release create`로 릴리스를 만든다(`--target`에는 전체 sha).

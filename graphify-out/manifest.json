@@ -654,21 +654,21 @@
     "semantic_hash": "3f0ef05426f8012213355e7bc02dfe98"
   },
   "README.md": {
-    "mtime": 1795974725.876068,
-    "seen": 1795974742.9701834,
-    "ast_hash": "feb36f16ea9e10f97eb92c2aace39688",
+    "mtime": 1796186014.0978136,
+    "seen": 1796187759.444362,
+    "ast_hash": "1f4ad3476be714aed779abe0379a137e",
     "semantic_hash": ""
   },
   "Visual.html": {
-    "mtime": 1796046810.440639,
-    "seen": 1796184995.445593,
-    "ast_hash": "a2b6c393b605c37d50e148c5a897176b",
+    "mtime": 1796186014.9824917,
+    "seen": 1796187759.444368,
+    "ast_hash": "c882271cf037400f2425d6ba1c64b074",
     "semantic_hash": ""
   },
   "\ud328\uce58\ub178\ud2b8.md": {
-    "mtime": 1796046782.1361127,
-    "seen": 1796046808.5627828,
-    "ast_hash": "6e5fe59eef2d0f0e4f5df5df491061d4",
+    "mtime": 1796186014.095299,
+    "seen": 1796187759.4443808,
+    "ast_hash": "b2e3786803f4877cfc58074f37bff4ed",
     "semantic_hash": ""
   },
   "API_Key_Dialog.ixx": {
@@ -686,9 +686,9 @@
     "language": "language=.cpp"
   },
   "APP_Constants.ixx": {
-    "mtime": 1796185188.3891113,
-    "seen": 1796185973.2473276,
-    "ast_hash": "57ff7cb7b24def201f48e2dd0ef61b30",
+    "mtime": 1796186014.0902991,
+    "seen": 1796187759.4409509,
+    "ast_hash": "75ccf6553bf0e8720a0b9675086a60c2",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -1742,9 +1742,9 @@
     "language": "language=.cpp"
   },
   "Self_Test.cpp": {
-    "mtime": 1796185554.783304,
-    "seen": 1796185973.2491932,
-    "ast_hash": "09e26827fe5a1a5bfce69e885e842b1c",
+    "mtime": 1796188035.0882156,
+    "seen": 1796188557.9335666,
+    "ast_hash": "f16e6d859954a9ce9a06a21a949019cd",
     "semantic_hash": ""
   },
   "Self_Test.ixx": {
@@ -1910,22 +1910,22 @@
     "language": "language=.cpp"
   },
   "Transfer_Data.cpp": {
-    "mtime": 1795581855.292189,
-    "seen": 1795582449.3565292,
-    "ast_hash": "a56676f10bc2264c2e2a999c47e6206e",
+    "mtime": 1796187922.3949497,
+    "seen": 1796188557.9337618,
+    "ast_hash": "26ac0f9becb739432fabc405821071bc",
     "semantic_hash": ""
   },
   "Transfer_Data.ixx": {
-    "mtime": 1795581810.0005682,
-    "seen": 1795582449.3565354,
-    "ast_hash": "adbacdcf74a21af11ed2d04813318396",
+    "mtime": 1796187912.6179583,
+    "seen": 1796188557.9337685,
+    "ast_hash": "99f570e7cc7cd113af7159d729d1843c",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
   "Transfer_Manager.cpp": {
-    "mtime": 1795581953.4480584,
-    "seen": 1795582449.3565419,
-    "ast_hash": "b6822524f9a1343d4c02003cc4b236ab",
+    "mtime": 1796187966.296992,
+    "seen": 1796188557.9337738,
+    "ast_hash": "bb1ebb77637403415e30b4ad7bc2c944",
     "semantic_hash": ""
   },
   "Transfer_Manager.ixx": {
@@ -1936,15 +1936,15 @@
     "language": "language=.cpp"
   },
   "Transfer_View.cpp": {
-    "mtime": 1795583889.4238942,
-    "seen": 1795584223.2711537,
-    "ast_hash": "2ae1208fc8afa09436bc1e26b0d4e1af",
+    "mtime": 1796187955.1847801,
+    "seen": 1796188557.9337866,
+    "ast_hash": "4c2735e807225fe4d0d9c21e3e077dfe",
     "semantic_hash": ""
   },
   "Transfer_View.ixx": {
-    "mtime": 1795583891.3002207,
-    "seen": 1795584223.2711601,
-    "ast_hash": "e52bc829ec31ff270bc8dd7bc5fe810b",
+    "mtime": 1796187931.3311493,
+    "seen": 1796188557.9337926,
+    "ast_hash": "fa14bd3a8ac55c9bbf7f800e4bba3acb",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -2433,9 +2433,9 @@
     "semantic_hash": ""
   },
   ".claude/agents/loa-lead.md": {
-    "mtime": 1796088718.099247,
-    "seen": 1796184995.4455626,
-    "ast_hash": "1f44d1a292759be98615dde903429d45",
+    "mtime": 1796187344.668853,
+    "seen": 1796187759.4443398,
+    "ast_hash": "d958bb7189000f1b9f5ec3608484c273",
     "semantic_hash": ""
   },
   ".claude/agents/loa-qa.md": {

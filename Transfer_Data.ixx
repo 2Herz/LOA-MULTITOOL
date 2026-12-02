@@ -137,4 +137,18 @@ export namespace LostArkMultiTool::Models::TransferData  // 2부 이관 표 네�
 
     // ===== 안내 =====
     [[nodiscard]] std::string_view GetSourceText() noexcept;   // 표 출처 ("2026-11-25 공식 공지 기준")
+
+    // ===== 2부 업데이트 날짜 안내 (순수 함수 — 오늘 날짜를 인자로 받아 자체 검사로 확인 가능) =====
+    inline constexpr std::chrono::year UPDATE_YEAR{ 2026 };                                  // 2부 <신들의 전쟁> 업데이트 연도 (공식 발표)
+    inline constexpr std::chrono::month UPDATE_MONTH{ std::chrono::December };               // 2부 업데이트 월 (12월)
+    inline constexpr std::chrono::day UPDATE_DAY{ 23 };                                      // 2부 업데이트 일 (23일, 수요일)
+    inline constexpr std::chrono::year_month_day UPDATE_DATE{ UPDATE_YEAR, UPDATE_MONTH, UPDATE_DAY };   // 2부 업데이트 날짜 (2026-12-23)
+
+    [[nodiscard]] std::chrono::year_month_day GetUpdateDate() noexcept;   // 2부 업데이트 날짜 (UPDATE_DATE)
+    // 오늘부터 업데이트까지 남은 일수 (12/2 → 21, 12/22 → 1, 12/23 → 0, 지나면 음수, today가 올바른 날짜가 아니면 0)
+    [[nodiscard]] int GetDaysUntilUpdate(const std::chrono::year_month_day& today) noexcept;
+    // 업데이트가 적용됐는지 (당일 포함 → 남은 일수 0 이하면 true)
+    [[nodiscard]] bool IsUpdateApplied(const std::chrono::year_month_day& today) noexcept;
+    // 탭 위 안내 한 줄 (UTF-8) — 전: "12/23 2부 업데이트 적용 · D-21" / 당일: "12/23 2부 업데이트 D-DAY · 2부 업데이트가 적용됐어요 · …" / 후: "2부 업데이트가 적용됐어요 · …"
+    [[nodiscard]] std::string MakeUpdateNotice(const std::chrono::year_month_day& today);
 }

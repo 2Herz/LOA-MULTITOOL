@@ -295,6 +295,24 @@ namespace LostArkMultiTool::Core::SelfTest
             reporter.Check(isHigh && isMiddle && isLow, "2부 장신구 연마 상 · 중 · 하 판정");
 
             reporter.Check(Calculator::FindStoneResult(STONE_EXAMPLE_HIGH, STONE_EXAMPLE_LOW) == "슬롯 2개 7단계" && Calculator::FindStoneResult(STONE_FULL_POINT, STONE_FULL_POINT) == "슬롯 5개 7단계 +@", "2부 스톤 이관 표 (9/7돌 → 슬롯 2개 7단계)");
+
+            using namespace std::chrono;   // year · month · day 리터럴
+            constexpr year TEST_YEAR{ 2026 };   // 검사 기준 연도
+            const auto dayOf = [&](unsigned month, unsigned day) { return year_month_day{ TEST_YEAR, std::chrono::month{ month }, std::chrono::day{ day } }; };   // 2026년 월일 만들기
+            const year_month_day beforeDay{ dayOf(12, 2) };    // 업데이트 21일 전
+            const year_month_day eveDay{ dayOf(12, 22) };      // 업데이트 전날
+            const year_month_day updateDay{ dayOf(12, 23) };   // 업데이트 당일
+            const year_month_day afterDay{ dayOf(12, 30) };    // 업데이트 7일 뒤
+            const year_month_day invalidDay{ dayOf(2, 30) };   // 없는 날짜
+            constexpr int DAYS_BEFORE{ 21 };   // 12/02 → 21
+            constexpr int DAYS_EVE{ 1 };       // 12/22 → 1
+            constexpr int DAYS_AFTER{ -7 };    // 12/30 → -7
+            const bool isDays{ Transfer::GetUpdateDate() == dayOf(12, 23) && Transfer::GetDaysUntilUpdate(beforeDay) == DAYS_BEFORE && Transfer::GetDaysUntilUpdate(eveDay) == DAYS_EVE
+                && Transfer::GetDaysUntilUpdate(updateDay) == 0 && Transfer::GetDaysUntilUpdate(afterDay) == DAYS_AFTER && Transfer::GetDaysUntilUpdate(invalidDay) == 0 };   // 남은 일수
+            const bool isApplied{ !Transfer::IsUpdateApplied(beforeDay) && !Transfer::IsUpdateApplied(eveDay) && Transfer::IsUpdateApplied(updateDay) && Transfer::IsUpdateApplied(afterDay) };   // 적용 여부
+            const bool isNotice{ Transfer::MakeUpdateNotice(beforeDay) == "12/23 2부 업데이트 적용 · D-21" && Transfer::MakeUpdateNotice(eveDay) == "12/23 2부 업데이트 적용 · D-1"
+                && Transfer::MakeUpdateNotice(updateDay).contains("D-DAY") && Transfer::MakeUpdateNotice(afterDay) == "2부 업데이트가 적용됐어요 · 실제 이관 결과는 게임에서 확인해 주세요" };   // 안내 문구
+            reporter.Check(isDays && isApplied && isNotice, "2부 업데이트 D-day (12/23 · D-21 · D-1 · D-DAY · 적용 후 · 없는 날짜)");
         }
 
         // ===== 2부 이관 계산 (저장된 무기고 응답 전부, 개발 PC에만 있음) =====
