@@ -181,6 +181,12 @@ namespace LostArkMultiTool::Models::TransferData  // 2부 이관 표 네임스�
         } };
 
         constexpr std::string_view SOURCE_TEXT{ "2026-11-25 공식 공지 「2부 업데이트에 따른 주요 개편 사항 사전 안내」 기준" };   // 표 출처
+
+        // ===== 2부 업데이트 안내 글자 =====
+        constexpr std::string_view UPDATE_BEFORE_FORMAT{ "{}/{} 2부 업데이트 적용 · D-{}" };   // 업데이트 전 ("12/23 2부 업데이트 적용 · D-21")
+        constexpr std::string_view UPDATE_TODAY_FORMAT{ "{}/{} 2부 업데이트 D-DAY · {}" };      // 업데이트 당일 (D-DAY + 적용 안내)
+        constexpr std::string_view UPDATE_APPLIED_TEXT{ "2부 업데이트가 적용됐어요 · 실제 이관 결과는 게임에서 확인해 주세요" };   // 업데이트 당일 · 이후
+        constexpr int UPDATE_TODAY_DAYS{ 0 };   // 당일의 남은 일수
     }
 
     std::span<const GearTransferRow> GetGearTable() noexcept { return GEAR_TABLE; }                 // 장비 이관 표
@@ -203,5 +209,37 @@ namespace LostArkMultiTool::Models::TransferData  // 2부 이관 표 네임스�
     {
         const std::size_t index{ static_cast<std::size_t>(rank) };   // 등급 번호
         return index < POLISH_RANK_NAMES.size() ? POLISH_RANK_NAMES[index] : POLISH_RANK_NAMES.back();   // 범위 밖이면 "-"
+    }
+
+    // 2부 업데이트 날짜
+    std::chrono::year_month_day GetUpdateDate() noexcept
+    {
+        return UPDATE_DATE;   // 공식 발표 날짜 (2026-12-23)
+    }
+
+    // 오늘부터 업데이트까지 남은 일수 (지나면 음수)
+    int GetDaysUntilUpdate(const std::chrono::year_month_day& today) noexcept
+    {
+        if (!today.ok()) return UPDATE_TODAY_DAYS;   // 올바른 날짜가 아니면 당일로 취급 (계산 불가)
+        const std::chrono::sys_days updateDays{ UPDATE_DATE };   // 업데이트 날짜 → 일 단위 시점
+        const std::chrono::sys_days todayDays{ today };          // 오늘 → 일 단위 시점
+        return static_cast<int>((updateDays - todayDays).count());   // 두 날짜 사이 일수
+    }
+
+    // 업데이트가 적용됐는지 (당일 포함)
+    bool IsUpdateApplied(const std::chrono::year_month_day& today) noexcept
+    {
+        return GetDaysUntilUpdate(today) <= UPDATE_TODAY_DAYS;   // 남은 일수가 0 이하면 적용
+    }
+
+    // 탭 위 안내 한 줄 (UTF-8)
+    std::string MakeUpdateNotice(const std::chrono::year_month_day& today)
+    {
+        const int daysLeft{ GetDaysUntilUpdate(today) };   // 남은 일수
+        const unsigned month{ static_cast<unsigned>(UPDATE_MONTH) };   // 업데이트 월 숫자
+        const unsigned day{ static_cast<unsigned>(UPDATE_DAY) };       // 업데이트 일 숫자
+        if (daysLeft > UPDATE_TODAY_DAYS) return std::format(UPDATE_BEFORE_FORMAT, month, day, daysLeft);   // 업데이트 전 → D-N
+        if (daysLeft == UPDATE_TODAY_DAYS) return std::format(UPDATE_TODAY_FORMAT, month, day, UPDATE_APPLIED_TEXT);   // 당일 → D-DAY + 적용 안내
+        return std::string{ UPDATE_APPLIED_TEXT };   // 이후 → 적용 안내
     }
 }

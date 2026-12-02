@@ -134,6 +134,13 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             }
         }
 
+        // 맨 위 2부 업데이트 날짜 안내 다시 계산 (게임 기준 오늘 = 06시 전이면 전날, 수요일 06시 점검 시작과 맞춤)
+        void ShowUpdateNotice(TransferView& view)
+        {
+            const std::chrono::year_month_day today{ Core::LocalTime::GetGameToday() };   // 게임 기준 오늘
+            view.SetUpdateNotice(ToWide(Data::MakeUpdateNotice(today)), Data::IsUpdateApplied(today));   // 안내 글자 · 적용 여부
+        }
+
         [[nodiscard]] std::wstring_view TrimSpaces(std::wstring_view text) noexcept   // 양 끝 공백 제거
         {
             const std::size_t first{ text.find_first_not_of(TRIM_CHARACTERS) };   // 첫 글자
@@ -234,7 +241,9 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 
     void TransferManager::OnActivated()  // 탭이 선택됨
     {
-        if (m_view) m_view->RestoreFocus();  // 포커스 복원
+        if (!m_view) return;   // 화면이 없으면 중단
+        m_view->RestoreFocus();         // 포커스 복원
+        ShowUpdateNotice(*m_view);      // 탭을 다시 열 때 업데이트 날짜 안내 다시 계산
     }
 
     void TransferManager::OnDeactivated()  // 탭 선택이 풀림
@@ -351,6 +360,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 
     void TransferManager::RefreshAll()  // 전체 갱신
     {
+        ShowUpdateNotice(*m_view);   // 맨 위 2부 업데이트 날짜 안내
         RefreshStatus();     // 상태 줄
         RefreshSummary();    // 요약
         RefreshArmor();      // 장비
