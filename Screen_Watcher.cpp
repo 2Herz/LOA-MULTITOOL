@@ -92,7 +92,7 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         constexpr int OCR_SCALE{ 1 };                                     // OCR 확대 배율 (1080p 글자는 원본 크기가 가장 잘 읽힘)
         constexpr std::string_view NO_GAME_TEXT{ "로스트아크 창을 찾지 못했어요" };                 // 게임 없음 안내
         constexpr std::string_view BACKGROUND_TEXT{ "게임이 맨 앞에 있을 때만 읽어요" };              // 쉬는 중 안내
-        constexpr std::string_view WATCHING_TEXT{ "읽고 싶은 숫자 · 재료에 마우스를 올려 두세요" };   // 감시 중 안내
+        constexpr std::string_view WATCHING_TEXT{ "게임 화면을 읽고 있어요" };   // 감시 중 안내
         constexpr std::string_view UNSUPPORTED_TEXT{ "이 윈도우는 창 캡처를 지원하지 않아요 (윈도우 10 1903 이상 필요)" };   // 미지원 안내
         constexpr std::string_view NO_OCR_TEXT{ "윈도우 한국어 OCR이 없어요 (설정 → 시간 및 언어 → 언어에서 한국어 설치)" };   // OCR 없음 안내
         constexpr std::string_view NO_FRAME_TEXT{ "게임 화면을 받지 못했어요 (최소화돼 있거나 화면이 멈춰 있어요)" };          // 한 장 캡처 실패 안내
@@ -468,7 +468,7 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
                 else restTime += interval;                                         // 멈춘 시간 누적
 
                 const auto planNow = std::chrono::steady_clock::now();             // 이번 주기에 할 일이 있는지 보는 시각
-                const bool isFrameNeeded = (cursor && restTime >= REST_BEFORE_SCAN && scansThisRest < SCANS_PER_REST)   // 커서 주변 읽기
+                const bool isFrameNeeded = (!m_detectors.empty() && cursor && restTime >= REST_BEFORE_SCAN && scansThisRest < SCANS_PER_REST)   // 커서 주변 읽기 (등록된 인식기가 있을 때만)
                     || (m_isPreviewEnabled && planNow >= nextPreview)                   // 미리 보기
                     || (m_isBossScanEnabled && planNow >= nextBossScan)                 // 보스 체력
                     || (m_isCombatScanEnabled && planNow >= nextCombatScan)             // 전투 분석기
@@ -685,7 +685,7 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
                         for (ScanResult& released : gate.ReleaseExpired(std::chrono::steady_clock::now())) deliver(std::move(released));
                 }
 
-                const bool isReadyToScan = cursor && restTime >= REST_BEFORE_SCAN && scansThisRest < SCANS_PER_REST;   // 읽을 때인지
+                const bool isReadyToScan = !m_detectors.empty() && cursor && restTime >= REST_BEFORE_SCAN && scansThisRest < SCANS_PER_REST;   // 읽을 때인지 (인식기가 없으면 커서 주변 OCR을 하지 않음)
                 if (isReadyToScan && frame)                                        // 멈춘 커서 + 프레임이 있으면
                 {
                     ++scansThisRest;                                               // 읽은 횟수

@@ -37,12 +37,8 @@ export namespace LostArkMultiTool::Vision::OCRTextParser  // OCR 해석 네임�
     // "163,439" · "163.439" · "29,492 422" → 숫자 (처음 나온 숫자 하나, 묶음이 있으면 첫 묶음 1 ~ 3자리 · 나머지 3자리일 때만)
     [[nodiscard]] std::optional<std::int64_t> ParseGroupedNumber(std::wstring_view text);
 
-    // keyword(띄어쓰기 무시, 편집 거리 maxDistance까지 허용)가 들어간 줄에서 keyword 바로 뒤의 숫자
-    // areaWidth를 주면 줄이 OCR 영역 오른쪽 끝에 닿은 경우(숫자가 잘렸을 수 있음)는 버림
-    [[nodiscard]] std::optional<std::int64_t> FindNumberAfter(const TextResult& text, std::wstring_view keyword, std::size_t maxDistance,
-        std::optional<int> areaWidth = std::nullopt);
-
-    // "전체 보유 수량: 417개" 같은 수량 줄 전용 (FindNumberAfter와 같지만 뒤의 "개"를 OCR이 "74" · "7h"로 읽은 경우를 떼어 냄)
+    // keyword(띄어쓰기 무시, 편집 거리 maxDistance까지 허용)가 들어간 줄에서 keyword 바로 뒤의 수량 ("전체 보유 수량: 417개" 같은 줄 전용)
+    // 뒤의 "개"를 OCR이 "74" · "7h"로 읽은 경우를 떼어 내고, areaWidth를 주면 줄이 OCR 영역 오른쪽 끝에 닿은 경우(숫자가 잘렸을 수 있음)는 버림
     [[nodiscard]] std::optional<std::int64_t> FindQuantityAfter(const TextResult& text, std::wstring_view keyword, std::size_t maxDistance,
         std::optional<int> areaWidth = std::nullopt);
 

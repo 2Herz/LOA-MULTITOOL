@@ -43,7 +43,7 @@ import LostArkMultiTool.Views.UI.Dialog;
 import LostArkMultiTool.Views.UI.OverlayNotifier;
 import LostArkMultiTool.Views.UI.TextBox;
 import LostArkMultiTool.Views.OverlayManager;   // 인게임 오버레이
-import LostArkMultiTool.Views.VisionManager;   // 화면 인식 (오버레이 · 낙원력)
+import LostArkMultiTool.Views.VisionManager;   // 화면 인식 (현재 캐릭터 · 오버레이)
 
 namespace LostArkMultiTool::Views
 {
@@ -1043,7 +1043,7 @@ namespace LostArkMultiTool::Views
         if (!m_isMaintenanceLocked)
         {
             for (Core::ToolManager& tool : m_tools) tool.Update(deltaSeconds);
-            VisionManager::GetInstance().Update(deltaSeconds);   // 화면 인식 결과 반영 (현재 캐릭터 · 낙원력)
+            VisionManager::GetInstance().Update(deltaSeconds);   // 화면 인식 결과 반영 (현재 캐릭터)
         }
         UpdateCursor();   // 대화상자가 닫히는 등 마우스를 움직이지 않아도 커서가 바뀔 수 있음
     }

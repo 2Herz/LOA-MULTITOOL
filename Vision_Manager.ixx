@@ -8,8 +8,8 @@ import LostArkMultiTool.Vision.NameplateMemory;  // 이름표 모양 기억 가�
 import LostArkMultiTool.Vision.ScreenWatcher;  // 화면 인식 감시기 가져오기
 import LostArkMultiTool.Vision.VisionSettings;  // 화면 인식 켜기 설정 가져오기
 
-// 화면 인식 매니저: 게임 화면 감시기를 맡아 오버레이(현재 캐릭터 · 보스 체력 · 딜 지분 · 버프)와 낙원력 트래커에 결과를 넘김
-// - 귀속재료 계산기 · 귀속 젬 계산기는 직접 입력 방식이라 화면 인식을 쓰지 않음 (원정대 이름 목록만 빌려 옴)
+// 화면 인식 매니저: 게임 화면 감시기를 맡아 오버레이(현재 캐릭터 · 보스 체력 · 딜 지분 · 버프)에 결과를 넘김
+// - 귀속재료 계산기 · 귀속 젬 계산기 · 낙원력 트래커는 직접 입력 방식이라 화면 인식을 쓰지 않음 (원정대 이름 목록만 빌려 옴)
 export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내기 시작
 {
     // 화면 인식으로 알아낸 현재 캐릭터 상태
@@ -94,14 +94,12 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         ~VisionManager();   // 소멸자
 
         void SaveSettings();                                  // 설정 저장 (실패하면 안내)
-        void StartVision();                                   // 감시기 만들고 인식기 등록 후 시작
+        void StartVision();                                   // 감시기 만들고 시작
         void ApplyScanResults();                              // 확정된 인식 결과 반영 (화면 스레드에서)
-        void ApplyParadiseScan(double score);                 // 낙원력 → 낙원력 트래커 이번 주차
         void SetCurrentCharacter(const std::string& name, CurrentCharacterSource source, std::optional<double> readItemLevel);   // 현재 캐릭터 바꾸기
         void ClearCurrentCharacter();                         // 현재 캐릭터 지우기 (로딩 화면 · 화면 인식 켜고 끄기)
         void SyncRosterNames();                               // 원정대 목록이 바뀌었으면 이름 · 모양 기억 · 현재 캐릭터 정리
         void PushCharacterNames();                            // 감시기에 원정대 이름 넘기기 (현재 캐릭터 비교용)
-        [[nodiscard]] std::optional<std::string> GetScanTarget();   // 인식 값을 넣을 캐릭터 (현재 캐릭터를 모르면 안내 후 nullopt)
 
         Core::ToolContext* m_context{};                             // Application이 소유 (Initialize ~ Shutdown 동안만 유효)
         std::unique_ptr<Vision::VisionSettings> m_visionSettings;   // 화면 인식 켜기 설정
@@ -114,7 +112,6 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         std::optional<double> m_readItemLevel;                      // 캐릭터 정보 창에서 읽은 아이템 레벨
         std::optional<std::string> m_lastUnknownName;               // 정보 창 이름 자리에서 읽었지만 원정대와 안 맞은 글자 (UTF-8)
         std::chrono::steady_clock::time_point m_lastUnknownAt;      // 그 글자를 읽은 시각 (오래되면 별칭으로 쓰지 않음)
-        bool m_isWaitNoticeShown{};                                 // "캐릭터 확인 중" 안내를 이미 띄웠는지 (확인될 때까지 한 번만)
         bool m_isPreviewWanted{};                                   // 설정 탭이 미리 보기를 원하는지 (감시를 다시 만들어도 유지)
         bool m_isCombatWanted{};                                    // 딜 지분 패널이 전투 분석기 읽기를 원하는지 (감시를 다시 만들어도 유지)
         bool m_isBuffWanted{};                                      // 버프 타이머 패널이 버프 읽기를 원하는지 (감시를 다시 만들어도 유지)

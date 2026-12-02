@@ -911,32 +911,6 @@ namespace LostArkMultiTool::Views
         if (currentWeek.has_value() && (isFocusRequested || isWeekChanged)) m_view->FocusWeek(*currentWeek);
     }
 
-    // 화면 인식 낙원력 → 이번 주차 칸 (줄어든 값은 오인식으로 보고 무시, 기록은 손 입력과 같은 EditScore 흐름)
-    ScanApplyResult TrackerManager::ApplyScannedScore(const std::string& characterName, double score)
-    {
-        if (!m_repository) return ScanApplyResult::SCAN_NO_WEEK;                                   // 아직 초기화 전
-        const auto column = std::ranges::find(m_columnCharacterNames, characterName);              // 캐릭터 열
-        if (column == m_columnCharacterNames.end()) return ScanApplyResult::SCAN_NO_CHARACTER;     // 트래커에 없는 캐릭터
-        const std::size_t characterIndex = static_cast<std::size_t>(column - m_columnCharacterNames.begin());   // 열 번호
-
-        Models::Season& season{ GetCurrentSeason() };                                              // 고른 시즌
-        std::vector<Models::WeeklyRecord>& records{ season.GetRecords() };                         // 주차 기록
-        std::optional<std::size_t> weekIndex{ FindThisWeekIndex(season) };                         // 이번 주차 (날짜 기준, 표의 마지막 칸이 아님)
-        if (!weekIndex && !season.HasPeriod() && !records.empty()) weekIndex = records.size() - 1; // 게임 시즌 기간 밖 + 기간 없는 시즌: 마지막 주차
-        if (weekIndex && *weekIndex >= records.size() && !season.HasPeriod())                      // 기간 없는 시즌에 이번 주차 칸이 아직 없음 → 늘림
-        {
-            while (records.size() <= *weekIndex) season.AddWeek();                                 // 이번 주차까지
-            PopulateGridData();                                                                     // 표 다시 채우기
-        }
-        if (!weekIndex || *weekIndex >= records.size() || !IsWeekEditable(*weekIndex)) return ScanApplyResult::SCAN_NO_WEEK;   // 기록할 주차 없음 (경계 검사)
-
-        const double recorded{ records[*weekIndex].GetScore(characterName) };                      // 지금 기록
-        if (recorded == score) return ScanApplyResult::SCAN_UNCHANGED;                             // 같은 값
-        if (recorded > 0.0 && score < recorded) return ScanApplyResult::SCAN_DECREASED;            // 줄어든 값 (낙원력은 주중에 줄지 않음)
-        EditScore(*weekIndex, characterIndex, score);                                              // 기록 · 통계 · 저장
-        return ScanApplyResult::SCAN_APPLIED;                                                      // 반영함
-    }
-
     // 인게임 오버레이 낙원력 패널: 이번 주차의 지금 원정대 기록 (높은 순, 미기록은 뒤)
     TrackerOverlaySummary TrackerManager::GetOverlaySummary()
     {
