@@ -128,7 +128,7 @@
   <header>
     <div>
       <h1>로스트아크 멀티툴 구조도</h1>
-      <div class="sub">C++23 모듈 · v1.12.9 · Win32 + Direct3D 11 / Direct2D 자체 UI · Lost Ark Open API · 기준 2026-11-30</div>
+      <div class="sub">C++23 모듈 · v1.12.10 · Win32 + Direct3D 11 / Direct2D 자체 UI · Lost Ark Open API · 기준 2026-12-02</div>
     </div>
     <button class="theme-btn" id="themeBtn" type="button">테마 전환</button>
   </header>
@@ -339,7 +339,7 @@ const MODULES = [
   "lines": 16,
   "cppLines": 47,
   "hasCpp": true,
-  "filter": "1. 코어\\1. 기반\\4. 시간",
+  "filter": "1. 코어\\1. 기반\\4. 시간\\2. 로그",
   "desc": "API 응답 형식 변경 감시 (옵저버 대신 \"알림 우편함\" 방식)",
   "types": []
  },
@@ -376,7 +376,7 @@ const MODULES = [
   "lines": 19,
   "cppLines": 6,
   "hasCpp": true,
-  "filter": "3. 서비스\\3. API",
+  "filter": "3. 서비스\\3. API\\1. 키",
   "desc": "API 키 저장소 인터페이스 (세 툴이 키 하나를 공유 → 한 번만 입력)",
   "types": [
    "APIKeyStore"
@@ -424,7 +424,7 @@ const MODULES = [
   "lines": 46,
   "cppLines": 135,
   "hasCpp": true,
-  "filter": "1. 코어\\1. 기반\\4. 시간",
+  "filter": "1. 코어\\1. 기반\\4. 시간\\2. 로그",
   "desc": "로그 한 줄의 중요도 (파일에 [INFO] / [WARN] / [ERROR]로 남음)",
   "types": [
    "AppLogger"
@@ -622,7 +622,7 @@ const MODULES = [
   "lines": 17,
   "cppLines": 749,
   "hasCpp": true,
-  "filter": "3. 서비스\\15. 전투력",
+  "filter": "3. 서비스\\15. 전투력\\1. 전투정보실",
   "desc": "무기고 응답 해석 (API /armories/characters/{이름}?filters=profiles+equipment+gems)",
   "types": []
  },
@@ -757,7 +757,7 @@ const MODULES = [
   "lines": 73,
   "cppLines": 312,
   "hasCpp": true,
-  "filter": "3. 서비스\\17. 화면인식",
+  "filter": "3. 서비스\\17. 화면인식\\4. 인식기",
   "desc": "화면 위쪽 가운데 보스 체력바에서 \"현재 체력 / 최대 체력\"과 남은 줄 수(\"X 100\") 읽기",
   "types": [
    "BarColumn",
@@ -803,7 +803,7 @@ const MODULES = [
   "lines": 46,
   "cppLines": 323,
   "hasCpp": true,
-  "filter": "3. 서비스\\17. 화면인식",
+  "filter": "3. 서비스\\17. 화면인식\\4. 인식기",
   "desc": "보스전 남은 시간 읽기",
   "types": [
    "BossTimerReading",
@@ -834,7 +834,7 @@ const MODULES = [
   "lines": 23,
   "cppLines": 7,
   "hasCpp": true,
-  "filter": "1. 코어\\1. 기반\\3. 리포지트리",
+  "filter": "1. 코어\\1. 기반\\3. 리포지트리\\2. 보석",
   "desc": "귀속 젬 보유 수량(캐릭터별) 저장 파일 읽기 · 쓰기 인터페이스 (실제 구현은 JSON 저장소)",
   "types": [
    "BoundGemRepository"
@@ -871,7 +871,7 @@ const MODULES = [
   "lines": 55,
   "cppLines": 672,
   "hasCpp": true,
-  "filter": "3. 서비스\\17. 화면인식",
+  "filter": "3. 서비스\\17. 화면인식\\4. 인식기",
   "desc": "보스 체력바 아래 디버프 줄 · 스킬 바 위 내 버프 줄에서 암흑 수류탄 · 아드로핀 · 서폿 버프 4종과 남은 시간 읽기",
   "types": [
    "BuffIcon",
@@ -895,7 +895,7 @@ const MODULES = [
   "lines": 51,
   "cppLines": 227,
   "hasCpp": true,
-  "filter": "3. 서비스\\17. 화면인식",
+  "filter": "4. 뷰\\15. 오버레이\\4. 버프",
   "desc": "오버레이 버프 타이머 패널: 암흑 수류탄(보스) · 아드로핀 · 서폿 초각성기 · 초각성 스킬 · 공증 · 아덴의 남은 시간을 크게 보여 줌",
   "types": [
    "BuffPanel",
@@ -910,7 +910,7 @@ const MODULES = [
   "lines": 56,
   "cppLines": 606,
   "hasCpp": true,
-  "filter": "3. 서비스\\17. 화면인식",
+  "filter": "3. 서비스\\17. 화면인식\\3. 템플릿",
   "desc": "버프 타이머가 쓰는 템플릿 (tools/Make-BuffTemplates.py가 샘플에서 만든 데이터, Buff_Templates.cpp)",
   "types": [
    "BuffIconTemplate",
@@ -1061,7 +1061,7 @@ const MODULES = [
   "lines": 91,
   "cppLines": 455,
   "hasCpp": true,
-  "filter": "3. 서비스\\17. 화면인식",
+  "filter": "3. 서비스\\17. 화면인식\\4. 인식기",
   "desc": "게임 화면에서 지금 접속한 캐릭터 알아내기 (원정대 캐릭터 이름 목록과만 비교)",
   "types": [
    "CharacterReading",
@@ -1138,7 +1138,7 @@ const MODULES = [
   "lines": 31,
   "cppLines": 175,
   "hasCpp": true,
-  "filter": "3. 서비스\\17. 화면인식",
+  "filter": "3. 서비스\\17. 화면인식\\4. 인식기",
   "desc": "게임 전투 분석기(오른쪽 아래)의 \"피해량 · DPS\" 읽기 → 보스 체력과 합쳐 딜 지분 계산",
   "types": [
    "CombatReading",
@@ -1181,7 +1181,7 @@ const MODULES = [
   "lines": 80,
   "cppLines": 571,
   "hasCpp": true,
-  "filter": "1. 코어\\12. 전투력",
+  "filter": "1. 코어\\12. 전투력\\2. 컴포넌트",
   "desc": "악세서리 연마 옵션: 슬롯마다 옵션 3줄의 ln을 합산 → 배율 = exp(목표 합 - 현재 합)",
   "types": [
    "AccessoryFactorComponent",
@@ -1254,7 +1254,7 @@ const MODULES = [
   "lines": 64,
   "cppLines": 170,
   "hasCpp": true,
-  "filter": "1. 코어\\12. 전투력",
+  "filter": "1. 코어\\12. 전투력\\2. 컴포넌트",
   "desc": "전투력 배율 요소 종류 (화면의 배율 내역 순서)",
   "types": [
    "CombatFactorComponent",
@@ -1277,7 +1277,7 @@ const MODULES = [
   "lines": 47,
   "cppLines": 62,
   "hasCpp": true,
-  "filter": "1. 코어\\12. 전투력",
+  "filter": "1. 코어\\12. 전투력\\1. 계산기",
   "desc": "배율 요소 하나의 결과",
   "types": [
    "CombatFactorResult",
@@ -1300,7 +1300,7 @@ const MODULES = [
   "lines": 45,
   "cppLines": 611,
   "hasCpp": true,
-  "filter": "1. 코어\\1. 기반\\4. 시간",
+  "filter": "1. 코어\\1. 기반\\4. 시간\\4. 자체검사",
   "desc": "lopec 측정값 대비 전투력 엔진 회귀 검사 (자체 검사 --self-test에서 호출)",
   "types": [
    "RegressionFailure",
@@ -1362,7 +1362,7 @@ const MODULES = [
   "lines": 51,
   "cppLines": 341,
   "hasCpp": true,
-  "filter": "3. 서비스\\15. 전투력",
+  "filter": "3. 서비스\\15. 전투력\\2. 저장",
   "desc": "저장된 부위 목표 하나",
   "types": [
    "CombatGearTarget",
@@ -1508,7 +1508,7 @@ const MODULES = [
   "lines": 15,
   "cppLines": 88,
   "hasCpp": true,
-  "filter": "1. 코어\\1. 기반\\4. 시간",
+  "filter": "1. 코어\\1. 기반\\4. 시간\\2. 로그",
   "desc": "처리하지 못한 예외 · 강제 종료(terminate) 때 크래시 덤프(.dmp)를 로그 폴더에 남기는 도구",
   "types": []
  },
@@ -1546,7 +1546,7 @@ const MODULES = [
   "lines": 22,
   "cppLines": 6,
   "hasCpp": true,
-  "filter": "1. 코어\\1. 기반\\3. 리포지트리",
+  "filter": "1. 코어\\1. 기반\\3. 리포지트리\\1. 공통",
   "desc": "저장 파일 읽기·쓰기 인터페이스 (실제 구현은 JSON 저장소가 맡음)",
   "types": [
    "DataRepository"
@@ -1612,7 +1612,7 @@ const MODULES = [
   "lines": 65,
   "cppLines": 218,
   "hasCpp": true,
-  "filter": "3. 서비스\\17. 화면인식",
+  "filter": "3. 서비스\\17. 화면인식\\2. 글자인식",
   "desc": "게임 숫자 글꼴 템플릿으로 수량 숫자 읽기 (\"12,345\" · \"9999+\")",
   "types": [
    "GlyphTemplate",
@@ -1772,7 +1772,7 @@ const MODULES = [
   "lines": 90,
   "cppLines": 292,
   "hasCpp": true,
-  "filter": "3. 서비스\\17. 화면인식",
+  "filter": "3. 서비스\\17. 화면인식\\1. 캡처",
   "desc": "화면 인식에 쓰는 이미지 값 객체",
   "types": [
    "PixelRect",
@@ -1791,7 +1791,7 @@ const MODULES = [
   "lines": 33,
   "cppLines": 132,
   "hasCpp": true,
-  "filter": "3. 서비스\\17. 화면인식",
+  "filter": "3. 서비스\\17. 화면인식\\1. 캡처",
   "desc": "로스트아크 게임 창 찾기",
   "types": [
    "GameWindowInfo",
@@ -1844,7 +1844,7 @@ const MODULES = [
   "lines": 23,
   "cppLines": 6,
   "hasCpp": true,
-  "filter": "1. 코어\\1. 기반\\3. 리포지트리",
+  "filter": "1. 코어\\1. 기반\\3. 리포지트리\\2. 보석",
   "desc": "보석 검색기 저장 파일 읽기 · 쓰기 인터페이스 (실제 구현은 JSON 저장소, 원본 IGemDataRepository)",
   "types": [
    "GemDataRepository"
@@ -2027,7 +2027,7 @@ const MODULES = [
   "lines": 20,
   "cppLines": 48,
   "hasCpp": true,
-  "filter": "3. 서비스\\9. 성장",
+  "filter": "3. 서비스\\9. 성장\\1. 계산",
   "desc": "성장 통계 계산 (원본 GrowthCalculator)",
   "types": [
    "GrowthCalculationService"
@@ -2043,7 +2043,7 @@ const MODULES = [
   "lines": 20,
   "cppLines": 7,
   "hasCpp": true,
-  "filter": "1. 코어\\6. 성장",
+  "filter": "1. 코어\\6. 성장\\1. 계산",
   "desc": "성장 통계 계산 인터페이스 (표 · 그래프가 같은 계산식을 공유, 원본 IGrowthCalculator)",
   "types": [
    "GrowthCalculator"
@@ -2077,7 +2077,7 @@ const MODULES = [
   "lines": 23,
   "cppLines": 7,
   "hasCpp": true,
-  "filter": "1. 코어\\1. 기반\\3. 리포지트리",
+  "filter": "1. 코어\\1. 기반\\3. 리포지트리\\3. 성장",
   "desc": "낙원력 트래커 저장 파일 읽기 · 쓰기 인터페이스 (실제 구현은 JSON 저장소, 원본 IDataManager)",
   "types": [
    "GrowthDataRepository"
@@ -2093,7 +2093,7 @@ const MODULES = [
   "lines": 16,
   "cppLines": 139,
   "hasCpp": true,
-  "filter": "3. 서비스\\17. 화면인식",
+  "filter": "3. 서비스\\17. 화면인식\\1. 캡처",
   "desc": "PNG · BMP · JPG 파일 ↔ FrameImage (윈도우 이미지 구성 요소 WIC 사용)",
   "types": []
  },
@@ -2126,7 +2126,7 @@ const MODULES = [
   "lines": 24,
   "cppLines": 55,
   "hasCpp": true,
-  "filter": "1. 코어\\1. 기반\\4. 시간",
+  "filter": "1. 코어\\1. 기반\\4. 시간\\1. 타이머",
   "desc": "일정 간격마다 한 번씩 \"때가 됐다\"고 알려 주는 타이머 (원본 Windows.Forms.Timer 대응: 자동 갱신 5분 · 점검 확인 30분)",
   "types": [
    "IntervalTimer"
@@ -2162,7 +2162,7 @@ const MODULES = [
   "lines": 32,
   "cppLines": 176,
   "hasCpp": true,
-  "filter": "3. 서비스\\1. JSON",
+  "filter": "3. 서비스\\1. JSON\\3. 보석",
   "desc": "귀속 젬 보유 수량 JSON 저장소 (BoundGemData.json, 사용자 데이터 폴더)",
   "types": [
    "JSONBoundGemRepository"
@@ -2186,7 +2186,7 @@ const MODULES = [
   "lines": 27,
   "cppLines": 383,
   "hasCpp": true,
-  "filter": "3. 서비스\\1. JSON",
+  "filter": "3. 서비스\\1. JSON\\2. 데이터",
   "desc": "귀속재료 계산기 JSON 저장소 (원정대 파일 전용)",
   "types": [
    "JSONDataRepository"
@@ -2206,7 +2206,7 @@ const MODULES = [
   "lines": 43,
   "cppLines": 179,
   "hasCpp": true,
-  "filter": "3. 서비스\\1. JSON",
+  "filter": "3. 서비스\\1. JSON\\1. 기반",
   "desc": "저장 파일 읽기 결과",
   "types": [
    "JSONLoadResult",
@@ -2231,7 +2231,7 @@ const MODULES = [
   "lines": 27,
   "cppLines": 262,
   "hasCpp": true,
-  "filter": "3. 서비스\\1. JSON",
+  "filter": "3. 서비스\\1. JSON\\3. 보석",
   "desc": "보석 검색기 JSON 저장소 (GemFinderData.json 전용, 원본 GemDataRepository)",
   "types": [
    "JSONGemDataRepository"
@@ -2256,7 +2256,7 @@ const MODULES = [
   "lines": 30,
   "cppLines": 314,
   "hasCpp": true,
-  "filter": "3. 서비스\\1. JSON",
+  "filter": "3. 서비스\\1. JSON\\4. 성장",
   "desc": "낙원력 트래커 JSON 저장소 (ParadiseTrackerData.json 전용, 원본 DataManager)",
   "types": [
    "JSONGrowthDataRepository"
@@ -2278,7 +2278,7 @@ const MODULES = [
   "lines": 35,
   "cppLines": 138,
   "hasCpp": true,
-  "filter": "1. 코어\\1. 기반\\4. 시간",
+  "filter": "1. 코어\\1. 기반\\4. 시간\\3. 가격기록",
   "desc": "일별 최저가 기록 저장 파일 이름 (사용자 데이터 폴더 기준, 멀티툴 전용 새 파일)",
   "types": [
    "JSONPriceHistoryRepository"
@@ -2292,7 +2292,7 @@ const MODULES = [
   "lines": 58,
   "cppLines": 529,
   "hasCpp": true,
-  "filter": "3. 서비스\\1. JSON",
+  "filter": "3. 서비스\\1. JSON\\1. 기반",
   "desc": "JSON 값의 종류",
   "types": [
    "JSONValue"
@@ -2348,7 +2348,7 @@ const MODULES = [
   "lines": 32,
   "cppLines": 130,
   "hasCpp": true,
-  "filter": "1. 코어\\1. 기반\\4. 시간",
+  "filter": "1. 코어\\1. 기반\\4. 시간\\1. 타이머",
   "desc": "Windows 로컬 시간 도우미 (원본 C# DateTime.Now와 같은 기준)",
   "types": []
  },
@@ -2389,7 +2389,7 @@ const MODULES = [
   "lines": 47,
   "cppLines": 6,
   "hasCpp": true,
-  "filter": "3. 서비스\\3. API",
+  "filter": "3. 서비스\\3. API\\2. 거래소",
   "desc": "로스트아크 Open API (거래소 시세 · 거래소 목록 · 원정대 목록 · 경매장 보석 최저가)",
   "types": [
    "MarketAPI"
@@ -2495,7 +2495,7 @@ const MODULES = [
   "lines": 64,
   "cppLines": 376,
   "hasCpp": true,
-  "filter": "3. 서비스\\14. 재련",
+  "filter": "3. 서비스\\14. 재련\\1. 시세",
   "desc": "재련 시뮬레이터 모델 구현 (거래소 시세 + RefineSimulatorData.json 저장, 사용자 데이터 폴더)",
   "types": [
    "MarketRefineSimulationService"
@@ -2558,7 +2558,7 @@ const MODULES = [
   "lines": 83,
   "cppLines": 376,
   "hasCpp": true,
-  "filter": "3. 서비스\\17. 화면인식",
+  "filter": "3. 서비스\\17. 화면인식\\3. 템플릿",
   "desc": "내 캐릭터 머리 위 이름표(연한 노란 글자)의 \"모양\"을 캐릭터별로 기억 (사용자 데이터 폴더 NameplateShapes.json)",
   "types": [
    "NameplateShape",
@@ -2589,7 +2589,7 @@ const MODULES = [
   "lines": 13,
   "cppLines": 79,
   "hasCpp": true,
-  "filter": "1. 코어\\1. 기반\\8. 인터페이스",
+  "filter": "1. 코어\\1. 기반\\8. 인터페이스\\1. 숫자형식",
   "desc": "화면에 보여 줄 숫자 형식 (원본 C# \"N0\" · \"N2\" 형식과 같은 모양)",
   "types": []
  },
@@ -2601,10 +2601,10 @@ const MODULES = [
    "LostArkMultiTool.Vision.TextRecognizer"
   ],
   "cppImports": [],
-  "lines": 69,
-  "cppLines": 306,
+  "lines": 65,
+  "cppLines": 284,
   "hasCpp": true,
-  "filter": "3. 서비스\\17. 화면인식",
+  "filter": "3. 서비스\\17. 화면인식\\2. 글자인식",
   "desc": "OCR이 읽은 글자에서 필요한 값 꺼내기 (상태 없는 함수 모음)",
   "types": [
    "MaterialName",
@@ -2787,7 +2787,7 @@ const MODULES = [
    "LostArkMultiTool.Vision.ScreenWatcher"
   ],
   "lines": 161,
-  "cppLines": 671,
+  "cppLines": 670,
   "hasCpp": true,
   "filter": "4. 뷰\\15. 오버레이\\10. 인식",
   "desc": "오버레이 · 인식 설정 탭 화면 (세 쪽)",
@@ -2828,29 +2828,10 @@ const MODULES = [
   "lines": 58,
   "cppLines": 154,
   "hasCpp": true,
-  "filter": "1. 코어\\1. 기반\\4. 시간",
+  "filter": "1. 코어\\1. 기반\\4. 시간\\6. 레이아웃",
   "desc": "새 디자인(피그마) 공통 화면 틀: 가운데 정렬 본문 열 · 카드 · 카드 머리말 · 통계 카드 · 표 아래 줄 · 추이 선",
   "types": [
    "StatCard"
-  ]
- },
- {
-  "file": "Paradise_Detector.ixx",
-  "module": "LostArkMultiTool.Vision.ParadiseDetector",
-  "imports": [
-   "LostArkMultiTool.Vision.FrameImage",
-   "LostArkMultiTool.Vision.ScreenWatcher"
-  ],
-  "cppImports": [
-   "LostArkMultiTool.Vision.OCRTextParser"
-  ],
-  "lines": 22,
-  "cppLines": 32,
-  "hasCpp": true,
-  "filter": "3. 서비스\\17. 화면인식",
-  "desc": "낙원 콘텐츠 UI의 \"현재 낙원력 29,492,422\" 읽기 (\"권장 낙원력\"은 제외)",
-  "types": [
-   "ParadiseDetector"
   ]
  },
  {
@@ -2902,7 +2883,7 @@ const MODULES = [
   "lines": 38,
   "cppLines": 6,
   "hasCpp": true,
-  "filter": "1. 코어\\1. 기반\\8. 인터페이스",
+  "filter": "1. 코어\\1. 기반\\8. 인터페이스\\2. 플랫폼",
   "desc": "운영체제 기능 인터페이스 (화면 부품이 Windows를 직접 부르지 않게 → 실제 구현은 Views::MainWindow)",
   "types": [
    "Platform"
@@ -2946,7 +2927,7 @@ const MODULES = [
   "lines": 41,
   "cppLines": 87,
   "hasCpp": true,
-  "filter": "1. 코어\\1. 기반\\4. 시간",
+  "filter": "1. 코어\\1. 기반\\4. 시간\\3. 가격기록",
   "desc": "품목별 일별 최저가 기록 (유각 · 젬 시세 검색기 공용, 보석 검색기의 GemData 기록과 같은 형태)",
   "types": [
    "PriceHistory"
@@ -2964,7 +2945,7 @@ const MODULES = [
   "lines": 11,
   "cppLines": 39,
   "hasCpp": true,
-  "filter": "1. 코어\\1. 기반\\4. 시간",
+  "filter": "1. 코어\\1. 기반\\4. 시간\\3. 가격기록",
   "desc": "일별 최저가 기록 → 그래프 점 목록 (x축 글자 = \"MM/dd\", 유각 · 젬 시세 검색기 공용)",
   "types": []
  },
@@ -2978,7 +2959,7 @@ const MODULES = [
   "lines": 24,
   "cppLines": 7,
   "hasCpp": true,
-  "filter": "1. 코어\\1. 기반\\4. 시간",
+  "filter": "1. 코어\\1. 기반\\4. 시간\\3. 가격기록",
   "desc": "일별 최저가 기록 저장소 인터페이스 (실제 구현은 JSON 저장소, 보석 검색기의 GemDataRepository와 같은 구조)",
   "types": [
    "PriceHistoryRepository"
@@ -3133,7 +3114,7 @@ const MODULES = [
   "lines": 23,
   "cppLines": 894,
   "hasCpp": true,
-  "filter": "3. 서비스\\14. 재련",
+  "filter": "3. 서비스\\14. 재련\\2. 계산",
   "desc": "재련 시뮬레이터 계산 (데이터를 바꾸지 않는 순수 계산 → 백그라운드 스레드에서 호출해도 안전)",
   "types": []
  },
@@ -3348,7 +3329,7 @@ const MODULES = [
   "lines": 25,
   "cppLines": 125,
   "hasCpp": true,
-  "filter": "3. 서비스\\9. 성장",
+  "filter": "3. 서비스\\9. 성장\\2. 원정대",
   "desc": "원정대 변화 처리 (원본 RosterService)",
   "types": [
    "RosterChangeService"
@@ -3366,7 +3347,7 @@ const MODULES = [
   "lines": 36,
   "cppLines": 7,
   "hasCpp": true,
-  "filter": "1. 코어\\6. 성장",
+  "filter": "1. 코어\\6. 성장\\2. 원정대",
   "desc": "닉네임 변경 후보 (동기화 전후 비교 결과, 저장하지 않는 읽기 전용 값, 원본 RenameCandidate)",
   "types": [
    "RenameCandidate",
@@ -3383,7 +3364,7 @@ const MODULES = [
   "lines": 53,
   "cppLines": 301,
   "hasCpp": true,
-  "filter": "3. 서비스\\17. 화면인식",
+  "filter": "3. 서비스\\17. 화면인식\\1. 캡처",
   "desc": "게임 창 화면 캡처 (윈도우 공식 API: Windows.Graphics.Capture)",
   "types": [
    "VisionApartment",
@@ -3405,7 +3386,7 @@ const MODULES = [
   "lines": 68,
   "cppLines": 192,
   "hasCpp": true,
-  "filter": "3. 서비스\\17. 화면인식",
+  "filter": "3. 서비스\\17. 화면인식\\1. 캡처",
   "desc": "게임 화면별 \"어디를 읽을지\" 정의 (창고 · 상단바 · 낙원 UI · 툴팁)",
   "types": [
    "NormalizedRect",
@@ -3437,7 +3418,7 @@ const MODULES = [
   "lines": 261,
   "cppLines": 762,
   "hasCpp": true,
-  "filter": "3. 서비스\\17. 화면인식",
+  "filter": "3. 서비스\\17. 화면인식\\1. 캡처",
   "desc": "게임 화면 상시 감시 (\"마우스를 올려 두면 읽기\")",
   "types": [
    "ScanValue",
@@ -3482,6 +3463,7 @@ const MODULES = [
    "LostArkMultiTool.Models.RefineData",
    "LostArkMultiTool.Models.Season",
    "LostArkMultiTool.Models.TransferData",
+   "LostArkMultiTool.Models.WeeklyRecord",
    "LostArkMultiTool.Services.ArmoryParser",
    "LostArkMultiTool.Services.JSONValue",
    "LostArkMultiTool.Services.TransferCalculator",
@@ -3505,7 +3487,6 @@ const MODULES = [
    "LostArkMultiTool.Vision.ImageFile",
    "LostArkMultiTool.Vision.NameplateMemory",
    "LostArkMultiTool.Vision.OCRTextParser",
-   "LostArkMultiTool.Vision.ParadiseDetector",
    "LostArkMultiTool.Vision.ScreenCaptureService",
    "LostArkMultiTool.Vision.ScreenLayout",
    "LostArkMultiTool.Vision.ScreenWatcher",
@@ -3513,9 +3494,9 @@ const MODULES = [
    "LostArkMultiTool.Vision.TextRecognizer"
   ],
   "lines": 15,
-  "cppLines": 1464,
+  "cppLines": 1417,
   "hasCpp": true,
-  "filter": "1. 코어\\1. 기반\\4. 시간",
+  "filter": "1. 코어\\1. 기반\\4. 시간\\4. 자체검사",
   "desc": "데이터 자체 검사 (실행 파일에 --self-test 인자를 주면 화면 없이 실행 → build_all.bat이 빌드 직후 호출)",
   "types": []
  },
@@ -3567,7 +3548,7 @@ const MODULES = [
   "lines": 25,
   "cppLines": 67,
   "hasCpp": true,
-  "filter": "3. 서비스\\4. 서버",
+  "filter": "3. 서비스\\4. 서버\\1. 설정확인",
   "desc": "원격 설정(점검 스위치 + 최신 버전 + 공지) 확인 인터페이스",
   "types": [
    "ServerConfigChecker"
@@ -3581,7 +3562,7 @@ const MODULES = [
   "lines": 35,
   "cppLines": 0,
   "hasCpp": false,
-  "filter": "1. 코어\\1. 기반\\7. 매니저\\1. 최상위",
+  "filter": "1. 코어\\1. 기반\\7. 매니저\\1. 최상위\\2. 싱글톤",
   "desc": "CRTP 싱글톤 베이스 (최상위 매니저 3종이 함께 상속)",
   "types": [
    "Singleton"
@@ -3615,7 +3596,7 @@ const MODULES = [
   "lines": 31,
   "cppLines": 183,
   "hasCpp": true,
-  "filter": "3. 서비스\\17. 화면인식",
+  "filter": "3. 서비스\\17. 화면인식\\3. 템플릿",
   "desc": "창고 · 소지품 슬롯을 마우스 없이 읽을 때 쓰는 템플릿 (tools/Make-SlotTemplates.py가 샘플에서 만든 데이터)",
   "types": [
    "SlotIconTemplate",
@@ -3632,7 +3613,7 @@ const MODULES = [
   "lines": 35,
   "cppLines": 184,
   "hasCpp": true,
-  "filter": "3. 서비스\\17. 화면인식",
+  "filter": "3. 서비스\\17. 화면인식\\3. 템플릿",
   "desc": "흑백 이미지 안에서 작은 그림(템플릿: 창 제목 · 재료 아이콘 · 숫자 글자)이 어디 있는지 찾는 도구",
   "types": [
    "MatchResult",
@@ -3668,7 +3649,7 @@ const MODULES = [
   "lines": 14,
   "cppLines": 44,
   "hasCpp": true,
-  "filter": "1. 코어\\1. 기반\\7. 매니저\\1. 최상위",
+  "filter": "1. 코어\\1. 기반\\7. 매니저\\1. 최상위\\3. 인코딩",
   "desc": "문자열 인코딩 변환 (프로그램 안 문자열은 UTF-8, Windows API는 UTF-16)",
   "types": []
  },
@@ -3682,7 +3663,7 @@ const MODULES = [
   "lines": 55,
   "cppLines": 197,
   "hasCpp": true,
-  "filter": "3. 서비스\\17. 화면인식",
+  "filter": "3. 서비스\\17. 화면인식\\2. 글자인식",
   "desc": "윈도우 내장 OCR(Windows.Media.Ocr, 한국어)로 글자 읽기 → 캐릭터 이름 · 툴팁 재료 이름 · 창 제목 확인용",
   "types": [
    "TextWord",
@@ -3799,8 +3780,8 @@ const MODULES = [
    "LostArkMultiTool.Views.Theme",
    "LostArkMultiTool.Views.UI.LineChart"
   ],
-  "lines": 134,
-  "cppLines": 977,
+  "lines": 121,
+  "cppLines": 951,
   "hasCpp": true,
   "filter": "1. 코어\\1. 기반\\7. 매니저\\2. 객체\\3. 낙원력 트래커 매니저",
   "desc": "인게임 오버레이 낙원력 패널 한 줄",
@@ -3962,7 +3943,7 @@ const MODULES = [
   "lines": 29,
   "cppLines": 224,
   "hasCpp": true,
-  "filter": "1. 코어\\1. 기반\\4. 시간",
+  "filter": "1. 코어\\1. 기반\\4. 시간\\5. 업데이트",
   "desc": "원격 설정이 알려 준 새 버전 배포 파일 (GitHub Releases zip)",
   "types": [
    "UpdatePackage"
@@ -3997,19 +3978,16 @@ const MODULES = [
   ],
   "cppImports": [
    "LostArkMultiTool.Core.Notifier",
-   "LostArkMultiTool.Core.NumberFormat",
    "LostArkMultiTool.Core.TextEncoding",
    "LostArkMultiTool.Models.Character",
    "LostArkMultiTool.Views.CalculatorManager",
-   "LostArkMultiTool.Views.TrackerManager",
-   "LostArkMultiTool.Vision.CharacterDetector",
-   "LostArkMultiTool.Vision.ParadiseDetector"
+   "LostArkMultiTool.Vision.CharacterDetector"
   ],
-  "lines": 123,
-  "cppLines": 417,
+  "lines": 120,
+  "cppLines": 360,
   "hasCpp": true,
   "filter": "4. 뷰\\15. 오버레이\\0. 매니저",
-  "desc": "화면 인식 매니저: 게임 화면 감시기를 맡아 오버레이(현재 캐릭터 · 보스 체력 · 딜 지분 · 버프)와 낙원력 트래커에 결과를 넘김",
+  "desc": "화면 인식 매니저: 게임 화면 감시기를 맡아 오버레이(현재 캐릭터 · 보스 체력 · 딜 지분 · 버프)에 결과를 넘김",
   "types": [
    "CurrentCharacterSummary",
    "VisionStatusSnapshot",
@@ -4029,7 +4007,7 @@ const MODULES = [
   "lines": 48,
   "cppLines": 116,
   "hasCpp": true,
-  "filter": "3. 서비스\\17. 화면인식",
+  "filter": "3. 서비스\\17. 화면인식\\5. 설정",
   "desc": "화면 인식 설정 (사용자 데이터 폴더 VisionSettings.json)",
   "types": [
    "SavedCharacterAlias",
@@ -4058,7 +4036,7 @@ const MODULES = [
   "lines": 50,
   "cppLines": 263,
   "hasCpp": true,
-  "filter": "3. 서비스\\4. 서버",
+  "filter": "3. 서비스\\4. 서버\\2. HTTP",
   "desc": "HTTP 응답 (상태 코드 + 본문 + 헤더)",
   "types": [
    "HTTPResponse",
@@ -4092,7 +4070,7 @@ const MODULES = [
   "lines": 79,
   "cppLines": 762,
   "hasCpp": true,
-  "filter": "3. 서비스\\3. API",
+  "filter": "3. 서비스\\3. API\\2. 거래소",
   "desc": "로스트아크 Open API 통신 (거래소 시세 · 거래소 목록 · 원정대 목록 · 경매장 보석 최저가)",
   "types": [
    "WinHTTPMarketAPI",

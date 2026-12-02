@@ -13,6 +13,7 @@ import LostArkMultiTool.Core.APPConstants;
 import LostArkMultiTool.Core.CombatRegression;
 import LostArkMultiTool.Models.CombatCoefficientData;
 import LostArkMultiTool.Models.Season;  // 낙원력 이번 주차 계산
+import LostArkMultiTool.Models.WeeklyRecord;  // 낙원력 손 입력 기록
 import LostArkMultiTool.Models.RefineData;
 import LostArkMultiTool.Models.CharacterArmory;
 import LostArkMultiTool.Models.TransferData;
@@ -33,7 +34,6 @@ import LostArkMultiTool.Vision.NameplateMemory;
 import LostArkMultiTool.Vision.FrameImage;
 import LostArkMultiTool.Vision.ImageFile;
 import LostArkMultiTool.Vision.OCRTextParser;
-import LostArkMultiTool.Vision.ParadiseDetector;
 import LostArkMultiTool.Vision.ScreenCaptureService;
 import LostArkMultiTool.Core.Renderer;
 import LostArkMultiTool.Views.DX11Renderer;
@@ -572,19 +572,6 @@ namespace LostArkMultiTool::Core::SelfTest
         constexpr std::wstring_view SAMPLE_FOLDER{ L"Verify/screens" };   // 샘플 폴더 (실행 파일 위쪽에서 찾음)
         constexpr int MAX_PARENT_SEARCH{ 6 };                             // 위로 올라가며 찾을 최대 단계
 
-        // 샘플 하나: 파일 · 커서 위치(이미지 기준 비율) · 기대 결과
-        struct VisionSample
-        {
-            std::wstring_view m_file;        // 파일 이름
-            double m_cursorX;                // 커서 가로 비율 (0 ~ 1)
-            double m_cursorY;                // 커서 세로 비율
-            std::string_view m_valueKey;     // 기대 값 이름
-            std::int64_t m_expected;         // 기대 값
-        };
-
-        constexpr std::array VISION_SAMPLES{
-            VisionSample{ L"paradise.webp", 0.85, 0.1, "paradise", 29492422 } };        // 낙원 UI (현재 낙원력 숫자 근처)
-
         // 실행 파일 위쪽 폴더에서 샘플 폴더 찾기
         [[nodiscard]] std::optional<std::filesystem::path> FindSampleFolder(const std::filesystem::path& start)
         {
@@ -599,51 +586,6 @@ namespace LostArkMultiTool::Core::SelfTest
             return std::nullopt;   // 없음
         }
 
-        // 샘플 하나를 인식기들로 읽어 결과 값 찾기 (OCR은 이 함수를 부르는 스레드에서)
-        [[nodiscard]] std::optional<std::int64_t> ReadSample(const Vision::FrameImage& frame, const VisionSample& sample,
-            const Vision::TextRecognizer& recognizer, const Vision::ScreenLayoutStore& layouts)
-        {
-            const Vision::PixelPoint cursor{ static_cast<int>(frame.GetWidth() * sample.m_cursorX), static_cast<int>(frame.GetHeight() * sample.m_cursorY) };   // 커서
-            const Vision::PixelRect hoverArea = Vision::ScreenWatcher::GetHoverArea(cursor, frame.GetWidth(), frame.GetHeight());   // 커서 주변
-            const auto text = recognizer.Recognize(frame.Crop(hoverArea));                // OCR
-            if (!text) return std::nullopt;                                                // OCR 실패
-            const Vision::DetectorContext context{ layouts, recognizer, *text, hoverArea, cursor };   // 인식기 공용 도구
-            Vision::ParadiseDetector paradise;                                             // 낙원 인식기
-            for (Vision::ScreenDetector* detector : std::array<Vision::ScreenDetector*, 1>{ &paradise })   // 인식기마다
-            {
-                const auto result = detector->Detect(frame, context);                      // 읽기
-                if (!result) continue;                                                     // 이 화면이 아님
-                for (const Vision::ScanValue& value : result->m_values)                    // 값마다
-                    if (value.m_key == sample.m_valueKey) return value.m_value;            // 기대한 값 이름
-            }
-            return std::nullopt;   // 못 읽음
-        }
-
-        // 실제 화면 샘플 검사 (샘플이 없으면 건너뜀)
-        void CheckVisionSamples(Reporter& reporter, const std::filesystem::path& reportPath)
-        {
-            const auto folder = FindSampleFolder(reportPath.parent_path());               // 샘플 폴더
-            if (!folder) { reporter.Note("화면 인식 샘플 검사 건너뜀 (Verify/screens 없음)"); return; }   // 개발 PC가 아님
-
-            std::vector<std::pair<std::string, bool>> outcomes;                           // (이름, 통과) 목록
-            std::thread worker{ [&]                                                       // OCR 일꾼 스레드
-                {
-                    const Vision::VisionApartment apartment;                              // WinRT · DPI 준비
-                    const Vision::TextRecognizer recognizer;                              // OCR 엔진
-                    const Vision::ScreenLayoutStore layouts;                              // 화면 배치 (지금은 안 씀)
-                    for (const VisionSample& sample : VISION_SAMPLES)                     // 샘플마다
-                    {
-                        const auto frame = Vision::ImageFile::Load(*folder / sample.m_file);   // 이미지 읽기
-                        const std::string name = std::string(sample.m_file.begin(), sample.m_file.end());   // 파일 이름 (영문)
-                        if (!frame) { outcomes.emplace_back(name + " : 파일을 못 읽음", false); continue; }   // 실패
-                        const auto value = ReadSample(*frame, sample, recognizer, layouts);   // 읽기
-                        outcomes.emplace_back(std::format("{} : {} = {} (기대 {})", name, sample.m_valueKey,
-                            value ? std::to_string(*value) : std::string{ "못 읽음" }, sample.m_expected), value == sample.m_expected);   // 결과
-                    }
-                } };
-            worker.join();                                                                // 끝날 때까지 기다림
-            for (const auto& [text, isPassed] : outcomes) reporter.Check(isPassed, "화면 인식 샘플", text);   // 기록
-        }
     }
 
     namespace  // 현재 캐릭터 인식 검사
@@ -1031,7 +973,6 @@ namespace LostArkMultiTool::Core::SelfTest
                 {
                     const Vision::VisionApartment apartment;                           // WinRT 준비
                     const Vision::TextRecognizer recognizer;                           // OCR
-                    const Vision::ScreenLayoutStore layouts;                           // 배치
                     std::map<std::wstring, Vision::FrameImage> frames;                 // 샘플 그림 (읽기 시간은 빼려고 먼저 읽음)
                     const auto frameOf = [&](std::wstring_view file) -> const Vision::FrameImage*   // 샘플 그림
                         {
@@ -1044,11 +985,6 @@ namespace LostArkMultiTool::Core::SelfTest
                             }
                             return &frames.at(key);
                         };
-
-                    // 낙원 (커서 주변 OCR + 인식기)
-                    for (int run = 0; run < RUNS; ++run)
-                        for (const VisionSample& sample : VISION_SAMPLES)
-                            if (const auto* frame = frameOf(sample.m_file)) measure("커서 주변", [&] { return ReadSample(*frame, sample, recognizer, layouts) == sample.m_expected; });
 
                     // 보스 체력 · 전투 분석기
                     struct BossCase { std::wstring_view m_file; std::int64_t m_current; std::optional<std::int64_t> m_damage; };   // 보스 샘플
@@ -1135,6 +1071,23 @@ namespace LostArkMultiTool::Core::SelfTest
             const int wednesday = weekOf(2026, 12, 2);                                 // 다음 주 수요일 (13주차)
             reporter.Check(first == 1 && now == 12 && tuesday == 12 && wednesday == 13, "낙원력 이번 주차 (9/9 → 1주차 · 11/28 → 12주차 · 12/2 수요일 → 13주차)",
                 std::format("{} · {} · {} · {}", first, now, tuesday, wednesday));
+        }
+
+        // 낙원력 손 입력 (화면 인식 제거 후): 주차 추가 · 점수 기록 · 0 이하는 미기록 (메모리에서만, 저장 파일은 건드리지 않음)
+        void CheckParadiseManualInput(Reporter& reporter)
+        {
+            constexpr double SAMPLE_SCORE{ 29492422.0 };                               // 손으로 넣은 낙원력
+            Models::Season season;                                                     // 계산용 시즌 (저장 안 함)
+            season.AddWeek();                                                          // 1주차
+            season.AddWeek();                                                          // 2주차
+            auto& records = season.GetRecords();                                       // 주차 기록
+            const bool isWeeks = records.size() == 2 && records[0].GetWeekNumber() == 1 && records[1].GetWeekNumber() == 2;   // 주차 번호
+            records[1].SetScore("테스트", SAMPLE_SCORE);                               // 손 입력
+            const bool isStored = records[1].GetScore("테스트") == SAMPLE_SCORE && records[0].GetScore("테스트") == 0.0;   // 그 주차에만 저장
+            records[1].SetScore("테스트", 0.0);                                        // 0 → 미기록
+            const bool isCleared = records[1].GetScores().empty();                     // 지워짐
+            reporter.Check(isWeeks && isStored && isCleared, "낙원력 손 입력 (주차 추가 · 점수 기록 · 0은 미기록)",
+                std::format("{} · {} · {}", isWeeks, isStored, isCleared));
         }
 
         // 창고 · 소지품 슬롯 (v1.10.3): 마우스 없이 융화 재료 · 숨결 수량 + 캐릭터 확인 전 값 붙잡기
@@ -1437,7 +1390,6 @@ namespace LostArkMultiTool::Core::SelfTest
             CheckTransferArmories(reporter, reportPath);         // 2부 이관 계산 (저장된 무기고)
             CheckLopecRegression(reporter, reportPath);          // lopec 회귀
             CheckVision(reporter);                               // 화면 인식 기반
-            CheckVisionSamples(reporter, reportPath);            // 화면 인식 실제 화면 샘플
             CheckCharacterMatching(reporter);                    // 현재 캐릭터 이름 맞추기
             CheckCharacterSamples(reporter, reportPath);         // 현재 캐릭터 실제 화면 샘플
             CheckOverlay(reporter);                              // 인게임 오버레이 투명 창
@@ -1448,6 +1400,7 @@ namespace LostArkMultiTool::Core::SelfTest
             CheckBuffTimer(reporter, reportPath);                // 버프 타이머
             CheckBossTimer(reporter, reportPath);                // 광폭화 · 토벌 남은 시간
             CheckParadiseWeek(reporter);                         // 낙원력 이번 주차
+            CheckParadiseManualInput(reporter);                  // 낙원력 손 입력
             CheckVisionBenchmark(reporter, reportPath);          // 화면 인식 정답률 · 속도 측정
         }
         catch (const std::exception& exception)

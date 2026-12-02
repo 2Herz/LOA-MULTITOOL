@@ -1,0 +1,532 @@
+<title>멀티툴 구조 설명서</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* 레이아웃: 왼쪽 = 솔루션 탐색기와 같은 필터 트리 + 검색, 오른쪽 = 파일 설명서 (설계 → 흐름 → 기술 → 형식 · 상수 · 멤버 · 함수) */
+:root {
+  --bg: #f4f5f7; --surface: #ffffff; --surface-2: #eceef2; --line: #d9dde4;
+  --fg: #1b2230; --fg-2: #4a5466; --fg-3: #7a8396;
+  --accent: #b5741c; --accent-soft: #f6e8d2; --link: #2f5fa8;
+  --k-func: #2f5fa8; --k-const: #8a4fb0; --k-member: #2c7d66; --k-type: #b5741c; --k-enum: #a2456b;
+  --code-bg: #f0f1f4; --guess: #9a6b12;
+  --font-ui: "IBM Plex Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  --font-code: "JetBrains Mono", Consolas, "D2Coding", monospace;
+  --side-w: 300px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12151b; --surface: #191d25; --surface-2: #222733; --line: #2e3442;
+  --fg: #e6e9ef; --fg-2: #aab2c2; --fg-3: #7b8497;
+  --accent: #e2a54f; --accent-soft: #3a2d1a; --link: #8db4f0;
+  --k-func: #8db4f0; --k-const: #c79be3; --k-member: #6fc9ab; --k-type: #e2a54f; --k-enum: #e48bb0;
+  --code-bg: #10131a; --guess: #e0b25a; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12151b; --surface: #191d25; --surface-2: #222733; --line: #2e3442;
+  --fg: #e6e9ef; --fg-2: #aab2c2; --fg-3: #7b8497;
+  --accent: #e2a54f; --accent-soft: #3a2d1a; --link: #8db4f0;
+  --k-func: #8db4f0; --k-const: #c79be3; --k-member: #6fc9ab; --k-type: #e2a54f; --k-enum: #e48bb0;
+  --code-bg: #10131a; --guess: #e0b25a; color-scheme: dark }
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-ui); font-size: 14px; line-height: 1.6; }
+a { color: var(--link); text-decoration: none; }
+a:hover { text-decoration: underline; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+code, .mono { font-family: var(--font-code); font-size: 12.5px; }
+
+.app { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr); min-height: 100%; }
+.side { position: sticky; top: env(safe-area-inset-top, 0px); height: calc(100vh - env(safe-area-inset-top, 0px)); overflow: auto; background: var(--surface); border-right: 1px solid var(--line);
+  padding-block: 16px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: 12px; display: flex; flex-direction: column; gap: 12px; }
+.brand { display: flex; flex-direction: column; gap: 2px; }
+.brand b { font-size: 15px; letter-spacing: -0.01em; }
+.brand span { color: var(--fg-3); font-size: 12px; }
+.search { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); font: inherit; }
+.tree { display: flex; flex-direction: column; font-size: 13px; }
+.tree details > summary { list-style: none; cursor: pointer; padding: 3px 4px; border-radius: 4px; color: var(--fg-2); display: flex; gap: 6px; align-items: baseline; }
+.tree details > summary::-webkit-details-marker { display: none; }
+.tree details > summary::before { content: "▸"; color: var(--fg-3); font-size: 10px; width: 10px; flex: none; }
+.tree details[open] > summary::before { content: "▾"; }
+.tree details > summary:hover { background: var(--surface-2); }
+.tree .kids { padding-left: 12px; border-left: 1px solid var(--line); margin-left: 8px; }
+.tree .n { color: var(--fg-3); font-size: 11px; margin-left: auto; font-variant-numeric: tabular-nums; }
+.tree a.file { display: block; padding: 2px 6px; border-radius: 4px; color: var(--fg); font-family: var(--font-code); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tree a.file:hover { background: var(--surface-2); text-decoration: none; }
+.tree a.file.on { background: var(--accent-soft); color: var(--fg); font-weight: 600; }
+.home-link { font-weight: 600; }
+
+.main { min-width: 0; padding-block: 28px 64px; padding-left: max(16px, 3vw); padding-right: max(16px, env(safe-area-inset-right, 0px), 3vw); }
+.wrap { max-width: 1080px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+.menu-btn { display: none; }
+
+h1 { font-size: 26px; line-height: 1.25; margin: 0; letter-spacing: -0.02em; text-wrap: balance; }
+h2 { font-size: 17px; margin: 0 0 10px; letter-spacing: -0.01em; display: flex; align-items: baseline; gap: 8px; }
+h2 .cnt { color: var(--fg-3); font-weight: 500; font-size: 13px; }
+h3 { font-size: 14px; margin: 14px 0 8px; color: var(--fg-2); }
+.eyebrow { font-size: 12px; color: var(--fg-3); letter-spacing: 0.04em; }
+.crumbs { font-size: 12px; color: var(--fg-3); display: flex; flex-wrap: wrap; gap: 4px; }
+.crumbs span + span::before { content: "›"; margin-right: 4px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.chip { display: inline-flex; gap: 6px; align-items: baseline; padding: 3px 9px; border-radius: 999px; background: var(--surface-2); font-size: 12px; color: var(--fg-2); white-space: nowrap; }
+.chip b { color: var(--fg); font-variant-numeric: tabular-nums; }
+.section { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; min-width: 0; }
+.prose p { margin: 0 0 6px; max-width: 75ch; }
+.prose .impl-note { color: var(--fg-3); }
+.typedoc { display: grid; grid-template-columns: minmax(120px, 220px) minmax(0, 1fr); gap: 4px 14px; margin-top: 10px; }
+.typedoc dt { font-family: var(--font-code); font-size: 12.5px; color: var(--k-type); }
+.typedoc dd { margin: 0; color: var(--fg-2); }
+
+.deps { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.deps ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.deps li a, .deps li span { display: inline-block; padding: 2px 8px; border: 1px solid var(--line); border-radius: 5px; font-family: var(--font-code); font-size: 12px; }
+.deps li span { color: var(--fg-3); }
+.flow { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.flow-row { display: grid; grid-template-columns: minmax(140px, 260px) minmax(0, 1fr); gap: 10px; align-items: baseline; font-size: 13px; }
+.flow-row .from { font-family: var(--font-code); font-size: 12.5px; color: var(--k-func); }
+.flow-row .to { color: var(--fg-2); }
+.flow-row .to a { font-family: var(--font-code); font-size: 12px; }
+.entry { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.tech { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+.tech-group h3 { margin-top: 0; }
+.tech-group ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.tech-group li { display: flex; flex-direction: column; padding: 6px 10px; border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: 0 6px 6px 0; }
+.tech-group li b { font-size: 13px; }
+.tech-group li span { font-size: 12px; color: var(--fg-2); }
+
+.tbl-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th { text-align: left; font-weight: 600; color: var(--fg-3); font-size: 12px; padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+td.nm { font-family: var(--font-code); font-size: 12.5px; white-space: nowrap; }
+td.ty { font-family: var(--font-code); font-size: 12px; color: var(--fg-2); max-width: 280px; overflow-wrap: anywhere; }
+td.val { font-family: var(--font-code); font-size: 12px; color: var(--fg-2); max-width: 220px; overflow-wrap: anywhere; }
+.k-const { color: var(--k-const); } .k-member { color: var(--k-member); } .k-type { color: var(--k-type); } .k-enum { color: var(--k-enum); } .k-func { color: var(--k-func); }
+.guess { color: var(--guess); font-size: 11px; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; margin-left: 6px; white-space: nowrap; }
+.acc { font-size: 11px; color: var(--fg-3); margin-left: 6px; }
+.owner-h { font-family: var(--font-code); font-size: 13px; color: var(--k-type); margin: 16px 0 6px; padding-bottom: 4px; border-bottom: 1px dashed var(--line); }
+.owner-h:first-of-type { margin-top: 4px; }
+
+.funcs { display: flex; flex-direction: column; gap: 10px; }
+.fn { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; min-width: 0; background: var(--surface); }
+.fn:target, .fn.flash { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.fn-top { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+.fn-name { font-family: var(--font-code); font-weight: 600; font-size: 13.5px; color: var(--k-func); }
+.flag { font-size: 10.5px; padding: 0 6px; border-radius: 4px; background: var(--surface-2); color: var(--fg-2); font-family: var(--font-code); }
+.loc { margin-left: auto; font-size: 11px; color: var(--fg-3); font-family: var(--font-code); }
+.sig { font-family: var(--font-code); font-size: 12px; background: var(--code-bg); padding: 6px 9px; border-radius: 5px; overflow-x: auto; white-space: pre; color: var(--fg-2); }
+.fn-desc { margin: 0; }
+.fn-label { font-size: 11px; color: var(--fg-3); letter-spacing: 0.04em; }
+.steps { margin: 0; padding-left: 20px; color: var(--fg-2); font-size: 13px; display: flex; flex-direction: column; gap: 2px; }
+.calls { font-size: 12px; color: var(--fg-2); display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+.calls a { font-family: var(--font-code); }
+details.code > summary { cursor: pointer; font-size: 12px; color: var(--fg-3); }
+details.code pre { margin: 6px 0 0; font-family: var(--font-code); font-size: 12px; background: var(--code-bg); padding: 8px 10px; border-radius: 5px; overflow-x: auto; }
+.more-steps { font-size: 12px; color: var(--link); background: none; border: 0; padding: 0; cursor: pointer; font: inherit; font-size: 12px; text-align: left; }
+
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.tile { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.tile b { display: block; font-size: 24px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.tile span { font-size: 12px; color: var(--fg-3); }
+.layers { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+.layer { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; background: var(--surface); display: flex; flex-direction: column; gap: 6px; }
+.layer b { font-size: 15px; }
+.layer p { margin: 0; color: var(--fg-2); font-size: 13px; }
+.layer .nums { font-size: 12px; color: var(--fg-3); font-variant-numeric: tabular-nums; }
+ol.run { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; max-width: 80ch; }
+ol.run li b { font-family: var(--font-code); font-size: 12.5px; }
+.bar { height: 6px; background: var(--surface-2); border-radius: 3px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--accent); }
+.techmap { display: grid; grid-template-columns: minmax(150px, 210px) minmax(0, 1fr) 48px; gap: 6px 12px; align-items: center; font-size: 13px; }
+.techmap .c { text-align: right; color: var(--fg-3); font-variant-numeric: tabular-nums; font-size: 12px; }
+.note { font-size: 12.5px; color: var(--fg-3); max-width: 80ch; }
+.results { display: flex; flex-direction: column; gap: 4px; }
+.res { display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 10px; padding: 6px 8px; border-radius: 6px; }
+.res:hover { background: var(--surface-2); text-decoration: none; }
+.res .k { font-size: 11px; color: var(--fg-3); }
+.res .t { font-family: var(--font-code); font-size: 12.5px; color: var(--fg); }
+.res .d { grid-column: 2; font-size: 12px; color: var(--fg-2); }
+.loading { color: var(--fg-3); }
+
+@media (max-width: 820px) {
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .side { position: fixed; inset: 0 auto 0 0; width: min(86vw, 340px); height: 100%; z-index: 20; transform: translateX(-102%); transition: transform .2s ease;
+    padding-top: calc(16px + env(safe-area-inset-top, 0px)); padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); box-shadow: 0 0 40px rgba(0,0,0,.25); }
+  .side.open { transform: none; }
+  .menu-btn { display: inline-flex; align-self: flex-start; gap: 6px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--fg); font: inherit; cursor: pointer; }
+  .main { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .typedoc, .flow-row { grid-template-columns: minmax(0, 1fr); }
+  .techmap { grid-template-columns: minmax(0, 1fr) 40px; }
+  .techmap .bar { display: none; }
+  .loc { margin-left: 0; width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .side { transition: none; } }
+</style>
+
+<div class="app">
+  <aside class="side" id="side" aria-label="파일 목록">
+    <div class="brand"><b>로스트아크 멀티툴</b><span id="brand-sub">구조 설명서</span></div>
+    <input class="search" id="q" type="search" placeholder="파일 · 함수 · 상수 · 멤버 검색" autocomplete="off" aria-label="검색">
+    <nav class="tree" id="tree"><span class="loading">불러오는 중…</span></nav>
+  </aside>
+  <main class="main">
+    <div class="wrap" id="view">
+      <button class="menu-btn" id="menu" type="button">☰ 파일 목록</button>
+      <p class="loading">구조 데이터를 불러오는 중이에요…</p>
+    </div>
+  </main>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var BS = "\\";
+  var DATA = null, MODS = {}, BY_MODULE_NAME = {};
+  var LAYER_TEXT = {
+    "소스 파일": "프로그램 진입점(main.cpp)과 Application. 창 · 렌더러 · 공용 서비스를 만들고 탭과 오버레이를 갱신 · 그리기 · 입력 순서로 돌려요.",
+    "1. 코어": "매니저(탭마다 하나, 싱글톤) · 인터페이스 · 공용 기반(상수 · 예외 · 시간 · 로그 · 자체 검사) · 시세와 계산 규칙 · 전투력 엔진.",
+    "2. 모델": "데이터 형식과 값 객체: 아이템 · 가격 · 유저 데이터 · 보석 · 캐릭터 · 서버 설정 · 전투력 계수 · 이관 표.",
+    "3. 서비스": "인터페이스의 실제 구현: 로스트아크 Open API(WinHTTP) · JSON 저장 · DPAPI 암호화 · Gist 원격 설정 · 화면 인식(WGC 캡처 + OCR).",
+    "4. 뷰": "DX11 렌더러와 자체 UI 부품(버튼 · 표 · 입력칸 · 그래프 · 대화상자), 탭별 화면, 인게임 오버레이 패널."
+  };
+  var KIND_NAME = { func: "함수", const: "상수", enum: "열거값", member: "멤버 변수", var: "변수", type: "형식" };
+  var FLAG_NAME = { virtual: "virtual", static: "static", constexpr: "constexpr", consteval: "consteval", inline: "inline", explicit: "explicit", friend: "friend",
+    const: "const", noexcept: "noexcept", override: "override", final: "final", pure: "순수 가상", delete: "= delete", default: "= default", nodiscard: "[[nodiscard]]" };
+
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function num(n) { return Number(n).toLocaleString("ko-KR"); }
+  function $(id) { return document.getElementById(id); }
+  function fmtPath(f) { return f.split(BS); }
+  function guessTag(it) { return it.descSource === "name" ? '<span class="guess" title="주석이 없어 이름으로 추정한 설명">이름으로 추정</span>' : ""; }
+  function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+
+  /* ---------- 트리 ---------- */
+  function buildTree() {
+    var root = { kids: {}, files: [], count: 0 };
+    DATA.modules.forEach(function (m) {
+      var node = root; node.count++;
+      fmtPath(m.filter).forEach(function (p) {
+        node.kids[p] = node.kids[p] || { kids: {}, files: [], count: 0 };
+        node = node.kids[p]; node.count++;
+      });
+      node.files.push(m);
+    });
+    function sortKeys(o) {
+      return Object.keys(o).sort(function (a, b) {
+        var na = parseFloat(a), nb = parseFloat(b);
+        if (!isNaN(na) && !isNaN(nb) && na !== nb) return na - nb;
+        if (isNaN(na) !== isNaN(nb)) return isNaN(na) ? 1 : -1;
+        return a.localeCompare(b, "ko");
+      });
+    }
+    function render(node, depth, path) {
+      var h = "";
+      sortKeys(node.kids).forEach(function (k) {
+        var p = path ? path + BS + k : k;
+        h += '<details data-path="' + esc(p) + '"' + (depth === 0 ? " open" : "") + '><summary>' + esc(k) + '<span class="n">' + node.kids[k].count + "</span></summary>" +
+          '<div class="kids">' + render(node.kids[k], depth + 1, p) + "</div></details>";
+      });
+      node.files.slice().sort(function (a, b) { return a.id.localeCompare(b.id); }).forEach(function (m) {
+        h += '<a class="file" href="#m-' + esc(m.id) + '" data-id="' + esc(m.id) + '">' + esc(m.id) + "</a>";
+      });
+      return h;
+    }
+    $("tree").innerHTML = '<a class="file home-link" href="#home" data-id="__home">개요</a>' + render(root, 0, "");
+  }
+  function markTree(id) {
+    var on = document.querySelectorAll(".tree a.file.on");
+    for (var i = 0; i < on.length; i++) on[i].classList.remove("on");
+    var a = document.querySelector('.tree a.file[data-id="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]');
+    if (!a) return;
+    a.classList.add("on");
+    var d = a.parentElement;
+    while (d && d.id !== "tree") { if (d.tagName === "DETAILS") d.open = true; d = d.parentElement; }
+    if (a.scrollIntoViewIfNeeded) a.scrollIntoViewIfNeeded();
+  }
+
+  /* ---------- 개요 ---------- */
+  function renderHome() {
+    var s = DATA.stats;
+    var layers = {};
+    DATA.modules.forEach(function (m) {
+      var top = fmtPath(m.filter)[0];
+      var L = layers[top] = layers[top] || { files: 0, funcs: 0, lines: 0 };
+      L.files++; L.lines += m.lines.ixx + m.lines.cpp;
+      m.items.forEach(function (it) { if (it.kind === "func") L.funcs++; });
+    });
+    var order = ["소스 파일", "1. 코어", "2. 모델", "3. 서비스", "4. 뷰"];
+    var managers = DATA.modules.filter(function (m) { return m.filter.indexOf("7. 매니저" + BS + "2. 객체") >= 0; })
+      .sort(function (a, b) { return parseFloat(fmtPath(a.filter).pop()) - parseFloat(fmtPath(b.filter).pop()); });
+    var techCount = {};
+    DATA.modules.forEach(function (m) { m.tech.forEach(function (t) { var k = t.cat + "|" + t.name; techCount[k] = (techCount[k] || 0) + 1; }); });
+    var techRows = Object.keys(techCount).map(function (k) { var p = k.split("|"); return { cat: p[0], name: p[1], n: techCount[k] }; })
+      .sort(function (a, b) { return b.n - a.n; });
+    var cats = ["문법", "메모리", "스레드", "라이브러리", "디자인 패턴"];
+    var guessCount = 0, total = 0;
+    DATA.modules.forEach(function (m) { m.items.forEach(function (it) { total++; if (it.descSource === "name") guessCount++; }); });
+
+    var h = '<button class="menu-btn" id="menu" type="button">☰ 파일 목록</button>';
+    h += '<header><div class="eyebrow">C++23 모듈 · Win32 + DirectX 11 · v' + esc(s.version) + " · " + esc(s.date) + " 기준</div>" +
+      "<h1>로스트아크 멀티툴 구조 설명서</h1>" +
+      '<p class="note">소스(.ixx · .cpp)를 직접 읽어 만든 설명서예요. 선언 · 정의에 달린 주석이 기능 설명이 되고, 함수 본문 안 주석이 구현 단계가 돼요. ' +
+      "주석이 없는 항목은 이름을 풀어 쓴 설명에 <span class=\"guess\">이름으로 추정</span> 표시를 붙였어요 (" + num(guessCount) + " / " + num(total) + "개).</p></header>";
+    h += '<div class="tiles">' +
+      tile(s.modules, "모듈 파일") + tile(s.lines, "코드 줄 수") + tile(s.funcs, "함수 · 멤버 함수") + tile(s.consts, "상수 · 열거값") + tile(s.members, "멤버 · 전역 변수") + tile(s.types, "클래스 · 구조체 · 열거형") + "</div>";
+    h += '<section class="section"><h2>계층 구조</h2><p class="note">솔루션 탐색기 필터와 같은 묶음이에요. 위 계층은 아래 계층의 인터페이스만 알고, 실제 구현은 서비스 계층이 맡아요.</p><div class="layers">';
+    order.forEach(function (k) {
+      var L = layers[k]; if (!L) return;
+      h += '<div class="layer"><b>' + esc(k) + '</b><p>' + esc(LAYER_TEXT[k] || "") + '</p><div class="nums">파일 ' + L.files + " · 함수 " + num(L.funcs) + " · " + num(L.lines) + "줄</div></div>";
+    });
+    h += "</div></section>";
+    h += '<section class="section"><h2>실행 흐름</h2><ol class="run">' +
+      "<li><b>main.cpp</b> — wWinMain에서 Application을 만들고 Run으로 메시지 루프를 시작해요.</li>" +
+      "<li><b>Application</b> — 창(Main_Window) · 렌더러(DX11_Renderer) · 알림 · API 키 저장소를 만들고, 탭 매니저들을 등록해요.</li>" +
+      "<li><b>Gist_Server_Config_Checker</b> — 원격 설정에서 점검 상태 · 최신 버전 · 공지를 받아, 점검이면 안내 후 종료하고 새 버전이면 Update_Installer로 알려요.</li>" +
+      "<li><b>API_Key_Store / DPAPI_Key_Store</b> — 저장된 API 키를 DPAPI로 풀어 쓰고, 없으면 API_Key_Dialog로 입력받아요.</li>" +
+      "<li><b>ToolManager × " + managers.length + "</b> — 탭마다 매니저(싱글톤)가 Initialize(ToolContext)로 필요한 서비스를 받고, 활성 탭만 Update · Render 해요.</li>" +
+      "<li><b>Background_Task</b> — API 호출처럼 오래 걸리는 일은 백그라운드 스레드에서 하고, 결과는 화면 스레드에서 반영해요.</li>" +
+      "<li><b>Vision_Manager</b> — Screen_Watcher가 게임 창을 WGC로 캡처해 인식기(보스 체력 · 보스 타이머 · 전투 분석 · 캐릭터 · 버프 · 낙원력)에 넘기고, 결과를 오버레이 패널과 낙원력 트래커에 전해요.</li>" +
+      "<li><b>JSON_File_Store</b> — 사용자 데이터는 %LOCALAPPDATA%" + BS + "LostArkMultiTool 아래 JSON으로 저장해요.</li></ol></section>";
+    h += '<section class="section"><h2>탭 매니저 <span class="cnt">' + managers.length + "개</span></h2><div class=\"tbl-wrap\"><table><thead><tr><th>탭</th><th>매니저 파일</th><th>설명</th></tr></thead><tbody>";
+    managers.forEach(function (m) {
+      var tab = fmtPath(m.filter).pop().replace(/^\d+\.\s*/, "").replace(/\s*매니저$/, "");
+      var doc = (m.typeDocs[0] && m.typeDocs[0].desc) || m.header[0] || "";
+      h += "<tr><td>" + esc(tab) + '</td><td class="nm"><a href="#m-' + esc(m.id) + '">' + esc(m.id) + "</a></td><td>" + esc(doc) + "</td></tr>";
+    });
+    h += "</tbody></table></div></section>";
+    h += '<section class="section"><h2>기술 지도</h2><p class="note">각 기술이 쓰인 파일 수예요. 파일별 상세는 각 파일 페이지의 "사용 기술"에 있어요.</p>';
+    cats.forEach(function (c) {
+      var rows = techRows.filter(function (r) { return r.cat === c; });
+      if (!rows.length) return;
+      h += "<h3>" + esc(c) + '</h3><div class="techmap">';
+      rows.forEach(function (r) {
+        h += "<span>" + esc(r.name) + '</span><div class="bar"><i style="width:' + Math.max(2, Math.round(r.n / s.modules * 100)) + '%"></i></div><span class="c">' + r.n + "</span>";
+      });
+      h += "</div>";
+    });
+    h += "</section>";
+    $("view").innerHTML = h;
+    bindMenu();
+    document.title = "멀티툴 구조 설명서";
+  }
+  function tile(n, label) { return '<div class="tile"><b>' + num(n) + "</b><span>" + esc(label) + "</span></div>"; }
+
+  /* ---------- 파일 페이지 ---------- */
+  function linkMod(id, label) { return MODS[id] ? '<a href="#m-' + esc(id) + '">' + esc(label || id) + "</a>" : "<span>" + esc(label || id) + "</span>"; }
+
+  function renderModule(id, focus) {
+    var m = MODS[id];
+    if (!m) { renderHome(); return; }
+    var items = m.items;
+    var funcs = items.filter(function (i) { return i.kind === "func"; });
+    var consts = items.filter(function (i) { return i.kind === "const" || i.kind === "enum"; });
+    var members = items.filter(function (i) { return i.kind === "member" || i.kind === "var"; });
+    var types = items.filter(function (i) { return i.kind === "type"; });
+    funcs.forEach(function (f, i) { f._a = "f" + i; });
+    var fnIndex = {};
+    funcs.forEach(function (f) { if (!fnIndex[f.name]) fnIndex[f.name] = f._a; });
+
+    var h = '<button class="menu-btn" id="menu" type="button">☰ 파일 목록</button>';
+    h += "<header>";
+    h += '<div class="crumbs">' + fmtPath(m.filter).map(function (p) { return "<span>" + esc(p) + "</span>"; }).join("") + "</div>";
+    h += "<h1>" + esc(m.id) + "</h1>";
+    h += '<div class="eyebrow mono">' + esc(m.module || "(모듈 선언 없음)") + "</div>";
+    h += '<div class="meta">' + m.files.map(function (f) { return '<span class="chip">' + esc(f) + " <b>" + num(f.slice(-3) === "ixx" ? m.lines.ixx : m.lines.cpp) + "</b>줄</span>"; }).join("") +
+      chip("함수", funcs.length) + chip("상수 · 열거값", consts.length) + chip("멤버 · 변수", members.length) + chip("형식", types.length) + "</div>";
+    h += "</header>";
+
+    // 설계 방향
+    var header = m.header.filter(function (x) { return x && !/^[-=\s]*$/.test(x); });
+    h += '<section class="section prose"><h2>설계 방향</h2>';
+    if (header.length) h += header.map(function (p) { return p.indexOf("[구현] ") === 0 ? '<p class="impl-note">' + esc(p) + "</p>" : "<p>" + esc(p) + "</p>"; }).join("");
+    var tdocs = m.typeDocs.filter(function (t) { return t.desc; });
+    if (tdocs.length) {
+      h += '<dl class="typedoc">' + tdocs.map(function (t) { return "<dt>" + esc(t.name) + "</dt><dd>" + esc(t.desc) + "</dd>"; }).join("") + "</dl>";
+    }
+    if (!header.length && !tdocs.length) h += '<p class="note">파일 머리 · 형식 설명 주석이 없어요. 아래 함수 설명과 의존 관계로 역할을 볼 수 있어요.</p>';
+    h += "</section>";
+
+    // 전체 흐름
+    h += '<section class="section"><h2>전체 흐름</h2>';
+    h += '<div class="deps"><div><h3>가져다 쓰는 모듈 (import)</h3><ul>' +
+      (m.imports.length ? m.imports.map(function (x) { return "<li>" + (x.target ? linkMod(x.target, x.target) : "<span>" + esc(x.name) + "</span>") + "</li>"; }).join("") : '<li><span>없음</span></li>') +
+      "</ul></div><div><h3>이 파일을 쓰는 곳</h3><ul>" +
+      (m.usedBy.length ? m.usedBy.map(function (u) { return "<li>" + linkMod(u) + "</li>"; }).join("") : '<li><span>없음 (진입점 또는 최상위)</span></li>') + "</ul></div></div>";
+    if (m.entry.length) {
+      h += '<h3>바깥에서 부르는 입구 (공개 함수 중 파일 안에서 불리지 않는 것)</h3><div class="entry">' +
+        m.entry.map(function (n) { return '<a class="chip mono" href="#m-' + esc(m.id) + "--" + (fnIndex[n] || "") + '">' + esc(n) + "</a>"; }).join("") + "</div>";
+    }
+    var callers = funcs.filter(function (f) { return f.calls && f.calls.length; });
+    if (callers.length) {
+      h += '<h3>파일 안 호출 관계</h3><div class="flow">';
+      callers.forEach(function (f) {
+        h += '<div class="flow-row"><span class="from">' + esc(shortOwner(f) + f.name) + '</span><span class="to">→ ' +
+          f.calls.map(function (c) { return fnIndex[c] ? '<a href="#m-' + esc(m.id) + "--" + fnIndex[c] + '">' + esc(c) + "</a>" : esc(c); }).join(", ") + "</span></div>";
+      });
+      h += "</div>";
+    }
+    h += "</section>";
+
+    // 사용 기술
+    var cats = ["문법", "메모리", "스레드", "라이브러리", "디자인 패턴"];
+    h += '<section class="section"><h2>사용 기술</h2><div class="tech">';
+    cats.forEach(function (c) {
+      var ts = m.tech.filter(function (t) { return t.cat === c; });
+      if (!ts.length) return;
+      h += '<div class="tech-group"><h3>' + esc(c) + "</h3><ul>" + ts.map(function (t) { return "<li><b>" + esc(t.name) + "</b><span>" + esc(t.desc) + "</span></li>"; }).join("") + "</ul></div>";
+    });
+    h += "</div></section>";
+
+    // 형식
+    if (types.length) {
+      h += '<section class="section"><h2>형식 <span class="cnt">' + types.length + '</span></h2><div class="tbl-wrap"><table><thead><tr><th>이름</th><th>종류</th><th>상속 · 원형</th><th>설명</th></tr></thead><tbody>';
+      types.forEach(function (t) {
+        h += '<tr><td class="nm k-type">' + esc((t.owner ? t.owner + "::" : "") + t.name) + "</td><td>" + esc(kindOfType(t.typeKind)) + '</td><td class="ty">' + esc(t.base || "") +
+          "</td><td>" + esc(t.desc) + guessTag(t) + "</td></tr>";
+      });
+      h += "</tbody></table></div></section>";
+    }
+    // 상수
+    if (consts.length) {
+      h += '<section class="section"><h2>상수 · 열거값 <span class="cnt">' + consts.length + "</span></h2>";
+      groupBy(consts, function (c) { return c.kind === "enum" ? "enum " + c.owner : (c.owner ? c.owner : (c.anon ? "파일 전용 (익명 네임스페이스, " + (c.file === "cpp" ? ".cpp" : ".ixx") + ")" : "네임스페이스")); })
+        .forEach(function (g) {
+          h += '<div class="owner-h">' + esc(g.key) + '</div><div class="tbl-wrap"><table><thead><tr><th>이름</th><th>형식</th><th>값</th><th>설명</th></tr></thead><tbody>';
+          g.list.forEach(function (c) {
+            h += '<tr><td class="nm ' + (c.kind === "enum" ? "k-enum" : "k-const") + '">' + esc(c.name) + '</td><td class="ty">' + esc(c.type || (c.kind === "enum" ? "열거값" : "")) +
+              '</td><td class="val">' + esc(c.value || "") + "</td><td>" + esc(c.desc) + guessTag(c) + "</td></tr>";
+          });
+          h += "</tbody></table></div>";
+        });
+      h += "</section>";
+    }
+    // 멤버
+    if (members.length) {
+      h += '<section class="section"><h2>멤버 변수 <span class="cnt">' + members.length + "</span></h2>";
+      groupBy(members, function (c) { return c.owner || (c.anon ? "파일 전용 변수" : "전역 변수"); }).forEach(function (g) {
+        h += '<div class="owner-h">' + esc(g.key) + '</div><div class="tbl-wrap"><table><thead><tr><th>이름</th><th>형식</th><th>초기값</th><th>설명</th></tr></thead><tbody>';
+        g.list.forEach(function (c) {
+          h += '<tr><td class="nm k-member">' + esc(c.name) + (c.access ? '<span class="acc">' + esc(c.access) + "</span>" : "") + '</td><td class="ty">' + esc(c.type || "") +
+            '</td><td class="val">' + esc(c.value || "") + "</td><td>" + esc(c.desc) + guessTag(c) + "</td></tr>";
+        });
+        h += "</tbody></table></div>";
+      });
+      h += "</section>";
+    }
+    // 함수
+    if (funcs.length) {
+      h += '<section class="section"><h2>함수 · 멤버 함수 <span class="cnt">' + funcs.length + "</span></h2>";
+      groupBy(funcs, function (f) { return f.owner ? f.owner : (f.anon ? "파일 전용 함수 (익명 네임스페이스)" : "자유 함수"); }).forEach(function (g) {
+        h += '<div class="owner-h">' + esc(g.key) + '</div><div class="funcs">';
+        g.list.forEach(function (f) { h += fnCard(m, f, fnIndex); });
+        h += "</div>";
+      });
+      h += "</section>";
+    }
+    $("view").innerHTML = h;
+    bindMenu();
+    var btns = document.querySelectorAll(".more-steps");
+    for (var i = 0; i < btns.length; i++) btns[i].addEventListener("click", function (e) {
+      var ol = e.target.previousElementSibling; var hid = ol.querySelectorAll("li[hidden]");
+      for (var j = 0; j < hid.length; j++) hid[j].hidden = false; e.target.remove();
+    });
+    document.title = m.id + " · 멀티툴 구조 설명서";
+    if (focus) {
+      var el = $(focus);
+      if (el) { el.scrollIntoView({ block: "start" }); el.classList.add("flash"); setTimeout(function () { el.classList.remove("flash"); }, 1600); }
+    } else { window.scrollTo(0, 0); }
+  }
+  function chip(label, n) { return '<span class="chip">' + esc(label) + " <b>" + num(n) + "</b></span>"; }
+  function kindOfType(k) { return { "class": "클래스", "struct": "구조체", "using": "형식 별칭", "union": "공용체" }[k] || (k && k.indexOf("enum") === 0 ? "열거형" : k || ""); }
+  function shortOwner(f) { return f.owner ? f.owner.split("::").pop() + "::" : ""; }
+  function groupBy(list, keyFn) {
+    var out = [], idx = {};
+    list.forEach(function (x) { var k = keyFn(x); if (!(k in idx)) { idx[k] = out.length; out.push({ key: k, list: [] }); } out[idx[k]].list.push(x); });
+    return out;
+  }
+  function fnCard(m, f, fnIndex) {
+    var flags = (f.flags || []).map(function (x) { return '<span class="flag">' + esc(FLAG_NAME[x] || x) + "</span>"; }).join("");
+    var loc = (f.file === "ixx" ? m.id + ".ixx:" + f.line : m.id + ".cpp:" + f.line) + (f.implLine ? " · " + m.id + ".cpp:" + f.implLine : "") + (f.bodyLines ? " · " + f.bodyLines + "줄" : "");
+    var h = '<article class="fn" id="' + f._a + '"><div class="fn-top"><span class="fn-name">' + esc(f.name) + "</span>" +
+      (f.access ? '<span class="acc">' + esc(f.access) + "</span>" : "") + flags + '<span class="loc">' + esc(loc) + "</span></div>";
+    h += '<div class="sig">' + esc(f.sig) + "</div>";
+    h += '<div><div class="fn-label">기능</div><p class="fn-desc">' + esc(f.desc) + guessTag(f) + "</p></div>";
+    var impl = f.impl || [];
+    if (impl.length) {
+      var LIMIT = 8;
+      h += '<div><div class="fn-label">구현 (본문 주석 순서)</div><ol class="steps">' +
+        impl.map(function (s, i) { return "<li" + (i >= LIMIT ? " hidden" : "") + ">" + esc(s) + "</li>"; }).join("") + "</ol>" +
+        (impl.length > LIMIT ? '<button class="more-steps" type="button">나머지 ' + (impl.length - LIMIT) + "단계 더 보기</button>" : "") + "</div>";
+    } else if (f.flags && f.flags.indexOf("pure") >= 0) {
+      h += '<div><div class="fn-label">구현</div><p class="fn-desc note">순수 가상 함수예요. 이 인터페이스를 상속한 구현 클래스가 정의해요.</p></div>';
+    } else if (f.flags && (f.flags.indexOf("default") >= 0 || f.flags.indexOf("delete") >= 0)) {
+      h += '<div><div class="fn-label">구현</div><p class="fn-desc note">' + (f.flags.indexOf("delete") >= 0 ? "= delete: 복사 · 이동을 막아요." : "= default: 컴파일러가 만든 기본 구현을 써요.") + "</p></div>";
+    }
+    if (f.code) h += '<details class="code"' + (impl.length ? "" : " open") + "><summary>구현 코드 (" + f.code.split("\n").length + "줄)</summary><pre>" + esc(f.code) + "</pre></details>";
+    if (f.calls && f.calls.length) {
+      h += '<div class="calls"><span class="fn-label">부르는 함수</span>' + f.calls.map(function (c) { return fnIndex[c] ? '<a href="#m-' + esc(m.id) + "--" + fnIndex[c] + '">' + esc(c) + "</a>" : esc(c); }).join("") + "</div>";
+    }
+    return h + "</article>";
+  }
+
+  /* ---------- 검색 ---------- */
+  var searchTimer = null;
+  function runSearch(q) {
+    q = q.trim().toLowerCase();
+    if (!q) { route(); return; }
+    var res = [];
+    DATA.modules.forEach(function (m) {
+      if (m.id.toLowerCase().indexOf(q) >= 0 || (m.module || "").toLowerCase().indexOf(q) >= 0) res.push({ score: 0, k: "파일", t: m.id, d: m.filter, href: "#m-" + m.id });
+      var fi = 0;
+      m.items.forEach(function (it) {
+        var anchor = it.kind === "func" ? "--f" + (fi++) : "";
+        var nm = (it.name || "").toLowerCase(), ds = (it.desc || "").toLowerCase();
+        var sc = nm === q ? 1 : nm.indexOf(q) >= 0 ? 2 : ds.indexOf(q) >= 0 ? 3 : 0;
+        if (sc) res.push({ score: sc, k: KIND_NAME[it.kind] || it.kind, t: (it.owner ? it.owner + "::" : "") + it.name, d: m.id + " — " + it.desc, href: "#m-" + m.id + anchor });
+      });
+    });
+    res.sort(function (a, b) { return a.score - b.score; });
+    var shown = res.slice(0, 300);
+    var h = '<button class="menu-btn" id="menu" type="button">☰ 파일 목록</button><header><div class="eyebrow">검색</div><h1>“' + esc(q) + "” 결과 " + num(res.length) + "개</h1>" +
+      (res.length > shown.length ? '<p class="note">앞의 ' + shown.length + "개만 보여 줘요. 검색어를 더 길게 써 보세요.</p>" : "") + "</header>";
+    h += '<section class="section"><div class="results">' + (shown.length ? shown.map(function (r) {
+      return '<a class="res" href="' + esc(r.href) + '"><span class="k">' + esc(r.k) + '</span><span class="t">' + esc(r.t) + '</span><span class="d">' + esc(r.d) + "</span></a>";
+    }).join("") : '<p class="note">일치하는 항목이 없어요.</p>') + "</div></section>";
+    $("view").innerHTML = h;
+    bindMenu();
+  }
+
+  /* ---------- 라우팅 ---------- */
+  function route() {
+    var h = decodeURIComponent((location.hash || "").slice(1));
+    var side = $("side"); side.classList.remove("open");
+    if (h.indexOf("m-") === 0) {
+      var rest = h.slice(2), parts = rest.split("--");
+      markTree(parts[0]);
+      renderModule(parts[0], parts[1]);
+      store("loa-structure-last", parts[0]);
+    } else {
+      markTree("__home");
+      renderHome();
+    }
+  }
+  function bindMenu() {
+    var b = $("menu");
+    if (b) b.addEventListener("click", function () { $("side").classList.toggle("open"); });
+  }
+
+  fetch("data.json").then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
+    DATA = d;
+    d.modules.forEach(function (m) { MODS[m.id] = m; if (m.module) BY_MODULE_NAME[m.module] = m.id; });
+    $("brand-sub").textContent = "v" + d.stats.version + " 구조 설명서 · 파일 " + d.stats.modules + "개";
+    buildTree();
+    route();
+    window.addEventListener("hashchange", function () { $("q").value = ""; route(); });
+    $("q").addEventListener("input", function (e) { clearTimeout(searchTimer); var v = e.target.value; searchTimer = setTimeout(function () { runSearch(v); }, 160); });
+  }).catch(function (e) {
+    $("view").innerHTML = '<p class="note">구조 데이터(data.json)를 불러오지 못했어요. 페이지를 새로 고쳐 주세요. (' + esc(e.message) + ")</p>";
+  });
+  bindMenu();
+})();
+</script>

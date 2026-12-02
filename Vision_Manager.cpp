@@ -2,15 +2,12 @@ module LostArkMultiTool.Views.VisionManager;  // 화면 인식 매니저 모듈 
 
 import std;  // 표준 라이브러리 모듈 가져오기
 import LostArkMultiTool.Core.Notifier;  // 알림 가져오기
-import LostArkMultiTool.Core.NumberFormat;  // 숫자 글자 가져오기
 import LostArkMultiTool.Core.TextEncoding;  // UTF-8 ⇄ 넓은 글자 가져오기
 import LostArkMultiTool.Core.ToolContext;  // 공용 서비스 가져오기
 import LostArkMultiTool.Models.Character;  // 저장된 캐릭터 (직업 · 레벨) 가져오기
 import LostArkMultiTool.Views.CalculatorManager;  // 원정대 이름 목록 · 원정대 갱신 가져오기
-import LostArkMultiTool.Views.TrackerManager;  // 낙원력을 기록할 트래커 가져오기
 import LostArkMultiTool.Vision.CharacterDetector;  // 현재 캐릭터 인식 결과 이름 가져오기
 import LostArkMultiTool.Vision.NameplateMemory;  // 이름표 모양 기억 가져오기
-import LostArkMultiTool.Vision.ParadiseDetector;  // 낙원력 인식기 가져오기
 import LostArkMultiTool.Vision.ScreenWatcher;  // 화면 인식 감시기 가져오기
 import LostArkMultiTool.Vision.VisionSettings;  // 화면 인식 켜기 설정 가져오기
 
@@ -20,21 +17,15 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
     {
         constexpr std::wstring_view VISION_ON_TEXT{ L"화면 인식을 켰어요. 오버레이에서 현재 캐릭터 · 보스 체력 · 딜 지분 · 버프 타이머를 보여 줘요." };   // 켰을 때 안내
         constexpr std::wstring_view VISION_OFF_TEXT{ L"화면 인식을 껐어요." };                                                       // 껐을 때 안내
-        constexpr std::wstring_view VISION_WAIT_CHARACTER_TEXT{ L"화면 인식: 지금 접속한 캐릭터를 확인하는 중이라 반영하지 않았어요. 머리 위 이름이 보이게 하거나 캐릭터 정보 창(P)을 한 번 열어 주세요." };
         constexpr std::wstring_view VISION_SAVE_FAILED_TEXT{ L"화면 인식 설정을 저장하지 못했어요." };                              // 저장 실패
         constexpr std::wstring_view CURRENT_CHARACTER_FORMAT{ L"현재 캐릭터: {}" };                                                 // 캐릭터를 확인했을 때 안내
         constexpr std::wstring_view MANUAL_CHARACTER_FORMAT{ L"현재 캐릭터를 {}(으)로 바꿨어요." };                                 // [변경]으로 골랐을 때
         constexpr std::wstring_view ALIAS_SAVED_FORMAT{ L"'{}'(으)로 읽히는 이름을 {}(으)로 기억했어요. 다음부터는 바로 알아봐요." };   // 별칭 기억
         constexpr std::wstring_view SHAPE_SAVED_FORMAT{ L"{}의 머리 위 이름표 모양을 기억했어요. 다음부터는 바로 알아봐요." };       // 이름표 모양 기억
         constexpr std::wstring_view REFRESH_NO_CHARACTER_TEXT{ L"현재 캐릭터를 아직 모르겠어요. 먼저 [변경]으로 골라 주세요." };     // [갱신] 실패
-        constexpr std::wstring_view SCAN_PARADISE_FORMAT{ L"{} · 낙원력 {} 기록 (이번 주차)" };                                     // 캐릭터 · 낙원력
-        constexpr std::wstring_view SCAN_PARADISE_NO_CHARACTER_FORMAT{ L"낙원력 트래커에 '{}' 캐릭터가 없어서 기록하지 못했어요." };
-        constexpr std::wstring_view SCAN_PARADISE_NO_WEEK_TEXT{ L"낙원력 트래커에 이번 주차가 없어서 기록하지 못했어요." };
-        constexpr std::wstring_view SCAN_PARADISE_DECREASED_FORMAT{ L"읽은 낙원력 {}이 기록보다 작아서 건너뛰었어요." };
         constexpr std::wstring_view UNKNOWN_ERROR_TEXT{ L"(알 수 없는 오류)" };                                                     // 바꿀 수 없는 오류 글자
         constexpr std::chrono::seconds ALIAS_CANDIDATE_LIFETIME{ 120 };   // 못 맞춘 이름을 별칭 후보로 쓰는 시간 (정보 창을 본 뒤 이 안에 고르면 기억)
         constexpr double ITEM_LEVEL_TOLERANCE{ 0.005 };                   // 아이템 레벨이 이만큼 넘게 다르면 [갱신] 필요
-        constexpr int SCAN_NUMBER_DECIMALS{ 0 };                          // 안내 숫자 소수 자리
 
         // 오류 글자(UTF-8) → 화면 문구 (바꿀 수 없으면 기본 문구)
         [[nodiscard]] std::wstring ToWideMessage(const std::string& message)
@@ -90,12 +81,11 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         }
     }
 
-    // 감시기를 만들고 인식기(낙원력)를 등록해 시작 (현재 캐릭터 · 보스 체력 · 전투 분석기 · 버프는 감시기 안에 있음)
+    // 감시기를 만들어 시작 (현재 캐릭터 · 보스 체력 · 전투 분석기 · 버프는 감시기 안에 있음)
     void VisionManager::StartVision()
     {
         if (m_screenWatcher) return;                                        // 이미 감시 중
         m_screenWatcher = std::make_unique<Vision::ScreenWatcher>();        // 감시기
-        m_screenWatcher->AddDetector(std::make_unique<Vision::ParadiseDetector>());   // 현재 낙원력
         PushCharacterNames();                                               // 현재 캐릭터 비교용 원정대 이름 · 별칭
         m_screenWatcher->SetCharacterScanEnabled(m_visionSettings->IsCharacterAutoEnabled());   // 자동 인식을 껐으면 캐릭터 확인 안 함
         m_screenWatcher->SetCharacterInterval(std::chrono::seconds{ m_visionSettings->GetCharacterIntervalSeconds() });   // 확인 간격
@@ -143,7 +133,6 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         else if (readItemLevel.has_value()) m_readItemLevel = readItemLevel;   // 같은 캐릭터면 새로 읽었을 때만 바꿈
         if (!isChanged) return;                                             // 같은 캐릭터
         m_currentCharacter = name;                                          // 기록
-        m_isWaitNoticeShown = false;                                        // 다음 확인 대기 때 다시 안내
         if (source != CurrentCharacterSource::SOURCE_MANUAL)                // 자동으로 알아봤을 때만 (직접 고르면 따로 안내)
             m_context->m_notifier.ShowToast(std::format(CURRENT_CHARACTER_FORMAT, Core::TextEncoding::UTF8ToWide(name)), Core::NoticeKind::NOTICE_INFO);
     }
@@ -152,7 +141,6 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
     {
         m_currentCharacter.reset();                                         // 다시 확인
         m_readItemLevel.reset();                                            // 읽은 레벨
-        m_isWaitNoticeShown = false;                                        // 안내 초기화
     }
 
     // [변경]: 후보 번호로 현재 캐릭터를 직접 고르기 (방금 정보 창에서 못 맞춘 이름이 있으면 그 글자를 이 캐릭터로 기억)
@@ -188,21 +176,6 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             return;                                                         // 끝
         }
         CalculatorManager::GetInstance().RefreshRoster(Core::TextEncoding::UTF8ToWide(*m_currentCharacter));   // 원정대 동기화와 같은 흐름 (끝나면 목록 · 레벨 갱신)
-    }
-
-    // 인식 값을 넣을 캐릭터 = 화면에서 확인한 현재 캐릭터 (모르면 다른 캐릭터에 잘못 넣지 않도록 건너뜀)
-    std::optional<std::string> VisionManager::GetScanTarget()
-    {
-        if (!m_currentCharacter.has_value())                                // 아직 확인 못 함
-        {
-            if (!m_isWaitNoticeShown)                                       // 안내는 한 번만
-            {
-                m_context->m_notifier.ShowToast(std::wstring{ VISION_WAIT_CHARACTER_TEXT }, Core::NoticeKind::NOTICE_WARNING);   // 안내
-                m_isWaitNoticeShown = true;                                 // 띄움
-            }
-            return std::nullopt;                                            // 넣지 않음
-        }
-        return m_currentCharacter;                                          // 현재 캐릭터
     }
 
     // 오버레이 현재 캐릭터 패널 · 설정 탭용 상태
@@ -342,7 +315,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         if (m_screenWatcher) m_screenWatcher->SetBuffScanEnabled(isEnabled);        // 감시 반영
     }
 
-    // 확정된 인식 결과를 화면 스레드에서 반영 (현재 캐릭터 · 낙원력)
+    // 확정된 인식 결과를 화면 스레드에서 반영 (현재 캐릭터)
     void VisionManager::ApplyScanResults()
     {
         const Vision::WatcherStatus status{ m_screenWatcher->GetStatus() };   // 감시 상태
@@ -380,37 +353,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
                         readItemLevel = static_cast<double>(value.m_value) / Vision::CharacterDetector::ITEM_LEVEL_SCALE;   // 아이템 레벨
                 }
                 SetCurrentCharacter(result.m_characterName, source, readItemLevel);   // 반영
-                continue;                                                         // 다음 결과
             }
-            for (const Vision::ScanValue& value : result.m_values)                // 값마다
-                if (value.m_key == Vision::ParadiseDetector::VALUE_KEY) ApplyParadiseScan(static_cast<double>(value.m_value));   // 낙원력
-        }
-    }
-
-    // 낙원력 → 낙원력 트래커의 현재 캐릭터 이번 주차
-    void VisionManager::ApplyParadiseScan(double score)
-    {
-        const std::optional<std::string> name{ GetScanTarget() };                      // 현재 캐릭터 (모르면 안내 후 건너뜀)
-        if (!name.has_value()) return;                                                 // 반영 안 함
-
-        const std::wstring wideName{ Core::TextEncoding::UTF8ToWide(*name) };          // 안내용 이름
-        const std::wstring scoreText{ Core::NumberFormat::FormatNumber(score, SCAN_NUMBER_DECIMALS) };   // 안내용 점수
-        switch (TrackerManager::GetInstance().ApplyScannedScore(*name, score))         // 트래커에 기록
-        {
-        case ScanApplyResult::SCAN_APPLIED:                                            // 기록함
-            m_context->m_notifier.ShowToast(std::format(SCAN_PARADISE_FORMAT, wideName, scoreText), Core::NoticeKind::NOTICE_SUCCESS);
-            break;
-        case ScanApplyResult::SCAN_NO_CHARACTER:                                       // 트래커에 없는 캐릭터
-            m_context->m_notifier.ShowToast(std::format(SCAN_PARADISE_NO_CHARACTER_FORMAT, wideName), Core::NoticeKind::NOTICE_WARNING);
-            break;
-        case ScanApplyResult::SCAN_NO_WEEK:                                            // 이번 주차 없음
-            m_context->m_notifier.ShowToast(std::wstring{ SCAN_PARADISE_NO_WEEK_TEXT }, Core::NoticeKind::NOTICE_WARNING);
-            break;
-        case ScanApplyResult::SCAN_DECREASED:                                          // 줄어든 값 (오인식으로 봄)
-            m_context->m_notifier.ShowToast(std::format(SCAN_PARADISE_DECREASED_FORMAT, scoreText), Core::NoticeKind::NOTICE_WARNING);
-            break;
-        case ScanApplyResult::SCAN_UNCHANGED:                                          // 같은 값 → 조용히 넘어감
-            break;
         }
     }
 }

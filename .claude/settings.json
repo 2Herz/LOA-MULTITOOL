@@ -1,4 +1,6 @@
 {
+  "agent": "loa-lead",
+
   "hooks": {
     "PreToolUse": [
       {

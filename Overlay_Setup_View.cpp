@@ -52,7 +52,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view CHARACTER_EYEBROW{ L"CHARACTER" };
         constexpr std::wstring_view CHARACTER_TITLE{ L"현재 캐릭터 자동 인식" };
         constexpr std::wstring_view CHARACTER_HINT{ L"머리 위 이름표 · 캐릭터 정보 창 · 로딩 화면" };
-        constexpr std::wstring_view CHARACTER_DESCRIPTION{ L"게임에 접속하면 머리 위 내 이름표(내 이름만 연한 노란색)로 지금 캐릭터를 알아보고, 화면 인식으로 읽은 재료 · 운명의 파편 · 낙원력을 그 캐릭터에 넣어요. 처음 한 번은 이름표 글자를 읽어 원정대 이름과 맞추고, 그다음부터는 기억한 이름표 모양으로 바로 알아봐요. 로딩 화면이 보이면 다시 확인해요." };
+        constexpr std::wstring_view CHARACTER_DESCRIPTION{ L"게임에 접속하면 머리 위 내 이름표(내 이름만 연한 노란색)로 지금 캐릭터를 알아보고, 오버레이와 각 탭이 그 캐릭터를 기준으로 보여 줘요. 처음 한 번은 이름표 글자를 읽어 원정대 이름과 맞추고, 그다음부터는 기억한 이름표 모양으로 바로 알아봐요. 로딩 화면이 보이면 다시 확인해요." };
         constexpr std::wstring_view AUTO_TEXT{ L"자동 인식 (끄면 직접 고른 캐릭터만 써요)" };
         constexpr std::wstring_view PICK_LABEL_TEXT{ L"직접 고르기" };
         constexpr std::wstring_view PICK_TEXT{ L"이 캐릭터로 지정" };
@@ -91,10 +91,10 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view PREVIEW_HINT{ L"1초마다 갱신 · 이 PC 안에서만 보여 줘요" };
         constexpr std::wstring_view PREVIEW_EMPTY_TITLE{ L"게임 화면이 아직 없어요" };
         constexpr std::wstring_view PREVIEW_EMPTY_HINT{ L"화면 인식을 켜고 게임을 맨 앞에 두면 여기에 보여요" };
-        constexpr std::wstring_view LEGEND_TEXT{ L"■ 초록: 내 이름표   ■ 노랑: 마우스 주변 읽기" };
+        constexpr std::wstring_view LEGEND_TEXT{ L"■ 초록: 내 이름표" };
         constexpr std::wstring_view STATUS_EYEBROW{ L"STATUS" };
         constexpr std::wstring_view STATUS_TITLE{ L"인식 정보" };
-        constexpr std::wstring_view VISION_TEXT{ L"화면 인식 켜기 (현재 캐릭터 · 보스 체력 · 딜 지분 · 버프 · 낙원력)" };
+        constexpr std::wstring_view VISION_TEXT{ L"화면 인식 켜기 (현재 캐릭터 · 보스 체력 · 딜 지분 · 버프)" };
         constexpr std::wstring_view RESTART_TEXT{ L"다시 찾기" };
         constexpr std::wstring_view INTERVAL_LABEL_TEXT{ L"캐릭터 확인 간격" };
 
@@ -128,8 +128,8 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view PLATE_FOUND_FORMAT{ L"찾음 · {}×{} (화면 {}, {})" };
         constexpr std::wstring_view PLATE_MISSING_TEXT{ L"못 찾음 (가려졌거나 화면 가운데에 없음)" };
         constexpr std::wstring_view LAST_FORMAT{ L"{} · {}" };
-        constexpr std::wstring_view SPEED_FORMAT{ L"마우스 주변 {:.0f}ms · 캐릭터 {:.0f}ms (평균)" };
-        constexpr std::wstring_view METHOD_FORMAT{ L"마우스 멈춤 → 주변 · {}초마다 → 내 이름표" };
+        constexpr std::wstring_view SPEED_FORMAT{ L"캐릭터 {:.0f}ms (평균)" };
+        constexpr std::wstring_view METHOD_FORMAT{ L"{}초마다 → 내 이름표" };
 
         // ===== 배치 (DIP) =====
         constexpr float PAGE_PADDING{ 16.0f };          // 화면 바깥 여백
@@ -623,7 +623,6 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         renderer.DrawImage(*preview, image, FULL_OPACITY);                                               // 게임 화면
         renderer.DrawRect(image, Theme::GRID_LINE_COLOR, PREVIEW_BORDER);                                // 테두리
         const float frameScale = width / static_cast<float>(vision->m_diagnostics.m_frameWidth);         // 프레임 → 그림 배율
-        if (vision->m_diagnostics.m_hoverArea) renderer.DrawRect(MapRect(*vision->m_diagnostics.m_hoverArea, image, frameScale), Theme::HIGHLIGHT_TEXT_COLOR, BOX_STROKE);   // 마우스 주변 (노랑)
         if (vision->m_diagnostics.m_nameplate) renderer.DrawRect(MapRect(*vision->m_diagnostics.m_nameplate, image, frameScale), Theme::NOTICE_SUCCESS_COLOR, BOX_STROKE);   // 내 이름표 (초록)
     }
 
@@ -654,7 +653,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
                 const std::int64_t seconds = std::chrono::duration_cast<std::chrono::seconds>(diagnostics.m_lastReadAt.time_since_epoch()).count();   // 유닉스 초
                 lastText = std::format(LAST_FORMAT, Core::TextEncoding::UTF8ToWide(diagnostics.m_lastRead), Core::LocalTime::FormatClock(seconds));
             }
-            speedText = std::format(SPEED_FORMAT, diagnostics.m_hoverScanMs, diagnostics.m_characterScanMs);   // 평균 시간
+            speedText = std::format(SPEED_FORMAT, diagnostics.m_characterScanMs);   // 캐릭터 인식 평균 시간
         }
         const auto [currentText, currentColor] = DescribeCharacter(m_snapshot.m_character);              // 현재 캐릭터
         const std::array rows{

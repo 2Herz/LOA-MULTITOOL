@@ -138,28 +138,6 @@ namespace LostArkMultiTool::Vision::OCRTextParser  // OCR 해석 네임스페이
         return value;   // 숫자
     }
 
-    std::optional<std::int64_t> FindNumberAfter(const TextResult& text, std::wstring_view keyword, std::size_t maxDistance,
-        std::optional<int> areaWidth)
-    {
-        const std::wstring compactKeyword = Compact(keyword);                      // 띄어쓰기 없는 keyword
-        std::optional<std::int64_t> bestValue;                                     // 가장 잘 맞는 줄의 숫자
-        std::size_t bestDistance = std::numeric_limits<std::size_t>::max();        // 그 줄의 거리
-        for (const TextLine& line : text.m_lines)                                  // 줄마다
-        {
-            const auto [compact, positions] = CompactWithMap(line.m_text);         // 띄어쓰기 없는 줄
-            if (compact.empty()) continue;                                         // 빈 줄
-            const auto [distance, end] = FindBestMatch(compactKeyword, compact);   // keyword 위치
-            if (distance > maxDistance || distance >= bestDistance) continue;      // 안 맞거나 더 나쁜 줄
-            if (areaWidth && line.m_bounds.GetRight() >= *areaWidth - EDGE_MARGIN) continue;   // 영역 끝에 닿음 → 숫자가 잘렸을 수 있음
-            const std::size_t originalEnd = end == 0 ? 0 : positions[end - 1] + 1; // 원래 글자에서 keyword 끝 다음 위치
-            const auto value = ParseGroupedNumber(std::wstring_view{ line.m_text }.substr(originalEnd));   // 뒤의 숫자
-            if (!value) continue;                                                  // 숫자가 없음
-            bestValue = value;                                                     // 결과 갱신
-            bestDistance = distance;                                               // 거리 갱신
-        }
-        return bestValue;   // 숫자 (없으면 nullopt)
-    }
-
     std::optional<std::int64_t> ParseQuantity(std::wstring_view text)
     {
         constexpr std::wstring_view COUNT_UNIT{ L"개" };                                       // 수량 단위
