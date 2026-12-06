@@ -486,6 +486,7 @@
 ## 🛠️ 개발 환경
 
 - C++23 (모듈 `import std;`) / MSVC (Visual Studio)
+- JSON: [nlohmann/json](https://github.com/nlohmann/json) v3.12.0 (MIT, `ThirdParty/nlohmann`) (v1.12.12~)
 - Win32 + Direct3D 11 · Direct2D · DirectWrite (표 · 그래프 · 입력칸 등 UI를 직접 그림)
 - WinHTTP (API 통신) · DPAPI (API 키 암호화)
 - 화면 인식 (v1.8.0~) : Windows.Graphics.Capture (게임 창 캡처) · 템플릿 매칭 숫자 읽기 · Windows.Media.Ocr (한국어 글자)

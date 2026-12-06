@@ -1,529 +1,255 @@
-﻿module LostArkMultiTool.Services.JSONValue;
+﻿module;   // 전역 모듈 조각 시작 (외부 헤더는 import std보다 먼저 여기서만 include)
 
-import std;
+#include <nlohmann/json.hpp>   // nlohmann/json v3.12.0 단일 헤더 (ThirdParty/nlohmann, ordered_json으로 키 순서 유지)
 
-namespace LostArkMultiTool::Services
+module LostArkMultiTool.Services.JSONValue;   // 이 파일이 구현하는 모듈
+
+import std;   // 표준 라이브러리 모듈
+
+namespace LostArkMultiTool::Services   // 서비스 계층 네임스페이스
 {
-    namespace
+    namespace   // 이 파일 안에서만 쓰는 도우미
     {
-        constexpr std::string_view JSON_FORMAT_ERROR_MESSAGE{ "JSON 형식이 올바르지 않습니다." };   // API 응답 · 저장 파일 공용
-        constexpr std::string_view NULL_LITERAL{ "null" };
-        constexpr std::string_view TRUE_LITERAL{ "true" };
-        constexpr std::string_view FALSE_LITERAL{ "false" };
-        constexpr char END_OF_TEXT{ '\0' };
+        using OrderedJSON = nlohmann::ordered_json;   // 객체 키를 넣은 순서 그대로 지키는 nlohmann JSON 트리
+        using NodeKind = OrderedJSON::value_t;        // nlohmann 값 종류 (null · 불리언 · 숫자 3종 · 문자열 · 배열 · 객체 …)
 
-        // \uXXXX 이스케이프 처리용
-        constexpr std::size_t HEX_DIGIT_COUNT{ 4 };
-        constexpr int HEX_RADIX{ 16 };
-        constexpr unsigned HIGH_SURROGATE_FIRST{ 0xD800 };
-        constexpr unsigned HIGH_SURROGATE_LAST{ 0xDBFF };
-        constexpr unsigned LOW_SURROGATE_FIRST{ 0xDC00 };
-        constexpr unsigned LOW_SURROGATE_LAST{ 0xDFFF };
-        constexpr unsigned SURROGATE_PAIR_BASE{ 0x10000 };
-        constexpr unsigned SURROGATE_PAYLOAD_BITS{ 10 };
-        constexpr std::size_t UNICODE_ESCAPE_PREFIX_LENGTH{ 2 };
-        constexpr std::string_view UNICODE_ESCAPE_PREFIX{ "\\u" };
+        constexpr std::string_view JSON_FORMAT_ERROR_MESSAGE{ "JSON 형식이 올바르지 않습니다." };   // API 응답 · 저장 파일 공용 오류 문구
+        constexpr std::string_view UTF8_BOM{ "\xEF\xBB\xBF" };                                       // UTF-8 BOM (기존 파서는 형식 오류로 봤음 → 그대로 유지)
+        constexpr bool ALLOW_PARSE_EXCEPTIONS{ true };                                               // 형식 오류를 예외로 받음 (잡아서 runtime_error로 바꿈)
+        constexpr bool IGNORE_COMMENTS{ false };                                                     // 주석 허용 안 함 (기존 파서와 같음)
 
-        // 코드 포인트 → UTF-8 변환용
-        constexpr unsigned UTF8_2BYTE_START{ 0x80 };
-        constexpr unsigned UTF8_3BYTE_START{ 0x800 };
-        constexpr unsigned UTF8_4BYTE_START{ 0x10000 };
-        constexpr unsigned UTF8_2BYTE_LEAD{ 0xC0 };
-        constexpr unsigned UTF8_3BYTE_LEAD{ 0xE0 };
-        constexpr unsigned UTF8_4BYTE_LEAD{ 0xF0 };
-        constexpr unsigned UTF8_CONTINUATION{ 0x80 };
-        constexpr unsigned UTF8_PAYLOAD_MASK{ 0x3F };
-        constexpr unsigned UTF8_SHIFT_6{ 6 };
-        constexpr unsigned UTF8_SHIFT_12{ 12 };
-        constexpr unsigned UTF8_SHIFT_18{ 18 };
+        // ===== 쓰기 형식 =====
+        constexpr int PRETTY_INDENT_WIDTH{ 2 };                                    // 들여쓰기 2칸 (기존 출력과 같음)
+        constexpr char PRETTY_INDENT_CHAR{ ' ' };                                  // 들여쓰기 글자 = 공백
+        constexpr bool ENSURE_ASCII{ false };                                      // 한글 등 UTF-8 바이트는 \u 이스케이프 없이 그대로
+        constexpr double MAX_EXACT_INTEGER{ 9'007'199'254'740'992.0 };             // 2^53 (double이 정수를 정확히 담는 한계, 기존 출력 규칙과 같음)
+        constexpr char LINE_FEED{ '\n' };                                          // 문서 끝 줄바꿈 (기존 출력과 같음)
 
+        // 형식 오류를 기존 계약대로 std::runtime_error로 던짐
         [[noreturn]] void ThrowFormatError()
         {
-            throw std::runtime_error{ std::string{ JSON_FORMAT_ERROR_MESSAGE } };
+            throw std::runtime_error{ std::string{ JSON_FORMAT_ERROR_MESSAGE } };   // 문구는 기존과 같음
         }
 
-        bool IsJSONWhitespace(char c) noexcept
+        // nlohmann 트리 → JSONValue 트리 (문자열은 옮겨서 복사를 줄임)
+        JSONValue ToJSONValue(OrderedJSON& node)
         {
-            return c == ' ' || c == '\t' || c == '\n' || c == '\r';
+            switch (node.type())   // 값 종류별로 나눔
+            {
+                case NodeKind::boolean:                                              // 불리언
+                    return JSONValue::CreateBool(node.get<bool>());                  // true / false 그대로
+
+                case NodeKind::number_integer:                                       // 음의 정수
+                case NodeKind::number_unsigned:                                      // 양의 정수
+                case NodeKind::number_float:                                         // 실수 (또는 정수 범위를 넘는 큰 수)
+                    return JSONValue::CreateNumber(node.get<double>());              // 숫자는 모두 double 하나로 (기존과 같음)
+
+                case NodeKind::string:                                               // 문자열
+                    return JSONValue::CreateString(std::move(node.get_ref<std::string&>()));   // UTF-8 바이트 그대로 옮김
+
+                case NodeKind::array:                                                // 배열
+                {
+                    std::vector<JSONValue> items;                                    // 변환한 원소들
+                    items.reserve(node.size());                                      // 원소 수만큼 미리 확보
+                    for (OrderedJSON& item : node) items.push_back(ToJSONValue(item));   // 순서대로 재귀 변환
+                    return JSONValue::CreateArray(std::move(items));                 // 배열 값
+                }
+
+                case NodeKind::object:                                               // 객체
+                {
+                    std::vector<std::string> keys;                                   // 키들 (넣은 순서)
+                    std::vector<JSONValue> values;                                   // 값들 (키와 같은 순서)
+                    keys.reserve(node.size());                                       // 멤버 수만큼 미리 확보
+                    values.reserve(node.size());                                     // 멤버 수만큼 미리 확보
+                    for (auto member{ node.begin() }; member != node.end(); ++member)   // ordered_json은 넣은 순서대로 순회
+                    {
+                        keys.push_back(member.key());                                // 키 복사
+                        values.push_back(ToJSONValue(member.value()));               // 값 재귀 변환
+                    }
+                    return JSONValue::CreateObject(std::move(keys), std::move(values));   // 객체 값
+                }
+
+                default:                                                             // null (해석 결과에 binary · discarded는 나오지 않음)
+                    return JSONValue{};                                              // null 값
+            }
         }
 
-        bool IsNumberChar(char c) noexcept
+        // JSONValue 숫자 → nlohmann 숫자 (정수로 떨어지면 정수로 넣어 "3.0"이 아니라 "3"으로 찍히게)
+        OrderedJSON ToOrderedNumber(double number)
         {
-            return (c >= '0' && c <= '9') || c == '-' || c == '+' || c == '.' || c == 'e' || c == 'E';
+            const bool isExactInteger{ std::trunc(number) == number && std::abs(number) < MAX_EXACT_INTEGER };   // 기존 규칙: 2^53 미만 정수
+            if (isExactInteger) return OrderedJSON(static_cast<std::int64_t>(number));                         // 지수 표기 없이 정수 그대로 (예: 100000000)
+            return OrderedJSON(number);                                                                        // 나머지는 nlohmann 실수 형식 (NaN · 무한대는 null)
         }
 
-        // 코드 포인트 하나를 UTF-8 바이트열로 덧붙임
-        void AppendUTF8(std::string& out, unsigned codepoint)
+        // JSONValue 트리 → nlohmann 트리 (주의: nlohmann은 중괄호 한 개짜리 초기화가 배열로 해석될 수 있어 괄호로 생성)
+        OrderedJSON ToOrdered(const JSONValue& value)
         {
-            if (codepoint < UTF8_2BYTE_START)
+            switch (value.GetType())   // 값 종류별로 나눔
             {
-                out.push_back(static_cast<char>(codepoint));
-            }
-            else if (codepoint < UTF8_3BYTE_START)
-            {
-                out.push_back(static_cast<char>(UTF8_2BYTE_LEAD | (codepoint >> UTF8_SHIFT_6)));
-                out.push_back(static_cast<char>(UTF8_CONTINUATION | (codepoint & UTF8_PAYLOAD_MASK)));
-            }
-            else if (codepoint < UTF8_4BYTE_START)
-            {
-                out.push_back(static_cast<char>(UTF8_3BYTE_LEAD | (codepoint >> UTF8_SHIFT_12)));
-                out.push_back(static_cast<char>(UTF8_CONTINUATION | ((codepoint >> UTF8_SHIFT_6) & UTF8_PAYLOAD_MASK)));
-                out.push_back(static_cast<char>(UTF8_CONTINUATION | (codepoint & UTF8_PAYLOAD_MASK)));
-            }
-            else
-            {
-                out.push_back(static_cast<char>(UTF8_4BYTE_LEAD | (codepoint >> UTF8_SHIFT_18)));
-                out.push_back(static_cast<char>(UTF8_CONTINUATION | ((codepoint >> UTF8_SHIFT_12) & UTF8_PAYLOAD_MASK)));
-                out.push_back(static_cast<char>(UTF8_CONTINUATION | ((codepoint >> UTF8_SHIFT_6) & UTF8_PAYLOAD_MASK)));
-                out.push_back(static_cast<char>(UTF8_CONTINUATION | (codepoint & UTF8_PAYLOAD_MASK)));
+                case JSONType::BOOL_VALUE:                                           // 불리언
+                    return OrderedJSON(value.GetBool());                             // true / false
+
+                case JSONType::NUMBER_VALUE:                                         // 숫자
+                    return ToOrderedNumber(value.GetNumber());                       // 정수 · 실수 구분해서
+
+                case JSONType::STRING_VALUE:                                         // 문자열
+                    return OrderedJSON(value.GetString());                           // UTF-8 그대로
+
+                case JSONType::ARRAY_VALUE:                                          // 배열
+                {
+                    OrderedJSON items(OrderedJSON::array());                         // 빈 배열 ("[]"로 찍힘)
+                    for (const JSONValue& item : value.GetItems()) items.push_back(ToOrdered(item));   // 순서대로 재귀 변환
+                    return items;                                                    // 배열 노드
+                }
+
+                case JSONType::OBJECT_VALUE:                                         // 객체
+                {
+                    OrderedJSON members(OrderedJSON::object());                      // 빈 객체 ("{}"로 찍힘)
+                    for (const auto& [key, member] : std::views::zip(value.GetKeys(), value.GetValues()))   // 키 · 값을 같은 순서로
+                    {
+                        members[key] = ToOrdered(member);                            // 넣은 순서대로 추가 (같은 키가 또 오면 뒤 값으로 덮어씀)
+                    }
+                    return members;                                                  // 객체 노드
+                }
+
+                default:                                                             // null
+                    return OrderedJSON(nullptr);                                     // null 노드
             }
         }
-
-        // 재귀 하강 방식의 JSON 파서 (내부 전용)
-        class JSONParser
-        {
-        public:
-            explicit JSONParser(std::string_view text) noexcept
-                : m_text{ text }
-            {}
-
-            JSONValue ParseDocument()
-            {
-                JSONValue root{ ParseValue() };
-                SkipWhitespace();
-                if (!IsRawEnd()) ThrowFormatError();   // 값 뒤에 남은 글자가 있으면 형식 오류
-                return root;
-            }
-
-        private:
-            JSONValue ParseValue()
-            {
-                switch (PeekChar())
-                {
-                    case '{': return ParseObject();
-                    case '[': return ParseArray();
-                    case '"': return JSONValue::CreateString(ParseString());
-                    case 't':
-                        ExpectLiteral(TRUE_LITERAL);
-                        return JSONValue::CreateBool(true);
-                    case 'f':
-                        ExpectLiteral(FALSE_LITERAL);
-                        return JSONValue::CreateBool(false);
-                    case 'n':
-                        ExpectLiteral(NULL_LITERAL);
-                        return JSONValue{};
-                    default:
-                        return JSONValue::CreateNumber(ParseNumber());
-                }
-            }
-
-            JSONValue ParseObject()
-            {
-                ExpectChar('{');
-                std::vector<std::string> keys;
-                std::vector<JSONValue> values;
-
-                if (PeekChar() == '}')
-                {
-                    ++m_position;
-                    return JSONValue::CreateObject(std::move(keys), std::move(values));
-                }
-
-                while (true)
-                {
-                    keys.push_back(ParseString());
-                    ExpectChar(':');
-                    values.push_back(ParseValue());
-
-                    const char next{ PeekChar() };
-                    if (next == ',')
-                    {
-                        ++m_position;
-                        continue;
-                    }
-                    if (next == '}')
-                    {
-                        ++m_position;
-                        break;
-                    }
-                    ThrowFormatError();
-                }
-                return JSONValue::CreateObject(std::move(keys), std::move(values));
-            }
-
-            JSONValue ParseArray()
-            {
-                ExpectChar('[');
-                std::vector<JSONValue> items;
-
-                if (PeekChar() == ']')
-                {
-                    ++m_position;
-                    return JSONValue::CreateArray(std::move(items));
-                }
-
-                while (true)
-                {
-                    items.push_back(ParseValue());
-
-                    const char next{ PeekChar() };
-                    if (next == ',')
-                    {
-                        ++m_position;
-                        continue;
-                    }
-                    if (next == ']')
-                    {
-                        ++m_position;
-                        break;
-                    }
-                    ThrowFormatError();
-                }
-                return JSONValue::CreateArray(std::move(items));
-            }
-
-            std::string ParseString()
-            {
-                ExpectChar('"');
-
-                std::string result;
-                while (true)
-                {
-                    if (IsRawEnd()) ThrowFormatError();
-                    const char current{ m_text[m_position++] };
-
-                    if (current == '"') return result;
-                    if (current != '\\')
-                    {
-                        result.push_back(current);
-                        continue;
-                    }
-
-                    if (IsRawEnd()) ThrowFormatError();
-                    const char escaped{ m_text[m_position++] };
-                    switch (escaped)
-                    {
-                        case '"':  result.push_back('"'); break;
-                        case '\\': result.push_back('\\'); break;
-                        case '/':  result.push_back('/'); break;
-                        case 'b':  result.push_back('\b'); break;
-                        case 'f':  result.push_back('\f'); break;
-                        case 'n':  result.push_back('\n'); break;
-                        case 'r':  result.push_back('\r'); break;
-                        case 't':  result.push_back('\t'); break;
-                        case 'u':  AppendUTF8(result, ReadUnicodeEscape()); break;
-                        default:   ThrowFormatError();
-                    }
-                }
-            }
-
-            // \uXXXX 한 개 (상위·하위 대리 문자면 쌍으로 묶어서 코드 포인트를 만듦)
-            unsigned ReadUnicodeEscape()
-            {
-                const unsigned first{ ReadHex4() };
-                if (first < HIGH_SURROGATE_FIRST || first > LOW_SURROGATE_LAST) return first;   // 일반 글자
-                if (first >= LOW_SURROGATE_FIRST) ThrowFormatError();                           // 짝 없는 하위 대리 문자
-
-                // 상위 대리 문자 바로 뒤에는 하위 대리 문자 이스케이프가 반드시 와야 함
-                if (m_text.substr(m_position, UNICODE_ESCAPE_PREFIX_LENGTH) != UNICODE_ESCAPE_PREFIX) ThrowFormatError();
-                m_position += UNICODE_ESCAPE_PREFIX_LENGTH;
-
-                const unsigned second{ ReadHex4() };
-                if (second < LOW_SURROGATE_FIRST || second > LOW_SURROGATE_LAST) ThrowFormatError();
-
-                return SURROGATE_PAIR_BASE
-                    + ((first - HIGH_SURROGATE_FIRST) << SURROGATE_PAYLOAD_BITS)
-                    + (second - LOW_SURROGATE_FIRST);
-            }
-
-            unsigned ReadHex4()
-            {
-                if (m_position + HEX_DIGIT_COUNT > m_text.size()) ThrowFormatError();
-
-                const char* first{ m_text.data() + m_position };
-                const char* last{ first + HEX_DIGIT_COUNT };
-                unsigned value{};
-                const auto [ptr, ec] { std::from_chars(first, last, value, HEX_RADIX) };
-                if (ec != std::errc{} || ptr != last) ThrowFormatError();
-
-                m_position += HEX_DIGIT_COUNT;
-                return value;
-            }
-
-            double ParseNumber()
-            {
-                SkipWhitespace();
-                const std::size_t start{ m_position };
-                while (!IsRawEnd() && IsNumberChar(m_text[m_position])) ++m_position;
-
-                const std::string_view token{ m_text.substr(start, m_position - start) };
-                double value{};
-                const auto [ptr, ec] { std::from_chars(token.data(), token.data() + token.size(), value) };
-                if (token.empty() || ec != std::errc{} || ptr != token.data() + token.size()) ThrowFormatError();
-                return value;
-            }
-
-            void ExpectLiteral(std::string_view literal)
-            {
-                SkipWhitespace();
-                if (m_text.substr(m_position, literal.size()) != literal) ThrowFormatError();
-                m_position += literal.size();
-            }
-
-            void ExpectChar(char expected)
-            {
-                if (PeekChar() != expected) ThrowFormatError();
-                ++m_position;
-            }
-
-            // 공백을 건너뛴 다음 글자를 봄 (끝이면 END_OF_TEXT)
-            char PeekChar()
-            {
-                SkipWhitespace();
-                return IsRawEnd() ? END_OF_TEXT : m_text[m_position];
-            }
-
-            void SkipWhitespace() noexcept
-            {
-                while (!IsRawEnd() && IsJSONWhitespace(m_text[m_position])) ++m_position;
-            }
-
-            [[nodiscard]] bool IsRawEnd() const noexcept
-            {
-                return m_position >= m_text.size();
-            }
-
-            std::string_view m_text;
-            std::size_t m_position{};
-        };
     }
 
-    JSONValue::JSONValue() noexcept = default;
+    JSONValue::JSONValue() noexcept = default;   // null 값
 
+    // 불리언 값 생성
     JSONValue JSONValue::CreateBool(bool value)
     {
-        JSONValue result;
-        result.m_type = JSONType::BOOL_VALUE;
-        result.m_boolValue = value;
-        return result;
+        JSONValue result;                          // null에서 시작
+        result.m_type = JSONType::BOOL_VALUE;      // 종류 = 불리언
+        result.m_boolValue = value;                // 값 저장
+        return result;                             // 완성된 값
     }
 
+    // 숫자 값 생성
     JSONValue JSONValue::CreateNumber(double value)
     {
-        JSONValue result;
-        result.m_type = JSONType::NUMBER_VALUE;
-        result.m_numberValue = value;
-        return result;
+        JSONValue result;                          // null에서 시작
+        result.m_type = JSONType::NUMBER_VALUE;    // 종류 = 숫자
+        result.m_numberValue = value;              // 값 저장
+        return result;                             // 완성된 값
     }
 
+    // 문자열 값 생성
     JSONValue JSONValue::CreateString(std::string value)
     {
-        JSONValue result;
-        result.m_type = JSONType::STRING_VALUE;
-        result.m_stringValue = std::move(value);
-        return result;
+        JSONValue result;                          // null에서 시작
+        result.m_type = JSONType::STRING_VALUE;    // 종류 = 문자열
+        result.m_stringValue = std::move(value);   // 값 옮김
+        return result;                             // 완성된 값
     }
 
+    // 배열 값 생성
     JSONValue JSONValue::CreateArray(std::vector<JSONValue> items)
     {
-        JSONValue result;
-        result.m_type = JSONType::ARRAY_VALUE;
-        result.m_items = std::move(items);
-        return result;
+        JSONValue result;                          // null에서 시작
+        result.m_type = JSONType::ARRAY_VALUE;     // 종류 = 배열
+        result.m_items = std::move(items);         // 원소 옮김
+        return result;                             // 완성된 값
     }
 
+    // 객체 값 생성 (키 · 값은 같은 순서)
     JSONValue JSONValue::CreateObject(std::vector<std::string> keys, std::vector<JSONValue> values)
     {
-        JSONValue result;
-        result.m_type = JSONType::OBJECT_VALUE;
-        result.m_keys = std::move(keys);
-        result.m_items = std::move(values);
-        return result;
+        JSONValue result;                          // null에서 시작
+        result.m_type = JSONType::OBJECT_VALUE;    // 종류 = 객체
+        result.m_keys = std::move(keys);           // 키 옮김
+        result.m_items = std::move(values);        // 값 옮김
+        return result;                             // 완성된 값
     }
 
+    // 값 종류
     JSONType JSONValue::GetType() const noexcept
     {
-        return m_type;
+        return m_type;   // 저장된 종류
     }
 
+    // 불리언 (불리언이 아니면 false)
     bool JSONValue::GetBool() const noexcept
     {
-        return m_type == JSONType::BOOL_VALUE && m_boolValue;
+        return m_type == JSONType::BOOL_VALUE && m_boolValue;   // 불리언일 때만 값
     }
 
+    // 숫자 (숫자가 아니면 0)
     double JSONValue::GetNumber() const noexcept
     {
-        return m_type == JSONType::NUMBER_VALUE ? m_numberValue : 0.0;
+        return m_type == JSONType::NUMBER_VALUE ? m_numberValue : 0.0;   // 숫자일 때만 값
     }
 
+    // 문자열 (문자열이 아니면 빈 문자열)
     const std::string& JSONValue::GetString() const noexcept
     {
-        static const std::string EMPTY_STRING{};
-        return m_type == JSONType::STRING_VALUE ? m_stringValue : EMPTY_STRING;
+        static const std::string EMPTY_STRING{};                                  // 공용 빈 문자열
+        return m_type == JSONType::STRING_VALUE ? m_stringValue : EMPTY_STRING;   // 문자열일 때만 값
     }
 
+    // 배열 원소 (배열이 아니면 빈 목록)
     const std::vector<JSONValue>& JSONValue::GetItems() const noexcept
     {
-        static const std::vector<JSONValue> EMPTY_ITEMS{};
-        return m_type == JSONType::ARRAY_VALUE ? m_items : EMPTY_ITEMS;
+        static const std::vector<JSONValue> EMPTY_ITEMS{};                    // 공용 빈 목록
+        return m_type == JSONType::ARRAY_VALUE ? m_items : EMPTY_ITEMS;       // 배열일 때만 원소
     }
 
+    // 객체 키 목록 (객체가 아니면 빈 목록)
     const std::vector<std::string>& JSONValue::GetKeys() const noexcept
     {
-        static const std::vector<std::string> EMPTY_KEYS{};
-        return m_type == JSONType::OBJECT_VALUE ? m_keys : EMPTY_KEYS;
+        static const std::vector<std::string> EMPTY_KEYS{};                   // 공용 빈 목록
+        return m_type == JSONType::OBJECT_VALUE ? m_keys : EMPTY_KEYS;        // 객체일 때만 키
     }
 
+    // 객체 값 목록 (객체가 아니면 빈 목록)
     const std::vector<JSONValue>& JSONValue::GetValues() const noexcept
     {
-        static const std::vector<JSONValue> EMPTY_VALUES{};
-        return m_type == JSONType::OBJECT_VALUE ? m_items : EMPTY_VALUES;
+        static const std::vector<JSONValue> EMPTY_VALUES{};                   // 공용 빈 목록
+        return m_type == JSONType::OBJECT_VALUE ? m_items : EMPTY_VALUES;     // 객체일 때만 값
     }
 
+    // 객체에서 키로 값 찾기 (없거나 객체가 아니면 null)
     const JSONValue& JSONValue::FindMember(std::string_view key) const noexcept
     {
-        static const JSONValue NULL_NODE{};
-        if (m_type != JSONType::OBJECT_VALUE) return NULL_NODE;
+        static const JSONValue NULL_NODE{};                                   // 공용 null 값
+        if (m_type != JSONType::OBJECT_VALUE) return NULL_NODE;               // 객체가 아니면 null
 
-        for (std::size_t index{}; index < m_keys.size(); ++index)
+        for (std::size_t index{}; index < m_keys.size(); ++index)             // 앞에서부터 찾음
         {
-            if (m_keys[index] == key) return m_items[index];
+            if (m_keys[index] == key) return m_items[index];                  // 처음 맞는 키의 값
         }
-        return NULL_NODE;
+        return NULL_NODE;                                                     // 없으면 null
     }
 
+    // JSON 문자열 → 트리 (nlohmann/json으로 해석, 형식이 잘못되면 std::runtime_error)
     JSONValue ParseJSONText(std::string_view text)
     {
-        JSONParser parser{ text };
-        return parser.ParseDocument();
+        if (text.starts_with(UTF8_BOM)) ThrowFormatError();   // nlohmann은 BOM을 건너뛰지만 기존 파서는 오류였음 (호출하는 쪽이 BOM을 미리 뗌)
+
+        OrderedJSON document;   // 해석 결과
+        try
+        {
+            // 포인터 범위로 넘김 (string_view는 NUL로 끝나지 않을 수 있음) · 콜백 없음 · 예외 사용 · 주석 금지
+            document = OrderedJSON::parse(text.data(), text.data() + text.size(), nullptr, ALLOW_PARSE_EXCEPTIONS, IGNORE_COMMENTS);
+        }
+        catch (const OrderedJSON::exception&)   // parse_error(문법) · out_of_range(숫자 넘침) 등
+        {
+            ThrowFormatError();   // 기존 계약대로 runtime_error로 바꿔 던짐
+        }
+        return ToJSONValue(document);   // JSONValue 트리로 옮김
     }
 
-    namespace
-    {
-        // ===== 쓰기 형식 =====
-        constexpr std::size_t INDENT_WIDTH{ 2 };
-        constexpr unsigned CONTROL_CHARACTER_LIMIT{ 0x20 };       // 이보다 작은 글자는 \u00XX로
-        constexpr std::string_view LOWER_HEX_DIGITS{ "0123456789abcdef" };
-        constexpr unsigned NIBBLE_BITS{ 4 };
-        constexpr unsigned NIBBLE_MASK{ 0xF };
-        constexpr std::string_view CONTROL_ESCAPE_PREFIX{ "\\u00" };
-        constexpr double MAX_EXACT_INTEGER{ 9'007'199'254'740'992.0 };   // 2^53 (double이 정수를 정확히 담는 한계)
-
-        void AppendIndent(std::string& out, std::size_t depth)
-        {
-            out.append(depth * INDENT_WIDTH, ' ');
-        }
-
-        void AppendQuoted(std::string& out, std::string_view text)
-        {
-            out.push_back('"');
-            for (const char c : text)
-            {
-                switch (c)
-                {
-                    case '"':  out += "\\\""; break;
-                    case '\\': out += "\\\\"; break;
-                    case '\n': out += "\\n"; break;
-                    case '\r': out += "\\r"; break;
-                    case '\t': out += "\\t"; break;
-                    default:
-                    {
-                        const auto byte{ static_cast<unsigned char>(c) };
-                        if (byte >= CONTROL_CHARACTER_LIMIT)
-                        {
-                            out.push_back(c);   // 한글 등 UTF-8 바이트는 그대로
-                            break;
-                        }
-                        out += CONTROL_ESCAPE_PREFIX;
-                        out.push_back(LOWER_HEX_DIGITS[static_cast<std::size_t>(byte >> NIBBLE_BITS)]);
-                        out.push_back(LOWER_HEX_DIGITS[static_cast<std::size_t>(byte & NIBBLE_MASK)]);
-                        break;
-                    }
-                }
-            }
-            out.push_back('"');
-        }
-
-        void AppendValue(std::string& out, const JSONValue& value, std::size_t depth)
-        {
-            switch (value.GetType())
-            {
-                case JSONType::BOOL_VALUE:
-                    out += value.GetBool() ? TRUE_LITERAL : FALSE_LITERAL;
-                    return;
-
-                case JSONType::NUMBER_VALUE:
-                {
-                    // 정수는 지수 표기 없이 그대로 (예: 100000000 → "1e+08"이 아니라 "100000000")
-                    const double number{ value.GetNumber() };
-                    if (std::trunc(number) == number && std::abs(number) < MAX_EXACT_INTEGER)
-                    {
-                        out += std::to_string(static_cast<std::int64_t>(number));
-                        return;
-                    }
-                    out += std::vformat("{}", std::make_format_args(number));
-                    return;
-                }
-
-                case JSONType::STRING_VALUE:
-                    AppendQuoted(out, value.GetString());
-                    return;
-
-                case JSONType::ARRAY_VALUE:
-                {
-                    const std::vector<JSONValue>& items{ value.GetItems() };
-                    out.push_back('[');
-                    for (std::size_t index{}; index < items.size(); ++index)
-                    {
-                        out += index == 0 ? "\n" : ",\n";
-                        AppendIndent(out, depth + 1);
-                        AppendValue(out, items[index], depth + 1);
-                    }
-                    if (!items.empty())
-                    {
-                        out.push_back('\n');
-                        AppendIndent(out, depth);
-                    }
-                    out.push_back(']');
-                    return;
-                }
-
-                case JSONType::OBJECT_VALUE:
-                {
-                    const std::vector<std::string>& keys{ value.GetKeys() };
-                    const std::vector<JSONValue>& values{ value.GetValues() };
-                    out.push_back('{');
-                    for (std::size_t index{}; index < keys.size(); ++index)
-                    {
-                        out += index == 0 ? "\n" : ",\n";
-                        AppendIndent(out, depth + 1);
-                        AppendQuoted(out, keys[index]);
-                        out += ": ";
-                        AppendValue(out, values[index], depth + 1);
-                    }
-                    if (!keys.empty())
-                    {
-                        out.push_back('\n');
-                        AppendIndent(out, depth);
-                    }
-                    out.push_back('}');
-                    return;
-                }
-
-                default:
-                    out += NULL_LITERAL;
-                    return;
-            }
-        }
-    }
-
+    // 트리 → 사람이 읽기 쉬운 JSON 문자열 (nlohmann dump: 2칸 들여쓰기, 키 순서 유지, 한글 그대로, 끝에 줄바꿈)
     std::string WriteJSONText(const JSONValue& value)
     {
-        constexpr std::size_t ROOT_DEPTH{ 0 };
-
-        std::string out;
-        AppendValue(out, value, ROOT_DEPTH);
-        out.push_back('\n');
-        return out;
+        // 잘못된 UTF-8 바이트는 예외 대신 U+FFFD로 바꿔서 저장이 실패하지 않게 함
+        std::string out{ ToOrdered(value).dump(PRETTY_INDENT_WIDTH, PRETTY_INDENT_CHAR, ENSURE_ASCII, OrderedJSON::error_handler_t::replace) };
+        out.push_back(LINE_FEED);   // 문서 끝 줄바꿈 (기존과 같음)
+        return out;                 // 완성된 문자열
     }
 }

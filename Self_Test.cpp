@@ -1389,6 +1389,69 @@ namespace LostArkMultiTool::Core::SelfTest
             reporter.Check(isWrappedBack && isWrappedForward && isNotified && isPlaceholderPassive, "인게임 오버레이 · 미니 모드 탭 순환",
                 std::format("◀ {} · ▶ {} · 알림 {}개", isWrappedBack, isWrappedForward, changes.size()));
         }
+
+        constexpr double MAX_SAFE_INTEGER{ 9007199254740991.0 };   // 2^53 - 1 (정밀하게 담기는 가장 큰 정수)
+        constexpr double HUNDRED_MILLION{ 100000000.0 };           // 지수 표기로 안 바뀌어야 하는 큰 수
+        constexpr double THREE{ 3.0 };                             // 소수점이 안 붙어야 하는 정수
+        constexpr double ONE_TENTH{ 0.1 };                         // 0.1이 그대로 나와야 함
+        constexpr std::size_t BAD_JSON_COUNT{ 7 };                 // 거부해야 할 입력 수
+
+        // 이 글을 해석하면 runtime_error가 나는지
+        [[nodiscard]] bool ThrowsOnParse(std::string_view text)
+        {
+            try
+            {
+                (void)Services::ParseJSONText(text);   // 해석 시도
+            }
+            catch (const std::runtime_error&)
+            {
+                return true;    // 기대한 예외
+            }
+            catch (...)
+            {
+                return false;   // 다른 예외는 불합격
+            }
+            return false;       // 예외 없음
+        }
+
+        // 숫자 하나를 쓴 글 (끝 개행 제외)
+        [[nodiscard]] std::string WriteNumber(double value)
+        {
+            std::string text{ Services::WriteJSONText(Services::JSONValue::CreateNumber(value)) };   // 출력
+            while (!text.empty() && text.back() == '\n') text.pop_back();                             // 끝 개행 제거
+            return text;                                                                              // 결과
+        }
+
+        // ===== JSON 해석 · 출력 =====
+        void CheckJSON(Reporter& reporter)
+        {
+            // 왕복: 해석 → 출력
+            const std::string expectedRoundTrip{ "{\n  \"이름\": \"한글\",\n  \"b\": [\n    1,\n    2.5,\n    -3\n  ],\n  \"c\": {},\n  \"d\": [],\n  \"e\": null,\n  \"f\": true\n}\n" };   // 기대 출력
+            const std::string roundTrip{ Services::WriteJSONText(Services::ParseJSONText(R"({"이름":"한글","b":[1,2.5,-3],"c":{},"d":[],"e":null,"f":true})")) };   // 실제 출력
+            reporter.Check(roundTrip == expectedRoundTrip, "JSON 왕복 (해석 → 출력)", roundTrip == expectedRoundTrip ? std::string{} : roundTrip);
+
+            // 키 순서 유지
+            const Services::JSONValue ordered{ Services::ParseJSONText(R"({"z":1,"a":2,"m":3})") };   // 순서 섞인 키
+            reporter.Check(ordered.GetKeys() == std::vector<std::string>{ "z", "a", "m" }, "JSON 키 순서 유지");
+
+            // 숫자
+            reporter.Check(Services::ParseJSONText("9007199254740991").GetNumber() == MAX_SAFE_INTEGER, "JSON 큰 정수 9007199254740991");
+            reporter.Check(WriteNumber(ONE_TENTH) == "0.1", "JSON 숫자 0.1 출력", WriteNumber(ONE_TENTH));
+            reporter.Check(WriteNumber(HUNDRED_MILLION) == "100000000", "JSON 숫자 1억 출력", WriteNumber(HUNDRED_MILLION));
+            reporter.Check(WriteNumber(THREE) == "3", "JSON 숫자 3.0 → 3 출력", WriteNumber(THREE));
+
+            // 잘못된 입력은 runtime_error
+            const std::array<std::pair<std::string_view, std::string_view>, BAD_JSON_COUNT> badInputs{ {
+                { "\xEF\xBB\xBF{}", "BOM" }, { R"({"a":1,})", "객체 끝 쉼표" }, { "[1,]", "배열 끝 쉼표" },
+                { "// c\n{}", "주석" }, { R"({"a":1} x)", "뒤따르는 글" }, { "", "빈 문자열" }, { "1e400", "범위 초과 수" } } };   // 거부해야 할 입력
+            for (const auto& [text, label] : badInputs)
+                reporter.Check(ThrowsOnParse(text), std::format("JSON 오류 입력 거부 ({})", label));   // 입력마다 한 항목
+
+            // 이스케이프
+            reporter.Check(Services::ParseJSONText(R"("A😀")").GetString() == "A\xF0\x9F\x98\x80", "JSON \\u 이스케이프 (서로게이트 쌍)");
+            const std::string escaped{ Services::WriteJSONText(Services::JSONValue::CreateString("\"\\\n")) };   // 따옴표 · 역슬래시 · 줄바꿈
+            reporter.Check(escaped == "\"\\\"\\\\\\n\"\n", "JSON 문자열 이스케이프 출력", escaped);
+        }
     }
 
     bool IsRequested(std::wstring_view commandLine) noexcept
@@ -1419,6 +1482,7 @@ namespace LostArkMultiTool::Core::SelfTest
             CheckBossTimer(reporter, reportPath);                // 광폭화 · 토벌 남은 시간
             CheckParadiseWeek(reporter);                         // 낙원력 이번 주차
             CheckParadiseManualInput(reporter);                  // 낙원력 손 입력
+            CheckJSON(reporter);                                 // JSON 해석 · 출력
             CheckVisionBenchmark(reporter, reportPath);          // 화면 인식 정답률 · 속도 측정
         }
         catch (const std::exception& exception)
