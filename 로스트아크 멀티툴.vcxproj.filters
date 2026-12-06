@@ -1477,6 +1477,11 @@
     <None Include="README.md" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="ThirdParty\nlohmann\json.hpp">
+      <Filter>3. 서비스\1. JSON\1. 기반</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
     <ResourceCompile Include="App_Version.rc">
       <Filter>1. 코어</Filter>
     </ResourceCompile>

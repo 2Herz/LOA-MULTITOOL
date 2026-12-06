@@ -26,15 +26,6 @@ namespace LostArkMultiTool::Services
 
         constexpr std::string_view STRUCTURE_ERROR_MESSAGE{ "저장 파일 구조가 올바르지 않습니다." };
 
-        // ===== 쓰기 형식 =====
-        constexpr unsigned CONTROL_CHAR_LIMIT{ 0x20 };
-        constexpr std::size_t INDENT_WIDTH{ 2 };
-        constexpr std::size_t ROOT_DEPTH{ 0 };
-        constexpr std::size_t ROOT_MEMBER_DEPTH{ 1 };
-        constexpr std::string_view HEX_DIGITS{ "0123456789abcdef" };
-        constexpr unsigned NIBBLE_BITS{ 4 };
-        constexpr unsigned NIBBLE_MASK{ 0xF };
-
         // ===== 읽기: JSONValue 트리 → 모델 (구조가 어긋나면 예외 → JSONFileStore가 손상으로 처리) =====
         [[noreturn]] void ThrowStructureError()
         {
@@ -143,186 +134,94 @@ namespace LostArkMultiTool::Services
             return data;
         }
 
-        // ===== 쓰기 =====
-        void AppendIndent(std::string& out, std::size_t depth)
+        // ===== 쓰기: 모델 → JSONValue 트리 (따옴표 · 이스케이프 · 들여쓰기는 WriteJSONText = nlohmann/json이 처리) =====
+        JSONValue BuildItem(const Models::ItemData& item)
         {
-            out.append(depth * INDENT_WIDTH, ' ');
+            std::vector<std::string> keys{                     // 재료 한 개의 키 (기존 파일과 같은 순서)
+                std::string{ KEY_TOP_QTY },                    // 상위 수량
+                std::string{ KEY_BOTTOM_QTY },                 // 하위 수량
+                std::string{ KEY_PREVIOUS_TOP_QTY },           // 직전 상위 수량
+                std::string{ KEY_PREVIOUS_BOTTOM_QTY }         // 직전 하위 수량
+            };
+            std::vector<JSONValue> values{                     // 키와 같은 순서의 값
+                JSONValue::CreateNumber(item.GetTopQty()),             // 상위 수량
+                JSONValue::CreateNumber(item.GetBottomQty()),          // 하위 수량
+                JSONValue::CreateNumber(item.GetPreviousTopQty()),     // 직전 상위 수량
+                JSONValue::CreateNumber(item.GetPreviousBottomQty())   // 직전 하위 수량
+            };
+            return JSONValue::CreateObject(std::move(keys), std::move(values));   // 재료 객체
         }
 
-        void AppendQuoted(std::string& out, std::string_view text)
+        JSONValue BuildMaterials(const Models::Character& character)
         {
-            out.push_back('"');
-            for (const char c : text)
+            std::vector<std::string> keys;     // 재료 키들 (MAT_KEYS 순서)
+            std::vector<JSONValue> values;     // 재료 값들
+            for (const std::string_view key : Core::APPConstants::MAT_KEYS)   // 정해진 재료 순서대로
             {
-                switch (c)
-                {
-                    case '"':  out += "\\\""; break;
-                    case '\\': out += "\\\\"; break;
-                    case '\n': out += "\\n"; break;
-                    case '\r': out += "\\r"; break;
-                    case '\t': out += "\\t"; break;
-                    default:
-                        if (static_cast<unsigned char>(c) < CONTROL_CHAR_LIMIT)
-                        {
-                            // \u00XX 형식을 직접 만듦 (std::format 없이 16진수 두 자리)
-                            const auto value{ static_cast<unsigned char>(c) };
-                            out += "\\u00";
-                            out.push_back(HEX_DIGITS[static_cast<std::size_t>(value >> NIBBLE_BITS)]);
-                            out.push_back(HEX_DIGITS[static_cast<std::size_t>(value & NIBBLE_MASK)]);
-                        }
-                        else
-                        {
-                            out.push_back(c);   // 한글 등 UTF-8 바이트는 그대로 씀 (원본과 같음)
-                        }
-                        break;
-                }
+                if (key.empty()) continue;                                    // 빈 칸은 건너뜀 (기존과 같음)
+
+                keys.emplace_back(key);                                       // 재료 키
+                values.push_back(BuildItem(character.GetMaterial(key)));      // 재료 값
             }
-            out.push_back('"');
+            return JSONValue::CreateObject(std::move(keys), std::move(values));   // 재료 묶음 객체 (비면 "{}")
         }
 
-        // 객체 멤버 하나 시작 (첫 멤버는 쉼표 없이)
-        void AppendMemberPrefix(std::string& out, bool& isFirst, std::size_t depth)
+        JSONValue BuildCharacter(const Models::Character& character)
         {
-            out += isFirst ? "\n" : ",\n";
-            isFirst = false;
-            AppendIndent(out, depth);
+            const std::optional<std::string>& className{ character.GetClassName() };   // 직업 (없으면 null)
+            std::vector<std::string> keys{                     // 캐릭터 키 (기존 파일과 같은 순서)
+                std::string{ KEY_CLASS_NAME },                 // 직업
+                std::string{ KEY_ITEM_LEVEL },                 // 아이템 레벨
+                std::string{ KEY_MATERIALS }                   // 재료 묶음
+            };
+            std::vector<JSONValue> values;                     // 키와 같은 순서의 값
+            values.push_back(className.has_value() ? JSONValue::CreateString(*className) : JSONValue{});   // 직업 문자열 또는 null
+            values.push_back(JSONValue::CreateNumber(character.GetItemLevel()));                            // 아이템 레벨
+            values.push_back(BuildMaterials(character));                                                    // 재료 묶음
+            return JSONValue::CreateObject(std::move(keys), std::move(values));                             // 캐릭터 객체
         }
 
-        // 객체 닫기 (객체 자신의 들여쓰기 depth 기준)
-        void AppendMemberClose(std::string& out, bool isFirst, std::size_t depth)
+        JSONValue BuildCharacters(const Models::UserData& data)
         {
-            if (!isFirst)
-            {
-                out.push_back('\n');
-                AppendIndent(out, depth);
-            }
-            out.push_back('}');
-        }
-
-        std::string FormatNumber(double value)
-        {
-            return std::format("{}", value);
-        }
-
-        void AppendItem(std::string& out, const Models::ItemData& item, std::size_t depth)
-        {
-            out.push_back('{');
-            bool isFirst{ true };
-
-            AppendMemberPrefix(out, isFirst, depth + 1);
-            AppendQuoted(out, KEY_TOP_QTY);
-            out += ": " + FormatNumber(item.GetTopQty());
-
-            AppendMemberPrefix(out, isFirst, depth + 1);
-            AppendQuoted(out, KEY_BOTTOM_QTY);
-            out += ": " + FormatNumber(item.GetBottomQty());
-
-            AppendMemberPrefix(out, isFirst, depth + 1);
-            AppendQuoted(out, KEY_PREVIOUS_TOP_QTY);
-            out += ": " + FormatNumber(item.GetPreviousTopQty());
-
-            AppendMemberPrefix(out, isFirst, depth + 1);
-            AppendQuoted(out, KEY_PREVIOUS_BOTTOM_QTY);
-            out += ": " + FormatNumber(item.GetPreviousBottomQty());
-
-            AppendMemberClose(out, isFirst, depth);
-        }
-
-        void AppendMaterials(std::string& out, const Models::Character& character, std::size_t depth)
-        {
-            out.push_back('{');
-            bool isFirst{ true };
-
-            for (const std::string_view key : Core::APPConstants::MAT_KEYS)
-            {
-                if (key.empty()) continue;
-
-                AppendMemberPrefix(out, isFirst, depth + 1);
-                AppendQuoted(out, key);
-                out += ": ";
-                AppendItem(out, character.GetMaterial(key), depth + 1);
-            }
-
-            AppendMemberClose(out, isFirst, depth);
-        }
-
-        void AppendCharacter(std::string& out, const Models::Character& character, std::size_t depth)
-        {
-            out.push_back('{');
-            bool isFirst{ true };
-
-            AppendMemberPrefix(out, isFirst, depth + 1);
-            AppendQuoted(out, KEY_CLASS_NAME);
-            out += ": ";
-            if (character.GetClassName().has_value()) AppendQuoted(out, *character.GetClassName());
-            else out += "null";
-
-            AppendMemberPrefix(out, isFirst, depth + 1);
-            AppendQuoted(out, KEY_ITEM_LEVEL);
-            out += ": " + FormatNumber(character.GetItemLevel());
-
-            AppendMemberPrefix(out, isFirst, depth + 1);
-            AppendQuoted(out, KEY_MATERIALS);
-            out += ": ";
-            AppendMaterials(out, character, depth + 1);
-
-            AppendMemberClose(out, isFirst, depth);
-        }
-
-        void AppendCharacters(std::string& out, const Models::UserData& data, std::size_t depth)
-        {
-            const auto& characters{ data.GetCharacters() };
+            const auto& characters{ data.GetCharacters() };   // 이름 → 캐릭터
 
             // 저장 순서를 고정하려고 이름순 정렬
-            std::vector<std::string_view> names;
-            names.reserve(characters.size());
-            for (const auto& entry : characters) names.push_back(entry.first);
-            std::sort(names.begin(), names.end());
+            std::vector<std::string_view> names;                                   // 정렬할 이름들
+            names.reserve(characters.size());                                      // 캐릭터 수만큼 확보
+            for (const auto& entry : characters) names.push_back(entry.first);     // 이름 모음
+            std::sort(names.begin(), names.end());                                 // 이름순
 
-            out.push_back('{');
-            bool isFirst{ true };
-            for (const std::string_view name : names)
+            std::vector<std::string> keys;     // 캐릭터 이름들
+            std::vector<JSONValue> values;     // 캐릭터 값들
+            keys.reserve(names.size());        // 캐릭터 수만큼 확보
+            values.reserve(names.size());      // 캐릭터 수만큼 확보
+            for (const std::string_view name : names)   // 이름순으로
             {
-                AppendMemberPrefix(out, isFirst, depth + 1);
-                AppendQuoted(out, name);
-                out += ": ";
-                AppendCharacter(out, characters.at(std::string{ name }), depth + 1);
+                keys.emplace_back(name);                                                  // 이름
+                values.push_back(BuildCharacter(characters.at(std::string{ name })));      // 캐릭터
             }
-            AppendMemberClose(out, isFirst, depth);
+            return JSONValue::CreateObject(std::move(keys), std::move(values));   // 캐릭터 묶음 객체 (비면 "{}")
         }
 
-        void AppendHistory(std::string& out, const Models::UserData& data, std::size_t depth)
+        JSONValue BuildHistory(const Models::UserData& data)
         {
-            out.push_back('{');
-            bool isFirst{ true };
+            std::vector<std::string> keys;     // 날짜들
+            std::vector<JSONValue> values;     // 그날 자산들
             for (const auto& entry : data.GetHistory())   // std::map이라 이미 날짜순
             {
-                AppendMemberPrefix(out, isFirst, depth + 1);
-                AppendQuoted(out, entry.first);
-                out += ": " + FormatNumber(entry.second);
+                keys.push_back(entry.first);                             // 날짜
+                values.push_back(JSONValue::CreateNumber(entry.second)); // 자산
             }
-            AppendMemberClose(out, isFirst, depth);
+            return JSONValue::CreateObject(std::move(keys), std::move(values));   // 기록 객체 (비면 "{}")
         }
 
         std::string BuildJSONText(const Models::UserData& data)
         {
-            std::string out;
-            out.push_back('{');
-            bool isFirst{ true };
-
-            AppendMemberPrefix(out, isFirst, ROOT_MEMBER_DEPTH);
-            AppendQuoted(out, KEY_CHARACTERS);
-            out += ": ";
-            AppendCharacters(out, data, ROOT_MEMBER_DEPTH);
-
-            AppendMemberPrefix(out, isFirst, ROOT_MEMBER_DEPTH);
-            AppendQuoted(out, KEY_HISTORY);
-            out += ": ";
-            AppendHistory(out, data, ROOT_MEMBER_DEPTH);
-
-            AppendMemberClose(out, isFirst, ROOT_DEPTH);
-            out.push_back('\n');
-            return out;
+            std::vector<std::string> keys{ std::string{ KEY_CHARACTERS }, std::string{ KEY_HISTORY } };   // 최상위 키 (기존 파일과 같은 순서)
+            std::vector<JSONValue> values;              // 최상위 값
+            values.push_back(BuildCharacters(data));    // 캐릭터 묶음
+            values.push_back(BuildHistory(data));       // 자산 기록
+            return WriteJSONText(JSONValue::CreateObject(std::move(keys), std::move(values)));   // 2칸 들여쓰기 + 끝 줄바꿈 (nlohmann/json 출력)
         }
     }
 

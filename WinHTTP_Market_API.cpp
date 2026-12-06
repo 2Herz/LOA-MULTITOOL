@@ -1,4 +1,8 @@
-﻿module LostArkMultiTool.Services.WinHTTPMarketAPI;
+﻿module;   // 전역 모듈 조각 시작 (외부 헤더는 import std보다 먼저 여기서만 include)
+
+#include <nlohmann/json.hpp>   // nlohmann/json 단일 헤더 (요청 본문 JSON 만들기)
+
+module LostArkMultiTool.Services.WinHTTPMarketAPI;
 
 import std;
 import LostArkMultiTool.Core.APPConstants;
@@ -124,7 +128,29 @@ namespace LostArkMultiTool::Services
         constexpr std::string_view KEY_BID_START_PRICE{ "BidStartPrice" };
         constexpr std::string_view KEY_END_DATE{ "EndDate" };
         constexpr std::string_view KEY_TRADE_ALLOW_COUNT{ "TradeAllowCount" };
-        constexpr std::string_view JSON_NULL{ "null" };
+
+        // ===== 요청 본문 JSON (nlohmann/json, 키 이름 · 순서 · 값 종류는 예전 손 조립 문자열과 같음) =====
+        using OrderedJSON = nlohmann::ordered_json;                                  // 키를 넣은 순서대로 유지하는 JSON (C# JObject와 같은 키 순서)
+        constexpr int COMPACT_DUMP_INDENT{ -1 };                                     // 들여쓰기 없음 = 공백 없는 한 줄 (예전 본문과 같음)
+        constexpr char COMPACT_DUMP_INDENT_CHAR{ ' ' };                              // 들여쓰기 글자 (한 줄 출력이라 쓰이지 않음)
+        constexpr bool COMPACT_DUMP_ENSURE_ASCII{ false };                           // 한글 이름은 UTF-8 그대로 (예전 본문과 같음)
+        constexpr std::string_view BODY_KEY_SORT{ "Sort" };                          // 정렬 기준
+        constexpr std::string_view BODY_KEY_CATEGORY_CODE{ "CategoryCode" };         // 카테고리
+        constexpr std::string_view BODY_KEY_ITEM_NAME{ "ItemName" };                 // 아이템 이름
+        constexpr std::string_view BODY_KEY_ITEM_GRADE{ "ItemGrade" };               // 아이템 등급
+        constexpr std::string_view BODY_KEY_ITEM_GRADE_QUALITY{ "ItemGradeQuality" };   // 최소 품질
+        constexpr std::string_view BODY_KEY_ITEM_TIER{ "ItemTier" };                 // 티어
+        constexpr std::string_view BODY_KEY_ETC_OPTIONS{ "EtcOptions" };             // 연마 효과 조건 배열
+        constexpr std::string_view BODY_KEY_FIRST_OPTION{ "FirstOption" };           // 조건 1단계 코드
+        constexpr std::string_view BODY_KEY_SECOND_OPTION{ "SecondOption" };         // 조건 2단계 코드
+        constexpr std::string_view BODY_KEY_MIN_VALUE{ "MinValue" };                 // 조건 최솟값
+        constexpr std::string_view BODY_KEY_MAX_VALUE{ "MaxValue" };                 // 조건 최댓값
+        constexpr std::string_view BODY_KEY_PAGE_NO{ "PageNo" };                     // 페이지
+        constexpr std::string_view BODY_KEY_SORT_CONDITION{ "SortCondition" };       // 정렬 방향
+        constexpr std::string_view SORT_CURRENT_MIN_PRICE{ "CURRENT_MIN_PRICE" };    // 정렬: 현재 최저가
+        constexpr std::string_view SORT_BUY_PRICE{ "BUY_PRICE" };                    // 정렬: 즉시 구매가
+        constexpr std::string_view SORT_ASCENDING{ "ASC" };                          // 오름차순
+        constexpr std::string_view SORT_DESCENDING{ "DESC" };                        // 내림차순
 
         // ===== URL 인코딩 =====
         constexpr std::string_view HEX_DIGITS{ "0123456789ABCDEF" };
@@ -160,59 +186,83 @@ namespace LostArkMultiTool::Services
             return escaped;
         }
 
-        // JSON 문자열 리터럴로 감쌈 (재료 이름에 들어갈 수 있는 따옴표와 역슬래시만 이스케이프)
-        std::string QuoteJSONString(std::string_view text)
+        // 객체에 멤버 하나를 뒤에 추가 (ordered_json이라 넣은 순서 = 본문 키 순서)
+        // 주의: nlohmann은 중괄호 한 개짜리 초기화가 배열로 해석될 수 있어 값은 괄호로 만들어 넘김
+        void AddMember(OrderedJSON& body, std::string_view key, OrderedJSON value)
         {
-            std::string quoted{ '"' };
-            for (const char c : text)
-            {
-                if (c == '"' || c == '\\') quoted.push_back('\\');
-                quoted.push_back(c);
-            }
-            quoted.push_back('"');
-            return quoted;
+            body[std::string{ key }] = std::move(value);   // 키 · 값 추가
+        }
+
+        // 요청 본문 객체 → 공백 없는 한 줄 문자열 (따옴표 · 역슬래시 등 이스케이프는 nlohmann이 처리)
+        std::string DumpPayload(const OrderedJSON& body)
+        {
+            // 잘못된 UTF-8 바이트는 예외 대신 U+FFFD로 바꿈 (예전에는 바이트 그대로 보냄)
+            return body.dump(COMPACT_DUMP_INDENT, COMPACT_DUMP_INDENT_CHAR, COMPACT_DUMP_ENSURE_ASCII, OrderedJSON::error_handler_t::replace);
         }
 
         // 거래소 검색 요청 본문 (C# JObject와 같은 키 순서)
         std::string BuildMarketPayload(std::string_view itemName)
         {
-            return std::format(R"({{"Sort":"CURRENT_MIN_PRICE","CategoryCode":{},"ItemName":{},"PageNo":{},"SortCondition":"ASC"}})",
-                MARKET_CATEGORY_CODE, QuoteJSONString(itemName), FIRST_PAGE);
+            OrderedJSON body(OrderedJSON::object());                                                // 빈 객체
+            AddMember(body, BODY_KEY_SORT, OrderedJSON(std::string{ SORT_CURRENT_MIN_PRICE }));    // "Sort":"CURRENT_MIN_PRICE"
+            AddMember(body, BODY_KEY_CATEGORY_CODE, OrderedJSON(MARKET_CATEGORY_CODE));            // "CategoryCode":50000
+            AddMember(body, BODY_KEY_ITEM_NAME, OrderedJSON(std::string{ itemName }));             // "ItemName":"이름"
+            AddMember(body, BODY_KEY_PAGE_NO, OrderedJSON(FIRST_PAGE));                            // "PageNo":1
+            AddMember(body, BODY_KEY_SORT_CONDITION, OrderedJSON(std::string{ SORT_ASCENDING }));  // "SortCondition":"ASC"
+            return DumpPayload(body);                                                               // 한 줄 문자열
         }
 
         // 비어 있으면 JSON null, 아니면 JSON 문자열 (요청 본문용)
-        std::string ToJSONStringOrNull(std::string_view text)
+        OrderedJSON ToJSONStringOrNull(std::string_view text)
         {
-            return text.empty() ? std::string{ JSON_NULL } : QuoteJSONString(text);
+            if (text.empty()) return OrderedJSON(nullptr);   // 조건 없음 = null
+            return OrderedJSON(std::string{ text });         // 문자열
         }
 
         // 거래소 목록 요청 본문 (카테고리 + 등급 · 이름 조건(비어 있으면 없음), 현재 최저가 높은 순)
         std::string BuildMarketListPayload(int categoryCode, std::string_view itemGrade, std::string_view itemName, int page)
         {
-            return std::format(R"({{"Sort":"CURRENT_MIN_PRICE","CategoryCode":{},"ItemGrade":{},"ItemName":{},"PageNo":{},"SortCondition":"DESC"}})",
-                categoryCode, ToJSONStringOrNull(itemGrade), ToJSONStringOrNull(itemName), page);
+            OrderedJSON body(OrderedJSON::object());                                                // 빈 객체
+            AddMember(body, BODY_KEY_SORT, OrderedJSON(std::string{ SORT_CURRENT_MIN_PRICE }));    // "Sort":"CURRENT_MIN_PRICE"
+            AddMember(body, BODY_KEY_CATEGORY_CODE, OrderedJSON(categoryCode));                    // "CategoryCode":숫자
+            AddMember(body, BODY_KEY_ITEM_GRADE, ToJSONStringOrNull(itemGrade));                   // "ItemGrade":"등급" 또는 null
+            AddMember(body, BODY_KEY_ITEM_NAME, ToJSONStringOrNull(itemName));                     // "ItemName":"이름" 또는 null
+            AddMember(body, BODY_KEY_PAGE_NO, OrderedJSON(page));                                  // "PageNo":숫자
+            AddMember(body, BODY_KEY_SORT_CONDITION, OrderedJSON(std::string{ SORT_DESCENDING })); // "SortCondition":"DESC"
+            return DumpPayload(body);                                                               // 한 줄 문자열
         }
 
         // 값이 있으면 숫자, 없으면 JSON null (요청 본문용)
-        std::string ToJSONNumberOrNull(const std::optional<int>& value)
+        OrderedJSON ToJSONNumberOrNull(const std::optional<int>& value)
         {
-            return value.has_value() ? std::to_string(*value) : std::string{ JSON_NULL };
+            if (!value.has_value()) return OrderedJSON(nullptr);   // 조건 없음 = null
+            return OrderedJSON(*value);                            // 숫자
         }
 
         // 경매장 악세 검색 요청 본문 (연마 효과 조건은 EtcOptions 배열, 즉시 구매가 낮은 순)
         std::string BuildAccessoryPayload(const Models::AccessorySearchQuery& query)
         {
-            std::string etcOptions;
-            for (const Models::AccessoryOptionFilter& option : query.m_options)
+            OrderedJSON etcOptions(OrderedJSON::array());                                  // 연마 효과 조건 배열 (없으면 [])
+            for (const Models::AccessoryOptionFilter& option : query.m_options)            // 조건마다
             {
-                if (!etcOptions.empty()) etcOptions.push_back(',');
-                etcOptions += std::format(R"({{"FirstOption":{},"SecondOption":{},"MinValue":{},"MaxValue":null}})",
-                    option.m_firstOption, option.m_secondOption, ToJSONNumberOrNull(option.m_minValue));
+                OrderedJSON filter(OrderedJSON::object());                                          // 조건 한 개
+                AddMember(filter, BODY_KEY_FIRST_OPTION, OrderedJSON(option.m_firstOption));        // "FirstOption":숫자
+                AddMember(filter, BODY_KEY_SECOND_OPTION, OrderedJSON(option.m_secondOption));      // "SecondOption":숫자
+                AddMember(filter, BODY_KEY_MIN_VALUE, ToJSONNumberOrNull(option.m_minValue));       // "MinValue":숫자 또는 null
+                AddMember(filter, BODY_KEY_MAX_VALUE, OrderedJSON(nullptr));                        // "MaxValue":null
+                etcOptions.push_back(std::move(filter));                                            // 배열에 추가
             }
 
-            return std::format(R"({{"ItemGradeQuality":{},"EtcOptions":[{}],"Sort":"BUY_PRICE","CategoryCode":{},"ItemTier":{},"ItemGrade":{},"PageNo":{},"SortCondition":"ASC"}})",
-                ToJSONNumberOrNull(query.m_minQuality), etcOptions, query.m_categoryCode, Core::APPConstants::ACCESSORY_TIER,
-                QuoteJSONString(query.m_gradeName), query.m_page);
+            OrderedJSON body(OrderedJSON::object());                                                       // 빈 객체
+            AddMember(body, BODY_KEY_ITEM_GRADE_QUALITY, ToJSONNumberOrNull(query.m_minQuality));         // "ItemGradeQuality":숫자 또는 null
+            AddMember(body, BODY_KEY_ETC_OPTIONS, std::move(etcOptions));                                 // "EtcOptions":[...]
+            AddMember(body, BODY_KEY_SORT, OrderedJSON(std::string{ SORT_BUY_PRICE }));                   // "Sort":"BUY_PRICE"
+            AddMember(body, BODY_KEY_CATEGORY_CODE, OrderedJSON(query.m_categoryCode));                   // "CategoryCode":숫자
+            AddMember(body, BODY_KEY_ITEM_TIER, OrderedJSON(Core::APPConstants::ACCESSORY_TIER));         // "ItemTier":4
+            AddMember(body, BODY_KEY_ITEM_GRADE, OrderedJSON(query.m_gradeName));                         // "ItemGrade":"등급"
+            AddMember(body, BODY_KEY_PAGE_NO, OrderedJSON(query.m_page));                                 // "PageNo":숫자
+            AddMember(body, BODY_KEY_SORT_CONDITION, OrderedJSON(std::string{ SORT_ASCENDING }));         // "SortCondition":"ASC"
+            return DumpPayload(body);                                                                      // 한 줄 문자열
         }
 
         // 응답 본문을 JSON으로 (HTML 오류 페이지 등이 오면 알기 쉬운 예외로)
@@ -316,8 +366,14 @@ namespace LostArkMultiTool::Services
         // 경매장 검색 요청 본문 (C# JObject와 같은 키 순서)
         std::string BuildAuctionPayload(std::string_view itemName, int itemTier, int page)
         {
-            return std::format(R"({{"CategoryCode":{},"ItemTier":{},"ItemName":{},"Sort":"BUY_PRICE","SortCondition":"ASC","PageNo":{}}})",
-                Core::APPConstants::GEM_CATEGORY_CODE, itemTier, QuoteJSONString(itemName), page);
+            OrderedJSON body(OrderedJSON::object());                                                // 빈 객체
+            AddMember(body, BODY_KEY_CATEGORY_CODE, OrderedJSON(Core::APPConstants::GEM_CATEGORY_CODE));   // "CategoryCode":210000
+            AddMember(body, BODY_KEY_ITEM_TIER, OrderedJSON(itemTier));                            // "ItemTier":숫자
+            AddMember(body, BODY_KEY_ITEM_NAME, OrderedJSON(std::string{ itemName }));             // "ItemName":"이름"
+            AddMember(body, BODY_KEY_SORT, OrderedJSON(std::string{ SORT_BUY_PRICE }));            // "Sort":"BUY_PRICE"
+            AddMember(body, BODY_KEY_SORT_CONDITION, OrderedJSON(std::string{ SORT_ASCENDING }));  // "SortCondition":"ASC"
+            AddMember(body, BODY_KEY_PAGE_NO, OrderedJSON(page));                                  // "PageNo":숫자
+            return DumpPayload(body);                                                               // 한 줄 문자열
         }
 
         // 이 페이지에서 이름이 정확히 같은 매물의 즉시 구매가 최저값

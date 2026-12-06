@@ -15,7 +15,7 @@ export namespace LostArkMultiTool::Services
         OBJECT_VALUE
     };
 
-    // JSON 트리의 값 하나 (프로젝트의 유일한 JSON 파서 결과: API 응답 · 저장 파일 모두 이걸로 읽음)
+    // JSON 트리의 값 하나 (nlohmann/json 기반 해석 결과: API 응답 · 저장 파일 모두 이걸로 읽음, nlohmann 타입은 밖으로 노출하지 않음)
     class JSONValue
     {
     public:
@@ -50,9 +50,9 @@ export namespace LostArkMultiTool::Services
         std::vector<std::string> m_keys;     // 객체의 키들
     };
 
-    // JSON 문자열을 트리로 만듦 (형식이 잘못되면 std::runtime_error)
+    // JSON 문자열을 트리로 만듦 (nlohmann/json으로 해석, 형식이 잘못되면 std::runtime_error)
     [[nodiscard]] JSONValue ParseJSONText(std::string_view text);
 
-    // 트리를 사람이 읽기 쉬운 JSON 문자열로 (2칸 들여쓰기, 객체 키는 넣은 순서 그대로, 한글은 UTF-8 그대로)
+    // 트리를 사람이 읽기 쉬운 JSON 문자열로 (nlohmann/json 출력, 2칸 들여쓰기, 객체 키는 넣은 순서 그대로, 한글은 UTF-8 그대로)
     [[nodiscard]] std::string WriteJSONText(const JSONValue& value);
 }
