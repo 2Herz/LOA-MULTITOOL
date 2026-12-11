@@ -28,9 +28,26 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr int GRIP_LINE_COUNT{ 3 };              // 손잡이 빗금 수
         constexpr float HALF{ 0.5f };                    // 절반
         constexpr float GRIP_INSET{ 2.0f };              // 빗금을 모서리에서 띄우는 거리
+        constexpr float CONTENT_PADDING_RATIO{ 1.5f };   // 내용 위 · 아래 여백 합 (위 반 칸 + 아래 한 칸)
         constexpr std::wstring_view CLOSE_TEXT{ L"×" };  // 닫기 글자
         constexpr Core::TextStyle TITLE_STYLE{ TITLE_FONT_SIZE, Core::FontWeight::BOLD };   // 제목 글꼴
         constexpr Core::TextStyle CLOSE_STYLE{ CLOSE_FONT_SIZE, Core::FontWeight::BOLD, Core::TextAlign::CENTER };   // × 글꼴
+
+        // 사각형을 영역 안으로 끌어온 사본 (원본은 안 바꿈, 영역보다 크면 영역 크기로 줄임)
+        [[nodiscard]] Core::RectF ClampRect(const Core::RectF& rect, const Core::RectF& area) noexcept
+        {
+            const float width = std::min(rect.GetWidth(), area.GetWidth());     // 영역보다 크면 줄임
+            const float height = std::min(rect.GetHeight(), area.GetHeight());  // 영역보다 크면 줄임
+            const float left = std::clamp(rect.m_left, area.m_left, std::max(area.m_left, area.m_right - width));    // 가로 위치
+            const float top = std::clamp(rect.m_top, area.m_top, std::max(area.m_top, area.m_bottom - height));     // 세로 위치
+            return Core::RectF{ left, top, left + width, top + height };        // 영역 안 사각형
+        }
+
+        // 끌어올 수 있는 영역인지 (가로 · 세로가 0보다 커야 함)
+        [[nodiscard]] bool IsValidArea(const Core::RectF& area) noexcept
+        {
+            return area.GetWidth() > 0.0f && area.GetHeight() > 0.0f;         // 크기가 있음
+        }
     }
 
     OverlayPanel::OverlayPanel(std::string id, std::wstring title, Core::SizeF defaultSize, bool isResizable)
@@ -38,15 +55,23 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         , m_title{ std::move(title) }           // 제목
         , m_defaultSize{ defaultSize }          // 기본 크기
         , m_isResizable{ isResizable }          // 크기 조절
-        , m_bounds{ 0.0f, 0.0f, defaultSize.m_width, defaultSize.m_height }   // 처음 위치 (매니저가 다시 정함)
+        , m_bounds{ 0.0f, 0.0f, defaultSize.m_width, defaultSize.m_height }   // 처음 그리는 위치 (매니저가 다시 정함)
+        , m_userBounds{ m_bounds }                                            // 처음 사용자 위치 (그리는 위치와 같음)
     {
     }
 
     OverlayPanel::~OverlayPanel() = default;   // 기본 소멸
 
     const std::string& OverlayPanel::GetId() const noexcept { return m_id; }                  // 이름
-    const Core::RectF& OverlayPanel::GetBounds() const noexcept { return m_bounds; }          // 위치 · 크기
-    void OverlayPanel::SetBounds(const Core::RectF& bounds) noexcept { m_bounds = bounds; }   // 바꾸기
+    const Core::RectF& OverlayPanel::GetBounds() const noexcept { return m_bounds; }          // 그리는 위치 · 크기
+    const Core::RectF& OverlayPanel::GetUserBounds() const noexcept { return m_userBounds; }  // 사용자 위치 · 크기 (저장용)
+
+    void OverlayPanel::SetBounds(const Core::RectF& bounds) noexcept
+    {
+        m_userBounds = bounds;   // 사용자 위치 (불러오기 · 기본 배치 · 패널 자체 크기 맞춤)
+        m_bounds = bounds;       // 그리는 위치도 같이 (다음 ClampInto에서 화면 안으로)
+    }
+
     bool OverlayPanel::IsVisible() const noexcept { return m_isVisible; }                     // 보임
     void OverlayPanel::SetVisible(bool isVisible) noexcept { m_isVisible = isVisible; }       // 보이기 · 숨기기
     Core::SizeF OverlayPanel::GetDefaultSize() const noexcept { return m_defaultSize; }       // 기본 크기
@@ -66,11 +91,9 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 
     void OverlayPanel::ClampInto(const Core::RectF& area) noexcept
     {
-        const float width = std::min(m_bounds.GetWidth(), area.GetWidth());     // 영역보다 크면 줄임
-        const float height = std::min(m_bounds.GetHeight(), area.GetHeight());  // 영역보다 크면 줄임
-        const float left = std::clamp(m_bounds.m_left, area.m_left, std::max(area.m_left, area.m_right - width));    // 가로 위치
-        const float top = std::clamp(m_bounds.m_top, area.m_top, std::max(area.m_top, area.m_bottom - height));     // 세로 위치
-        m_bounds = Core::RectF{ left, top, left + width, top + height };        // 영역 안으로
+        if (!IsValidArea(area)) { m_bounds = m_userBounds; return; }           // 영역을 모르면 사용자 위치 그대로 그림
+        m_clampArea = area;                                                     // 드래그 끝 처리에 쓸 영역 기억
+        m_bounds = ClampRect(m_userBounds, area);                               // 그리는 위치만 영역 안으로 (사용자 위치는 그대로 → 창이 커지면 원래 자리로)
     }
 
     Core::RectF OverlayPanel::GetHeaderRect() const noexcept
@@ -117,7 +140,9 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 
     void OverlayPanel::SetHeight(float height) noexcept
     {
-        m_bounds.m_bottom = m_bounds.m_top + HEADER_HEIGHT + PADDING * 1.5f + height;   // 내용 높이 + 머리말 + 여백
+        const float panelHeight = HEADER_HEIGHT + PADDING * CONTENT_PADDING_RATIO + height;   // 내용 높이 + 머리말 + 여백
+        m_userBounds.m_bottom = m_userBounds.m_top + panelHeight;                // 사용자 위치 높이 (저장 값도 내용에 맞춤)
+        m_bounds.m_bottom = m_bounds.m_top + panelHeight;                        // 그리는 위치 높이 (다음 ClampInto 전까지 바로 반영)
     }
 
     void OverlayPanel::Render(Core::Renderer& renderer, float backOpacity, bool isInteractive)
@@ -170,13 +195,17 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
                 const float width = m_bounds.GetWidth();                                              // 가로 유지
                 const float height = m_bounds.GetHeight();                                            // 세로 유지
                 m_bounds = Core::RectF{ move->m_x - m_dragOffset.m_x, move->m_y - m_dragOffset.m_y,
-                    move->m_x - m_dragOffset.m_x + width, move->m_y - m_dragOffset.m_y + height };    // 새 위치
+                    move->m_x - m_dragOffset.m_x + width, move->m_y - m_dragOffset.m_y + height };    // 새 위치 (보이는 자리 기준)
+                m_userBounds = m_bounds;                                                              // 사용자가 직접 옮김 → 사용자 위치 갱신
+                m_isMoved = true;                                                                     // 실제로 움직임
                 return true;                                                                          // 처리함
             }
             if (m_isResizing)                                                                         // 크기 조절
             {
-                m_bounds.m_right = std::max(move->m_x, m_bounds.m_left + MIN_PANEL_WIDTH);            // 새 가로
+                m_bounds.m_right = std::max(move->m_x, m_bounds.m_left + MIN_PANEL_WIDTH);            // 새 가로 (보이는 자리 기준)
                 m_bounds.m_bottom = std::max(move->m_y, m_bounds.m_top + MIN_PANEL_HEIGHT);           // 새 세로
+                m_userBounds = m_bounds;                                                              // 사용자가 직접 크기 조절 → 사용자 위치 갱신
+                m_isMoved = true;                                                                     // 실제로 움직임
                 return true;                                                                          // 처리함
             }
             m_isHoverClose = GetCloseRect().Contains(move->m_x, move->m_y);                           // 닫기 위
@@ -189,6 +218,11 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             {
                 m_isDragging = false;                                                                 // 끌기 끝
                 m_isResizing = false;                                                                 // 조절 끝
+                if (std::exchange(m_isMoved, false) && IsValidArea(m_clampArea))                      // 움직였고 영역을 알면
+                {
+                    m_userBounds = ClampRect(m_userBounds, m_clampArea);                              // 화면 밖에 놓았으면 끌어온 자리를 새 사용자 위치로
+                    m_bounds = m_userBounds;                                                          // 그리는 위치도 같이
+                }
                 m_isChanged = true;                                                                   // 저장 신호
                 return true;                                                                          // 처리함
             }
@@ -203,11 +237,13 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
                 if (m_isResizable && GetGripRect().Contains(button->m_x, button->m_y))                // 손잡이
                 {
                     m_isResizing = true;                                                              // 조절 시작
+                    m_isMoved = false;                                                                // 아직 안 움직임
                     return true;                                                                      // 처리함
                 }
                 if (GetHeaderRect().Contains(button->m_x, button->m_y))                               // 머리말
                 {
                     m_isDragging = true;                                                              // 끌기 시작
+                    m_isMoved = false;                                                                // 아직 안 움직임
                     m_dragOffset = Core::PointF{ button->m_x - m_bounds.m_left, button->m_y - m_bounds.m_top };   // 잡은 위치
                     return true;                                                                      // 처리함
                 }

@@ -20,15 +20,16 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         OverlayPanel& operator=(const OverlayPanel&) = delete;   // 복사 대입 금지
 
         [[nodiscard]] const std::string& GetId() const noexcept;      // 패널 이름 (설정 저장 키)
-        [[nodiscard]] const Core::RectF& GetBounds() const noexcept;  // 위치 · 크기 (오버레이 기준 DIP)
-        void SetBounds(const Core::RectF& bounds) noexcept;          // 위치 · 크기 바꾸기
+        [[nodiscard]] const Core::RectF& GetBounds() const noexcept;  // 지금 그리는 위치 · 크기 (오버레이 기준 DIP, 화면 안으로 끌어온 값)
+        [[nodiscard]] const Core::RectF& GetUserBounds() const noexcept;   // 사용자가 정한 위치 · 크기 (설정에 저장하는 값, 끌어오기 전 원본)
+        void SetBounds(const Core::RectF& bounds) noexcept;          // 위치 · 크기 바꾸기 (사용자 위치 · 그리는 위치 모두)
         [[nodiscard]] bool IsVisible() const noexcept;                // 보이는지
         void SetVisible(bool isVisible) noexcept;                     // 보이기 · 숨기기
         [[nodiscard]] Core::SizeF GetDefaultSize() const noexcept;    // 기본 크기
         [[nodiscard]] const std::wstring& GetTitle() const noexcept;  // 기본 제목 (설정 탭 목록용)
         [[nodiscard]] float GetAlpha() const noexcept;                // 요소 투명도 (0.1 ~ 1)
         void SetAlpha(float alpha) noexcept;                          // 요소 투명도 바꾸기 (패널 전체 · 글자까지)
-        void ClampInto(const Core::RectF& area) noexcept;             // 오버레이 영역 밖으로 나가지 않게
+        void ClampInto(const Core::RectF& area) noexcept;             // 그리는 위치만 오버레이 영역 안으로 (사용자 위치는 그대로 둠)
 
         virtual void Update(double deltaSeconds);                                                 // 프레임 갱신 (기본: 할 일 없음)
         virtual void Render(Core::Renderer& renderer, float backOpacity, bool isInteractive);     // 카드 · 머리말 · 내용 그리기 (게임 화면에 붙는 패널은 바꿔 그림)
@@ -54,7 +55,10 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         std::wstring m_title;             // 제목
         Core::SizeF m_defaultSize;        // 기본 크기
         bool m_isResizable{};             // 크기 조절 되는지
-        Core::RectF m_bounds;             // 위치 · 크기
+        Core::RectF m_bounds;             // 그리는 위치 · 크기 (사용자 위치를 화면 안으로 끌어온 값, 그리기 · 클릭 판정용)
+        Core::RectF m_userBounds;         // 사용자가 정한 위치 · 크기 (드래그 · 크기 조절 · 불러오기로만 바뀜, 저장용)
+        Core::RectF m_clampArea;          // 마지막으로 끌어온 오버레이 영역 (드래그를 끝낼 때 화면 밖이면 이 안으로)
+        bool m_isMoved{};                 // 이번 끌기 · 조절에서 실제로 움직였는지 (누르기만 하면 사용자 위치를 안 바꿈)
         bool m_isVisible{ true };         // 보이는지
         bool m_isDragging{};              // 머리말 끄는 중
         bool m_isResizing{};              // 크기 조절 중

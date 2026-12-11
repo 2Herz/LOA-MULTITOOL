@@ -105,7 +105,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
     void BuffPanel::Update(double deltaSeconds)
     {
         SetHeight(CONTENT_HEIGHT);                                                    // 내용 높이 (저장된 · 기본 위치 크기에 머리말이 빠져 잘리지 않게 매번 맞춤)
-        if (const Core::RectF bounds = GetBounds(); bounds.GetWidth() != DEFAULT_WIDTH)   // 가로도 칸 6개에 맞춤 (예전에 저장한 좁은 크기)
+        if (const Core::RectF bounds = GetUserBounds(); bounds.GetWidth() != DEFAULT_WIDTH)   // 가로도 칸 6개에 맞춤 (예전에 저장한 좁은 크기, 화면 안으로 끌어온 값이 아닌 사용자 위치 기준)
             SetBounds(Core::RectF{ bounds.m_left, bounds.m_top, bounds.m_left + DEFAULT_WIDTH, bounds.m_bottom });
         m_refreshElapsed += deltaSeconds;                                             // 시간 누적
         if (m_refreshElapsed < REFRESH_SECONDS) return;                               // 아직

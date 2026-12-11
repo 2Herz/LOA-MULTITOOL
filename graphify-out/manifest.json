@@ -654,21 +654,21 @@
     "semantic_hash": "3f0ef05426f8012213355e7bc02dfe98"
   },
   "README.md": {
-    "mtime": 1796188602.0654445,
-    "seen": 1796528722.8849256,
-    "ast_hash": "2d83cc5f71c8b6d8e92fa205a369007c",
+    "mtime": 1796530549.6797316,
+    "seen": 1796957285.872634,
+    "ast_hash": "d97298c9a2473c47b38fdb914fc95672",
     "semantic_hash": ""
   },
   "Visual.html": {
-    "mtime": 1796526744.3523347,
-    "seen": 1796528722.8849328,
-    "ast_hash": "1f137f6f53d4f582e1dd56502db0cc07",
+    "mtime": 1796654006.8120198,
+    "seen": 1796957285.8726404,
+    "ast_hash": "48bb020dd89ba8b6d8ec23811cee0223",
     "semantic_hash": ""
   },
   "\ud328\uce58\ub178\ud2b8.md": {
-    "mtime": 1796188589.2112255,
-    "seen": 1796528722.884944,
-    "ast_hash": "8bf31cb4d33d655be428169df24dfa96",
+    "mtime": 1796530549.6777291,
+    "seen": 1796957285.8726559,
+    "ast_hash": "086a10443a8448e8c492acd4f06a0606",
     "semantic_hash": ""
   },
   "API_Key_Dialog.ixx": {
@@ -686,9 +686,9 @@
     "language": "language=.cpp"
   },
   "APP_Constants.ixx": {
-    "mtime": 1796188589.208215,
-    "seen": 1796528722.881886,
-    "ast_hash": "bd760aa2bb9f2bcea3505bc69dcdb423",
+    "mtime": 1796530549.665209,
+    "seen": 1796957285.853313,
+    "ast_hash": "c36675bbf28eb335606e4e8cd9f19b6f",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -1742,9 +1742,9 @@
     "language": "language=.cpp"
   },
   "Self_Test.cpp": {
-    "mtime": 1796530306.2418754,
-    "seen": 1796530505.8794174,
-    "ast_hash": "6b1349457eec98aa7c7c49ea38801362",
+    "mtime": 1796957619.3636608,
+    "seen": 1796958159.0385158,
+    "ast_hash": "6da864cfdd3a9685e79627b84d9e68c1",
     "semantic_hash": ""
   },
   "Self_Test.ixx": {
@@ -2098,9 +2098,9 @@
     "language": "language=.cpp"
   },
   "Overlay_Manager.cpp": {
-    "mtime": 1795959044.885578,
-    "seen": 1795959378.1558428,
-    "ast_hash": "d813a36dd8d708fbf41163d513292134",
+    "mtime": 1796957503.844693,
+    "seen": 1796958159.0373077,
+    "ast_hash": "7f004255ad7622709521e6ce51e71ea7",
     "semantic_hash": ""
   },
   "Overlay_Manager.ixx": {
@@ -2111,15 +2111,15 @@
     "language": "language=.cpp"
   },
   "Overlay_Panel.cpp": {
-    "mtime": 1795837526.1856172,
-    "seen": 1795837836.2124362,
-    "ast_hash": "c0f321329386e860ac4751f9a8db0d08",
+    "mtime": 1796957482.8047483,
+    "seen": 1796958159.0375144,
+    "ast_hash": "3f6e8f988e1fc1495b8481c8ccafb266",
     "semantic_hash": ""
   },
   "Overlay_Panel.ixx": {
-    "mtime": 1795837526.1826165,
-    "seen": 1795837836.2124448,
-    "ast_hash": "28c4ff6c9c96294480e207070adc134d",
+    "mtime": 1796957448.8562586,
+    "seen": 1796958159.0377362,
+    "ast_hash": "a9253617979fdc3cabbe6e0c53ee5561",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -2363,9 +2363,9 @@
     "language": "language=.cpp"
   },
   "Buff_Panel.cpp": {
-    "mtime": 1795837526.3720407,
-    "seen": 1795837836.208887,
-    "ast_hash": "935dd0210bfc59fbb3648ced96b8bab7",
+    "mtime": 1796957493.0825374,
+    "seen": 1796958159.0353804,
+    "ast_hash": "1a41b7c3e60a009cd8cb6decbf11edb7",
     "semantic_hash": ""
   },
   "Buff_Panel.ixx": {
@@ -2421,9 +2421,9 @@
     "language": "language=.cpp"
   },
   "tools/Make-Structure.py": {
-    "mtime": 1796168319.100747,
-    "seen": 1796184995.4455004,
-    "ast_hash": "3fabc62f45b52341ea66f4b07b6f70cf",
+    "mtime": 1796531114.3355446,
+    "seen": 1796957285.8725567,
+    "ast_hash": "f23d946b2e98e29dc5c1b19456da1a4d",
     "semantic_hash": ""
   },
   ".claude/agents/loa-feature-ui.md": {

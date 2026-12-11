@@ -38,6 +38,11 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr unsigned KEY_O{ 'O' };                     // O 키 (가상 키 = 대문자)
         constexpr unsigned KEY_I{ 'I' };                     // I 키
         constexpr double FIND_INTERVAL_SECONDS{ 1.0 };       // 게임 창을 다시 찾는 간격 (못 찾았을 때)
+        // 게임 화면으로 볼 최소 클라이언트 크기 (물리 픽셀)
+        // 근거: 로스트아크가 고를 수 있는 가장 작은 해상도(1024×768 · 1280×720)보다 조금 작게 잡아 정상 해상도는 모두 통과시키고,
+        //       실행 직후 · 로딩 중에 잠깐 뜨는 작은 창(스플래시 · 초기화 창)은 걸러 패널이 그 안으로 끌려가거나 기본 배치가 도는 걸 막음
+        constexpr int MIN_GAME_CLIENT_WIDTH{ 1000 };         // 최소 가로 (1024보다 조금 작게)
+        constexpr int MIN_GAME_CLIENT_HEIGHT{ 600 };         // 최소 세로 (720보다 조금 작게)
         constexpr double RENDER_INTERVAL_SECONDS{ 1.0 / 20.0 };   // 평소 그리는 간격 (초당 20번이면 충분, 게임 성능 보호)
         constexpr float PANEL_MARGIN{ 16.0f };               // 화면 가장자리와 패널 사이
         constexpr float PANEL_GAP{ 12.0f };                  // 패널 사이
@@ -154,7 +159,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 
     void OverlayManager::Shutdown()
     {
-        if (m_settings) SavePanelStates();   // 마지막 위치 저장
+        if (m_settings) SavePanelStates();   // 마지막 상태 저장 (사용자가 정한 위치만 저장, 화면 안으로 끌어온 표시 위치는 저장 안 함)
         m_panels.clear();                    // 패널 정리 (미니 모드 탭 참조를 먼저 놓음)
         m_renderer.reset();                  // 렌더러 (스왑체인 · 합성) 먼저
         m_window.reset();                    // 창
@@ -260,7 +265,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         const bool isVisible = panel->IsVisible();                             // 표시도 그대로
         m_settings->RemovePanel(id);                                           // 저장된 위치 지움
         m_isPlaced = false;                                                    // 다음에 보일 때 기본 위치로 놓음
-        if (GetOverlayArea().GetWidth() > 0.0f) PlaceDefaultPanels();          // 지금 크기를 알면 바로 놓음 (저장 포함)
+        if (m_isVisible) PlaceDefaultPanels();                                 // 게임 화면 위에 떠 있을 때만 바로 놓음 (저장 포함, 처음 1×1 창 · 작은 창 크기로 놓지 않게)
         panel->SetAlpha(alpha);                                                // 그대로
         panel->SetVisible(isVisible);
         if (m_isPlaced) SavePanelStates();                                     // 놓았으면 저장
@@ -342,7 +347,9 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         }
         m_gameWindow = info ? info->m_handle : nullptr;                        // 기록
 
-        const bool isGameShown = info && !info->m_isMinimized && info->m_clientArea.m_width > 0;   // 게임 화면이 보이는지
+        const bool isGameSized = info && info->m_clientArea.m_width >= MIN_GAME_CLIENT_WIDTH
+            && info->m_clientArea.m_height >= MIN_GAME_CLIENT_HEIGHT;          // 게임 화면 크기인지 (작은 실행 · 로딩 창은 아님 → 숨기고 위치 계산 · 기본 배치도 안 함)
+        const bool isGameShown = info && !info->m_isMinimized && isGameSized;  // 게임 화면이 보이는지
         const bool isFront = info && (info->m_isForeground || m_window->IsForeground());           // 게임 또는 오버레이가 맨 앞
         const bool shouldShow = IsEnabled() && isGameShown && isFront;         // 보일 조건
         if (shouldShow)
@@ -379,7 +386,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         for (const auto& panel : m_panels)                                     // 패널마다
         {
             panel->Update(deltaSeconds);                                       // 내용 갱신
-            panel->ClampInto(area);                                            // 화면 밖으로 안 나가게
+            panel->ClampInto(area);                                            // 그리는 위치만 화면 안으로 (사용자 위치 · 저장 값은 그대로)
             isChanged = panel->IsChanged() || isChanged;                       // 옮김 · 닫음
         }
         if (isChanged) SavePanelStates();                                      // 저장
@@ -510,7 +517,8 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
     {
         for (const auto& panel : m_panels)                                     // 패널마다
         {
-            const Core::RectF& bounds = panel->GetBounds();                    // 위치 · 크기
+            if (!m_isPlaced && !m_settings->FindPanel(panel->GetId())) continue;   // 아직 기본 위치를 못 잡은 패널은 (0,0) 임시 위치를 저장하지 않음 (게임 화면에서 배치한 뒤 저장)
+            const Core::RectF& bounds = panel->GetUserBounds();                // 사용자가 정한 위치 · 크기 (화면 안으로 끌어온 표시 위치는 저장 안 함)
             m_settings->SetPanel(OverlayPanelState{ panel->GetId(), panel->IsVisible(), bounds.m_left, bounds.m_top,
                 bounds.GetWidth(), bounds.GetHeight(), panel->GetAlpha() });   // 상태
         }
