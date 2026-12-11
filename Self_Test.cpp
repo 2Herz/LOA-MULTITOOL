@@ -26,6 +26,7 @@ import LostArkMultiTool.Vision.BuffDetector;  // 버프 타이머 인식기
 import LostArkMultiTool.Vision.BossTimerDetector;  // 광폭화 · 토벌 남은 시간
 import LostArkMultiTool.Vision.BuffTemplates;  // 버프 종류
 import LostArkMultiTool.Views.BossPanel;
+import LostArkMultiTool.Views.OverlayPanel;  // 패널 위치 · 사용자 위치 검사
 import LostArkMultiTool.Vision.CombatAnalyzerDetector;  // 전투 분석기 인식기
 import LostArkMultiTool.Views.DamagePanel;  // 딜 지분 계산
 import LostArkMultiTool.Vision.CharacterDetector;
@@ -1422,6 +1423,73 @@ namespace LostArkMultiTool::Core::SelfTest
             return text;                                                                              // 결과
         }
 
+        // 검사용 패널 (내용은 비움, 위치 계산만 확인)
+        class DummyPanel final : public Views::OverlayPanel
+        {
+        public:
+            DummyPanel() : OverlayPanel{ "dummy", L"검사", Core::SizeF{ DUMMY_PANEL_WIDTH, DUMMY_PANEL_HEIGHT }, true} {}   // 기본 크기 320 x 180
+
+        protected:
+            void RenderContent(Core::Renderer&, const Core::RectF&) override {}   // 그릴 내용 없음
+
+        private:
+            static constexpr float DUMMY_PANEL_WIDTH{ 320.0f };    // 검사 패널 가로
+            static constexpr float DUMMY_PANEL_HEIGHT{ 180.0f };   // 검사 패널 세로
+        };
+
+        // ===== 오버레이 패널 사용자 위치 (작은 창에 끌려가도 원래 자리로 복귀) =====
+        void CheckPanelUserBounds(Reporter& reporter)
+        {
+            const Core::RectF saved{ 855.0f, 677.0f, 1175.0f, 857.0f };        // 저장된 사용자 위치
+            const Core::RectF smallArea{ 0.0f, 0.0f, 800.0f, 600.0f };         // 게임이 처음 띄우는 작은 창
+            const Core::RectF bigArea{ 0.0f, 0.0f, 1920.0f, 1080.0f };         // 실제 게임 화면
+            const Core::RectF pulled{ 480.0f, 420.0f, 800.0f, 600.0f };        // 작은 창 안으로 끌려온 자리
+
+            DummyPanel panel;                                                   // 검사 패널
+            panel.SetBounds(saved);                                             // 저장된 위치 불러오기
+            panel.ClampInto(smallArea);                                         // 작은 창
+            const bool isPulled = panel.GetBounds() == pulled && panel.GetUserBounds() == saved;   // 그리는 위치만 끌림
+            panel.ClampInto(bigArea);                                           // 큰 창으로 복귀
+            const bool isRestored = panel.GetBounds() == saved && panel.GetUserBounds() == saved;  // 원래 자리
+            reporter.Check(isPulled && isRestored, "오버레이 패널 · 작은 창에 끌려도 사용자 위치 유지 (큰 창에서 원래 자리)",
+                std::format("끌림 {} · 복귀 {}", isPulled, isRestored));
+
+            const Core::RectF huge{ 0.0f, 0.0f, 900.0f, 700.0f };              // 영역보다 큰 패널
+            DummyPanel big;                                                     // 큰 패널
+            big.SetBounds(huge);                                                // 위치 지정
+            big.ClampInto(smallArea);                                           // 영역에 맞춤
+            reporter.Check(big.GetBounds() == smallArea && big.GetUserBounds() == huge, "오버레이 패널 · 영역보다 큰 패널은 줄여 그리고 사용자 크기 유지");
+
+            DummyPanel empty;                                                   // 빈 영역 검사 패널
+            empty.SetBounds(saved);                                             // 위치 지정
+            empty.ClampInto(smallArea);                                         // 먼저 끌림
+            empty.ClampInto(Core::RectF{});                                     // 빈 영역
+            reporter.Check(empty.GetBounds() == empty.GetUserBounds() && empty.GetBounds() == saved, "오버레이 패널 · 빈 영역이면 사용자 위치 그대로");
+
+            // 드래그: 누르기만 했다가 떼기 → 사용자 위치 유지
+            constexpr float HEADER_X{ 150.0f };                                 // 머리말 위 가로
+            constexpr float HEADER_Y{ 110.0f };                                 // 머리말 위 세로
+            constexpr float OFFSCREEN_X{ 2050.0f };                             // 화면 밖 가로
+            const Core::RectF start{ 100.0f, 100.0f, 420.0f, 280.0f };          // 시작 위치
+            DummyPanel click;                                                   // 클릭 검사
+            click.SetBounds(start);                                             // 위치 지정
+            click.ClampInto(smallArea);                                         // 작은 창으로 끌림 (사용자 위치는 그대로여야 함)
+            const Core::RectF visible{ click.GetBounds() };                     // 지금 보이는 위치
+            (void)click.HandleInput(Core::MouseButtonEvent{ visible.m_left + HEADER_X, visible.m_top + HEADER_Y, Core::MouseButton::MOUSE_BUTTON_LEFT, true, 1 }, true);
+            (void)click.HandleInput(Core::MouseButtonEvent{ visible.m_left + HEADER_X, visible.m_top + HEADER_Y, Core::MouseButton::MOUSE_BUTTON_LEFT, false, 1 }, true);
+            reporter.Check(click.GetUserBounds() == start, "오버레이 패널 · 누르기만 하고 떼면 사용자 위치 유지");
+
+            // 드래그: 화면 밖에 놓기 → 끌어온 자리가 새 사용자 위치
+            DummyPanel drag;                                                    // 드래그 검사
+            drag.SetBounds(start);                                              // 위치 지정
+            drag.ClampInto(bigArea);                                            // 영역 기억
+            (void)drag.HandleInput(Core::MouseButtonEvent{ HEADER_X, HEADER_Y, Core::MouseButton::MOUSE_BUTTON_LEFT, true, 1 }, true);
+            (void)drag.HandleInput(Core::MouseMoveEvent{ OFFSCREEN_X, HEADER_Y }, true);
+            (void)drag.HandleInput(Core::MouseButtonEvent{ OFFSCREEN_X, HEADER_Y, Core::MouseButton::MOUSE_BUTTON_LEFT, false, 1 }, true);
+            reporter.Check(drag.GetUserBounds().m_right == bigArea.m_right && drag.GetUserBounds() == drag.GetBounds(), "오버레이 패널 · 화면 밖에 놓으면 끌어온 자리를 사용자 위치로",
+                std::format("오른쪽 {}", drag.GetUserBounds().m_right));
+        }
+
         // ===== JSON 해석 · 출력 =====
         void CheckJSON(Reporter& reporter)
         {
@@ -1482,6 +1550,7 @@ namespace LostArkMultiTool::Core::SelfTest
             CheckBossTimer(reporter, reportPath);                // 광폭화 · 토벌 남은 시간
             CheckParadiseWeek(reporter);                         // 낙원력 이번 주차
             CheckParadiseManualInput(reporter);                  // 낙원력 손 입력
+            CheckPanelUserBounds(reporter);                      // 오버레이 패널 사용자 위치
             CheckJSON(reporter);                                 // JSON 해석 · 출력
             CheckVisionBenchmark(reporter, reportPath);          // 화면 인식 정답률 · 속도 측정
         }
