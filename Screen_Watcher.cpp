@@ -9,7 +9,6 @@ import LostArkMultiTool.Vision.CharacterDetector;  // 현재 캐릭터 인식기
 import LostArkMultiTool.Vision.FrameImage;  // 캡처 프레임 가져오기
 import LostArkMultiTool.Vision.GameWindowFinder;  // 게임 창 찾기 가져오기
 import LostArkMultiTool.Vision.ScreenCaptureService;  // 화면 캡처 가져오기
-import LostArkMultiTool.Vision.ScreenLayout;  // 화면 배치 가져오기
 import LostArkMultiTool.Vision.TextRecognizer;  // 글자 인식 가져오기
 
 namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
@@ -18,13 +17,7 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
     {
         constexpr std::chrono::milliseconds MIN_INTERVAL{ 100 };          // 감시 주기 하한 (CPU 보호)
         constexpr std::chrono::milliseconds CAPTURE_POLL_INTERVAL{ 50 };  // 한 장 캡처 때 프레임 확인 간격
-        constexpr std::chrono::milliseconds REST_BEFORE_SCAN{ 500 };      // 커서가 이만큼 멈춰야 읽기 시작
         constexpr int MIN_REQUIRED_REPEATS{ 1 };                          // 확정 연속 횟수 하한
-        constexpr int SCANS_PER_REST{ ScanConfirmer::DEFAULT_REQUIRED_REPEATS };   // 한 번 멈출 때 읽는 횟수 (확정에 필요한 만큼)
-        constexpr int MOVE_TOLERANCE{ 4 };                                // 이만큼(픽셀) 안에서 흔들리면 멈춘 것으로 봄
-        constexpr int HOVER_HALF_WIDTH{ 700 };                            // 커서 주변 OCR 영역 가로 반폭 (툴팁 너비 + 여유)
-        constexpr int HOVER_UP{ 500 };                                    // 커서 위로 볼 높이 (위로 뜨는 툴팁 · 상단바)
-        constexpr int HOVER_DOWN{ 450 };                                  // 커서 아래로 볼 높이
         constexpr std::chrono::milliseconds MIN_CHARACTER_INTERVAL{ 500 };    // 캐릭터 확인 간격 하한 (CPU 보호)
         constexpr int STEADY_INTERVAL_FACTOR{ 2 };                            // 같은 캐릭터를 계속 확인하는 중이면 간격 × 2 (CPU 절약)
         constexpr std::chrono::milliseconds CHARACTER_LOADING_INTERVAL{ 1000 };// 로딩 화면이면 더 자주 (새 캐릭터를 빨리 알아봄)
@@ -39,8 +32,6 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         constexpr std::chrono::milliseconds COMBAT_KEEP_DURATION{ 5000 };     // 전투 분석기를 못 읽어도 이 시간까지는 마지막 값 유지
         constexpr std::chrono::milliseconds BUFF_SCAN_INTERVAL{ 250 };        // 버프 · 디버프 읽기 간격 (픽셀 계산만이라 가벼움, 남은 시간이 1초씩 줄어서 자주)
         constexpr std::chrono::milliseconds BUFF_KEEP_DURATION{ 1500 };       // 이 시간 넘게 못 읽었으면 지난 값을 버림 (게임이 뒤로 감 등)
-        constexpr std::chrono::milliseconds FRAME_SCAN_INTERVAL{ 1000 };      // 주기 인식기(창고 · 소지품 슬롯) 간격 (Release 1080p 한 장 약 55ms)
-        constexpr std::chrono::milliseconds GATE_CHECK_DELAY{ 300 };          // 값을 붙잡으면 이만큼 뒤에 캐릭터를 다시 확인 (빨리 내보내려고)
         constexpr int PREVIEW_MAX_WIDTH{ 640 };                               // 미리 보기 그림 가로 상한 (줄여서 메모리 · 시간 절약)
         constexpr double AVERAGE_WEIGHT{ 0.3 };                               // 처리 시간 평균: 새 값 비중 (지수 이동 평균)
         constexpr double MILLISECONDS_PER_SECOND{ 1000.0 };                   // 초 → 밀리초
@@ -89,19 +80,12 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         {
             return previous <= 0.0 ? sample : previous + (sample - previous) * AVERAGE_WEIGHT;   // 평균
         }
-        constexpr int OCR_SCALE{ 1 };                                     // OCR 확대 배율 (1080p 글자는 원본 크기가 가장 잘 읽힘)
         constexpr std::string_view NO_GAME_TEXT{ "로스트아크 창을 찾지 못했어요" };                 // 게임 없음 안내
         constexpr std::string_view BACKGROUND_TEXT{ "게임이 맨 앞에 있을 때만 읽어요" };              // 쉬는 중 안내
         constexpr std::string_view WATCHING_TEXT{ "게임 화면을 읽고 있어요" };   // 감시 중 안내
         constexpr std::string_view UNSUPPORTED_TEXT{ "이 윈도우는 창 캡처를 지원하지 않아요 (윈도우 10 1903 이상 필요)" };   // 미지원 안내
         constexpr std::string_view NO_OCR_TEXT{ "윈도우 한국어 OCR이 없어요 (설정 → 시간 및 언어 → 언어에서 한국어 설치)" };   // OCR 없음 안내
         constexpr std::string_view NO_FRAME_TEXT{ "게임 화면을 받지 못했어요 (최소화돼 있거나 화면이 멈춰 있어요)" };          // 한 장 캡처 실패 안내
-
-        // 두 점이 흔들림 범위 안인지
-        [[nodiscard]] bool IsNear(PixelPoint a, PixelPoint b) noexcept
-        {
-            return std::abs(a.m_x - b.m_x) <= MOVE_TOLERANCE && std::abs(a.m_y - b.m_y) <= MOVE_TOLERANCE;   // 가로 · 세로 모두 가까움
-        }
     }
 
     // ===== ScanResult =====
@@ -149,18 +133,6 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
     ScreenWatcher::~ScreenWatcher()
     {
         Stop();   // 감시 스레드 정리 (RAII)
-    }
-
-    void ScreenWatcher::AddDetector(std::unique_ptr<ScreenDetector> detector)
-    {
-        if (!detector || m_isRunning) return;             // 빈 인식기 · 감시 중에는 무시 (스레드와 공유하지 않음)
-        m_detectors.push_back(std::move(detector));       // 등록
-    }
-
-    void ScreenWatcher::AddFrameDetector(std::unique_ptr<ScreenDetector> detector)
-    {
-        if (!detector || m_isRunning) return;             // 빈 인식기 · 감시 중에는 무시
-        m_frameDetectors.push_back(std::move(detector));  // 등록
     }
 
     void ScreenWatcher::NotifyCharacterPicked() noexcept
@@ -235,11 +207,6 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
     void ScreenWatcher::SetInterval(std::chrono::milliseconds interval) noexcept
     {
         m_intervalMs = std::max(interval, MIN_INTERVAL).count();   // 하한 적용 후 저장
-    }
-
-    void ScreenWatcher::RequestLayoutReload() noexcept
-    {
-        m_isReloadRequested = true;   // 다음 주기에 다시 읽음
     }
 
     void ScreenWatcher::SetCharacterNames(std::vector<std::wstring> names, std::vector<CharacterAlias> aliases, std::shared_ptr<NameplateMemory> memory)
@@ -349,13 +316,6 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         m_status.m_message = std::move(message);  // 안내
     }
 
-    PixelRect ScreenWatcher::GetHoverArea(PixelPoint cursor, int frameWidth, int frameHeight) noexcept
-    {
-        const PixelRect area{ cursor.m_x - HOVER_HALF_WIDTH, cursor.m_y - HOVER_UP,
-            HOVER_HALF_WIDTH * 2, HOVER_UP + HOVER_DOWN };          // 커서 주변
-        return ClampRect(area, frameWidth, frameHeight);            // 프레임 안으로
-    }
-
     void ScreenWatcher::Run(std::stop_token stopToken)
     {
         const VisionApartment apartment;                                           // 이 스레드의 WinRT · DPI 준비
@@ -366,8 +326,7 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
             return;                                                                // 스레드 종료
         }
 
-        auto layouts = std::make_unique<ScreenLayoutStore>();                      // 화면 배치 (이 스레드 전용)
-        const TextRecognizer text;                                                 // 글자 인식기 (이 스레드 전용)
+        const TextRecognizer text;                                                // 글자 인식기 (이 스레드 전용)
         if (!text.IsAvailable())                                                   // OCR을 못 쓰면
         {
             SetStatus(WatcherState::WATCHER_UNSUPPORTED, std::string{ NO_OCR_TEXT });   // 안내
@@ -375,10 +334,7 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
             return;                                                                // 스레드 종료
         }
         ScreenCaptureService capture;                                              // 캡처 서비스 (이 스레드 전용)
-        ScanConfirmer confirmer;                                                   // 연속 확정 도구
-        ScanConfirmer frameConfirmer;                                              // 주기 인식기 확정 도구
         CharacterValueGate gate;                                                   // 캐릭터 확인 전 값 붙잡기
-        auto nextFrameScan = std::chrono::steady_clock::now();                     // 다음 주기 인식기 시각
         const auto deliver = [this](ScanResult&& result)                           // 확정 값을 큐로 보냄
             {
                 const std::scoped_lock lock{ m_mutex };                            // 큐 보호
@@ -403,8 +359,6 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         RegionChangeDetector combatChange;                                             // 전투 분석기 영역 변경 감지
         std::optional<CombatReading> lastCombatReading;                            // 마지막으로 읽은 전투 분석기
         std::optional<PixelRect> combatStrip;                                      // 전투 분석기 머리글 · 값 띠 (찾으면 다음부터 그 띠만 읽음)
-        RegionChangeDetector hoverChange;                                              // 커서 주변 영역 변경 감지
-        std::optional<TextResult> lastHoverText;                                   // 커서 주변 마지막 OCR (같은 화면이면 다시 씀)
         auto lastBossSeen = std::chrono::steady_clock::now();                      // 마지막으로 체력바를 읽은 시각
         auto nextTimerScan = std::chrono::steady_clock::now();                     // 다음 타이머 읽기 시각
         auto nextNameScan = std::chrono::steady_clock::now();                      // 다음 보스 이름 읽기 시각
@@ -417,14 +371,10 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         auto nextRaidScan = std::chrono::steady_clock::now();                      // 다음 인원 확인 시각
         std::uint64_t previewVersion = 0;                                          // 미리 보기 그림 버전
         void* gameWindow = nullptr;                                                // 지난번에 찾은 게임 창
-        std::optional<PixelPoint> lastCursor;                                      // 지난 주기 커서 (프레임 기준)
-        std::chrono::milliseconds restTime{};                                      // 커서가 멈춘 시간
-        int scansThisRest = 0;                                                     // 이번 멈춤에서 읽은 횟수
 
         while (!stopToken.stop_requested())                                        // 멈춤 요청 전까지
         {
             const std::chrono::milliseconds interval{ m_intervalMs.load() };       // 이번 주기
-            if (m_isReloadRequested.exchange(false)) layouts = std::make_unique<ScreenLayoutStore>();   // 교정 후 배치 다시 읽기
 
             std::optional<GameWindowInfo> info = gameWindow ? GameWindowFinder::Refresh(gameWindow) : std::nullopt;   // 지난 창 확인
             if (!info) info = GameWindowFinder::Find();                            // 없으면 새로 찾기
@@ -433,14 +383,12 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
             {
                 gameWindow = nullptr;                                              // 기록 지움
                 capture.Stop();                                                    // 캡처 정리
-                lastCursor.reset();                                                // 커서 기록 지움
                 SetStatus(WatcherState::WATCHER_NO_GAME, std::string{ NO_GAME_TEXT });   // 안내
             }
             else if (!info->m_isForeground || info->m_isMinimized)                 // 게임이 뒤에 있거나 최소화
             {
                 gameWindow = info->m_handle;                                       // 창 기록
                 capture.Stop();                                                    // 쉬는 동안 캡처도 멈춤 (자원 절약)
-                lastCursor.reset();                                                // 커서 기록 지움
                 SetStatus(WatcherState::WATCHER_BACKGROUND, std::string{ BACKGROUND_TEXT });   // 쉬는 중
             }
             else if (gameWindow = info->m_handle; !capture.Start(gameWindow))      // 캡처 시작 실패
@@ -451,30 +399,12 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
             {
                 SetStatus(WatcherState::WATCHER_WATCHING, std::string{ WATCHING_TEXT });   // 안내
 
-                // 커서가 게임 화면 위에서 멈췄는지 확인
-                const auto screenCursor = GameWindowFinder::GetCursorPosition();  // 화면 좌표 커서
-                std::optional<PixelPoint> cursor;                                  // 게임 화면 기준 커서
-                const PixelRect& client = info->m_clientArea;                      // 게임 화면 영역 (화면 좌표)
-                if (screenCursor && screenCursor->m_x >= client.m_x && screenCursor->m_x < client.GetRight()
-                    && screenCursor->m_y >= client.m_y && screenCursor->m_y < client.GetBottom())   // 게임 화면 안이면
-                    cursor = PixelPoint{ screenCursor->m_x - client.m_x, screenCursor->m_y - client.m_y };   // 게임 화면 기준으로
-
-                if (!cursor || !lastCursor || !IsNear(*cursor, *lastCursor))       // 화면 밖이거나 움직였으면
-                {
-                    restTime = {};                                                 // 멈춤 시간 초기화
-                    scansThisRest = 0;                                             // 읽은 횟수 초기화
-                    lastCursor = cursor;                                           // 새 위치 기록
-                }
-                else restTime += interval;                                         // 멈춘 시간 누적
-
                 const auto planNow = std::chrono::steady_clock::now();             // 이번 주기에 할 일이 있는지 보는 시각
-                const bool isFrameNeeded = (!m_detectors.empty() && cursor && restTime >= REST_BEFORE_SCAN && scansThisRest < SCANS_PER_REST)   // 커서 주변 읽기 (등록된 인식기가 있을 때만)
-                    || (m_isPreviewEnabled && planNow >= nextPreview)                   // 미리 보기
+                const bool isFrameNeeded = (m_isPreviewEnabled && planNow >= nextPreview)   // 미리 보기
                     || (m_isBossScanEnabled && planNow >= nextBossScan)                 // 보스 체력
                     || (m_isCombatScanEnabled && planNow >= nextCombatScan)             // 전투 분석기
                     || (m_isBuffScanEnabled && planNow >= nextBuffScan)                 // 버프 · 디버프
-                    || (m_isCharacterScanEnabled && planNow >= nextCharacterScan)       // 캐릭터 확인
-                    || (!m_frameDetectors.empty() && planNow >= nextFrameScan);         // 창고 슬롯
+                    || (m_isCharacterScanEnabled && planNow >= nextCharacterScan);      // 캐릭터 확인
                 auto frame = capture.TakeLatestFrame(isFrameNeeded);               // 최신 프레임 (할 일이 없으면 쌓인 프레임만 비우고 복사 안 함)
                 if (frame)                                                         // 받았으면
                 {
@@ -595,8 +525,6 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
                         lastCharacterName.clear();                                 // 확정 이름도 지움
                         m_isCharacterPicked = false;                               // 직접 고른 캐릭터도 이제 모름
                         gate.Discard();                                            // 로딩 전후에 읽은 값은 어느 캐릭터 것인지 모름 → 버림
-                        confirmer = ScanConfirmer{};                               // 새 캐릭터에서 같은 값을 다시 읽어도 다시 확정되게
-                        frameConfirmer = ScanConfirmer{};
                         if (!wasLoading)                                           // 이번 로딩에서 처음 봄
                         {
                             characterResult.m_screenName = std::string{ CharacterDetector::LOADING_SCREEN_NAME };   // 로딩 알림
@@ -628,8 +556,6 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
                         else if (gate.HasPending())                                // 다른 캐릭터가 보이기 시작 → 그 사이 값은 어느 캐릭터 것인지 모름
                         {
                             gate.Discard();                                        // 버림
-                            confirmer = ScanConfirmer{};                           // 다시 읽으면 다시 확정되게
-                            frameConfirmer = ScanConfirmer{};
                         }
                     }
                     else                                                           // 못 찾음 → 연속 횟수만 초기화 (지금 캐릭터는 유지)
@@ -648,86 +574,12 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
                     }
                 }
 
-                if (frame && !m_frameDetectors.empty() && steadyNow >= nextFrameScan)   // 주기 인식기 (커서와 상관없이)
-                {
-                    nextFrameScan = steadyNow + FRAME_SCAN_INTERVAL;               // 다음 시각
-                    const TextResult noText;                                       // 주기 인식기는 OCR 안 씀
-                    const DetectorContext frameContext{ *layouts, text, noText, PixelRect{ 0, 0, frame->GetWidth(), frame->GetHeight() }, PixelPoint{} };   // 화면 전체
-                    for (const auto& detector : m_frameDetectors)                  // 인식기마다
-                    {
-                        try
-                        {
-                            auto result = detector->Detect(*frame, frameContext);  // 읽기
-                            if (!result) { frameConfirmer.Reset(detector->GetScreenName()); continue; }   // 안 보임
-                            result->m_screenName = std::string{ detector->GetScreenName() };   // 화면 이름 보장
-                            result->m_capturedAt = std::chrono::system_clock::now();           // 시각
-                            if (auto confirmed = frameConfirmer.Feed(*result))     // 두 번 연속 같으면
-                            {
-                                if (!m_isCharacterScanEnabled) deliver(std::move(*confirmed));   // 캐릭터 확인을 끔 → 바로
-                                else
-                                {
-                                    gate.Hold(std::move(*confirmed), steadyNow);   // 캐릭터 확인 뒤에
-                                    nextCharacterScan = std::min(nextCharacterScan, steadyNow + GATE_CHECK_DELAY);   // 곧 확인
-                                }
-                            }
-                        }
-                        catch (const std::exception& error)
-                        {
-                            SetStatus(WatcherState::WATCHER_ERROR, error.what());  // 인식기 오류 안내
-                        }
-                    }
-                }
                 if (gate.HasPending())                                             // 붙잡은 값
                 {
                     if (!m_isCharacterScanEnabled)                                 // 캐릭터 확인을 껐으면 모두 바로
                         for (ScanResult& released : gate.Release()) deliver(std::move(released));
                     else if ((!lastCharacterName.empty() || m_isCharacterPicked) && !wasLoading)   // 캐릭터가 정해져 있으면 오래 기다린 값만
                         for (ScanResult& released : gate.ReleaseExpired(std::chrono::steady_clock::now())) deliver(std::move(released));
-                }
-
-                const bool isReadyToScan = !m_detectors.empty() && cursor && restTime >= REST_BEFORE_SCAN && scansThisRest < SCANS_PER_REST;   // 읽을 때인지 (인식기가 없으면 커서 주변 OCR을 하지 않음)
-                if (isReadyToScan && frame)                                        // 멈춘 커서 + 프레임이 있으면
-                {
-                    ++scansThisRest;                                               // 읽은 횟수
-                    const auto hoverStart = std::chrono::steady_clock::now();     // 처리 시간 재기
-                    const PixelRect hoverArea = GetHoverArea(*cursor, frame->GetWidth(), frame->GetHeight());   // 커서 주변
-                    if (!hoverChange.IsSame(*frame, hoverArea) || !lastHoverText)   // 바뀌었거나 처음이면 OCR (같은 멈춤의 두 번째 읽기는 보통 같은 화면)
-                        lastHoverText = text.Recognize(frame->Crop(hoverArea), OCR_SCALE);   // 커서 주변 OCR
-                    const auto& hoverText = lastHoverText;                         // 이번에 쓸 OCR 결과
-                    const TextResult emptyText;                                    // OCR 실패 때 넘길 빈 결과
-                    const DetectorContext context{ *layouts, text, hoverText ? *hoverText : emptyText, hoverArea, *cursor };   // 인식기 공용 도구
-                    const auto now = std::chrono::system_clock::now();             // 읽은 시각
-                    for (const auto& detector : m_detectors)                       // 인식기마다
-                    {
-                        try
-                        {
-                            auto result = detector->Detect(*frame, context);       // 담당 화면 읽기
-                            if (!result)                                           // 화면이 없으면
-                            {
-                                confirmer.Reset(detector->GetScreenName());        // 연속 횟수 초기화
-                                continue;                                          // 다음 인식기
-                            }
-                            result->m_screenName = std::string{ detector->GetScreenName() };   // 화면 이름 보장
-                            result->m_capturedAt = now;                            // 시각 기록
-                            if (auto confirmed = confirmer.Feed(*result))          // 확정되면
-                            {
-                                if (!m_isCharacterScanEnabled) deliver(std::move(*confirmed));   // 캐릭터 확인을 끔 → 바로 보냄
-                                else                                               // 캐릭터를 다시 확인한 뒤에 보냄
-                                {
-                                    gate.Hold(std::move(*confirmed), std::chrono::steady_clock::now());
-                                    nextCharacterScan = std::min(nextCharacterScan, std::chrono::steady_clock::now() + GATE_CHECK_DELAY);   // 곧 확인
-                                }
-                            }
-                        }
-                        catch (const std::exception& error)
-                        {
-                            SetStatus(WatcherState::WATCHER_ERROR, error.what());  // 인식기 오류 안내 (다른 인식기는 계속)
-                        }
-                    }
-                    const std::scoped_lock lock{ m_mutex };                        // 보호
-                    const double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - hoverStart).count() * MILLISECONDS_PER_SECOND;   // 밀리초
-                    m_diagnostics.m_hoverScanMs = Average(m_diagnostics.m_hoverScanMs, elapsed);   // 커서 주변 읽기 평균
-                    m_diagnostics.m_hoverArea = hoverArea;                         // 읽은 영역
                 }
             }
 

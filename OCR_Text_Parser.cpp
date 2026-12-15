@@ -1,8 +1,6 @@
 ﻿module LostArkMultiTool.Vision.OCRTextParser;  // OCR 글자 해석 모듈 구현
 
 import std;  // 표준 라이브러리 모듈 가져오기
-import LostArkMultiTool.Vision.FrameImage;  // 캡처 프레임 가져오기
-import LostArkMultiTool.Vision.TextRecognizer;  // OCR 결과 가져오기
 
 namespace LostArkMultiTool::Vision::OCRTextParser  // OCR 해석 네임스페이스 시작
 {
@@ -14,7 +12,6 @@ namespace LostArkMultiTool::Vision::OCRTextParser  // OCR 해석 네임스페이
         constexpr int DECIMAL_BASE{ 10 };                 // 십진수
         constexpr std::size_t LOOSE_DISTANCE{ 1 };        // 이 거리 이하는 같은 수준으로 보고 긴 이름을 우선
         constexpr std::size_t NAME_LENGTH_PER_ERROR{ 4 }; // 이름 길이 4글자마다 오인식 1글자 허용
-        constexpr int EDGE_MARGIN{ 4 };                   // OCR 영역 오른쪽 끝에서 이만큼 안쪽까지를 "닿음"으로 봄
         constexpr std::string_view TIER_TOP_SUFFIX{ "/top" };        // 상위 값 이름 꼬리
         constexpr std::string_view TIER_BOTTOM_SUFFIX{ "/bottom" };  // 하위 값 이름 꼬리
         constexpr std::string_view TIER_LEVEL_SUFFIX{ "/level" };    // 레벨로 정하는 값 이름 꼬리
@@ -136,100 +133,6 @@ namespace LostArkMultiTool::Vision::OCRTextParser  // OCR 해석 네임스페이
             }
         }
         return value;   // 숫자
-    }
-
-    std::optional<std::int64_t> ParseQuantity(std::wstring_view text)
-    {
-        constexpr std::wstring_view COUNT_UNIT{ L"개" };                                       // 수량 단위
-        constexpr std::array<std::wstring_view, 3> UNIT_MISREADS{ L"7h", L"7H", L"74" };      // OCR이 "개"를 이렇게 읽음 (17개 → 1774 · 1 77h)
-        constexpr std::size_t MAX_PLAIN_DIGITS{ 4 };                                           // "개"가 없을 때 쉼표 없이 이어 붙여도 되는 자릿수 (1,000 이상은 쉼표가 있어야 함)
-        constexpr std::size_t MAX_UNIT_DIGITS{ 9 };                                            // "개"가 보이면 (잘못 읽은 74가 끼지 않음) 쉼표를 놓쳐도 이어 붙임
-        constexpr int DECIMAL_BASE{ 10 };                                                      // 십진수
-        std::wstring_view rest = text;                                                         // 읽을 글자
-        std::size_t maxDigits = MAX_PLAIN_DIGITS;                                              // 이어 붙일 자릿수 상한
-        if (const std::size_t unit = rest.find(COUNT_UNIT); unit != std::wstring_view::npos) { rest = rest.substr(0, unit); maxDigits = MAX_UNIT_DIGITS; }   // "개" 앞까지
-        else                                                                                   // "개"가 없으면 잘못 읽은 모양을 끝에서 떼어 냄
-        {
-            while (!rest.empty() && IsBlank(rest.back())) rest.remove_suffix(1);              // 끝 띄어쓰기
-            for (std::wstring_view misread : UNIT_MISREADS)                                    // 모양마다
-            {
-                if (rest.size() > misread.size() && rest.ends_with(misread)) { rest.remove_suffix(misread.size()); break; }   // 떼어 냄 (앞에 숫자가 남아야 함)
-            }
-        }
-        if (const auto grouped = ParseGroupedNumber(rest)) return grouped;                    // "1,234" · "417"
-        std::int64_t value = 0;                                                                // 묶음 검사 실패 → 숫자만 (짧은 수량)
-        std::size_t digits = 0;                                                                // 자릿수
-        for (wchar_t character : rest)                                                         // 글자마다
-        {
-            if (!IsDigit(character)) continue;                                                 // 숫자만
-            if (++digits > maxDigits) return std::nullopt;                                     // 길면 쉼표 없이는 믿을 수 없음
-            value = value * DECIMAL_BASE + (character - L'0');                                 // 자릿수 추가
-        }
-        if (digits == 0) return std::nullopt;                                                  // 숫자 없음
-        return value;                                                                          // "1 7" → 17
-    }
-
-    std::optional<std::int64_t> ReadQuantityZoomed(const FrameImage& frame, const PixelRect& hoverArea, const TextResult& hoverText,
-        const TextRecognizer& text, std::wstring_view keyword, std::size_t maxDistance)
-    {
-        constexpr int ZOOM_SCALE{ 3 };                                             // 3배 확대
-        constexpr double LINE_MARGIN_RATIO{ 0.6 };                                 // 줄 위아래 · 왼쪽 여백 (줄 높이 배수)
-        constexpr int MIN_LINE_MARGIN{ 4 };                                        // 여백 하한 (픽셀)
-        constexpr int RIGHT_EXTEND_RATIO{ 6 };                                     // 오른쪽으로 더 볼 폭 (줄 높이 배수, 숫자가 줄에서 빠졌을 때)
-        const std::wstring compactKeyword = Compact(keyword);                      // 띄어쓰기 없는 keyword
-        const TextLine* bestLine = nullptr;                                        // keyword가 가장 잘 맞는 줄
-        std::size_t bestDistance = std::numeric_limits<std::size_t>::max();        // 그 거리
-        for (const TextLine& line : hoverText.m_lines)                             // 줄마다
-        {
-            const std::wstring compact = Compact(line.m_text);                     // 띄어쓰기 없는 줄
-            if (compact.empty()) continue;                                         // 빈 줄
-            const std::size_t distance = FindBestMatch(compactKeyword, compact).first;   // keyword 거리
-            if (distance <= maxDistance && distance < bestDistance) { bestDistance = distance; bestLine = &line; }   // 더 잘 맞음
-        }
-        if (bestLine == nullptr) return std::nullopt;                              // 수량 줄 없음
-        const PixelRect& bounds = bestLine->m_bounds;                              // 줄 위치 (커서 주변 그림 기준)
-        const int margin = std::max(MIN_LINE_MARGIN, static_cast<int>(bounds.m_height * LINE_MARGIN_RATIO));   // 여백
-        const PixelRect lineArea = ClampRect(PixelRect{ hoverArea.m_x + bounds.m_x - margin, hoverArea.m_y + bounds.m_y - margin,
-            bounds.m_width + margin * 2 + bounds.m_height * RIGHT_EXTEND_RATIO, bounds.m_height + margin * 2 }, frame.GetWidth(), frame.GetHeight());   // 프레임 기준 줄 영역
-        if (lineArea.IsEmpty()) return std::nullopt;                               // 화면 밖
-        const auto zoomed = text.Recognize(frame.Crop(lineArea), ZOOM_SCALE);      // 그 줄만 3배 OCR
-        if (!zoomed) return std::nullopt;                                          // OCR 실패
-        return FindQuantityAfter(*zoomed, keyword, maxDistance);                   // 수량
-    }
-
-    std::optional<std::int64_t> ResolveTooltipQuantity(const FrameImage& frame, const PixelRect& hoverArea, const TextResult& hoverText,
-        const TextRecognizer& text, std::wstring_view keyword, std::size_t maxDistance)
-    {
-        constexpr std::wstring_view STACK_KEYWORD{ L"겹침 수량" };                 // 이 칸(묶음) 수량 줄 (전체 보유 수량보다 클 수 없음)
-        constexpr std::size_t STACK_MAX_DISTANCE{ 1 };                             // 오인식 허용
-        const auto quick = FindQuantityAfter(hoverText, keyword, maxDistance, hoverArea.m_width);   // 1배
-        const auto zoomed = ReadQuantityZoomed(frame, hoverArea, hoverText, text, keyword, maxDistance);   // 3배
-        const auto stack = FindQuantityAfter(hoverText, STACK_KEYWORD, STACK_MAX_DISTANCE, hoverArea.m_width);   // 겹침 수량
-        const auto isPossible = [&stack](const std::optional<std::int64_t>& value) { return value && (!stack || *value >= *stack); };   // 겹침 수량 이상
-        if (isPossible(zoomed)) return zoomed;                                     // 3배 값
-        if (isPossible(quick)) return quick;                                       // 1배 값
-        return std::nullopt;                                                       // 못 읽음 · 오인식
-    }
-
-    std::optional<std::int64_t> FindQuantityAfter(const TextResult& text, std::wstring_view keyword, std::size_t maxDistance, std::optional<int> areaWidth)
-    {
-        const std::wstring compactKeyword = Compact(keyword);                      // 띄어쓰기 없는 keyword
-        std::optional<std::int64_t> bestValue;                                     // 가장 잘 맞는 줄의 수량
-        std::size_t bestDistance = std::numeric_limits<std::size_t>::max();        // 그 줄의 거리
-        for (const TextLine& line : text.m_lines)                                  // 줄마다
-        {
-            const auto [compact, positions] = CompactWithMap(line.m_text);         // 띄어쓰기 없는 줄
-            if (compact.empty()) continue;                                         // 빈 줄
-            const auto [distance, end] = FindBestMatch(compactKeyword, compact);   // keyword 위치
-            if (distance > maxDistance || distance >= bestDistance) continue;      // 안 맞거나 더 나쁜 줄
-            if (areaWidth && line.m_bounds.GetRight() >= *areaWidth - EDGE_MARGIN) continue;   // 영역 끝에 닿음 → 잘렸을 수 있음
-            const std::size_t originalEnd = end == 0 ? 0 : positions[end - 1] + 1; // keyword 끝 다음 위치
-            const auto value = ParseQuantity(std::wstring_view{ line.m_text }.substr(originalEnd));   // 뒤의 수량
-            if (!value) continue;                                                  // 수량 없음
-            bestValue = value;                                                     // 결과
-            bestDistance = distance;                                               // 거리
-        }
-        return bestValue;   // 수량 (없으면 nullopt)
     }
 
     std::span<const MaterialName> GetMaterialNames() noexcept

@@ -128,7 +128,7 @@
   <header>
     <div>
       <h1>로스트아크 멀티툴 구조도</h1>
-      <div class="sub">C++23 모듈 · v1.12.13 · Win32 + Direct3D 11 / Direct2D 자체 UI · Lost Ark Open API · 기준 2026-12-11</div>
+      <div class="sub">C++23 모듈 · v1.12.14 · Win32 + Direct3D 11 / Direct2D 자체 UI · Lost Ark Open API · 기준 2026-12-16</div>
     </div>
     <button class="theme-btn" id="themeBtn" type="button">테마 전환</button>
   </header>
@@ -1648,12 +1648,13 @@ const MODULES = [
   "cppImports": [
    "LostArkMultiTool.Views.Theme"
   ],
-  "lines": 66,
-  "cppLines": 901,
+  "lines": 77,
+  "cppLines": 1061,
   "hasCpp": true,
   "filter": "4. 뷰\\1. DX11",
   "desc": "그리기 표면 방식",
   "types": [
+   "TextLayoutCacheStats",
    "DX11Renderer"
   ]
  },
@@ -1788,8 +1789,8 @@ const MODULES = [
    "LostArkMultiTool.Vision.FrameImage"
   ],
   "cppImports": [],
-  "lines": 33,
-  "cppLines": 132,
+  "lines": 30,
+  "cppLines": 125,
   "hasCpp": true,
   "filter": "3. 서비스\\17. 화면인식\\1. 캡처",
   "desc": "로스트아크 게임 창 찾기",
@@ -2596,13 +2597,10 @@ const MODULES = [
  {
   "file": "OCR_Text_Parser.ixx",
   "module": "LostArkMultiTool.Vision.OCRTextParser",
-  "imports": [
-   "LostArkMultiTool.Vision.FrameImage",
-   "LostArkMultiTool.Vision.TextRecognizer"
-  ],
+  "imports": [],
   "cppImports": [],
-  "lines": 65,
-  "cppLines": 284,
+  "lines": 47,
+  "cppLines": 187,
   "hasCpp": true,
   "filter": "3. 서비스\\17. 화면인식\\2. 글자인식",
   "desc": "OCR이 읽은 글자에서 필요한 값 꺼내기 (상태 없는 함수 모음)",
@@ -3405,30 +3403,29 @@ const MODULES = [
    "LostArkMultiTool.Vision.CharacterDetector",
    "LostArkMultiTool.Vision.CombatAnalyzerDetector",
    "LostArkMultiTool.Vision.FrameImage",
-   "LostArkMultiTool.Vision.NameplateMemory",
-   "LostArkMultiTool.Vision.ScreenLayout",
-   "LostArkMultiTool.Vision.TextRecognizer"
+   "LostArkMultiTool.Vision.NameplateMemory"
   ],
   "cppImports": [
    "LostArkMultiTool.Core.TextEncoding",
    "LostArkMultiTool.Vision.BossTimerDetector",
    "LostArkMultiTool.Vision.GameWindowFinder",
-   "LostArkMultiTool.Vision.ScreenCaptureService"
+   "LostArkMultiTool.Vision.ScreenCaptureService",
+   "LostArkMultiTool.Vision.TextRecognizer"
   ],
-  "lines": 261,
-  "cppLines": 762,
+  "lines": 226,
+  "cppLines": 614,
   "hasCpp": true,
   "filter": "3. 서비스\\17. 화면인식\\1. 캡처",
-  "desc": "게임 화면 상시 감시 (\"마우스를 올려 두면 읽기\")",
+  "desc": "게임 화면 상시 감시",
   "types": [
    "ScanValue",
    "ScanResult",
-   "DetectorContext",
-   "ScreenDetector",
    "ScanConfirmer",
    "State",
    "RegionChangeDetector",
-   "CharacterValueGate"
+   "CharacterValueGate",
+   "Entry",
+   "WatcherStatus"
   ]
  },
  {
@@ -3495,7 +3492,7 @@ const MODULES = [
    "LostArkMultiTool.Vision.TextRecognizer"
   ],
   "lines": 15,
-  "cppLines": 1568,
+  "cppLines": 1654,
   "hasCpp": true,
   "filter": "1. 코어\\1. 기반\\4. 시간\\4. 자체검사",
   "desc": "데이터 자체 검사 (실행 파일에 --self-test 인자를 주면 화면 없이 실행 → build_all.bat이 빌드 직후 호출)",

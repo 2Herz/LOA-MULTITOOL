@@ -8,13 +8,9 @@ import LostArkMultiTool.Vision.BuffDetector;  // 버프 타이머 형식 가져�
 import LostArkMultiTool.Vision.CombatAnalyzerDetector;  // 전투 분석기 형식 가져오기
 import LostArkMultiTool.Vision.FrameImage;  // 캡처 프레임 가져오기
 import LostArkMultiTool.Vision.NameplateMemory;  // 이름표 모양 기억 가져오기
-import LostArkMultiTool.Vision.ScreenLayout;  // 화면 배치 가져오기
-import LostArkMultiTool.Vision.TextRecognizer;  // 글자 인식 가져오기
 
-// 게임 화면 상시 감시 ("마우스를 올려 두면 읽기")
-// - 감시 스레드가 짧은 주기로 게임 창 · 커서를 보고, 커서가 게임 화면 위에서 잠깐 멈추면 그때만 캡처
-// - 커서 주변을 한 번 OCR해서 등록된 화면 인식기(전략 패턴)에 넘김 (지금은 등록된 인식기가 없어서 커서 주변 OCR은 쉼)
-// - 커서가 멈춰 있는 동안 확정에 필요한 횟수만 읽고 쉼 (가만히 둬도 계속 OCR하지 않음 → CPU 절약)
+// 게임 화면 상시 감시
+// - 감시 스레드가 짧은 주기로 게임 창을 보고, 켜진 인식(보스 체력 · 전투 분석기 · 버프 · 현재 캐릭터)의 차례가 온 주기에만 프레임을 받음
 // - 같은 결과가 연속으로 나와야 확정 (깜빡임 · 애니메이션 중간 장면 오인식 방지)
 // - 현재 캐릭터: 커서와 상관없이 몇 초마다 화면 전체를 읽어 원정대 이름 · 로딩 화면을 찾음 (CharacterDetector)
 // - 확정 결과는 잠금으로 보호된 큐에 쌓이고, 화면 스레드가 TakeResults로 가져감 (데이터는 화면 스레드에서만 바꿈 → 데이터 레이스 없음)
@@ -38,26 +34,6 @@ export namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 �
         std::chrono::system_clock::time_point m_capturedAt;// 캡처 시각
 
         [[nodiscard]] bool HasSameContent(const ScanResult& other) const noexcept;   // 시각을 뺀 내용이 같은지
-    };
-
-    // 인식기에 넘기는 공용 도구
-    struct DetectorContext
-    {
-        const ScreenLayoutStore& m_layouts;   // 화면 배치
-        const TextRecognizer& m_text;         // 글자 인식기 (감시 스레드에서만 씀)
-        const TextResult& m_hoverText;        // 커서 주변을 OCR한 결과 (위치는 m_hoverArea 기준)
-        PixelRect m_hoverArea;                // OCR한 커서 주변 영역 (프레임 기준)
-        PixelPoint m_cursor;                  // 커서 위치 (프레임 기준)
-    };
-
-    // 화면 인식기 (전략 인터페이스: 화면 종류마다 하나씩 구현)
-    class ScreenDetector
-    {
-    public:
-        virtual ~ScreenDetector() = default;                                          // 가상 소멸자
-        [[nodiscard]] virtual std::string_view GetScreenName() const noexcept = 0;    // 담당 화면 이름
-        // 프레임에서 담당 화면을 찾아 읽기 (화면이 안 떠 있거나 못 읽으면 nullopt)
-        [[nodiscard]] virtual std::optional<ScanResult> Detect(const FrameImage& frame, const DetectorContext& context) = 0;
     };
 
     // 연속으로 같은 결과가 나와야 확정하는 도구 (화면 이름별로 따로 셈)
@@ -153,8 +129,6 @@ export namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 �
         int m_frameWidth{};                                  // 원래 프레임 가로
         int m_frameHeight{};                                 // 원래 프레임 세로
         std::optional<PixelRect> m_nameplate;                // 마지막으로 찾은 내 이름표 (프레임 기준)
-        std::optional<PixelRect> m_hoverArea;                // 마지막 커서 주변 읽기 영역 (프레임 기준)
-        double m_hoverScanMs{};                              // 커서 주변 읽기 평균 시간 (밀리초)
         double m_characterScanMs{};                          // 캐릭터 확인 평균 시간 (밀리초)
         std::string m_lastRead;                              // 마지막으로 확정한 값 (UTF-8 설명)
         std::chrono::system_clock::time_point m_lastReadAt;  // 그 시각
@@ -188,7 +162,7 @@ export namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 �
     class ScreenWatcher
     {
     public:
-        static constexpr std::chrono::milliseconds DEFAULT_INTERVAL{ 200 };    // 기본 감시 주기 (커서 멈춤 확인)
+        static constexpr std::chrono::milliseconds DEFAULT_INTERVAL{ 200 };    // 기본 감시 주기 (게임 창 확인 · 인식 차례 확인)
 
         ScreenWatcher();    // 생성자
         ~ScreenWatcher();   // 소멸자 (감시 스레드를 멈추고 기다림 → RAII)
@@ -196,11 +170,8 @@ export namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 �
         ScreenWatcher(const ScreenWatcher&) = delete;              // 복사 금지
         ScreenWatcher& operator=(const ScreenWatcher&) = delete;   // 복사 대입 금지
 
-        void AddDetector(std::unique_ptr<ScreenDetector> detector);   // 인식기 등록 (감시 중이면 무시 → 멈춘 뒤 등록)
-        void AddFrameDetector(std::unique_ptr<ScreenDetector> detector);   // 커서와 상관없이 주기적으로 화면 전체를 읽는 인식기 등록 (창고 · 소지품 슬롯)
         void NotifyCharacterPicked() noexcept;                        // 현재 캐릭터를 직접 골랐음 (이름표를 못 봐도 붙잡은 값을 내보낼 수 있게)
         void SetInterval(std::chrono::milliseconds interval) noexcept;// 감시 주기 (다음 주기부터)
-        void RequestLayoutReload() noexcept;                          // 교정 후 화면 배치 다시 읽기 요청
         // 현재 캐릭터 인식에 쓸 원정대 이름 · 별칭 · 이름표 모양 기억 (이름이 비면 로딩 화면만 봄)
         void SetCharacterNames(std::vector<std::wstring> names, std::vector<CharacterAlias> aliases = {}, std::shared_ptr<NameplateMemory> memory = nullptr);
         void SetCharacterScanEnabled(bool isEnabled) noexcept;        // 현재 캐릭터 확인 켜기 · 끄기 (끄면 화면 전체 OCR을 하지 않음)
@@ -221,9 +192,6 @@ export namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 �
         [[nodiscard]] std::vector<ScanResult> TakeResults();   // 확정된 결과 가져가기 (가져간 것은 큐에서 빠짐)
         [[nodiscard]] WatcherStatus GetStatus() const;         // 지금 상태
 
-        // 커서 주변 OCR 영역 (툴팁이 커서 왼쪽 · 오른쪽 · 위 어디에 떠도 들어오게, 프레임 안으로 자름)
-        [[nodiscard]] static PixelRect GetHoverArea(PixelPoint cursor, int frameWidth, int frameHeight) noexcept;
-
         // 게임 화면 한 장 캡처 (교정 · 샘플 저장용, 별도 스레드에서 최대 timeout 동안 기다림, 실패하면 nullopt + error)
         [[nodiscard]] static std::optional<FrameImage> CaptureOnce(std::chrono::milliseconds timeout, std::string& error);
 
@@ -233,13 +201,10 @@ export namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 �
 
         mutable std::mutex m_mutex;                                    // 큐 · 상태 보호
         std::condition_variable_any m_wakeUp;                          // 주기 대기 · 멈춤 알림
-        std::vector<std::unique_ptr<ScreenDetector>> m_detectors;      // 인식기들 (감시 중에는 감시 스레드만 씀)
-        std::vector<std::unique_ptr<ScreenDetector>> m_frameDetectors; // 주기 인식기들 (감시 중에는 감시 스레드만 씀)
         std::atomic<bool> m_isCharacterPicked{};                       // 직접 고른 캐릭터가 있음 (로딩 화면을 보면 지움)
         std::vector<ScanResult> m_results;                             // 확정 결과 큐
         WatcherStatus m_status;                                        // 지금 상태
         std::atomic<std::int64_t> m_intervalMs{ DEFAULT_INTERVAL.count() };   // 감시 주기 (밀리초)
-        std::atomic<bool> m_isReloadRequested{};                       // 배치 다시 읽기 요청
         std::atomic<bool> m_isCharacterScanEnabled{ true };            // 현재 캐릭터 확인 켜짐
         std::atomic<std::int64_t> m_characterIntervalMs{ 2000 };      // 현재 캐릭터 확인 간격 (밀리초)
         std::atomic<bool> m_isPreviewEnabled{};                        // 미리 보기 그림 만들기
