@@ -39,6 +39,11 @@ namespace LostArkMultiTool::Views
         constexpr int MIN_SURFACE_SIZE{ 1 };                  // 투명 스왑체인 최소 크기 (0이면 만들 수 없음)
         constexpr std::size_t MAX_CACHED_IMAGES{ 8 };         // 기억해 둘 그림 비트맵 수 (넘으면 모두 비우고 다시 만듦)
         constexpr UINT32 IMAGE_BYTES_PER_PIXEL{ 4 };          // BGRA
+        constexpr std::size_t MAX_CACHED_TEXT_LAYOUTS{ 1024 };   // 기억해 둘 글자 배치 수 (넘으면 가장 오래 안 쓴 것부터 버림)
+        constexpr std::size_t HASH_COMBINE_GOLDEN{ 0x9E3779B97F4A7C15ull };   // 해시 섞기용 황금비 상수 (64비트, boost::hash_combine 방식)
+        constexpr int HASH_COMBINE_LEFT_SHIFT{ 6 };            // 해시 섞기: 왼쪽 밀기 칸 수
+        constexpr int HASH_COMBINE_RIGHT_SHIFT{ 2 };           // 해시 섞기: 오른쪽 밀기 칸 수
+        constexpr float POSITIVE_ZERO{ 0.0f };                 // -0.0을 +0.0으로 맞출 때 쓰는 값 (비트 비교용)
 
         // 그래픽 카드가 지원하는 기능 수준 (높은 것부터 시도)
         constexpr std::array FEATURE_LEVELS{
@@ -176,6 +181,62 @@ namespace LostArkMultiTool::Views
         {
             return weight == Core::FontWeight::BOLD ? DWRITE_FONT_WEIGHT_BOLD : DWRITE_FONT_WEIGHT_NORMAL;
         }
+
+        // 글자 배치를 어디에 쓰는지 (그리기용과 측정용은 정렬이 달라서 캐시에서 따로 구분)
+        enum class LayoutPurpose : std::uint8_t
+        {
+            LAYOUT_DRAW,      // 그리기용: 스타일의 정렬 · 세로 정렬을 그대로 씀
+            LAYOUT_MEASURE    // 측정용: 정렬을 왼쪽 위로 고정
+        };
+
+        // 글자 배치 캐시 키 (글자 내용 + 배치에 영향을 주는 값 전부)
+        // m_text는 캐시 칸(std::list 노드) 안 문자열을 가리킴 → 리스트 노드는 옮겨지지 않으므로 칸이 살아 있는 동안 항상 유효
+        struct TextLayoutKey
+        {
+            std::wstring_view m_text;                                        // 글자 내용
+            LayoutPurpose m_purpose{ LayoutPurpose::LAYOUT_DRAW };           // 그리기 · 측정 구분
+            int m_sizeKey{};                                                 // 글자 크기 (글꼴 캐시와 같은 0.1 단위 정수 → 같은 글꼴 객체를 쓰는 크기끼리는 배치도 같음)
+            Core::FontWeight m_weight{ Core::FontWeight::NORMAL };           // 굵기
+            Core::TextAlign m_align{ Core::TextAlign::LEADING };             // 가로 정렬
+            Core::VerticalAlign m_verticalAlign{ Core::VerticalAlign::ALIGN_MIDDLE };   // 세로 정렬
+            Core::TextWrap m_wrap{ Core::TextWrap::SINGLE_LINE };            // 줄바꿈
+            std::uint32_t m_widthBits{};                                     // 배치 너비 (float 비트 그대로)
+            std::uint32_t m_heightBits{};                                    // 배치 높이 (float 비트 그대로)
+
+            [[nodiscard]] bool operator==(const TextLayoutKey&) const noexcept = default;   // 모든 값이 같아야 같은 키 (문자열은 내용 비교)
+        };
+
+        // 실수 너비 · 높이를 키용 비트로 (반올림하지 않음: 줄바꿈 · 정렬 · 잘림 위치가 1비트라도 달라질 수 있어서 그대로 비교)
+        // -0.0과 +0.0은 배치 결과가 같으므로 +0.0으로 맞춤, NaN도 비트가 같으면 같은 키로 찾아져 캐시 칸이 새지 않음
+        [[nodiscard]] std::uint32_t ToKeyBits(float value) noexcept
+        {
+            const float normalized{ value == POSITIVE_ZERO ? POSITIVE_ZERO : value };   // -0.0 → +0.0
+            return std::bit_cast<std::uint32_t>(normalized);                           // 비트 그대로
+        }
+
+        // 해시 값 하나를 기존 해시에 섞음 (boost::hash_combine 방식)
+        void CombineHash(std::size_t& seed, std::size_t value) noexcept
+        {
+            seed ^= value + HASH_COMBINE_GOLDEN + (seed << HASH_COMBINE_LEFT_SHIFT) + (seed >> HASH_COMBINE_RIGHT_SHIFT);   // 섞기
+        }
+
+        // 글자 배치 캐시 키 해시 (문자열 해시 + 나머지 값 섞기)
+        struct TextLayoutKeyHash
+        {
+            [[nodiscard]] std::size_t operator()(const TextLayoutKey& key) const noexcept
+            {
+                std::size_t seed{ std::hash<std::wstring_view>{}(key.m_text) };                       // 글자 내용
+                CombineHash(seed, static_cast<std::size_t>(key.m_purpose));                            // 그리기 · 측정
+                CombineHash(seed, std::hash<int>{}(key.m_sizeKey));                                    // 크기
+                CombineHash(seed, static_cast<std::size_t>(key.m_weight));                             // 굵기
+                CombineHash(seed, static_cast<std::size_t>(key.m_align));                              // 가로 정렬
+                CombineHash(seed, static_cast<std::size_t>(key.m_verticalAlign));                      // 세로 정렬
+                CombineHash(seed, static_cast<std::size_t>(key.m_wrap));                               // 줄바꿈
+                CombineHash(seed, std::hash<std::uint32_t>{}(key.m_widthBits));                        // 너비
+                CombineHash(seed, std::hash<std::uint32_t>{}(key.m_heightBits));                       // 높이
+                return seed;                                                                           // 완성된 해시
+            }
+        };
     }
 
     // ===== 실제 DirectX 구현 =====
@@ -191,6 +252,7 @@ namespace LostArkMultiTool::Views
         void EndFrame();
         void Resize(int pixelWidth, int pixelHeight);
         void SetDPI(float dpi);
+        [[nodiscard]] TextLayoutCacheStats GetTextLayoutCacheStats() const noexcept;   // 글자 배치 캐시 진단 값
 
         [[nodiscard]] float GetWidth() const noexcept;
         [[nodiscard]] float GetHeight() const noexcept;
@@ -228,6 +290,16 @@ namespace LostArkMultiTool::Views
             COMPtr<ID2D1Bitmap1> m_bitmap;      // Direct2D 비트맵
         };
 
+        // 글자 배치 캐시 한 칸 (LRU 리스트 노드에 들어감 → 조회 맵 키의 m_text가 이 칸의 문자열을 가리킴)
+        struct CachedTextLayout
+        {
+            std::wstring m_text;                       // 글자 내용 (키가 가리키는 원본)
+            TextLayoutKey m_key;                       // 이 칸의 키 (m_text는 위 문자열을 가리킴)
+            COMPtr<IDWriteTextLayout> m_layout;        // DirectWrite 글자 배치 (만든 뒤 상태를 바꾸지 않음)
+        };
+
+        using TextLayoutList = std::list<CachedTextLayout>;   // 앞 = 최근에 쓴 것, 뒤 = 가장 오래 안 쓴 것
+
         // 장치 자원: 그래픽 장치를 잃으면 버리고 다시 만듦
         void CreateDeviceResources();
         void ReleaseDeviceResources() noexcept;
@@ -241,7 +313,9 @@ namespace LostArkMultiTool::Views
         [[nodiscard]] ID2D1SolidColorBrush* PrepareBrush(const Core::Color& color);
         [[nodiscard]] IDWriteTextFormat* GetTextFormat(const Core::TextStyle& style);
         [[nodiscard]] IDWriteTextFormat* PrepareTextFormat(const Core::TextStyle& style);
-        [[nodiscard]] COMPtr<IDWriteTextLayout> CreateMeasureLayout(std::wstring_view text, const Core::TextStyle& style, float maxWidth);
+        [[nodiscard]] IDWriteTextLayout* CreateMeasureLayout(std::wstring_view text, const Core::TextStyle& style, float maxWidth);   // 반환 포인터는 캐시가 소유 (다음 배치 요청 전까지만 유효)
+        [[nodiscard]] IDWriteTextLayout* GetTextLayout(std::wstring_view text, const Core::TextStyle& style, LayoutPurpose purpose,
+            float layoutWidth, float layoutHeight);   // 같은 배치는 캐시에서 재사용 (반환 포인터는 캐시가 소유, 다음 배치 요청 전까지만 유효)
 
         // 곡선 도형 만들기 (isClosedToBaseline이면 곡선 끝에서 기준선으로 내려와 시작점 아래로 닫힌 영역)
         [[nodiscard]] COMPtr<ID2D1PathGeometry> CreateCurveGeometry(const Core::PointF& start, std::span<const Core::BezierSegment> segments,
@@ -259,6 +333,9 @@ namespace LostArkMultiTool::Views
         COMPtr<IDWriteFactory> m_writeFactory;
         COMPtr<ID2D1StrokeStyle> m_dashStrokeStyle;   // 점선 (그래프 눈금선)
         std::map<std::pair<int, Core::FontWeight>, COMPtr<IDWriteTextFormat>> m_textFormats;   // (크기 × 10, 굵기) → 글꼴
+        TextLayoutList m_textLayoutCache;                                                       // 글자 배치 LRU 리스트 (장치와 무관 → 장치를 잃어도 유지)
+        std::unordered_map<TextLayoutKey, TextLayoutList::iterator, TextLayoutKeyHash> m_textLayoutLookup;   // 키 → 리스트 칸 (리스트보다 뒤에 선언 → 먼저 소멸)
+        TextLayoutCacheStats m_textLayoutStats;                                                 // 글자 배치 캐시 적중 · 실패 · 버림 횟수 (m_entryCount는 조회할 때 채움)
 
         // 장치 자원 (선언 순서대로 만들고 반대 순서로 해제)
         COMPtr<ID3D11Device> m_d3dDevice;
@@ -381,6 +458,7 @@ namespace LostArkMultiTool::Views
     void DX11Renderer::Impl::ReleaseDeviceResources() noexcept
     {
         m_imageCache.clear();   // 그림 비트맵은 장치 자원
+        // 글자 배치(m_textLayoutCache)는 지우지 않음: IDWriteTextLayout은 DirectWrite 팩토리에서 만든 장치 독립 자원 (글꼴 m_textFormats와 같음)
         ReleaseTargetBitmap();
         m_brush.Reset();
         m_d2dContext.Reset();
@@ -587,13 +665,26 @@ namespace LostArkMultiTool::Views
     {
         if (text.empty()) return;
 
-        m_d2dContext->DrawText(text.data(), static_cast<UINT32>(text.size()), PrepareTextFormat(style), ToD2DRect(rect), PrepareBrush(color),
-            D2D1_DRAW_TEXT_OPTIONS_CLIP);
+        const float layoutWidth{ rect.m_right - rect.m_left };    // 배치 너비 (DrawText가 내부에서 쓰는 값과 같음)
+        const float layoutHeight{ rect.m_bottom - rect.m_top };   // 배치 높이 (DrawText가 내부에서 쓰는 값과 같음)
+        const bool isCacheable{ std::isfinite(layoutWidth) && std::isfinite(layoutHeight) && layoutWidth > 0.0f && layoutHeight > 0.0f };   // 정상 크기만 캐시
+
+        if (!isCacheable)   // 0 · 음수 · 무한 크기는 원래 경로 그대로 (DrawText의 예외 처리 결과를 바꾸지 않기 위해)
+        {
+            m_d2dContext->DrawText(text.data(), static_cast<UINT32>(text.size()), PrepareTextFormat(style), ToD2DRect(rect), PrepareBrush(color),
+                D2D1_DRAW_TEXT_OPTIONS_CLIP);   // 기존 방식 (매번 임시 배치)
+            return;                             // 끝
+        }
+
+        // DrawText = (사각형 크기로 배치 만들기 + 왼쪽 위에 DrawTextLayout) → 같은 배치를 캐시에서 꺼내 쓰면 결과가 같음
+        IDWriteTextLayout* layout{ GetTextLayout(text, style, LayoutPurpose::LAYOUT_DRAW, layoutWidth, layoutHeight) };   // 캐시된 배치
+        m_d2dContext->DrawTextLayout(D2D1_POINT_2F{ rect.m_left, rect.m_top }, layout, PrepareBrush(color),
+            D2D1_DRAW_TEXT_OPTIONS_CLIP);   // 배치 영역(= rect)으로 잘라서 그림
     }
 
     Core::SizeF DX11Renderer::Impl::MeasureString(std::wstring_view text, const Core::TextStyle& style, float maxWidth)
     {
-        const COMPtr<IDWriteTextLayout> layout{ CreateMeasureLayout(text, style, maxWidth) };
+        IDWriteTextLayout* layout{ CreateMeasureLayout(text, style, maxWidth) };   // 캐시된 측정용 배치 (읽기만 함)
 
         DWRITE_TEXT_METRICS metrics{};
         ThrowIfFailed(layout->GetMetrics(&metrics), "글자 크기 측정");
@@ -608,7 +699,7 @@ namespace LostArkMultiTool::Views
 
         Core::TextStyle singleLineStyle{ style };
         singleLineStyle.m_wrap = Core::TextWrap::SINGLE_LINE;
-        const COMPtr<IDWriteTextLayout> layout{ CreateMeasureLayout(text, singleLineStyle, UNBOUNDED_LAYOUT_SIZE) };
+        IDWriteTextLayout* layout{ CreateMeasureLayout(text, singleLineStyle, UNBOUNDED_LAYOUT_SIZE) };   // 캐시된 측정용 배치 (읽기만 함)
 
         // 1) 묶음 개수 → 2) 묶음별 너비 (첫 호출은 버퍼 부족이 정상)
         UINT32 clusterCount{};
@@ -710,18 +801,74 @@ namespace LostArkMultiTool::Views
     }
 
     // 측정 전용 배치 (정렬은 왼쪽 위 고정 → 아주 큰 배치 영역에서도 위치 계산이 흔들리지 않음)
-    COMPtr<IDWriteTextLayout> DX11Renderer::Impl::CreateMeasureLayout(std::wstring_view text, const Core::TextStyle& style, float maxWidth)
+    // 반환 포인터는 캐시가 소유 → 호출한 쪽은 바로 읽고 버림 (보관 · 수정 금지)
+    IDWriteTextLayout* DX11Renderer::Impl::CreateMeasureLayout(std::wstring_view text, const Core::TextStyle& style, float maxWidth)
     {
-        IDWriteTextFormat* textFormat{ PrepareTextFormat(style) };
-        const float layoutWidth{ style.m_wrap == Core::TextWrap::WORD_WRAP ? std::max(maxWidth, 0.0f) : UNBOUNDED_LAYOUT_SIZE };
+        const float layoutWidth{ style.m_wrap == Core::TextWrap::WORD_WRAP ? std::max(maxWidth, 0.0f) : UNBOUNDED_LAYOUT_SIZE };   // 줄바꿈일 때만 너비 제한
+        return GetTextLayout(text, style, LayoutPurpose::LAYOUT_MEASURE, layoutWidth, UNBOUNDED_LAYOUT_SIZE);   // 캐시에서 꺼내거나 새로 만듦
+    }
 
-        COMPtr<IDWriteTextLayout> layout;
-        ThrowIfFailed(m_writeFactory->CreateTextLayout(text.data(), static_cast<UINT32>(text.size()), textFormat,
-            layoutWidth, UNBOUNDED_LAYOUT_SIZE, layout.ReleaseAndGetAddressOf()), "글자 배치");
+    // 글자 배치 LRU 캐시: 있으면 맨 앞으로 옮겨 재사용, 없으면 만들어 맨 앞에 넣고 넘치면 맨 뒤(가장 오래 안 쓴 것)를 버림
+    // 렌더러는 화면 스레드에서만 쓰임 (Direct2D 팩토리도 SINGLE_THREADED) → 잠금 없음
+    IDWriteTextLayout* DX11Renderer::Impl::GetTextLayout(std::wstring_view text, const Core::TextStyle& style, LayoutPurpose purpose,
+        float layoutWidth, float layoutHeight)
+    {
+        const bool isMeasure{ purpose == LayoutPurpose::LAYOUT_MEASURE };   // 측정용이면 정렬을 왼쪽 위로 고정
 
-        layout->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
-        layout->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
-        return layout;
+        TextLayoutKey key;                                                                         // 찾을 키 (문자열은 호출자 것을 잠깐 가리킴)
+        key.m_text = text;                                                                         // 글자 내용
+        key.m_purpose = purpose;                                                                   // 그리기 · 측정
+        key.m_sizeKey = static_cast<int>(std::lround(style.m_size * FONT_SIZE_KEY_SCALE));         // 글꼴 캐시(GetTextFormat)와 같은 크기 키
+        key.m_weight = style.m_weight;                                                             // 굵기
+        key.m_align = isMeasure ? Core::TextAlign::LEADING : style.m_align;                        // 측정용은 왼쪽 고정 (스타일 정렬과 무관하게 결과가 같음)
+        key.m_verticalAlign = isMeasure ? Core::VerticalAlign::ALIGN_TOP : style.m_verticalAlign;  // 측정용은 위 고정
+        key.m_wrap = style.m_wrap;                                                                 // 줄바꿈
+        key.m_widthBits = ToKeyBits(layoutWidth);                                                  // 너비 (반올림 없음)
+        key.m_heightBits = ToKeyBits(layoutHeight);                                                // 높이 (반올림 없음)
+
+        if (const auto found{ m_textLayoutLookup.find(key) }; found != m_textLayoutLookup.end())   // 캐시 적중
+        {
+            m_textLayoutCache.splice(m_textLayoutCache.begin(), m_textLayoutCache, found->second);  // 맨 앞으로 (노드는 그대로 → 키의 문자열 주소 유지)
+            ++m_textLayoutStats.m_hitCount;                                                        // 적중 횟수
+            return found->second->m_layout.Get();                                                  // 재사용
+        }
+
+        ++m_textLayoutStats.m_missCount;                                                           // 실패 횟수
+
+        // 새 배치 만들기 (글꼴은 공유 객체라 정렬 · 줄바꿈을 먼저 맞춤 → 만든 배치가 그 값을 복사해 가짐)
+        COMPtr<IDWriteTextLayout> layout;                                                          // 새 배치
+        ThrowIfFailed(m_writeFactory->CreateTextLayout(text.data(), static_cast<UINT32>(text.size()), PrepareTextFormat(style),
+            layoutWidth, layoutHeight, layout.ReleaseAndGetAddressOf()), "글자 배치");                // 실패하면 캐시는 그대로
+        if (isMeasure)                                                                             // 측정용
+        {
+            layout->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);                               // 왼쪽 정렬 고정
+            layout->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);                        // 위 정렬 고정
+        }
+        // 이후로 이 배치의 너비 · 높이 · 정렬은 바꾸지 않음 (키와 항상 일치)
+
+        if (m_textLayoutCache.size() >= MAX_CACHED_TEXT_LAYOUTS)                                    // 가득 찼으면
+        {
+            m_textLayoutLookup.erase(m_textLayoutCache.back().m_key);                              // 조회 맵에서 먼저 지움 (키가 리스트 문자열을 가리키므로)
+            m_textLayoutCache.pop_back();                                                          // 가장 오래 안 쓴 배치 버림
+            ++m_textLayoutStats.m_evictCount;                                                      // 버림 횟수
+        }
+
+        m_textLayoutCache.emplace_front();                                                         // 맨 앞에 빈 칸
+        CachedTextLayout& entry{ m_textLayoutCache.front() };                                      // 새 칸
+        try
+        {
+            entry.m_text.assign(text);                                                             // 글자 내용 복사 (실패하면 아래 catch에서 칸 제거)
+            entry.m_key = key;                                                                     // 키 값 복사
+            entry.m_key.m_text = entry.m_text;                                                     // 키의 문자열을 칸 안 문자열로 바꿈 (호출자 버퍼에 매달리지 않게)
+            entry.m_layout = std::move(layout);                                                    // 배치 소유권 넘김
+            m_textLayoutLookup.emplace(entry.m_key, m_textLayoutCache.begin());                    // 조회 맵에 등록
+        }
+        catch (...)
+        {
+            m_textLayoutCache.pop_front();                                                         // 등록 실패 → 빈 칸 제거 (리스트 · 맵 불일치 방지)
+            throw;                                                                                 // 다시 던짐
+        }
+        return entry.m_layout.Get();                                                               // 새 배치
     }
 
     COMPtr<ID2D1PathGeometry> DX11Renderer::Impl::CreateCurveGeometry(const Core::PointF& start, std::span<const Core::BezierSegment> segments,
@@ -764,6 +911,14 @@ namespace LostArkMultiTool::Views
         IDWriteTextFormat* rawFormat{ textFormat.Get() };
         m_textFormats.emplace(key, std::move(textFormat));
         return rawFormat;
+    }
+
+    // 진단 값 스냅숏 (횟수는 누적값 그대로, 칸 수는 지금 리스트 크기)
+    TextLayoutCacheStats DX11Renderer::Impl::GetTextLayoutCacheStats() const noexcept
+    {
+        TextLayoutCacheStats stats{ m_textLayoutStats };      // 누적 횟수 복사
+        stats.m_entryCount = m_textLayoutCache.size();        // 지금 칸 수
+        return stats;                                         // 돌려줌
     }
 
     // ===== 공개 인터페이스 (구현은 Impl에 위임) =====
@@ -867,6 +1022,11 @@ namespace LostArkMultiTool::Views
     Core::SizeF DX11Renderer::MeasureString(std::wstring_view text, const Core::TextStyle& style, float maxWidth)
     {
         return m_impl->MeasureString(text, style, maxWidth);
+    }
+
+    TextLayoutCacheStats DX11Renderer::GetTextLayoutCacheStats() const noexcept
+    {
+        return m_impl->GetTextLayoutCacheStats();   // Impl에 위임
     }
 
     std::vector<float> DX11Renderer::MeasureCaretPositions(std::wstring_view text, const Core::TextStyle& style)

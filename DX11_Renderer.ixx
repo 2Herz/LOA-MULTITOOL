@@ -12,6 +12,15 @@ export namespace LostArkMultiTool::Views
         SURFACE_TRANSPARENT    // 투명 창 (인게임 오버레이, DirectComposition + 미리 곱한 알파 → 그리지 않은 곳은 게임이 비침)
     };
 
+    // 글자 배치 캐시 진단 값 (QA 검사용 읽기 전용 스냅숏, 렌더러 하나마다 따로 셈)
+    struct TextLayoutCacheStats
+    {
+        std::uint64_t m_hitCount{};      // 캐시에서 꺼내 쓴 횟수
+        std::uint64_t m_missCount{};     // 못 찾아서 새로 만든 횟수
+        std::uint64_t m_evictCount{};    // 최대 개수를 넘어 가장 오래 안 쓴 것을 버린 횟수
+        std::size_t m_entryCount{};      // 지금 캐시에 들어 있는 칸 수
+    };
+
     // Direct3D 11 장치 + DXGI 스왑체인 위에 Direct2D · DirectWrite로 2D 화면(탭 · 표 · 그래프 · 글자)을 그림
     // D3D11 장치를 기반으로 두어 나중에 3D 화면을 같은 창에 함께 그릴 수 있음
     // COM 객체(DirectX 타입)는 구현 파일 안에만 둠 → 다른 모듈은 Windows·DirectX 헤더를 몰라도 됨
@@ -31,6 +40,8 @@ export namespace LostArkMultiTool::Views
 
         void Resize(int pixelWidth, int pixelHeight);
         void SetDPI(float dpi);
+
+        [[nodiscard]] TextLayoutCacheStats GetTextLayoutCacheStats() const noexcept;   // 글자 배치 캐시 진단 값 (읽기 전용, Core::Renderer에는 없음)
 
         // ===== Core::Renderer =====
         [[nodiscard]] float GetWidth() const noexcept override;

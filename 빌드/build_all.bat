@@ -21,7 +21,7 @@ rem 환경 변수 파일 실행
 call "%VS_PATH%\Common7\Tools\VsDevCmd.bat"
 
 rem 2. 로스트아크 멀티툴 프로젝트 디렉토리로 이동
-cd /d "C:\Users\Administrator\Desktop\My Project\5. 3D\로스트아크 멀티툴"
+cd /d "C:\Users\Administrator\Desktop\My Project\6. 로아\로스트아크 멀티툴"
 
 echo ==============================================
 echo 1. Debug 구성을 빌드합니다...

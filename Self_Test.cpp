@@ -778,6 +778,91 @@ namespace LostArkMultiTool::Core::SelfTest
             }
         }
 
+        // 글자 배치 LRU 캐시 검사: 적중 · 정렬 무관 키 · 1024칸 밀어내기 · 글자 위치 · 너비 0 우회
+        void CheckTextLayoutCache(Reporter& reporter)
+        {
+            constexpr float CACHE_TEST_SIZE{ 16.0f };                                  // 검사 글자 크기
+            constexpr float CACHE_TEST_WIDTH{ 200.0f };                                // 검사 최대 너비
+            constexpr std::size_t CACHE_CAPACITY{ 1024 };                              // 캐시 최대 칸 수
+            constexpr std::size_t CACHE_OVERFLOW_COUNT{ CACHE_CAPACITY + 1 };          // 넘치게 넣을 글자 수
+            constexpr std::uint64_t ONE_STEP{ 1 };                                     // 한 번 늘어남
+            try
+            {
+                Views::OverlayWindow window;                                           // 숨은 투명 창
+                Views::DX11Renderer renderer{ window.GetNativeHandle(), window.GetDPI(), Views::SurfaceMode::SURFACE_TRANSPARENT };   // 투명 렌더러
+                Core::TextStyle style{ CACHE_TEST_SIZE };                              // 기본 스타일 (왼쪽 정렬)
+                const std::wstring_view sample{ L"테스트" };                           // 검사 글자
+
+                // 같은 글자를 두 번 재면 같은 크기 + 적중만 늘어남
+                const Core::SizeF first = renderer.MeasureString(sample, style, CACHE_TEST_WIDTH);    // 첫 측정 (miss)
+                const Views::TextLayoutCacheStats afterFirst = renderer.GetTextLayoutCacheStats();    // 첫 측정 뒤
+                const Core::SizeF second = renderer.MeasureString(sample, style, CACHE_TEST_WIDTH);   // 두 번째 (hit)
+                const Views::TextLayoutCacheStats afterSecond = renderer.GetTextLayoutCacheStats();   // 두 번째 뒤
+                const bool isHit = first.m_width == second.m_width && first.m_height == second.m_height
+                    && afterSecond.m_hitCount == afterFirst.m_hitCount + ONE_STEP && afterSecond.m_missCount == afterFirst.m_missCount;
+                reporter.Check(isHit, "글자 배치 캐시 · 같은 글자 두 번 측정 (크기 같음 · hit +1 · miss 그대로)",
+                    std::format("hit {}→{} miss {}→{}", afterFirst.m_hitCount, afterSecond.m_hitCount, afterFirst.m_missCount, afterSecond.m_missCount));
+
+                // 정렬만 다른 스타일은 측정용 키가 같아 같은 칸에 적중
+                Core::TextStyle leading = style;                                       // 왼쪽
+                leading.m_align = Core::TextAlign::LEADING;
+                Core::TextStyle centered = style;                                      // 가운데
+                centered.m_align = Core::TextAlign::CENTER;
+                const Core::SizeF leadingSize = renderer.MeasureString(sample, leading, CACHE_TEST_WIDTH);    // 왼쪽 측정
+                const Views::TextLayoutCacheStats beforeAlign = renderer.GetTextLayoutCacheStats();           // 가운데 측정 전
+                const Core::SizeF centeredSize = renderer.MeasureString(sample, centered, CACHE_TEST_WIDTH);  // 가운데 측정
+                const Views::TextLayoutCacheStats afterAlign = renderer.GetTextLayoutCacheStats();            // 가운데 측정 뒤
+                const bool isAlignShared = leadingSize.m_width == centeredSize.m_width && leadingSize.m_height == centeredSize.m_height
+                    && afterAlign.m_hitCount == beforeAlign.m_hitCount + ONE_STEP && afterAlign.m_missCount == beforeAlign.m_missCount;
+                reporter.Check(isAlignShared, "글자 배치 캐시 · 정렬만 다른 스타일은 같은 칸 적중 (결과 같음)");
+
+                // 서로 다른 글자 1025개 → 밀어내기 발생 · 칸 수는 1024 이하 · 첫 글자는 다시 miss
+                std::wstring firstText;                                                // 가장 먼저 잰 글자
+                for (std::size_t index = 0; index < CACHE_OVERFLOW_COUNT; ++index)
+                {
+                    const std::wstring text = std::format(L"캐시검사{}", index);       // 서로 다른 글자
+                    if (index == 0) firstText = text;                                  // 첫 글자 기억
+                    (void)renderer.MeasureString(text, style, CACHE_TEST_WIDTH);       // 측정 (칸 채움)
+                }
+                const Views::TextLayoutCacheStats afterFill = renderer.GetTextLayoutCacheStats();   // 채운 뒤
+                (void)renderer.MeasureString(firstText, style, CACHE_TEST_WIDTH);      // 밀려난 첫 글자 다시 측정
+                const Views::TextLayoutCacheStats afterRetry = renderer.GetTextLayoutCacheStats();  // 다시 잰 뒤
+                const bool isEvicted = afterFill.m_evictCount >= 1 && afterFill.m_entryCount <= CACHE_CAPACITY
+                    && afterRetry.m_missCount > afterFill.m_missCount && afterRetry.m_entryCount <= CACHE_CAPACITY;
+                reporter.Check(isEvicted, "글자 배치 캐시 · 1025개 측정 시 LRU 밀어내기 (evict ≥ 1 · 칸 ≤ 1024 · 첫 글자 다시 miss)",
+                    std::format("evict {} entry {} miss {}→{}", afterFill.m_evictCount, afterFill.m_entryCount, afterFill.m_missCount, afterRetry.m_missCount));
+
+                // 글자 위치: 글자 수 + 1개 · 값이 줄어들지 않음
+                const std::wstring_view caretText{ L"가나다라마" };                    // 위치 검사 글자
+                const std::vector<float> carets = renderer.MeasureCaretPositions(caretText, style);   // 글자 위치들
+                bool isMonotonic = !carets.empty();                                    // 단조 증가 여부
+                for (std::size_t index = 1; index < carets.size(); ++index)
+                    if (carets[index] < carets[index - 1]) isMonotonic = false;        // 줄어들면 실패
+                if (carets.size() >= 2 && !(carets.back() > carets.front())) isMonotonic = false;     // 전체로는 늘어나야 함
+                reporter.Check(carets.size() == caretText.size() + 1 && isMonotonic, "글자 배치 캐시 · 글자 위치 개수(글자 수+1) · 단조 증가",
+                    std::format("개수 {}", carets.size()));
+
+                // 너비 0 사각형은 예전 DrawText 경로 → 예외 없이 캐시 수치 그대로
+                if (renderer.BeginFrame())
+                {
+                    renderer.Clear(OVERLAY_TEST_CLEAR);                                // 투명으로
+                    const Views::TextLayoutCacheStats beforeDraw = renderer.GetTextLayoutCacheStats();   // 그리기 전
+                    bool isNoThrow = true;                                             // 예외 없음
+                    try { renderer.DrawString(sample, Core::RectF{ 0.0f, 0.0f, 0.0f, CACHE_TEST_SIZE }, Core::Color{ 1.0f, 1.0f, 1.0f, 1.0f }, style); }
+                    catch (...) { isNoThrow = false; }                                 // 예외가 나면 실패
+                    const Views::TextLayoutCacheStats afterDraw = renderer.GetTextLayoutCacheStats();    // 그린 뒤
+                    renderer.EndFrame();                                               // 내보내기
+                    reporter.Check(isNoThrow && afterDraw.m_hitCount == beforeDraw.m_hitCount && afterDraw.m_missCount == beforeDraw.m_missCount,
+                        "글자 배치 캐시 · 너비 0 사각형 DrawString은 DrawText 경로 (예외 없음 · hit/miss 그대로)");
+                }
+                else reporter.Note("글자 배치 캐시 너비 0 검사 건너뜀 (그릴 대상 없음)");   // 그릴 수 없는 환경
+            }
+            catch (const std::exception& error)
+            {
+                reporter.Note(std::format("글자 배치 캐시 검사 건너뜀 (렌더러를 만들 수 없음: {})", error.what()));   // 헤드리스 불가
+            }
+        }
+
         // 보스 체력바 읽기 (v1.10.0): 글자 해석 · 단위 글자 · 실제 화면 샘플
         void CheckBossHealth(Reporter& reporter, const std::filesystem::path& reportPath)
         {
@@ -1542,6 +1627,7 @@ namespace LostArkMultiTool::Core::SelfTest
             CheckCharacterMatching(reporter);                    // 현재 캐릭터 이름 맞추기
             CheckCharacterSamples(reporter, reportPath);         // 현재 캐릭터 실제 화면 샘플
             CheckOverlay(reporter);                              // 인게임 오버레이 투명 창
+            CheckTextLayoutCache(reporter);                      // 글자 배치 LRU 캐시
             CheckMiniToolPanel(reporter);                        // 인게임 오버레이 미니 모드
             CheckOverlaySetup(reporter);                         // 설정 탭 부품 · 요소 투명도 · 아이콘
             CheckBossHealth(reporter, reportPath);               // 보스 체력바
