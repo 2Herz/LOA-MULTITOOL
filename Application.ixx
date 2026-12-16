@@ -21,11 +21,24 @@ import LostArkMultiTool.Views.UI.Button;
 import LostArkMultiTool.Views.UI.ControlHost;
 import LostArkMultiTool.Views.UI.Dialog;
 import LostArkMultiTool.Views.UI.OverlayNotifier;
+import LostArkMultiTool.Views.AccessoryFinderManager;     // 악세 검색기 탭 (소유)
+import LostArkMultiTool.Views.ArkGemFinderManager;        // 젬 시세 검색기 탭 (소유)
+import LostArkMultiTool.Views.CalculatorManager;          // 귀속재료 계산기 탭 (소유, 화면 인식에 원정대 목록 제공)
+import LostArkMultiTool.Views.CombatSimulatorManager;    // 전투력 시뮬레이터 탭 (소유)
+import LostArkMultiTool.Views.EngravingFinderManager;    // 유각 시세 검색기 탭 (소유)
+import LostArkMultiTool.Views.GemFinderManager;          // 보석 최저가 검색기 탭 (소유)
+import LostArkMultiTool.Views.OverlayManager;            // 인게임 오버레이 (소유)
+import LostArkMultiTool.Views.OverlaySetupManager;       // 오버레이 · 인식 설정 탭 (소유)
+import LostArkMultiTool.Views.RefineBookFinderManager;   // 강화책 검색기 탭 (소유)
+import LostArkMultiTool.Views.RefineSimulatorManager;    // 재련 시뮬레이터 탭 (소유)
+import LostArkMultiTool.Views.TrackerManager;            // 낙원력 트래커 탭 (소유, 오버레이에 낙원력 요약 제공)
+import LostArkMultiTool.Views.TransferManager;           // 2부 이관 탭 (소유)
+import LostArkMultiTool.Views.VisionManager;             // 화면 인식 (소유)
 
 export namespace LostArkMultiTool::Views
 {
     // 프로그램 본체 (xmind의 Main)
-    // 창 · 렌더러 · 공용 서비스(API 키 · API · 알림)를 소유하고, 최상위 매니저 3종을 탭으로 전환하며
+    // 창 · 렌더러 · 공용 서비스(API 키 · API · 알림)와 탭 매니저 · 화면 인식 · 오버레이를 소유하고, 탭을 전환하며
     // 매 프레임 갱신 · 그리기 · 입력 나눠 주기를 맡김 (구현 클래스를 만드는 곳은 여기 한 곳 → 매니저는 인터페이스만 앎)
     class Application final : public WindowEventHandler
     {
@@ -109,7 +122,26 @@ export namespace LostArkMultiTool::Views
         [[nodiscard]] Core::ToolManager& GetActiveTool() const noexcept;
         [[nodiscard]] Core::ToolManager& GetVisibleTool() const noexcept;   // 메인 창에 그릴 탭 (미니 모드로 띄운 탭이면 안내 탭)
 
-        std::array<std::reference_wrapper<Core::ToolManager>, TOOL_COUNT> m_tools;   // 탭 순서 (매니저는 싱글톤이 소유)
+        // ===== 소유 매니저 (예전 싱글톤 → Application이 소유하고 필요한 곳에 참조로 넘김) =====
+        // 선언 순서 = 생성 순서, 해제는 반대 순서:
+        //   ① 탭 매니저 10종 → ② 화면 인식(①의 계산기 원정대를 읽음) → ③ 오버레이(②와 ①의 트래커를 읽음)
+        //   → ④ 오버레이 · 인식 설정 탭(②③을 씀) → ⑤ 탭 목록(①④를 가리킴)
+        // 쓰는 쪽이 쓰이는 쪽보다 늦게 생성되고 먼저 해제되므로 참조가 끊기지 않음
+        // 창 · 렌더러 · 공용 서비스보다 앞에 선언 → 그것들이 모두 정리된 뒤 마지막에 해제 (Initialize · Shutdown 순서는 Run · ShutdownTools가 정함)
+        std::unique_ptr<CalculatorManager> m_calculatorManager;              // 귀속재료 계산기
+        std::unique_ptr<GemFinderManager> m_gemFinderManager;                // 보석 최저가 검색기
+        std::unique_ptr<TrackerManager> m_trackerManager;                    // 낙원력 트래커
+        std::unique_ptr<EngravingFinderManager> m_engravingFinderManager;    // 유각 시세 검색기
+        std::unique_ptr<AccessoryFinderManager> m_accessoryFinderManager;    // 악세 검색기
+        std::unique_ptr<RefineBookFinderManager> m_refineBookFinderManager;  // 강화책 검색기
+        std::unique_ptr<ArkGemFinderManager> m_arkGemFinderManager;          // 젬 시세 검색기
+        std::unique_ptr<CombatSimulatorManager> m_combatSimulatorManager;    // 전투력 시뮬레이터
+        std::unique_ptr<RefineSimulatorManager> m_refineSimulatorManager;    // 재련 시뮬레이터
+        std::unique_ptr<TransferManager> m_transferManager;                  // 2부 이관
+        std::unique_ptr<VisionManager> m_visionManager;                      // 화면 인식 (계산기 원정대를 빌려 씀)
+        std::unique_ptr<OverlayManager> m_overlayManager;                    // 인게임 오버레이 (화면 인식 · 트래커 요약을 읽음)
+        std::unique_ptr<OverlaySetupManager> m_overlaySetupManager;          // 오버레이 · 인식 설정 탭 (화면 인식 · 오버레이를 씀)
+        std::array<std::reference_wrapper<Core::ToolManager>, TOOL_COUNT> m_tools;   // 탭 순서 (매니저는 위 멤버가 소유)
 
         // 선언 순서 = 생성 순서, 해제는 반대 순서 (알림 · 렌더러가 창보다 먼저 해제됨)
         std::unique_ptr<MainWindow> m_window;

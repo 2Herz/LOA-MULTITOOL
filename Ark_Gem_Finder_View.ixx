@@ -5,6 +5,7 @@ import LostArkMultiTool.Core.Input;
 import LostArkMultiTool.Core.Platform;
 import LostArkMultiTool.Core.Renderer;
 import LostArkMultiTool.Models.BoundGemData;
+import LostArkMultiTool.Views.MarketFinderViewBase;   // 갱신 버튼 · 자동 갱신 체크 · 프레임 전달 공통 바탕
 import LostArkMultiTool.Views.UI.Button;
 import LostArkMultiTool.Views.UI.CheckBox;
 import LostArkMultiTool.Views.UI.ComboBox;
@@ -39,18 +40,14 @@ export namespace LostArkMultiTool::Views
 
     // 젬 시세 검색기 화면 구성 (통계 카드 · 검색/분류/정렬 줄 · LIVE MARKET 표 하나, 아래: 귀속 젬 계산기 카드 + 그래프 카드 둘)
     // 부품 배치 · 표시 형식만 알고, 조회 · 자동 갱신 일정은 ArkGemFinderManager가 맡음
-    class ArkGemFinderView
+    // 갱신 버튼 · 자동 갱신 체크 · 프레임 전달은 MarketFinderViewBase가 맡음
+    class ArkGemFinderView : public MarketFinderViewBase
     {
     public:
         explicit ArkGemFinderView(Core::Platform& platform);
-        ~ArkGemFinderView();
-
-        ArkGemFinderView(const ArkGemFinderView&) = delete;
-        ArkGemFinderView& operator=(const ArkGemFinderView&) = delete;
+        ~ArkGemFinderView() override;
 
         // ===== 사용자 동작 알림 (ArkGemFinderManager가 연결) =====
-        void SetOnRefresh(std::function<void()> onRefresh);
-        void SetOnAutoRefreshChanged(std::function<void(bool isEnabled)> onAutoRefreshChanged);
         // 귀속 젬 수량 칸을 고쳐서 확정함 (text = 입력한 글자 그대로, 해석 · 저장은 매니저가)
         void SetOnQuantityEdited(std::function<void(std::size_t gemIndex, std::size_t gradeIndex, const std::wstring& text)> onQuantityEdited);
         void SetOnSyncRoster(std::function<void(const std::wstring& mainCharacterName)> onSyncRoster);   // [원정대 동기화] · 이름 칸 Enter
@@ -59,10 +56,7 @@ export namespace LostArkMultiTool::Views
         void SetOnPriceRowSelected(std::function<void(bool isOrder, std::size_t row)> onPriceRowSelected);
 
         // ===== 필터 줄 =====
-        void SetAutoRefreshChecked(bool isChecked) noexcept;   // 코드에서 바꿈 (알림 없음)
-        [[nodiscard]] bool IsAutoRefreshChecked() const noexcept;
-        void SetRefreshEnabled(bool isEnabled);                // 조회 중에는 [시세 갱신] 비활성 + "조회 중..."
-        void SetStatusText(std::wstring text);                 // 표 머리말 · 아래 줄 오른쪽 글자 (마지막 갱신 · 조회 중)
+        void SetStatusText(std::wstring text) override;        // 표 머리말 · 아래 줄 오른쪽 글자 (마지막 갱신 · 조회 중)
 
         // ===== 시세 표 =====
         void ShowOrder(const std::vector<ArkGemRow>& rows);   // 질서의 젬
@@ -84,12 +78,7 @@ export namespace LostArkMultiTool::Views
         void SetChart(std::wstring title, std::vector<UI::ChartPoint> points);   // 오른쪽 아래: 날짜별 원정대 귀속 젬 총 가치
 
         // ===== 프레임 =====
-        void Update(double deltaSeconds);
-        void Render(Core::Renderer& renderer, const Core::RectF& contentArea);
-        [[nodiscard]] bool HandleInput(const Core::InputEvent& event);
-        [[nodiscard]] Core::CursorShape GetCursor() const noexcept;
-        void SuspendFocus();   // 다른 탭 · 대화상자로 입력을 넘길 때
-        void RestoreFocus();
+        void Render(Core::Renderer& renderer, const Core::RectF& contentArea) override;
 
     private:
         // 표에 올릴 젬 하나 (분류 + 시세)
@@ -109,9 +98,7 @@ export namespace LostArkMultiTool::Views
         void DrawStatCards(Core::Renderer& renderer) const;
         void Layout(const Core::RectF& contentArea);
 
-        UI::ControlHost m_host;
-
-        // 부품은 m_host가 소유 (참조는 배치 · 값 설정용, 추가 순서 = Tab 이동 순서)
+        // 부품은 m_host(FinderViewBase)가 소유 (참조는 배치 · 값 설정용, 추가 순서 = Tab 이동 순서)
         UI::TextBox& m_searchBox;
         UI::Button& m_clearButton;
         UI::ComboBox& m_kindBox;
@@ -146,8 +133,6 @@ export namespace LostArkMultiTool::Views
         Core::RectF m_chartRect;
         bool m_isQuantityEditable{ true };   // 수량 칸 편집 가능 여부 (원정대 전체를 고르면 false)
 
-        std::function<void()> m_onRefresh;
-        std::function<void(bool)> m_onAutoRefreshChanged;
         std::function<void(std::size_t, std::size_t, const std::wstring&)> m_onQuantityEdited;
         std::function<void(const std::wstring&)> m_onSyncRoster;
         std::function<void()> m_onCharacterSelected;

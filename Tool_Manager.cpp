@@ -13,4 +13,9 @@ namespace LostArkMultiTool::Core
 
     void ToolManager::OnAPIKeyChanged()
     {}
+
+    void ToolManager::UpdateBackground(double deltaSeconds)   // 보고 있지 않은 탭의 갱신
+    {
+        Update(deltaSeconds);   // 기본: 보는 탭과 똑같이 갱신 (지금 동작 그대로)
+    }
 }

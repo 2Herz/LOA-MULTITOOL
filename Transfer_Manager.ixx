@@ -4,7 +4,6 @@ import std;  // 표준 라이브러리 모듈 가져오기
 import LostArkMultiTool.Core.BackgroundTask;  // 백그라운드 작업 모듈 가져오기
 import LostArkMultiTool.Core.Input;  // 입력 모듈 가져오기
 import LostArkMultiTool.Core.Renderer;  // 렌더러 모듈 가져오기
-import LostArkMultiTool.Core.Singleton;  // 싱글톤 모듈 가져오기
 import LostArkMultiTool.Core.ToolContext;  // 도구 문맥 모듈 가져오기
 import LostArkMultiTool.Core.ToolManager;  // 도구 매니저 기반 모듈 가져오기
 import LostArkMultiTool.Models.CharacterArmory;  // 캐릭터 무기고 모델 가져오기
@@ -14,11 +13,16 @@ import LostArkMultiTool.Views.TransferView;  // 2부 이관 화면 가져오기
 export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내기 시작
 {
     // 2부 이관 최상위 매니저 (캐릭터 무기고 조회 → 2부에서 받을 장비 · 슬롯 재련 · 장신구/인장 주문서 · 광휘/성휘 · 각인 업그레이드)
-    // ToolManager(탭으로 동작) + Singleton(프로그램에 하나만 존재) 다중 상속
+    // ToolManager(탭으로 동작) 상속 (Application이 하나만 만들어 소유)
     // 화면 = TransferView, 계산 = TransferCalculator (표는 Models::TransferData), 조회 = MarketAPI::GetArmory (백그라운드)
-    class TransferManager final : public Core::ToolManager, public Core::Singleton<TransferManager>
+    class TransferManager final : public Core::ToolManager
     {
     public:
+        TransferManager();                                        // 생성 (Application이 소유)
+        ~TransferManager() override;                              // 소멸
+        TransferManager(const TransferManager&) = delete;            // 복사 금지 (하나만 존재)
+        TransferManager& operator=(const TransferManager&) = delete;   // 복사 대입 금지
+
         [[nodiscard]] std::wstring_view GetTabTitle() const noexcept override;  // 탭 제목
 
         void Initialize(Core::ToolContext& context) override;  // 초기화: 계산기 · 화면 생성
@@ -28,17 +32,13 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         void OnDeactivated() override;  // 탭 선택이 풀림
 
         void Update(double deltaSeconds) override;  // 프레임 갱신
+        void UpdateBackground(double deltaSeconds) override;   // 안 보는 탭: 백그라운드 작업 결과 반영 · 자동 갱신만 (화면 갱신 뺌)
         void Render(Core::Renderer& renderer, const Core::RectF& contentArea) override;  // 화면 그리기
 
         [[nodiscard]] bool HandleInput(const Core::InputEvent& event) override;  // 입력 처리
         [[nodiscard]] Core::CursorShape GetCursor() const noexcept override;     // 커서 모양
 
     private:
-        friend class Core::Singleton<TransferManager>;   // GetInstance만 생성 · 소멸
-
-        TransferManager();             // 생성자 (싱글톤 전용)
-        ~TransferManager() override;   // 소멸자
-
         // ===== 조회 =====
         void RequestSearch(const std::wstring& characterName);   // 무기고 조회 요청
         void FinishSearch();                                     // 조회가 끝났을 때 (화면 스레드)

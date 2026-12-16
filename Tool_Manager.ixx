@@ -23,8 +23,11 @@ export namespace LostArkMultiTool::Core
         virtual void OnActivated() = 0;     // 이 탭이 입력을 받기 시작할 때 (탭 선택 · 대화상자가 닫힘)
         virtual void OnDeactivated() = 0;   // 입력을 넘겨줄 때 (다른 탭 선택 · 대화상자가 열림)
 
-        // 매 프레임 상태 갱신 (모든 탭 → 백그라운드 작업 결과 · 자동 갱신은 다른 탭을 보거나 트레이에 숨어 있어도 진행)
+        // 보고 있는 탭(메인 창 선택 탭 · 오버레이 미니 탭)의 매 프레임 상태 갱신 (화면 + 백그라운드 작업)
         virtual void Update(double deltaSeconds) = 0;
+        // 보고 있지 않은 탭의 가벼운 갱신 (백그라운드 작업 결과 · 자동 갱신 타이머 · 알림만, 화면 갱신은 뺌)
+        // 기본: Update를 그대로 부름 (나눌 수 있는 매니저만 다시 구현)
+        virtual void UpdateBackground(double deltaSeconds);
         virtual void Render(Renderer& renderer, const RectF& contentArea) = 0;   // 탭 아래 내용 영역에 그리기
 
         // 입력 처리 (처리했으면 true), 마우스를 올린 곳에 맞는 커서 모양

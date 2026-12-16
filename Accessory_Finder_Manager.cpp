@@ -5,12 +5,10 @@ import LostArkMultiTool.Core.AccessorySearchService;
 import LostArkMultiTool.Core.APPConstants;
 import LostArkMultiTool.Core.APPExceptions;
 import LostArkMultiTool.Core.BackgroundTask;
-import LostArkMultiTool.Core.Input;
 import LostArkMultiTool.Core.LocalTime;
 import LostArkMultiTool.Core.MarketAPI;
 import LostArkMultiTool.Core.Notifier;
 import LostArkMultiTool.Core.Platform;
-import LostArkMultiTool.Core.Renderer;
 import LostArkMultiTool.Core.TextEncoding;
 import LostArkMultiTool.Core.ToolContext;
 import LostArkMultiTool.Models.AccessoryListing;
@@ -19,12 +17,17 @@ import LostArkMultiTool.Models.AuctionOption;
 import LostArkMultiTool.Models.RateLimitState;
 import LostArkMultiTool.Services.AuctionAccessorySearchService;
 import LostArkMultiTool.Views.AccessoryFinderView;
+import LostArkMultiTool.Views.FinderFormat;
+import LostArkMultiTool.Views.FinderManagerBase;
+import LostArkMultiTool.Views.FinderViewBase;
 import LostArkMultiTool.Views.Theme;
 
 namespace LostArkMultiTool::Views
 {
     namespace
     {
+        using FinderFormat::ToWideMessage;   // 예외 메시지(UTF-8) → 화면 문구 (검색기 공용)
+
         // 연마 효과 단계 → 값 목록 글자색 (상 노랑 · 중 보라 · 하 파랑, 단계가 없으면 기본색)
         [[nodiscard]] std::optional<Core::Color> GetPolishColor(const std::optional<Models::PolishGrade>& grade) noexcept
         {
@@ -57,22 +60,6 @@ namespace LostArkMultiTool::Views
         constexpr std::wstring_view RATE_LIMIT_TITLE{ L"호출 한도" };
         constexpr std::wstring_view MAINTENANCE_TITLE{ L"API 서버 점검" };
         constexpr std::wstring_view RATE_SHORTAGE_FORMAT{ L"남은 호출이 부족해서 이번 검색은 건너뛰었어요.\n{} 이후 다시 시도해 주세요." };
-        constexpr std::wstring_view API_KEY_ERROR_TITLE{ L"API 키 오류" };
-        constexpr std::wstring_view API_KEY_RETRY_TEXT{ L"\n\nAPI 키를 다시 입력할까요?" };
-        constexpr std::wstring_view UNKNOWN_ERROR_TEXT{ L"(알 수 없는 오류)" };
-
-        // 예외 메시지(UTF-8) → 화면 문구 (변환할 수 없으면 기본 문구)
-        [[nodiscard]] std::wstring ToWideMessage(const char* message)
-        {
-            try
-            {
-                return Core::TextEncoding::UTF8ToWide(message);
-            }
-            catch (const std::exception&)
-            {
-                return std::wstring{ UNKNOWN_ERROR_TEXT };
-            }
-        }
 
         // 옵션 콤보 상자 글자 (묶음이 하나뿐이면 옵션 이름만, 여러 개면 "묶음 · 옵션"으로 구분)
         [[nodiscard]] std::vector<std::wstring> MakeOptionNames(const std::vector<Models::AuctionOption>& options)
@@ -103,6 +90,11 @@ namespace LostArkMultiTool::Views
     AccessoryFinderManager::AccessoryFinderManager() = default;
 
     AccessoryFinderManager::~AccessoryFinderManager() = default;
+
+    FinderViewBase* AccessoryFinderManager::GetFinderView() const noexcept
+    {
+        return m_view.get();   // 탭 전달(그리기 · 입력 · 포커스)에 쓰는 화면
+    }
 
     std::wstring_view AccessoryFinderManager::GetTabTitle() const noexcept
     {
@@ -144,33 +136,20 @@ namespace LostArkMultiTool::Views
         RequestOptions();
     }
 
-    void AccessoryFinderManager::OnDeactivated()
-    {
-        if (m_view) m_view->SuspendFocus();
-    }
-
     void AccessoryFinderManager::Update(double deltaSeconds)
     {
         if (!m_view) return;
 
         m_view->Update(deltaSeconds);
-        if (m_optionsTask.IsReady()) FinishOptions();
-        if (m_searchTask.IsReady()) FinishSearch();
+        UpdateBackground(deltaSeconds);   // 백그라운드 작업은 안 보는 탭과 같은 흐름
     }
 
-    void AccessoryFinderManager::Render(Core::Renderer& renderer, const Core::RectF& contentArea)
+    void AccessoryFinderManager::UpdateBackground([[maybe_unused]] double deltaSeconds)   // 안 보는 탭의 가벼운 갱신 (화면 갱신 없음)
     {
-        if (m_view) m_view->Render(renderer, contentArea);
-    }
+        if (!m_view) return;   // 초기화 전 · 정리 뒤
 
-    bool AccessoryFinderManager::HandleInput(const Core::InputEvent& event)
-    {
-        return m_view && m_view->HandleInput(event);
-    }
-
-    Core::CursorShape AccessoryFinderManager::GetCursor() const noexcept
-    {
-        return m_view ? m_view->GetCursor() : Core::CursorShape::CURSOR_ARROW;
+        if (m_optionsTask.IsReady()) FinishOptions();   // 연마 효과 목록 결과 반영 (목록은 화면 부품에 바로 채워 둠)
+        if (m_searchTask.IsReady()) FinishSearch();     // 검색 결과 반영 (표는 바로 채워 둠 → 탭을 다시 열면 최신)
     }
 
     // 키 오류로 목록을 못 불러왔으면 새 키로 다시 시도
@@ -362,23 +341,6 @@ namespace LostArkMultiTool::Views
         {
             m_context->m_notifier.ShowMessage(std::wstring{ ERROR_TITLE }, message, Core::NoticeKind::NOTICE_ERROR, nullptr);
         }
-    }
-
-    // API 키 오류(401): 창이 보이면 다시 입력할지 묻고, 숨어 있으면 풍선 알림
-    void AccessoryFinderManager::HandleAPIKeyError(const std::string& message)
-    {
-        const std::wstring reason{ ToWideMessage(message.c_str()) };
-        if (!m_context->m_platform.IsWindowShown())
-        {
-            m_context->m_notifier.ShowToast(reason, Core::NoticeKind::NOTICE_ERROR);
-            return;
-        }
-
-        m_context->m_notifier.AskYesNo(std::wstring{ API_KEY_ERROR_TITLE }, reason + std::wstring{ API_KEY_RETRY_TEXT },
-            [openAPIKeyDialog = m_context->m_openAPIKeyDialog](bool isYes)
-        {
-            if (isYes && openAPIKeyDialog) openAPIKeyDialog();
-        });
     }
 
     // "2 / 12 페이지 (총 118개)" + 이전 · 다음 버튼 사용 여부

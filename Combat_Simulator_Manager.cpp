@@ -361,7 +361,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         }
     }
 
-    CombatSimulatorManager::CombatSimulatorManager() = default;  // 생성자 기본 구현 (싱글톤)
+    CombatSimulatorManager::CombatSimulatorManager() = default;  // 생성자 기본 구현 (Application이 소유)
 
     CombatSimulatorManager::~CombatSimulatorManager() = default;  // 소멸자 기본 구현
 
@@ -431,7 +431,14 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         if (!m_view) return;  // 화면이 없으면 중단
 
         m_view->Update(deltaSeconds);  // 화면 갱신
-        if (m_armoryTask.IsReady()) FinishSearch();  // 백그라운드 조회가 끝났으면 결과 처리
+        UpdateBackground(deltaSeconds);  // 백그라운드 작업은 안 보는 탭과 같은 흐름
+    }
+
+    void CombatSimulatorManager::UpdateBackground([[maybe_unused]] double deltaSeconds)  // 안 보는 탭의 가벼운 갱신 (화면 갱신 없음)
+    {
+        if (!m_view) return;  // 화면이 없으면 중단 (초기화 전 · 정리 뒤)
+
+        if (m_armoryTask.IsReady()) FinishSearch();  // 백그라운드 조회가 끝났으면 결과 처리 (결과는 화면 부품에 바로 채워 둠)
     }
 
     void CombatSimulatorManager::Render(Core::Renderer& renderer, const Core::RectF& contentArea)  // 화면 그리기

@@ -1,6 +1,6 @@
 ﻿export module LostArkMultiTool.Core.Singleton;
 
-// CRTP 싱글톤 베이스 (최상위 매니저 3종이 함께 상속)
+// CRTP 싱글톤 베이스 (v1.13.0부터 AppLogger만 상속, 매니저들은 Application이 소유하고 주입)
 // 템플릿은 쓰는 곳에서 정의가 보여야 하므로 .cpp 없이 이 파일에 정의까지 둠
 //
 // 사용법: class XxxManager final : public ToolManager, public Singleton<XxxManager>

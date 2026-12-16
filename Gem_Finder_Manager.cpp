@@ -6,14 +6,12 @@ import LostArkMultiTool.Core.APPExceptions;
 import LostArkMultiTool.Core.BackgroundTask;
 import LostArkMultiTool.Core.GemDataRepository;
 import LostArkMultiTool.Core.GemPriceService;
-import LostArkMultiTool.Core.Input;
 import LostArkMultiTool.Core.IntervalTimer;
 import LostArkMultiTool.Core.LocalTime;
 import LostArkMultiTool.Core.MarketAPI;
 import LostArkMultiTool.Core.Notifier;
 import LostArkMultiTool.Core.NumberFormat;
 import LostArkMultiTool.Core.Platform;
-import LostArkMultiTool.Core.Renderer;
 import LostArkMultiTool.Core.TextEncoding;
 import LostArkMultiTool.Core.ToolContext;
 import LostArkMultiTool.Models.GemCatalog;
@@ -24,13 +22,19 @@ import LostArkMultiTool.Models.RefreshSettings;
 import LostArkMultiTool.Services.AuctionGemPriceService;
 import LostArkMultiTool.Services.JSONGemDataRepository;
 import LostArkMultiTool.Services.RefreshScheduler;
+import LostArkMultiTool.Views.FinderFormat;
+import LostArkMultiTool.Views.FinderManagerBase;
+import LostArkMultiTool.Views.FinderViewBase;
 import LostArkMultiTool.Views.GemFinderView;
+import LostArkMultiTool.Views.MarketFinderViewBase;
 import LostArkMultiTool.Views.UI.LineChart;
 
 namespace LostArkMultiTool::Views
 {
     namespace
     {
+        using FinderFormat::ToWideMessage;   // 예외 메시지(UTF-8) → 화면 문구 (검색기 공용)
+
         constexpr std::wstring_view TAB_TITLE{ L"보석 최저가 검색기" };
         constexpr int AMOUNT_DECIMALS{ 0 };
 
@@ -49,7 +53,6 @@ namespace LostArkMultiTool::Views
         constexpr std::wstring_view RATE_PROTECT_FORMAT{ L"⏸ 호출 한도 보호 중 ({} 이후 재개)" };
         constexpr std::wstring_view REMAINING_CALLS_FORMAT{ L"남은 호출 {}/{} · " };
         constexpr std::wstring_view ESTIMATE_FORMAT{ L"예상 분당 약 {}회" };
-        constexpr std::wstring_view AUTO_ERROR_FORMAT{ L"{}: {}" };
 
         constexpr std::wstring_view NOTICE_TITLE{ L"알림" };
         constexpr std::wstring_view ERROR_TITLE{ L"오류" };
@@ -61,8 +64,6 @@ namespace LostArkMultiTool::Views
         constexpr std::wstring_view MAINTENANCE_TITLE{ L"API 서버 점검" };
         constexpr std::wstring_view AUTO_REFRESH_FAILED_TITLE{ L"시세 자동 갱신 실패" };
         constexpr std::wstring_view RATE_SHORTAGE_FORMAT{ L"남은 호출이 부족해서 잠시 쉬고 있어요.\n{} 이후 다시 시도해 주세요." };
-        constexpr std::wstring_view API_KEY_ERROR_TITLE{ L"API 키 오류" };
-        constexpr std::wstring_view API_KEY_RETRY_TEXT{ L"\n\nAPI 키를 다시 입력할까요?" };
         constexpr std::wstring_view EMPTY_TARGET_TEXT{ L"목표가를 입력해 주세요." };
         constexpr std::wstring_view NO_ALARM_SELECTED_TEXT{ L"삭제할 알림을 목록에서 먼저 선택해 주세요." };
         constexpr std::wstring_view REMOVE_ALARM_TITLE{ L"알림 삭제" };
@@ -72,7 +73,6 @@ namespace LostArkMultiTool::Views
         constexpr std::wstring_view HIDDEN_ALARMS_FORMAT{ L"외 {}개 (창을 열어 확인)" };
         constexpr std::wstring_view CHART_TITLE_FORMAT{ L"{} 최저가 추이" };
         constexpr std::wstring_view CHART_EMPTY_FORMAT{ L"{} — 아직 기록이 없어요" };
-        constexpr std::wstring_view UNKNOWN_ERROR_TEXT{ L"(알 수 없는 오류)" };
         constexpr wchar_t LINE_BREAK{ L'\n' };
         constexpr std::wstring_view REFRESH_DONE_TEXT{ L"보석 시세를 갱신했어요." };       // 수동 갱신이 끝났을 때 토스트
         constexpr std::wstring_view ALARM_SAVED_FORMAT{ L"'{}' 알림을 저장했어요. (목표가 {})" };   // 알림 추가 · 변경 토스트
@@ -88,19 +88,6 @@ namespace LostArkMultiTool::Views
         constexpr std::size_t DATE_KEY_DAY_POSITION{ 8 };
         constexpr std::size_t DATE_PART_LENGTH{ 2 };
         constexpr wchar_t CHART_DATE_SEPARATOR{ L'/' };
-
-        // 예외 메시지(UTF-8) → 화면 문구 (변환할 수 없으면 기본 문구)
-        [[nodiscard]] std::wstring ToWideMessage(const char* message)
-        {
-            try
-            {
-                return Core::TextEncoding::UTF8ToWide(message);
-            }
-            catch (const std::exception&)
-            {
-                return std::wstring{ UNKNOWN_ERROR_TEXT };
-            }
-        }
 
         [[nodiscard]] std::wstring FormatAmount(std::int64_t value)
         {
@@ -196,6 +183,11 @@ namespace LostArkMultiTool::Views
 
     GemFinderManager::~GemFinderManager() = default;
 
+    FinderViewBase* GemFinderManager::GetFinderView() const noexcept
+    {
+        return m_view.get();   // 탭 전달(그리기 · 입력 · 포커스)에 쓰는 화면
+    }
+
     std::wstring_view GemFinderManager::GetTabTitle() const noexcept
     {
         return TAB_TITLE;
@@ -247,21 +239,17 @@ namespace LostArkMultiTool::Views
         m_context = nullptr;
     }
 
-    void GemFinderManager::OnActivated()
-    {
-        if (m_view) m_view->RestoreFocus();
-    }
-
-    void GemFinderManager::OnDeactivated()
-    {
-        if (m_view) m_view->SuspendFocus();
-    }
-
     void GemFinderManager::Update(double deltaSeconds)
     {
         if (!m_view) return;
 
         m_view->Update(deltaSeconds);
+        UpdateBackground(deltaSeconds);   // 백그라운드 작업은 안 보는 탭과 같은 흐름
+    }
+
+    void GemFinderManager::UpdateBackground([[maybe_unused]] double deltaSeconds)   // 안 보는 탭의 가벼운 갱신 (화면 갱신 없음)
+    {
+        if (!m_view) return;   // 초기화 전 · 정리 뒤
 
         if (m_isAutoRestorePending)
         {
@@ -276,21 +264,6 @@ namespace LostArkMultiTool::Views
             const Services::RefreshMode mode{ m_scheduler.OnTick(m_view->GetWatchIntervalSeconds(), m_view->GetFullIntervalMinutes()) };
             RequestRefresh(mode, true);
         }
-    }
-
-    void GemFinderManager::Render(Core::Renderer& renderer, const Core::RectF& contentArea)
-    {
-        if (m_view) m_view->Render(renderer, contentArea);
-    }
-
-    bool GemFinderManager::HandleInput(const Core::InputEvent& event)
-    {
-        return m_view && m_view->HandleInput(event);
-    }
-
-    Core::CursorShape GemFinderManager::GetCursor() const noexcept
-    {
-        return m_view ? m_view->GetCursor() : Core::CursorShape::CURSOR_ARROW;
     }
 
     std::optional<std::wstring> GemFinderManager::GetBackgroundStatus() const
@@ -470,23 +443,6 @@ namespace LostArkMultiTool::Views
         m_isFullRefreshPending = false;
         m_isPendingFullAuto = true;
         if (!pendingIsAuto || m_view->IsAutoRefreshChecked()) RequestRefresh(Services::RefreshMode::REFRESH_FULL, pendingIsAuto);
-    }
-
-    // API 키 오류(401): 창이 보이면 다시 입력할지 묻고, 숨어 있으면 풍선 알림 (원본 PromptApiKey)
-    void GemFinderManager::HandleAPIKeyError(const std::string& message)
-    {
-        const std::wstring reason{ ToWideMessage(message.c_str()) };
-        if (!m_context->m_platform.IsWindowShown())
-        {
-            m_context->m_notifier.ShowToast(reason, Core::NoticeKind::NOTICE_ERROR);
-            return;
-        }
-
-        m_context->m_notifier.AskYesNo(std::wstring{ API_KEY_ERROR_TITLE }, reason + std::wstring{ API_KEY_RETRY_TEXT },
-            [openAPIKeyDialog = m_context->m_openAPIKeyDialog](bool isYes)
-        {
-            if (isYes && openAPIKeyDialog) openAPIKeyDialog();
-        });
     }
 
     // 최저가 표의 칸을 누르면 해당 보석을 그래프와 알림 입력칸에 바로 선택 + 현재가를 목표가에 미리 채움
@@ -796,14 +752,6 @@ namespace LostArkMultiTool::Views
         }
 
         m_context->m_platform.ShowTrayBalloon(REACHED_TITLE, text, Core::NoticeKind::NOTICE_SUCCESS);
-    }
-
-    // 자동 갱신 오류는 내용이 바뀌었을 때만 알림 (같은 오류가 반복해서 뜨는 것 방지, 숨어 있으면 풍선 알림)
-    void GemFinderManager::ShowAutoError(std::wstring_view title, const std::wstring& message)
-    {
-        if (m_lastAutoError == message) return;
-        m_lastAutoError = message;
-        m_context->m_notifier.ShowToast(std::format(AUTO_ERROR_FORMAT, title, message), Core::NoticeKind::NOTICE_ERROR);
     }
 
     void GemFinderManager::ShowSaveError(const std::exception& error)

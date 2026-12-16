@@ -6,6 +6,7 @@ import LostArkMultiTool.Core.Platform;
 import LostArkMultiTool.Core.Renderer;
 import LostArkMultiTool.Models.GemCatalog;
 import LostArkMultiTool.Models.GemQuote;
+import LostArkMultiTool.Views.MarketFinderViewBase;   // 갱신 버튼 · 자동 갱신 체크 · 프레임 전달 공통 바탕
 import LostArkMultiTool.Views.PageLayout;
 import LostArkMultiTool.Views.UI.Button;
 import LostArkMultiTool.Views.UI.CheckBox;
@@ -80,18 +81,14 @@ export namespace LostArkMultiTool::Views
 
     // 보석 최저가 검색기 화면 구성 (원본 MainForm의 화면 부분)
     // 부품 배치 · 표시 형식만 알고, 조회 · 알림 판정 · 저장 · 검색 · 정렬 · 자동 갱신 일정은 GemFinderManager가 맡음
-    class GemFinderView
+    // 갱신 버튼 · 자동 갱신 체크 · 프레임 전달은 MarketFinderViewBase가 맡음
+    class GemFinderView : public MarketFinderViewBase
     {
     public:
         explicit GemFinderView(Core::Platform& platform);
-        ~GemFinderView();
-
-        GemFinderView(const GemFinderView&) = delete;
-        GemFinderView& operator=(const GemFinderView&) = delete;
+        ~GemFinderView() override;
 
         // ===== 사용자 동작 알림 (GemFinderManager가 연결) =====
-        void SetOnRefresh(std::function<void()> onRefresh);
-        void SetOnAutoRefreshChanged(std::function<void(bool isEnabled)> onAutoRefreshChanged);
         void SetOnIntervalChanged(std::function<void()> onIntervalChanged);
         void SetOnFilterChanged(std::function<void()> onFilterChanged);   // 검색어 · 분류 · 정렬이 바뀜
         void SetOnPriceCellClicked(std::function<void(const Models::GemSelection& gem)> onPriceCellClicked);   // 표의 행을 누름
@@ -104,10 +101,7 @@ export namespace LostArkMultiTool::Views
         void SetIntervals(int watchSeconds, int fullMinutes);   // 코드에서 바꿈 (알림 없음, 선택지에 없으면 첫 항목)
         [[nodiscard]] int GetWatchIntervalSeconds() const noexcept;
         [[nodiscard]] int GetFullIntervalMinutes() const noexcept;
-        void SetAutoRefreshChecked(bool isChecked) noexcept;    // 코드에서 바꿈 (알림 없음)
-        [[nodiscard]] bool IsAutoRefreshChecked() const noexcept;
-        void SetRefreshEnabled(bool isEnabled) noexcept;        // 조회 중에는 [시세 갱신] 비활성 + "조회 중…"
-        void SetStatusText(std::wstring text);
+        void SetStatusText(std::wstring text) override;
         void SetRateLimitText(std::wstring text, RateLimitLevel level);
 
         // ===== 검색 · 분류 · 정렬 =====
@@ -135,12 +129,7 @@ export namespace LostArkMultiTool::Views
         void SetChart(std::wstring title, std::vector<UI::ChartPoint> points);
 
         // ===== 프레임 =====
-        void Update(double deltaSeconds);
-        void Render(Core::Renderer& renderer, const Core::RectF& contentArea);
-        [[nodiscard]] bool HandleInput(const Core::InputEvent& event);
-        [[nodiscard]] Core::CursorShape GetCursor() const noexcept;
-        void SuspendFocus();   // 다른 탭 · 대화상자로 입력을 넘길 때 (조합 확정 · IME 끔)
-        void RestoreFocus();
+        void Render(Core::Renderer& renderer, const Core::RectF& contentArea) override;
 
     private:
         void Layout(const Core::RectF& contentArea);
@@ -150,11 +139,10 @@ export namespace LostArkMultiTool::Views
         void RenderTableExtras(Core::Renderer& renderer) const;                    // 표 아래 "총 N개" 줄 · 빈 안내
         [[nodiscard]] std::optional<std::size_t> FindGemIndex(const Models::GemSelection& gem) const;
 
-        UI::ControlHost m_host;
         std::vector<Models::GemSelection> m_gems;      // 보석 콤보 상자 항목 순서 (겁화 10 ~ 7, 작열 10 ~ 7)
         std::vector<Models::GemSelection> m_rowGems;   // 표 행 순서대로의 보석 (검색 · 정렬 결과와 같은 순서)
 
-        // 부품은 m_host가 소유 (참조는 배치 · 값 설정용, 추가 순서 = Tab 이동 순서)
+        // 부품은 m_host(FinderViewBase)가 소유 (참조는 배치 · 값 설정용, 추가 순서 = Tab 이동 순서)
         UI::Button& m_refreshButton;
         UI::CheckBox& m_autoRefreshBox;
         UI::Label& m_watchLabel;
@@ -189,8 +177,6 @@ export namespace LostArkMultiTool::Views
         Core::RectF m_layoutArea;
         bool m_hasLayout{};
 
-        std::function<void()> m_onRefresh;
-        std::function<void(bool)> m_onAutoRefreshChanged;
         std::function<void()> m_onIntervalChanged;
         std::function<void()> m_onFilterChanged;
         std::function<void(const Models::GemSelection&)> m_onPriceCellClicked;

@@ -3,11 +3,12 @@ module LostArkMultiTool.Views.ArkGemFinderView;
 import std;
 import LostArkMultiTool.Core.APPConstants;
 import LostArkMultiTool.Core.Input;
-import LostArkMultiTool.Core.NumberFormat;
 import LostArkMultiTool.Core.Platform;
 import LostArkMultiTool.Core.Renderer;
 import LostArkMultiTool.Core.TextEncoding;
 import LostArkMultiTool.Models.BoundGemData;
+import LostArkMultiTool.Views.FinderFormat;          // 금액 · 변동률 글자 · 등락 색 (검색기 공용)
+import LostArkMultiTool.Views.MarketFinderViewBase;  // 갱신 버튼 · 자동 갱신 체크 · 프레임 전달 공통 바탕
 import LostArkMultiTool.Views.PageLayout;
 import LostArkMultiTool.Views.Theme;
 import LostArkMultiTool.Views.UI.Button;
@@ -22,6 +23,12 @@ namespace LostArkMultiTool::Views
 {
     namespace
     {
+        using FinderFormat::FormatAmount;       // 골드 금액 "12,345"
+        using FinderFormat::FormatDiffSuffix;   // 직전 갱신 대비 " (▲123)"
+        using FinderFormat::FormatPrice;        // 0 이하는 "-"
+        using FinderFormat::FormatRate;         // "+3.2%"
+        using FinderFormat::GetTrendColor;      // ▲ 빨강 / ▼ 파랑
+
         // ===== 시세 표 열 =====
         constexpr std::size_t COL_NAME{ 0 };
         constexpr std::size_t COL_KIND{ 1 };
@@ -59,11 +66,7 @@ namespace LostArkMultiTool::Views
         constexpr std::wstring_view SYNC_TEXT{ L"원정대 동기화" };
         constexpr std::wstring_view SYNC_BUSY_TEXT{ L"동기화 중..." };
 
-        constexpr int AMOUNT_DECIMALS{ 0 };
-        constexpr int RATE_DECIMALS{ 1 };
-
         // ===== 글자 =====
-        constexpr std::wstring_view REFRESH_TEXT{ L"시세 갱신" };
         constexpr std::wstring_view REFRESHING_TEXT{ L"조회 중..." };
         constexpr std::wstring_view AUTO_REFRESH_FORMAT{ L"{}분마다 자동 갱신" };
         constexpr std::wstring_view INITIAL_STATUS_TEXT{ L"아직 조회하지 않았어요." };
@@ -73,10 +76,6 @@ namespace LostArkMultiTool::Views
         constexpr std::wstring_view ORDER_KIND_TEXT{ L"질서" };
         constexpr std::wstring_view CHAOS_KIND_TEXT{ L"혼돈" };
         constexpr std::wstring_view EMPTY_TEXT{ L"-" };
-        constexpr std::wstring_view UP_MARK{ L"▲" };
-        constexpr std::wstring_view DOWN_MARK{ L"▼" };
-        constexpr std::wstring_view PLUS_SIGN{ L"+" };
-        constexpr std::wstring_view PERCENT_SUFFIX{ L"%" };
         constexpr std::wstring_view MARKET_EYEBROW{ L"LIVE MARKET" };
         constexpr std::wstring_view MARKET_TITLE{ L"질서 · 혼돈의 젬 최저가" };
         constexpr std::wstring_view FOOTER_COUNT_FORMAT{ L"총 {}개의 검색 결과" };
@@ -145,32 +144,6 @@ namespace LostArkMultiTool::Views
         // ===== 그래프 =====
         constexpr std::wstring_view CHART_VALUE_SUFFIX{ L" 골드" };
 
-        [[nodiscard]] std::wstring FormatAmount(double value)
-        {
-            return Core::NumberFormat::FormatNumber(value, AMOUNT_DECIMALS);
-        }
-
-        // 0 이하(거래 · 매물 없음)는 "-"
-        [[nodiscard]] std::wstring FormatPrice(double value)
-        {
-            return value > 0.0 ? FormatAmount(value) : std::wstring{ EMPTY_TEXT };
-        }
-
-        // 오름 · 내림 글자색 (▲ 빨강 / ▼ 파랑 / 변화 없음 기본색)
-        [[nodiscard]] const Core::Color& GetTrendColor(double value) noexcept
-        {
-            if (value > 0.0) return Theme::UP_TEXT_COLOR;
-            if (value < 0.0) return Theme::DOWN_TEXT_COLOR;
-            return Theme::TEXT_COLOR;
-        }
-
-        // 변동률 글자 ("+3.2%" / "-1.5%")
-        [[nodiscard]] std::wstring FormatRate(double rate)
-        {
-            const std::wstring sign{ rate > 0.0 ? PLUS_SIGN : std::wstring_view{} };
-            return sign + Core::NumberFormat::FormatNumber(rate, RATE_DECIMALS) + std::wstring{ PERCENT_SUFFIX };
-        }
-
         // 수량 칸에 받을 글자 (숫자 · 콤마)
         [[nodiscard]] bool IsQuantityCharacter(wchar_t character) noexcept
         {
@@ -216,16 +189,13 @@ namespace LostArkMultiTool::Views
     }
 
     ArkGemFinderView::ArkGemFinderView(Core::Platform& platform)
-        : m_searchBox{ m_host.Emplace<UI::TextBox>(platform, std::wstring{ SEARCH_PLACEHOLDER }) }
+        : MarketFinderViewBase{ REFRESHING_TEXT }
+        , m_searchBox{ m_host.Emplace<UI::TextBox>(platform, std::wstring{ SEARCH_PLACEHOLDER }) }
         , m_clearButton{ m_host.Emplace<UI::Button>(std::wstring{ CLEAR_TEXT }, UI::ButtonStyle::BUTTON_SECONDARY, nullptr) }
         , m_kindBox{ m_host.Emplace<UI::ComboBox>() }
         , m_sortBox{ m_host.Emplace<UI::ComboBox>() }
-        , m_autoRefreshBox{ m_host.Emplace<UI::CheckBox>(std::format(AUTO_REFRESH_FORMAT, Core::APPConstants::AUTO_REFRESH_MINUTES),
-            [this](bool isChecked)
-            {
-                if (const auto onAutoRefreshChanged{ m_onAutoRefreshChanged }) onAutoRefreshChanged(isChecked);
-            }) }
-        , m_refreshButton{ m_host.Emplace<UI::Button>(std::wstring{ REFRESH_TEXT }, UI::ButtonStyle::BUTTON_PRIMARY, nullptr) }
+        , m_autoRefreshBox{ EmplaceAutoRefreshBox(std::format(AUTO_REFRESH_FORMAT, Core::APPConstants::AUTO_REFRESH_MINUTES)) }   // 바꾸면 매니저에 알림
+        , m_refreshButton{ EmplaceRefreshButton() }                                                                              // 누르면 매니저에 알림
         , m_marketGrid{ m_host.Emplace<UI::Grid>(platform, MakeColumns(), 0) }
         , m_nameBox{ m_host.Emplace<UI::TextBox>(platform, std::wstring{ NAME_PLACEHOLDER }) }
         , m_syncButton{ m_host.Emplace<UI::Button>(std::wstring{ SYNC_TEXT }, UI::ButtonStyle::BUTTON_SECONDARY, nullptr) }
@@ -243,11 +213,6 @@ namespace LostArkMultiTool::Views
         // 시세 기록 그래프: 젬 색(보라) 곡선 + 말풍선 "N 골드" (보석 검색기 그래프와 같은 형식)
         m_priceChart.SetSeriesColor(Theme::GEM_CHART_LINE_COLOR);
         m_priceChart.SetValueSuffix(std::wstring{ CHART_VALUE_SUFFIX });
-
-        m_refreshButton.SetOnClick([this]
-        {
-            if (const auto onRefresh{ m_onRefresh }) onRefresh();
-        });
 
         // 검색어가 바뀔 때마다 표에 바로 반영
         m_searchBox.SetOnTextChanged([this] { ApplyFilter(); });
@@ -285,16 +250,6 @@ namespace LostArkMultiTool::Views
     }
 
     ArkGemFinderView::~ArkGemFinderView() = default;
-
-    void ArkGemFinderView::SetOnRefresh(std::function<void()> onRefresh)
-    {
-        m_onRefresh = std::move(onRefresh);
-    }
-
-    void ArkGemFinderView::SetOnAutoRefreshChanged(std::function<void(bool isEnabled)> onAutoRefreshChanged)
-    {
-        m_onAutoRefreshChanged = std::move(onAutoRefreshChanged);
-    }
 
     void ArkGemFinderView::SetOnQuantityEdited(std::function<void(std::size_t gemIndex, std::size_t gradeIndex, const std::wstring& text)> onQuantityEdited)
     {
@@ -404,23 +359,6 @@ namespace LostArkMultiTool::Views
         m_boundGemGrid.CommitEdit();
     }
 
-    void ArkGemFinderView::SetAutoRefreshChecked(bool isChecked) noexcept
-    {
-        m_autoRefreshBox.SetChecked(isChecked);
-    }
-
-    bool ArkGemFinderView::IsAutoRefreshChecked() const noexcept
-    {
-        return m_autoRefreshBox.IsChecked();
-    }
-
-    // 조회 중에는 버튼을 끄고 글자를 "조회 중..."으로
-    void ArkGemFinderView::SetRefreshEnabled(bool isEnabled)
-    {
-        m_refreshButton.SetEnabled(isEnabled);
-        m_refreshButton.SetText(std::wstring{ isEnabled ? REFRESH_TEXT : REFRESHING_TEXT });
-    }
-
     void ArkGemFinderView::SetStatusText(std::wstring text)
     {
         m_statusText = std::move(text);
@@ -519,8 +457,7 @@ namespace LostArkMultiTool::Views
             // 현재 최저가 + 직전 갱신 대비 등락 (0으로 반올림되면 표시하지 않음)
             std::wstring currentText{ FormatPrice(gem.m_currentMinPrice) };
             const std::int64_t diff{ gem.m_diff.has_value() ? std::llround(*gem.m_diff) : 0 };
-            if (diff > 0) currentText += std::format(L" ({}{})", UP_MARK, FormatAmount(static_cast<double>(diff)));
-            else if (diff < 0) currentText += std::format(L" ({}{})", DOWN_MARK, FormatAmount(static_cast<double>(-diff)));
+            currentText += FormatDiffSuffix(diff);   // " (▲123)" / " (▼45)" / 변화 없으면 없음
             m_marketGrid.SetCellText(row, COL_CURRENT, std::move(currentText));
             m_marketGrid.SetCellStyle(row, COL_CURRENT, gem.m_currentMinPrice > 0.0
                 ? UI::GridCellStyle{ Theme::CELL_BACK_COLOR, GetTrendColor(static_cast<double>(diff)), Core::FontWeight::BOLD } : mutedStyle);
@@ -646,11 +583,6 @@ namespace LostArkMultiTool::Views
         m_boundGemGrid.SetCellStyle(ROSTER_TOTAL_ROW, BOUND_COL_VALUE, totalStyle);
     }
 
-    void ArkGemFinderView::Update(double deltaSeconds)
-    {
-        m_host.Update(deltaSeconds);
-    }
-
     void ArkGemFinderView::Render(Core::Renderer& renderer, const Core::RectF& contentArea)
     {
         Layout(contentArea);
@@ -718,26 +650,6 @@ namespace LostArkMultiTool::Views
         {
             PageLayout::DrawStatCard(renderer, m_statRects[index], cards[index]);
         }
-    }
-
-    bool ArkGemFinderView::HandleInput(const Core::InputEvent& event)
-    {
-        return m_host.HandleInput(event);
-    }
-
-    Core::CursorShape ArkGemFinderView::GetCursor() const noexcept
-    {
-        return m_host.GetCursor();
-    }
-
-    void ArkGemFinderView::SuspendFocus()
-    {
-        m_host.SuspendFocus();
-    }
-
-    void ArkGemFinderView::RestoreFocus()
-    {
-        m_host.RestoreFocus();
     }
 
     // 위에서부터: 통계 카드 4장 → 검색 · 분류 · 정렬 줄 → LIVE MARKET 카드 → 아래 (귀속 젬 계산기 | 그래프 둘)

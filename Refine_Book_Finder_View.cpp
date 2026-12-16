@@ -3,9 +3,10 @@ module LostArkMultiTool.Views.RefineBookFinderView;
 import std;
 import LostArkMultiTool.Core.APPConstants;
 import LostArkMultiTool.Core.Input;
-import LostArkMultiTool.Core.NumberFormat;
 import LostArkMultiTool.Core.Platform;
 import LostArkMultiTool.Core.Renderer;
+import LostArkMultiTool.Views.FinderFormat;          // 금액 · 변동률 글자 · 등락 색 (검색기 공용)
+import LostArkMultiTool.Views.MarketFinderViewBase;  // 갱신 버튼 · 자동 갱신 체크 · 프레임 전달 공통 바탕
 import LostArkMultiTool.Views.PageLayout;
 import LostArkMultiTool.Views.Theme;
 import LostArkMultiTool.Views.UI.Button;
@@ -19,6 +20,12 @@ namespace LostArkMultiTool::Views
 {
     namespace
     {
+        using FinderFormat::FormatAmount;       // 골드 금액 "12,345"
+        using FinderFormat::FormatDiffSuffix;   // 직전 갱신 대비 " (▲123)"
+        using FinderFormat::FormatPrice;        // 0 이하는 "-"
+        using FinderFormat::FormatRate;         // "+3.2%"
+        using FinderFormat::GetTrendColor;      // ▲ 빨강 / ▼ 파랑
+
         // ===== 시세 표 열 =====
         constexpr std::size_t COL_NAME{ 0 };
         constexpr std::size_t COL_KIND{ 1 };
@@ -30,12 +37,8 @@ namespace LostArkMultiTool::Views
         constexpr std::array<std::wstring_view, COLUMN_COUNT> COLUMN_HEADERS{ L"강화책", L"분류", L"현재 최저가", L"전일 평균가", L"최근 거래가", L"변동" };
         constexpr std::array<float, COLUMN_COUNT> COLUMN_WEIGHTS{ 1.7f, 0.8f, 1.3f, 1.0f, 1.0f, 0.8f };
 
-        constexpr int AMOUNT_DECIMALS{ 0 };
-        constexpr int RATE_DECIMALS{ 1 };
-
         // ===== 글자 =====
-        constexpr std::wstring_view REFRESH_TEXT{ L"시세 갱신" };
-        constexpr std::wstring_view REFRESHING_TEXT{ L"조회 중..." };
+        constexpr std::wstring_view REFRESHING_TEXT{ L"조회 중..." };   // 조회하는 동안 [시세 갱신] 버튼 글자
         constexpr std::wstring_view AUTO_REFRESH_FORMAT{ L"{}분마다 자동 갱신" };
         constexpr std::wstring_view INITIAL_STATUS_TEXT{ L"아직 조회하지 않았어요." };
         constexpr std::wstring_view SEARCH_PLACEHOLDER{ L"강화책 이름 검색" };
@@ -44,10 +47,6 @@ namespace LostArkMultiTool::Views
         constexpr std::wstring_view METALLURGY_KIND_TEXT{ L"야금술" };
         constexpr std::wstring_view TAILORING_KIND_TEXT{ L"재봉술" };
         constexpr std::wstring_view EMPTY_TEXT{ L"-" };
-        constexpr std::wstring_view UP_MARK{ L"▲" };
-        constexpr std::wstring_view DOWN_MARK{ L"▼" };
-        constexpr std::wstring_view PLUS_SIGN{ L"+" };
-        constexpr std::wstring_view PERCENT_SUFFIX{ L"%" };
         constexpr std::wstring_view MARKET_EYEBROW{ L"LIVE MARKET" };
         constexpr std::wstring_view MARKET_TITLE{ L"야금술 · 재봉술 최저가" };
         constexpr std::wstring_view FOOTER_COUNT_FORMAT{ L"총 {}개의 검색 결과" };
@@ -94,32 +93,6 @@ namespace LostArkMultiTool::Views
         constexpr float HALF{ 0.5f };
         constexpr float TABLE_INSET{ 1.0f };   // 카드 테두리 안쪽
 
-        [[nodiscard]] std::wstring FormatAmount(double value)
-        {
-            return Core::NumberFormat::FormatNumber(value, AMOUNT_DECIMALS);
-        }
-
-        // 0 이하(거래 · 매물 없음)는 "-"
-        [[nodiscard]] std::wstring FormatPrice(double value)
-        {
-            return value > 0.0 ? FormatAmount(value) : std::wstring{ EMPTY_TEXT };
-        }
-
-        // 변동률 글자 ("+3.2%" / "-1.5%")
-        [[nodiscard]] std::wstring FormatRate(double rate)
-        {
-            const std::wstring sign{ rate > 0.0 ? PLUS_SIGN : std::wstring_view{} };
-            return sign + Core::NumberFormat::FormatNumber(rate, RATE_DECIMALS) + std::wstring{ PERCENT_SUFFIX };
-        }
-
-        // 오름 · 내림 글자색 (▲ 빨강 / ▼ 파랑 / 변화 없음 기본색)
-        [[nodiscard]] const Core::Color& GetTrendColor(double value) noexcept
-        {
-            if (value > 0.0) return Theme::UP_TEXT_COLOR;
-            if (value < 0.0) return Theme::DOWN_TEXT_COLOR;
-            return Theme::TEXT_COLOR;
-        }
-
         [[nodiscard]] std::vector<UI::GridColumn> MakeColumns()
         {
             std::vector<UI::GridColumn> columns;
@@ -135,24 +108,16 @@ namespace LostArkMultiTool::Views
     }
 
     RefineBookFinderView::RefineBookFinderView(Core::Platform& platform)
-        : m_searchBox{ m_host.Emplace<UI::TextBox>(platform, std::wstring{ SEARCH_PLACEHOLDER }) }
+        : MarketFinderViewBase{ REFRESHING_TEXT }
+        , m_searchBox{ m_host.Emplace<UI::TextBox>(platform, std::wstring{ SEARCH_PLACEHOLDER }) }
         , m_clearButton{ m_host.Emplace<UI::Button>(std::wstring{ CLEAR_TEXT }, UI::ButtonStyle::BUTTON_SECONDARY, nullptr) }
         , m_kindBox{ m_host.Emplace<UI::ComboBox>() }
         , m_sortBox{ m_host.Emplace<UI::ComboBox>() }
-        , m_autoRefreshBox{ m_host.Emplace<UI::CheckBox>(std::format(AUTO_REFRESH_FORMAT, Core::APPConstants::AUTO_REFRESH_MINUTES),
-            [this](bool isChecked)
-            {
-                if (const auto onAutoRefreshChanged{ m_onAutoRefreshChanged }) onAutoRefreshChanged(isChecked);
-            }) }
-        , m_refreshButton{ m_host.Emplace<UI::Button>(std::wstring{ REFRESH_TEXT }, UI::ButtonStyle::BUTTON_PRIMARY, nullptr) }
+        , m_autoRefreshBox{ EmplaceAutoRefreshBox(std::format(AUTO_REFRESH_FORMAT, Core::APPConstants::AUTO_REFRESH_MINUTES)) }   // 바꾸면 매니저에 알림
+        , m_refreshButton{ EmplaceRefreshButton() }                                                                              // 누르면 매니저에 알림
         , m_grid{ m_host.Emplace<UI::Grid>(platform, MakeColumns(), 0) }
         , m_statusText{ INITIAL_STATUS_TEXT }
     {
-        m_refreshButton.SetOnClick([this]
-        {
-            if (const auto onRefresh{ m_onRefresh }) onRefresh();
-        });
-
         // 검색어가 바뀔 때마다 표에 바로 반영
         m_searchBox.SetOnTextChanged([this] { ApplyFilter(); });
         m_clearButton.SetOnClick([this] { ClearSearch(); });
@@ -171,33 +136,6 @@ namespace LostArkMultiTool::Views
     }
 
     RefineBookFinderView::~RefineBookFinderView() = default;
-
-    void RefineBookFinderView::SetOnRefresh(std::function<void()> onRefresh)
-    {
-        m_onRefresh = std::move(onRefresh);
-    }
-
-    void RefineBookFinderView::SetOnAutoRefreshChanged(std::function<void(bool isEnabled)> onAutoRefreshChanged)
-    {
-        m_onAutoRefreshChanged = std::move(onAutoRefreshChanged);
-    }
-
-    void RefineBookFinderView::SetAutoRefreshChecked(bool isChecked) noexcept
-    {
-        m_autoRefreshBox.SetChecked(isChecked);
-    }
-
-    bool RefineBookFinderView::IsAutoRefreshChecked() const noexcept
-    {
-        return m_autoRefreshBox.IsChecked();
-    }
-
-    // 조회 중에는 버튼을 끄고 글자를 "조회 중..."으로
-    void RefineBookFinderView::SetRefreshEnabled(bool isEnabled)
-    {
-        m_refreshButton.SetEnabled(isEnabled);
-        m_refreshButton.SetText(std::wstring{ isEnabled ? REFRESH_TEXT : REFRESHING_TEXT });
-    }
 
     void RefineBookFinderView::SetStatusText(std::wstring text)
     {
@@ -288,8 +226,7 @@ namespace LostArkMultiTool::Views
             // 현재 최저가 + 직전 갱신 대비 등락 (0으로 반올림되면 표시하지 않음)
             std::wstring currentText{ FormatPrice(book.m_currentMinPrice) };
             const std::int64_t diff{ book.m_diff.has_value() ? std::llround(*book.m_diff) : 0 };
-            if (diff > 0) currentText += std::format(L" ({}{})", UP_MARK, FormatAmount(static_cast<double>(diff)));
-            else if (diff < 0) currentText += std::format(L" ({}{})", DOWN_MARK, FormatAmount(static_cast<double>(-diff)));
+            currentText += FormatDiffSuffix(diff);   // " (▲123)" / " (▼45)" / 변화 없으면 없음
             m_grid.SetCellText(row, COL_CURRENT, std::move(currentText));
             m_grid.SetCellStyle(row, COL_CURRENT, book.m_currentMinPrice > 0.0
                 ? UI::GridCellStyle{ Theme::CELL_BACK_COLOR, GetTrendColor(static_cast<double>(diff)), Core::FontWeight::BOLD } : mutedStyle);
@@ -317,11 +254,6 @@ namespace LostArkMultiTool::Views
         m_searchBox.SetText(std::wstring{});
         ApplyFilter();
         m_host.SetFocus(&m_searchBox);
-    }
-
-    void RefineBookFinderView::Update(double deltaSeconds)
-    {
-        m_host.Update(deltaSeconds);
     }
 
     void RefineBookFinderView::Render(Core::Renderer& renderer, const Core::RectF& contentArea)
@@ -391,26 +323,6 @@ namespace LostArkMultiTool::Views
         {
             PageLayout::DrawStatCard(renderer, m_statRects[index], cards[index]);
         }
-    }
-
-    bool RefineBookFinderView::HandleInput(const Core::InputEvent& event)
-    {
-        return m_host.HandleInput(event);
-    }
-
-    Core::CursorShape RefineBookFinderView::GetCursor() const noexcept
-    {
-        return m_host.GetCursor();
-    }
-
-    void RefineBookFinderView::SuspendFocus()
-    {
-        m_host.SuspendFocus();
-    }
-
-    void RefineBookFinderView::RestoreFocus()
-    {
-        m_host.RestoreFocus();
     }
 
     // 위에서부터: 통계 카드 4장 → 검색 · 분류 · 정렬 줄 → LIVE MARKET 카드 (머리말 + 표 + 아래 줄)

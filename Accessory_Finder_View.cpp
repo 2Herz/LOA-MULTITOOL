@@ -8,6 +8,7 @@ import LostArkMultiTool.Core.Platform;
 import LostArkMultiTool.Core.Renderer;
 import LostArkMultiTool.Core.TextEncoding;
 import LostArkMultiTool.Models.AccessoryListing;
+import LostArkMultiTool.Views.FinderViewBase;   // 프레임 전달 공통 바탕
 import LostArkMultiTool.Views.PageLayout;
 import LostArkMultiTool.Views.Theme;
 import LostArkMultiTool.Views.UI.Button;
@@ -520,37 +521,12 @@ namespace LostArkMultiTool::Views
         if (priceCount > 0) m_averagePrice = priceSum / priceCount;   // 평균 (정수 골드)
     }
 
-    void AccessoryFinderView::Update(double deltaSeconds)
-    {
-        m_host.Update(deltaSeconds);
-    }
-
     void AccessoryFinderView::Render(Core::Renderer& renderer, const Core::RectF& contentArea)
     {
         Layout(contentArea);
         RenderCards(renderer);
         m_host.Render(renderer);
         RenderEmptyState(renderer);   // 부품 위에 빈 상태 안내
-    }
-
-    bool AccessoryFinderView::HandleInput(const Core::InputEvent& event)
-    {
-        return m_host.HandleInput(event);
-    }
-
-    Core::CursorShape AccessoryFinderView::GetCursor() const noexcept
-    {
-        return m_host.GetCursor();
-    }
-
-    void AccessoryFinderView::SuspendFocus()
-    {
-        m_host.SuspendFocus();
-    }
-
-    void AccessoryFinderView::RestoreFocus()
-    {
-        m_host.RestoreFocus();
     }
 
     // 통계 카드 4장 + 검색 조건 카드 + 결과 카드 (머리말 · 표 · 아래 줄)

@@ -180,8 +180,14 @@ namespace LostArkMultiTool::Views
         if (!m_view) return;
 
         m_view->Update(deltaSeconds);
+        UpdateBackground(deltaSeconds);   // 백그라운드 작업은 안 보는 탭과 같은 흐름
+    }
 
-        // 백그라운드 작업이 끝났으면 결과 반영 (다른 탭을 보거나 트레이에 숨어 있어도 진행)
+    void CalculatorManager::UpdateBackground([[maybe_unused]] double deltaSeconds)   // 안 보는 탭의 가벼운 갱신 (화면 갱신 없음)
+    {
+        if (!m_view) return;   // 초기화 전 · 정리 뒤
+
+        // 백그라운드 작업이 끝났으면 결과 반영 (다른 탭을 보거나 트레이에 숨어 있어도 진행, 결과는 화면 부품에 바로 채워 둠 → 탭을 다시 열면 최신)
         if (m_refreshTask.IsReady()) FinishRefresh();
         if (m_rosterTask.IsReady()) FinishRosterSync();
         if (m_autoRefreshTimer.Poll()) StartRefresh(true);

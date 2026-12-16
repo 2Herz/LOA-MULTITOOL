@@ -20,6 +20,14 @@ import LostArkMultiTool.Core.Input;
 import LostArkMultiTool.Core.Notifier;
 import LostArkMultiTool.Core.Platform;
 import LostArkMultiTool.Core.Renderer;
+import LostArkMultiTool.Views.MainWindowClipboard;   // 클립보드 읽기 · 쓰기
+import LostArkMultiTool.Views.MainWindowIME;         // 한글 입력기(IME) 조합 · 위치
+import LostArkMultiTool.Views.MainWindowIcon;        // 프로그램 아이콘 (창 · 트레이 · 메뉴 로고)
+import LostArkMultiTool.Views.MainWindowInput;       // 가상 키 · 마우스 좌표 변환
+import LostArkMultiTool.Views.MainWindowTray;        // 트레이 아이콘 · 풍선 알림 · 메뉴
+
+// Win32 메인 창: 창 만들기 · 메시지 루프 · 메시지 처리(입력 → 화면 코드) · Core::Platform 연결
+// 나머지 역할은 새 모듈로 나눔 (Main_Window_Clipboard · Main_Window_IME · Main_Window_Icon · Main_Window_Input · Main_Window_Tray)
 
 namespace LostArkMultiTool::Views
 {
@@ -44,8 +52,6 @@ namespace LostArkMultiTool::Views
         constexpr float WHEEL_NOTCH{ static_cast<float>(WHEEL_DELTA) };   // 휠 한 칸 = 120
         constexpr wchar_t FIRST_PRINTABLE_CHARACTER{ L' ' };             // 0x20 미만은 제어 문자 (Ctrl+A = 0x01, Backspace = 0x08 등)
         constexpr wchar_t DELETE_CHARACTER{ 0x7F };                       // Ctrl+Backspace가 만드는 제어 문자
-        constexpr WPARAM FIRST_DIGIT_KEY{ '1' };                          // 숫자 키의 가상 키 코드 = 문자 코드
-        constexpr WPARAM LAST_DIGIT_KEY{ '9' };
 
         // ===== 커서 · 링크 =====
         constexpr std::size_t CURSOR_SHAPE_COUNT{ 3 };                    // Core::CursorShape 개수
@@ -55,65 +61,7 @@ namespace LostArkMultiTool::Views
 
         // ===== 트레이 =====
         constexpr UINT TRAY_CALLBACK_MESSAGE{ WM_APP + 1 };               // 트레이 아이콘 마우스 알림을 받을 메시지
-        constexpr UINT TRAY_ICON_ID{ 1 };
-        constexpr UINT_PTR TRAY_MENU_OPEN{ 1 };                           // 트레이 메뉴 항목 번호 (0은 "아무것도 안 고름")
-        constexpr UINT_PTR TRAY_MENU_CHANGE_API_KEY{ 2 };
-        constexpr UINT_PTR TRAY_MENU_EXIT{ 3 };
-        constexpr const wchar_t* TRAY_MENU_OPEN_TEXT{ L"열기" };
-        constexpr const wchar_t* TRAY_MENU_CHANGE_API_KEY_TEXT{ L"API 키 변경" };
-        constexpr const wchar_t* TRAY_MENU_EXIT_TEXT{ L"종료" };
         constexpr const wchar_t* TASKBAR_CREATED_MESSAGE_NAME{ L"TaskbarCreated" };   // 탐색기가 다시 시작되면 오는 알림 (아이콘 다시 등록)
-
-        // ===== 프로그램 아이콘 =====
-        constexpr int FIRST_ICON_INDEX{ 0 };                              // exe에 넣은 첫 번째 아이콘
-        constexpr WORD PROGRAM_ICON_RESOURCE_ID{ 1 };                     // App_Version.rc의 APP_ICON_ID (프로그램 아이콘)
-        constexpr WORD ICON_BITS_PER_PIXEL{ 32 };                         // BGRA
-        constexpr WORD ICON_PLANES{ 1 };                                  // 비트맵 면 수
-        constexpr int ICON_BYTES_PER_PIXEL{ 4 };                          // B · G · R · A
-        constexpr int ICON_ALPHA_CHANNEL{ 3 };                            // 알파 위치
-        constexpr int ICON_COLOR_CHANNELS{ 3 };                           // 색 채널 수 (B · G · R)
-        constexpr int ICON_CHANNEL_MAX{ 255 };                            // 채널 최댓값
-        constexpr std::uint64_t ICON_IMAGE_VERSION{ 1 };                  // 아이콘 그림은 바뀌지 않음
-        constexpr UINT ICON_EXTRACT_COUNT{ 1 };
-        constexpr DWORD MAX_PATH_LENGTH{ 32768 };                         // Windows 긴 경로 최대 길이 (글자 수)
-
-        // 고정 크기 Windows 문자 배열에 복사 (넘치면 잘라서 끝에 0 → 경계 검사)
-        template <std::size_t Size>
-        void CopyToFixedText(wchar_t(&destination)[Size], std::wstring_view source) noexcept
-        {
-            const std::size_t length{ std::min(source.size(), Size - 1) };
-            std::ranges::copy(source.substr(0, length), destination);
-            destination[length] = L'\0';
-        }
-
-        // 실행 파일 경로 (아이콘을 꺼낼 때 사용, 실패하면 빈 문자열)
-        std::wstring GetExecutablePath()
-        {
-            std::wstring path(MAX_PATH, L'\0');
-            while (path.size() <= MAX_PATH_LENGTH)
-            {
-                const DWORD length{ ::GetModuleFileNameW(nullptr, path.data(), static_cast<DWORD>(path.size())) };
-                if (length == 0) return {};
-                if (length < path.size())
-                {
-                    path.resize(length);
-                    return path;
-                }
-                path.resize(path.size() * 2);   // 잘렸으면 버퍼를 늘려 다시 시도
-            }
-            return {};
-        }
-
-        // 알림 종류 → 트레이 풍선 아이콘
-        DWORD ToBalloonIcon(Core::NoticeKind kind) noexcept
-        {
-            switch (kind)
-            {
-                case Core::NoticeKind::NOTICE_WARNING: return NIIF_WARNING;
-                case Core::NoticeKind::NOTICE_ERROR:   return NIIF_ERROR;
-                default:                               return NIIF_INFO;
-            }
-        }
 
         // DIP → 실제 픽셀
         int ScaleToPixels(int dip, float dpi) noexcept
@@ -121,51 +69,10 @@ namespace LostArkMultiTool::Views
             return static_cast<int>(std::lround(static_cast<float>(dip) * dpi / DEFAULT_DPI));
         }
 
-        // 마우스 메시지의 lParam → 좌표 (보조 모니터에서는 음수일 수 있어 부호 있는 16비트로 읽음)
-        // windowsx.h의 GET_X_LPARAM과 같은 계산: windowsx.h는 IsMinimized 같은 매크로를 정의해 멤버 함수 이름과 충돌하므로 쓰지 않음
-        int GetMouseX(LPARAM lParam) noexcept
-        {
-            return static_cast<short>(LOWORD(lParam));
-        }
-
-        int GetMouseY(LPARAM lParam) noexcept
-        {
-            return static_cast<short>(HIWORD(lParam));
-        }
-
-        // Windows 가상 키 → 화면 코드용 키 (쓰지 않는 키는 KEY_UNKNOWN → 보내지 않음)
-        Core::Key TranslateKey(WPARAM virtualKey) noexcept
-        {
-            switch (virtualKey)
-            {
-                case VK_TAB:    return Core::Key::KEY_TAB;
-                case VK_RETURN: return Core::Key::KEY_ENTER;
-                case VK_ESCAPE: return Core::Key::KEY_ESCAPE;
-                case VK_BACK:   return Core::Key::KEY_BACKSPACE;
-                case VK_DELETE: return Core::Key::KEY_DELETE;
-                case VK_LEFT:   return Core::Key::KEY_LEFT;
-                case VK_RIGHT:  return Core::Key::KEY_RIGHT;
-                case VK_UP:     return Core::Key::KEY_UP;
-                case VK_DOWN:   return Core::Key::KEY_DOWN;
-                case VK_HOME:   return Core::Key::KEY_HOME;
-                case VK_END:    return Core::Key::KEY_END;
-                case VK_PRIOR:  return Core::Key::KEY_PAGE_UP;
-                case VK_NEXT:   return Core::Key::KEY_PAGE_DOWN;
-                case VK_SPACE:  return Core::Key::KEY_SPACE;
-                case 'A':       return Core::Key::KEY_A;
-                case 'C':       return Core::Key::KEY_C;
-                case 'V':       return Core::Key::KEY_V;
-                case 'X':       return Core::Key::KEY_X;
-                case 'K':       return Core::Key::KEY_K;
-                default:        break;
-            }
-
-            if (virtualKey >= FIRST_DIGIT_KEY && virtualKey <= LAST_DIGIT_KEY)
-            {
-                return static_cast<Core::Key>(std::to_underlying(Core::Key::KEY_1) + static_cast<int>(virtualKey - FIRST_DIGIT_KEY));
-            }
-            return Core::Key::KEY_UNKNOWN;
-        }
+        // 마우스 좌표 · 가상 키 변환 (Main_Window_Input.cpp, 아래 메시지 처리에서 이름 그대로 씀)
+        using MainWindowInput::GetMouseX;
+        using MainWindowInput::GetMouseY;
+        using MainWindowInput::TranslateKey;
 
         // ===== RAII 도우미 (얻은 자원은 범위를 벗어나면 자동으로 돌려줌) =====
 
@@ -188,208 +95,6 @@ namespace LostArkMultiTool::Views
         private:
             bool m_isInitialized{};
         };
-
-        // 창의 IME 상태 (IME를 꺼 둔 상태면 비어 있음)
-        class IMEContext
-        {
-        public:
-            explicit IMEContext(HWND window) noexcept
-                : m_window{ window }
-                , m_context{ ::ImmGetContext(window) }
-            {}
-
-            ~IMEContext()
-            {
-                if (m_context != nullptr) ::ImmReleaseContext(m_window, m_context);
-            }
-
-            IMEContext(const IMEContext&) = delete;
-            IMEContext& operator=(const IMEContext&) = delete;
-
-            [[nodiscard]] HIMC Get() const noexcept
-            {
-                return m_context;
-            }
-
-            [[nodiscard]] explicit operator bool() const noexcept
-            {
-                return m_context != nullptr;
-            }
-
-        private:
-            HWND m_window{};
-            HIMC m_context{};
-        };
-
-        // 클립보드 열기 · 닫기
-        class ClipboardSession
-        {
-        public:
-            explicit ClipboardSession(HWND window) noexcept
-                : m_isOpen{ ::OpenClipboard(window) != FALSE }
-            {}
-
-            ~ClipboardSession()
-            {
-                if (m_isOpen) ::CloseClipboard();
-            }
-
-            ClipboardSession(const ClipboardSession&) = delete;
-            ClipboardSession& operator=(const ClipboardSession&) = delete;
-
-            [[nodiscard]] bool IsOpen() const noexcept
-            {
-                return m_isOpen;
-            }
-
-        private:
-            bool m_isOpen{};
-        };
-
-        // 전역 메모리 잠금 (GlobalLock · GlobalUnlock)
-        class GlobalLockGuard
-        {
-        public:
-            explicit GlobalLockGuard(HGLOBAL memory) noexcept
-                : m_memory{ memory }
-                , m_data{ memory != nullptr ? ::GlobalLock(memory) : nullptr }
-            {}
-
-            ~GlobalLockGuard()
-            {
-                if (m_data != nullptr) ::GlobalUnlock(m_memory);
-            }
-
-            GlobalLockGuard(const GlobalLockGuard&) = delete;
-            GlobalLockGuard& operator=(const GlobalLockGuard&) = delete;
-
-            [[nodiscard]] void* Get() const noexcept
-            {
-                return m_data;
-            }
-
-        private:
-            HGLOBAL m_memory{};
-            void* m_data{};
-        };
-
-        // 클립보드에 넘길 전역 메모리 (넘기기 전에 실패하면 자동 해제, 넘기면 시스템이 소유)
-        class GlobalMemory
-        {
-        public:
-            explicit GlobalMemory(std::size_t byteCount) noexcept
-                : m_memory{ ::GlobalAlloc(GMEM_MOVEABLE, byteCount) }
-            {}
-
-            ~GlobalMemory()
-            {
-                if (m_memory != nullptr) ::GlobalFree(m_memory);
-            }
-
-            GlobalMemory(const GlobalMemory&) = delete;
-            GlobalMemory& operator=(const GlobalMemory&) = delete;
-
-            [[nodiscard]] HGLOBAL Get() const noexcept
-            {
-                return m_memory;
-            }
-
-            void Release() noexcept
-            {
-                m_memory = nullptr;
-            }
-
-        private:
-            HGLOBAL m_memory{};
-        };
-
-        // 아이콘 (exe에서 꺼낸 아이콘은 직접 해제, 시스템 공용 아이콘은 해제하지 않음)
-        class IconHandle
-        {
-        public:
-            IconHandle() noexcept = default;
-
-            IconHandle(HICON icon, bool isOwned) noexcept
-                : m_icon{ icon }
-                , m_isOwned{ isOwned }
-            {}
-
-            ~IconHandle()
-            {
-                Reset();
-            }
-
-            IconHandle(const IconHandle&) = delete;
-            IconHandle& operator=(const IconHandle&) = delete;
-
-            IconHandle(IconHandle&& other) noexcept
-                : m_icon{ std::exchange(other.m_icon, nullptr) }
-                , m_isOwned{ std::exchange(other.m_isOwned, false) }
-            {}
-
-            IconHandle& operator=(IconHandle&& other) noexcept
-            {
-                if (this != &other)
-                {
-                    Reset();
-                    m_icon = std::exchange(other.m_icon, nullptr);
-                    m_isOwned = std::exchange(other.m_isOwned, false);
-                }
-                return *this;
-            }
-
-            [[nodiscard]] HICON Get() const noexcept
-            {
-                return m_icon;
-            }
-
-        private:
-            void Reset() noexcept
-            {
-                if (m_icon != nullptr && m_isOwned) ::DestroyIcon(m_icon);
-                m_icon = nullptr;
-                m_isOwned = false;
-            }
-
-            HICON m_icon{};
-            bool m_isOwned{};
-        };
-
-        // 팝업 메뉴 (트레이 메뉴, 범위를 벗어나면 자동 해제)
-        class PopupMenu
-        {
-        public:
-            PopupMenu() noexcept
-                : m_menu{ ::CreatePopupMenu() }
-            {}
-
-            ~PopupMenu()
-            {
-                if (m_menu != nullptr) ::DestroyMenu(m_menu);
-            }
-
-            PopupMenu(const PopupMenu&) = delete;
-            PopupMenu& operator=(const PopupMenu&) = delete;
-
-            [[nodiscard]] HMENU Get() const noexcept
-            {
-                return m_menu;
-            }
-
-        private:
-            HMENU m_menu{};
-        };
-
-        // IME 조합 문자열 읽기 (GCS_RESULTSTR = 확정된 글자, GCS_COMPSTR = 조합 중인 글자)
-        std::wstring ReadCompositionString(HIMC context, DWORD kind)
-        {
-            const LONG byteCount{ ::ImmGetCompositionStringW(context, kind, nullptr, 0) };
-            if (byteCount <= 0) return {};
-
-            std::wstring text(static_cast<std::size_t>(byteCount) / sizeof(wchar_t), L'\0');
-            ::ImmGetCompositionStringW(context, kind, text.data(), static_cast<DWORD>(byteCount));
-            return text;
-        }
     }
 
     WindowEventHandler::~WindowEventHandler() = default;
@@ -441,8 +146,7 @@ namespace LostArkMultiTool::Views
         void RethrowPendingException();
         void TrackMouseLeave();
 
-        // ===== 트레이 =====
-        void LoadProgramIcons();
+        // ===== 트레이 (등록 · 풍선 · 메뉴는 MainWindowTray) =====
         void AddTrayIcon();
         void RemoveTrayIcon() noexcept;
         void HideToTray();
@@ -466,12 +170,10 @@ namespace LostArkMultiTool::Views
         std::exception_ptr m_pendingException;   // 창 프로시저 안에서 난 예외 (C 콜백 밖으로 던질 수 없어 보관했다가 다시 던짐)
 
         // ===== 트레이 · 아이콘 =====
-        IconHandle m_largeIcon;                  // 창 제목줄 · 작업 표시줄
-        IconHandle m_smallIcon;                  // 트레이 · 제목줄 작은 아이콘
+        MainWindowIcon m_programIcon;            // 창 제목줄 · 작업 표시줄 · 트레이 아이콘 (exe 아이콘, 없으면 기본 아이콘)
         UINT m_taskbarCreatedMessage{};          // 탐색기 재시작 알림 메시지 번호 (실행 중에 정해짐)
-        bool m_isTrayIconAdded{};
         bool m_isHiddenInTray{};
-        std::wstring m_trayTooltip;              // 탐색기가 다시 시작돼도 같은 글자로 다시 등록
+        MainWindowTray m_tray;                   // 트레이 아이콘 (탐색기가 다시 시작돼도 같은 글자로 다시 등록)
     };
 
     MainWindow::Impl::Impl(std::wstring_view title, int width, int height, WindowEventHandler& handler)
@@ -484,7 +186,7 @@ namespace LostArkMultiTool::Views
         m_cursors[std::to_underlying(Core::CursorShape::CURSOR_ARROW)] = ::LoadCursorW(nullptr, IDC_ARROW);
         m_cursors[std::to_underlying(Core::CursorShape::CURSOR_HAND)] = ::LoadCursorW(nullptr, IDC_HAND);
         m_cursors[std::to_underlying(Core::CursorShape::CURSOR_TEXT)] = ::LoadCursorW(nullptr, IDC_IBEAM);
-        LoadProgramIcons();
+        m_programIcon.Load();                    // exe 아이콘 (없으면 Windows 기본 프로그램 아이콘)
         m_taskbarCreatedMessage = ::RegisterWindowMessageW(TASKBAR_CREATED_MESSAGE_NAME);
 
         WNDCLASSEXW windowClass{};
@@ -493,8 +195,8 @@ namespace LostArkMultiTool::Views
         windowClass.lpfnWndProc = &Impl::WindowProc;
         windowClass.hInstance = m_instance;
         windowClass.hCursor = m_cursors[std::to_underlying(Core::CursorShape::CURSOR_ARROW)];
-        windowClass.hIcon = m_largeIcon.Get();
-        windowClass.hIconSm = m_smallIcon.Get();
+        windowClass.hIcon = static_cast<HICON>(m_programIcon.GetLarge());     // 큰 아이콘
+        windowClass.hIconSm = static_cast<HICON>(m_programIcon.GetSmall());   // 작은 아이콘
         windowClass.lpszClassName = WINDOW_CLASS_NAME;
         if (::RegisterClassExW(&windowClass) == 0 && ::GetLastError() != ERROR_CLASS_ALREADY_EXISTS)
         {
@@ -502,7 +204,7 @@ namespace LostArkMultiTool::Views
         }
 
         const std::wstring titleText{ title };
-        m_trayTooltip = titleText;
+        m_tray.SetTooltip(m_handle, titleText);   // 트레이 마우스 올림 글자 (아직 아이콘을 올리기 전이라 기억만 → AddTrayIcon에서 사용)
         ::CreateWindowExW(WINDOW_EX_STYLE, WINDOW_CLASS_NAME, titleText.c_str(), WINDOW_STYLE,
             CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, nullptr, nullptr, m_instance, this);
         if (m_handle == nullptr) throw std::runtime_error{ "창을 만들지 못했어요!" };   // m_handle은 WM_NCCREATE에서 채워짐
@@ -598,41 +300,12 @@ namespace LostArkMultiTool::Views
 
     std::wstring MainWindow::Impl::GetClipboardText()
     {
-        const ClipboardSession session{ m_handle };
-        if (!session.IsOpen()) return {};
-
-        const HANDLE data{ ::GetClipboardData(CF_UNICODETEXT) };
-        if (data == nullptr) return {};
-
-        const GlobalLockGuard lock{ data };
-        const auto* text{ static_cast<const wchar_t*>(lock.Get()) };
-        if (text == nullptr) return {};
-
-        // 메모리 크기 안에서만 읽음 (끝에 0이 없는 잘못된 데이터라도 넘쳐 읽지 않게 → 경계 검사)
-        const std::wstring_view raw{ text, ::GlobalSize(data) / sizeof(wchar_t) };
-        return std::wstring{ raw.substr(0, raw.find(L'\0')) };
+        return MainWindowClipboard::GetText(m_handle);         // 클립보드 읽기 (Main_Window_Clipboard.cpp)
     }
 
     bool MainWindow::Impl::SetClipboardText(std::wstring_view text)
     {
-        const ClipboardSession session{ m_handle };
-        if (!session.IsOpen() || !::EmptyClipboard()) return false;
-
-        GlobalMemory memory{ (text.size() + 1) * sizeof(wchar_t) };   // + 1: 끝의 0
-        if (memory.Get() == nullptr) return false;
-
-        {
-            const GlobalLockGuard lock{ memory.Get() };
-            auto* destination{ static_cast<wchar_t*>(lock.Get()) };
-            if (destination == nullptr) return false;
-
-            std::ranges::copy(text, destination);
-            destination[text.size()] = L'\0';
-        }
-
-        if (::SetClipboardData(CF_UNICODETEXT, memory.Get()) == nullptr) return false;
-        memory.Release();   // 성공하면 메모리는 클립보드(시스템)가 소유
-        return true;
+        return MainWindowClipboard::SetText(m_handle, text);   // 클립보드 쓰기 (Main_Window_Clipboard.cpp)
     }
 
     void MainWindow::Impl::SetCursor(Core::CursorShape shape)
@@ -648,38 +321,19 @@ namespace LostArkMultiTool::Views
         if (isEnabled == m_isIMEEnabled || m_handle == nullptr) return;
 
         // 기본 IME 연결 · 해제 (다시 켜도 한/영 상태는 그대로 유지됨)
-        ::ImmAssociateContextEx(m_handle, nullptr, isEnabled ? IACE_DEFAULT : 0);
+        MainWindowIME::Associate(m_handle, isEnabled);   // Main_Window_IME.cpp
         m_isIMEEnabled = isEnabled;
     }
 
     void MainWindow::Impl::SetIMEPosition(const Core::RectF& caretRect)
     {
-        const IMEContext context{ m_handle };
-        if (!context) return;
-
-        const LONG left{ ToPixels(caretRect.m_left) };
-        const LONG top{ ToPixels(caretRect.m_top) };
-        const LONG right{ ToPixels(caretRect.m_right) };
-        const LONG bottom{ ToPixels(caretRect.m_bottom) };
-
-        COMPOSITIONFORM composition{};
-        composition.dwStyle = CFS_FORCE_POSITION;
-        composition.ptCurrentPos = POINT{ left, top };
-        ::ImmSetCompositionWindow(context.Get(), &composition);
-
-        // 한자 변환 후보 창은 커서 아래에 (커서 영역은 가리지 않게)
-        CANDIDATEFORM candidate{};
-        candidate.dwIndex = 0;
-        candidate.dwStyle = CFS_EXCLUDE;
-        candidate.ptCurrentPos = POINT{ left, bottom };
-        candidate.rcArea = RECT{ left, top, right, bottom };
-        ::ImmSetCandidateWindow(context.Get(), &candidate);
+        // DIP → 실제 픽셀로 바꿔 조합 창 · 한자 후보 창 위치 지정 (Main_Window_IME.cpp)
+        MainWindowIME::SetPosition(m_handle, ToPixels(caretRect.m_left), ToPixels(caretRect.m_top), ToPixels(caretRect.m_right), ToPixels(caretRect.m_bottom));
     }
 
     void MainWindow::Impl::CancelComposition()
     {
-        const IMEContext context{ m_handle };
-        if (context) ::ImmNotifyIME(context.Get(), NI_COMPOSITIONSTR, CPS_CANCEL, 0);
+        MainWindowIME::CancelComposition(m_handle);   // 조합 중인 글자 취소 (Main_Window_IME.cpp)
     }
 
     bool MainWindow::Impl::OpenURL(std::wstring_view url)
@@ -709,128 +363,34 @@ namespace LostArkMultiTool::Views
 
     void MainWindow::Impl::ShowTrayBalloon(std::wstring_view title, std::wstring_view message, Core::NoticeKind kind)
     {
-        if (!m_isTrayIconAdded) return;
-
-        NOTIFYICONDATAW trayData{};
-        trayData.cbSize = sizeof(NOTIFYICONDATAW);
-        trayData.hWnd = m_handle;
-        trayData.uID = TRAY_ICON_ID;
-        trayData.uFlags = NIF_INFO;
-        trayData.dwInfoFlags = ToBalloonIcon(kind);
-        CopyToFixedText(trayData.szInfoTitle, title);
-        CopyToFixedText(trayData.szInfo, message);
-        ::Shell_NotifyIconW(NIM_MODIFY, &trayData);
+        m_tray.ShowBalloon(m_handle, title, message, kind);   // 트레이 풍선 알림 (Main_Window_Tray.cpp)
     }
 
     void MainWindow::Impl::SetTrayTooltip(std::wstring_view text)
     {
-        if (text == m_trayTooltip) return;   // 같은 글자면 다시 보내지 않음 (매번 갱신되는 자산 표시)
-        m_trayTooltip = text;
-        if (!m_isTrayIconAdded) return;
-
-        NOTIFYICONDATAW trayData{};
-        trayData.cbSize = sizeof(NOTIFYICONDATAW);
-        trayData.hWnd = m_handle;
-        trayData.uID = TRAY_ICON_ID;
-        trayData.uFlags = NIF_TIP;
-        CopyToFixedText(trayData.szTip, m_trayTooltip);
-        ::Shell_NotifyIconW(NIM_MODIFY, &trayData);
+        m_tray.SetTooltip(m_handle, text);   // 같은 글자면 다시 보내지 않음 (Main_Window_Tray.cpp)
     }
 
     // exe에 넣은 프로그램 아이콘 → BGRA 그림 (미리 곱한 알파, 메뉴 로고에 그림)
     std::optional<Core::ImageData> MainWindow::LoadProgramIconImage(int pixelSize)
     {
-        if (pixelSize <= 0) return std::nullopt;                                                          // 크기 이상
-        HICON icon{ static_cast<HICON>(::LoadImageW(::GetModuleHandleW(nullptr), MAKEINTRESOURCEW(PROGRAM_ICON_RESOURCE_ID), IMAGE_ICON,
-            pixelSize, pixelSize, LR_DEFAULTCOLOR)) };                                                    // 가장 가까운 크기 아이콘
-        if (icon == nullptr) return std::nullopt;                                                         // 리소스 없음
-        ICONINFO info{};                                                                                  // 아이콘 비트맵
-        const bool hasInfo{ ::GetIconInfo(icon, &info) != FALSE };                                        // 비트맵 얻기
-        std::optional<Core::ImageData> result;                                                            // 결과
-        if (hasInfo && info.hbmColor != nullptr)                                                          // 색 비트맵이 있으면
-        {
-            BITMAPINFO bitmapInfo{};                                                                      // 받을 형식
-            bitmapInfo.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);                                       // 머리 크기
-            bitmapInfo.bmiHeader.biWidth = pixelSize;                                                     // 가로
-            bitmapInfo.bmiHeader.biHeight = -pixelSize;                                                   // 음수 = 위에서 아래로
-            bitmapInfo.bmiHeader.biPlanes = ICON_PLANES;                                                  // 면
-            bitmapInfo.bmiHeader.biBitCount = ICON_BITS_PER_PIXEL;                                        // 32비트
-            bitmapInfo.bmiHeader.biCompression = BI_RGB;                                                  // 압축 없음
-            Core::ImageData image;                                                                        // 그림
-            image.m_width = pixelSize;                                                                    // 가로
-            image.m_height = pixelSize;                                                                   // 세로
-            image.m_version = ICON_IMAGE_VERSION;                                                         // 버전
-            image.m_pixels.resize(static_cast<std::size_t>(pixelSize) * pixelSize * ICON_BYTES_PER_PIXEL);   // 자리
-            HDC screen{ ::GetDC(nullptr) };                                                               // 화면 DC
-            const int lines{ ::GetDIBits(screen, info.hbmColor, 0, static_cast<UINT>(pixelSize), image.m_pixels.data(), &bitmapInfo, DIB_RGB_COLORS) };   // 픽셀 복사
-            ::ReleaseDC(nullptr, screen);                                                                 // DC 놓기
-            if (lines == pixelSize)                                                                       // 다 읽었으면
-            {
-                for (std::size_t offset{}; offset < image.m_pixels.size(); offset += ICON_BYTES_PER_PIXEL)   // 픽셀마다 알파를 색에 미리 곱함
-                {
-                    const int alpha{ image.m_pixels[offset + ICON_ALPHA_CHANNEL] };                       // 알파
-                    for (int channel{}; channel < ICON_COLOR_CHANNELS; ++channel)                         // B · G · R
-                        image.m_pixels[offset + channel] = static_cast<std::uint8_t>(image.m_pixels[offset + channel] * alpha / ICON_CHANNEL_MAX);
-                }
-                result = std::move(image);                                                                // 성공
-            }
-        }
-        if (info.hbmColor != nullptr) ::DeleteObject(info.hbmColor);                                      // 비트맵 해제 (GetIconInfo가 만든 복사본)
-        if (info.hbmMask != nullptr) ::DeleteObject(info.hbmMask);
-        ::DestroyIcon(icon);                                                                              // 아이콘 해제
-        return result;                                                                                    // 그림 (실패하면 nullopt)
-    }
-
-    // exe에 넣은 아이콘(리소스)을 창 · 트레이에 사용, 없으면 Windows 기본 프로그램 아이콘 (원본 APPIcon과 같은 순서)
-    void MainWindow::Impl::LoadProgramIcons()
-    {
-        const std::wstring executablePath{ GetExecutablePath() };
-        if (!executablePath.empty())
-        {
-            HICON largeIcon{};
-            HICON smallIcon{};
-            if (::ExtractIconExW(executablePath.c_str(), FIRST_ICON_INDEX, &largeIcon, &smallIcon, ICON_EXTRACT_COUNT) > 0)
-            {
-                m_largeIcon = IconHandle{ largeIcon, true };
-                m_smallIcon = IconHandle{ smallIcon, true };
-            }
-        }
-
-        if (m_largeIcon.Get() == nullptr) m_largeIcon = IconHandle{ ::LoadIconW(nullptr, IDI_APPLICATION), false };
-        if (m_smallIcon.Get() == nullptr) m_smallIcon = IconHandle{ ::LoadIconW(nullptr, IDI_APPLICATION), false };
+        return MainWindowIcon::LoadProgramImage(pixelSize);   // Main_Window_Icon.cpp
     }
 
     void MainWindow::Impl::AddTrayIcon()
     {
-        if (m_handle == nullptr) return;
-
-        NOTIFYICONDATAW trayData{};
-        trayData.cbSize = sizeof(NOTIFYICONDATAW);
-        trayData.hWnd = m_handle;
-        trayData.uID = TRAY_ICON_ID;
-        trayData.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
-        trayData.uCallbackMessage = TRAY_CALLBACK_MESSAGE;
-        trayData.hIcon = m_smallIcon.Get();
-        CopyToFixedText(trayData.szTip, m_trayTooltip);
-        m_isTrayIconAdded = (::Shell_NotifyIconW(NIM_ADD, &trayData) != FALSE);
+        m_tray.Add(m_handle, m_programIcon.GetSmall(), TRAY_CALLBACK_MESSAGE);   // 작은 아이콘으로 등록 (창이 없으면 건너뜀)
     }
 
     void MainWindow::Impl::RemoveTrayIcon() noexcept
     {
-        if (!m_isTrayIconAdded || m_handle == nullptr) return;
-
-        NOTIFYICONDATAW trayData{};
-        trayData.cbSize = sizeof(NOTIFYICONDATAW);
-        trayData.hWnd = m_handle;
-        trayData.uID = TRAY_ICON_ID;
-        ::Shell_NotifyIconW(NIM_DELETE, &trayData);
-        m_isTrayIconAdded = false;
+        m_tray.Remove(m_handle);   // 등록돼 있을 때만 해제
     }
 
     // 최소화하면 작업 표시줄에서 사라지고 트레이에만 남음 (원본 Form1_Resize와 같음)
     void MainWindow::Impl::HideToTray()
     {
-        if (m_isHiddenInTray || !m_isTrayIconAdded) return;   // 트레이 아이콘이 없으면 숨기지 않음 (다시 열 방법이 없어지므로)
+        if (m_isHiddenInTray || !m_tray.IsAdded()) return;   // 트레이 아이콘이 없으면 숨기지 않음 (다시 열 방법이 없어지므로)
 
         m_isHiddenInTray = true;
         ::ShowWindow(m_handle, SW_HIDE);
@@ -856,40 +416,9 @@ namespace LostArkMultiTool::Views
 
     void MainWindow::Impl::ShowTrayMenu()
     {
-        const PopupMenu menu;
-        if (menu.Get() == nullptr) return;
-
-        ::AppendMenuW(menu.Get(), MF_STRING, TRAY_MENU_OPEN, TRAY_MENU_OPEN_TEXT);
-        ::AppendMenuW(menu.Get(), MF_STRING, TRAY_MENU_CHANGE_API_KEY, TRAY_MENU_CHANGE_API_KEY_TEXT);
-        ::AppendMenuW(menu.Get(), MF_SEPARATOR, 0, nullptr);
-        ::AppendMenuW(menu.Get(), MF_STRING, TRAY_MENU_EXIT, TRAY_MENU_EXIT_TEXT);
-
-        POINT cursor{};
-        ::GetCursorPos(&cursor);
-
-        // 메뉴 밖을 누르면 닫히도록 창을 앞으로 가져온 뒤 띄움 (트레이 메뉴의 정해진 순서)
-        ::SetForegroundWindow(m_handle);
-        const auto selected{ static_cast<UINT_PTR>(::TrackPopupMenu(menu.Get(), TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON,
-            cursor.x, cursor.y, 0, m_handle, nullptr)) };
-        ::PostMessageW(m_handle, WM_NULL, 0, 0);
-
-        switch (selected)
-        {
-            case TRAY_MENU_OPEN:
-                m_handler.OnTrayCommand(TrayCommand::TRAY_OPEN);
-                break;
-
-            case TRAY_MENU_CHANGE_API_KEY:
-                m_handler.OnTrayCommand(TrayCommand::TRAY_CHANGE_API_KEY);
-                break;
-
-            case TRAY_MENU_EXIT:
-                m_handler.OnTrayCommand(TrayCommand::TRAY_EXIT);
-                break;
-
-            default:
-                break;   // 메뉴 밖을 눌러 닫음
-        }
+        // 메뉴를 띄우고 고른 항목을 받은 뒤 처리 (메뉴 밖을 눌러 닫으면 아무것도 안 함)
+        const std::optional<TrayCommand> command{ m_tray.ShowMenu(m_handle) };
+        if (command.has_value()) m_handler.OnTrayCommand(*command);
     }
 
     LRESULT CALLBACK MainWindow::Impl::WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
@@ -924,7 +453,7 @@ namespace LostArkMultiTool::Views
         // 탐색기가 다시 시작되면 트레이 아이콘이 사라지므로 다시 등록 (메시지 번호가 실행 중에 정해져서 switch 밖에서 확인)
         if (m_taskbarCreatedMessage != 0 && message == m_taskbarCreatedMessage)
         {
-            m_isTrayIconAdded = false;
+            m_tray.MarkRemoved();   // 아이콘이 사라졌으니 등록 안 된 상태로
             AddTrayIcon();
             return 0;
         }
@@ -1116,29 +645,10 @@ namespace LostArkMultiTool::Views
     }
 
     // 한글 조합: 확정된 글자 → TextInputEvent, 조합 중인 글자 → CompositionEvent
-    // (다음 글자를 치기 시작하면 "확정 + 새 조합"이 메시지 하나로 함께 옴 → 확정을 먼저 보냄)
+    // (다음 글자를 치기 시작하면 "확정 + 새 조합"이 메시지 하나로 함께 옴 → 확정을 먼저 보냄, 읽기는 Main_Window_IME.cpp)
     void MainWindow::Impl::HandleComposition(LPARAM flags)
     {
-        const IMEContext context{ m_handle };
-        if (!context) return;
-
-        const bool hasResult{ (flags & GCS_RESULTSTR) != 0 };
-        const bool hasComposition{ (flags & GCS_COMPSTR) != 0 };
-
-        if (hasResult)
-        {
-            std::wstring result{ ReadCompositionString(context.Get(), GCS_RESULTSTR) };
-            if (!result.empty()) Emit(Core::TextInputEvent{ std::move(result) });
-        }
-
-        if (hasComposition)
-        {
-            Emit(Core::CompositionEvent{ ReadCompositionString(context.Get(), GCS_COMPSTR) });
-        }
-        else if (!hasResult)
-        {
-            Emit(Core::CompositionEvent{});   // 둘 다 없으면 조합 취소
-        }
+        MainWindowIME::ReadComposition(m_handle, flags, [this](const Core::InputEvent& event) { Emit(event); });   // 읽은 순서대로 화면으로 보냄
     }
 
     float MainWindow::Impl::ToDIP(int pixels) const noexcept

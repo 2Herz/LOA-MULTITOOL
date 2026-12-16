@@ -8,37 +8,27 @@ import LostArkMultiTool.Core.Input;
 import LostArkMultiTool.Core.IntervalTimer;
 import LostArkMultiTool.Core.Renderer;
 import LostArkMultiTool.Core.RosterService;
-import LostArkMultiTool.Core.Singleton;
 import LostArkMultiTool.Core.ToolContext;
 import LostArkMultiTool.Core.ToolManager;
 import LostArkMultiTool.Models.CharacterInfo;
 import LostArkMultiTool.Models.Season;
 import LostArkMultiTool.Views.TrackerView;
+export import LostArkMultiTool.Views.ParadiseSummaryProvider;   // 낙원력 요약 형식(TrackerOverlayRow · TrackerOverlaySummary) · 제공 인터페이스 (형식은 예전처럼 이 모듈로도 보임)
 
 export namespace LostArkMultiTool::Views
 {
-    // 인게임 오버레이 낙원력 패널 한 줄
-    struct TrackerOverlayRow
-    {
-        std::wstring m_name;              // 캐릭터 이름
-        std::optional<double> m_score;    // 이번 주 낙원력 (미기록이면 nullopt)
-    };
-
-    // 인게임 오버레이 낙원력 패널 내용
-    struct TrackerOverlaySummary
-    {
-        std::wstring m_weekLabel;                 // "N주차" (이번 주차가 없으면 빈 글자)
-        std::vector<TrackerOverlayRow> m_rows;    // 지금 원정대 캐릭터 (기록 높은 순, 미기록은 뒤)
-        std::size_t m_recordedCount{};            // 기록한 캐릭터 수
-    };
-
     // 낙원력 트래커 최상위 매니저 (이 툴의 화면구성 · 렌더링 · 모델을 묶어서 관리)
-    // ToolManager(탭으로 동작) + Singleton(프로그램에 하나만 존재) 다중 상속
+    // ToolManager(탭으로 동작) + ParadiseSummaryProvider(오버레이에 낙원력 요약 제공) 다중 상속, Application이 하나만 만들어 소유
     // 화면구성 · 렌더링 = TrackerView, 모델 = GrowthDataRepository(저장 파일) + GrowthCalculator(통계) + RosterService(닉네임 변경 · 원정대 제외)
     // 매니저는 사용자 동작 → 모델 변경 → 화면 갱신을 이어 줌 (원본 Form1의 이벤트 처리 부분)
-    class TrackerManager final : public Core::ToolManager, public Core::Singleton<TrackerManager>
+    class TrackerManager final : public Core::ToolManager, public ParadiseSummaryProvider
     {
     public:
+        TrackerManager();                                        // 생성 (Application이 소유)
+        ~TrackerManager() override;                              // 소멸
+        TrackerManager(const TrackerManager&) = delete;          // 복사 금지 (하나만 존재)
+        TrackerManager& operator=(const TrackerManager&) = delete;   // 복사 대입 금지
+
         [[nodiscard]] std::wstring_view GetTabTitle() const noexcept override;
 
         void Initialize(Core::ToolContext& context) override;
@@ -48,19 +38,15 @@ export namespace LostArkMultiTool::Views
         void OnDeactivated() override;
 
         void Update(double deltaSeconds) override;
+        void UpdateBackground(double deltaSeconds) override;   // 안 보는 탭: 원정대 동기화 결과 · 주차 전환 확인만 (화면 갱신 뺌)
         void Render(Core::Renderer& renderer, const Core::RectF& contentArea) override;
 
         [[nodiscard]] bool HandleInput(const Core::InputEvent& event) override;
         [[nodiscard]] Core::CursorShape GetCursor() const noexcept override;
 
-        [[nodiscard]] TrackerOverlaySummary GetOverlaySummary();   // 인게임 오버레이 낙원력 패널용 이번 주 현황 (화면 스레드에서)
+        [[nodiscard]] TrackerOverlaySummary GetOverlaySummary() override;   // 인게임 오버레이 낙원력 패널용 이번 주 현황 (화면 스레드에서)
 
     private:
-        friend class Core::Singleton<TrackerManager>;   // GetInstance만 생성 · 소멸할 수 있게
-
-        TrackerManager();
-        ~TrackerManager() override;
-
         // ===== 사용자 동작 =====
         void SyncRoster(const std::wstring& characterName);   // 원정대 동기화 (백그라운드)
         void AddWeek();
