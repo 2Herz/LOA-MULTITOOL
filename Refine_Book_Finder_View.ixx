@@ -4,6 +4,7 @@ import std;
 import LostArkMultiTool.Core.Input;
 import LostArkMultiTool.Core.Platform;
 import LostArkMultiTool.Core.Renderer;
+import LostArkMultiTool.Views.MarketFinderViewBase;   // 갱신 버튼 · 자동 갱신 체크 · 프레임 전달 공통 바탕
 import LostArkMultiTool.Views.UI.Button;
 import LostArkMultiTool.Views.UI.CheckBox;
 import LostArkMultiTool.Views.UI.ComboBox;
@@ -27,36 +28,22 @@ export namespace LostArkMultiTool::Views
 
     // 강화책 검색기 화면 구성 (통계 카드 · 검색/분류/정렬 줄 · LIVE MARKET 표 하나)
     // 부품 배치 · 표시 형식만 알고, 조회 · 자동 갱신 일정은 RefineBookFinderManager가 맡음
-    class RefineBookFinderView
+    // 갱신 버튼 · 자동 갱신 체크 · 프레임 전달은 MarketFinderViewBase가 맡음
+    class RefineBookFinderView : public MarketFinderViewBase
     {
     public:
         explicit RefineBookFinderView(Core::Platform& platform);
-        ~RefineBookFinderView();
-
-        RefineBookFinderView(const RefineBookFinderView&) = delete;
-        RefineBookFinderView& operator=(const RefineBookFinderView&) = delete;
-
-        // ===== 사용자 동작 알림 (RefineBookFinderManager가 연결) =====
-        void SetOnRefresh(std::function<void()> onRefresh);
-        void SetOnAutoRefreshChanged(std::function<void(bool isEnabled)> onAutoRefreshChanged);
+        ~RefineBookFinderView() override;
 
         // ===== 필터 줄 =====
-        void SetAutoRefreshChecked(bool isChecked) noexcept;   // 코드에서 바꿈 (알림 없음)
-        [[nodiscard]] bool IsAutoRefreshChecked() const noexcept;
-        void SetRefreshEnabled(bool isEnabled);                // 조회 중에는 [시세 갱신] 비활성 + "조회 중..."
-        void SetStatusText(std::wstring text);                 // 표 머리말 오른쪽 글자 (마지막 갱신 · 조회 중)
+        void SetStatusText(std::wstring text) override;        // 표 머리말 오른쪽 글자 (마지막 갱신 · 조회 중)
 
         // ===== 시세 표 =====
         void ShowMetallurgy(const std::vector<RefineBookRow>& rows);   // 야금술 (무기)
         void ShowTailoring(const std::vector<RefineBookRow>& rows);    // 재봉술 (방어구)
 
         // ===== 프레임 =====
-        void Update(double deltaSeconds);
-        void Render(Core::Renderer& renderer, const Core::RectF& contentArea);
-        [[nodiscard]] bool HandleInput(const Core::InputEvent& event);
-        [[nodiscard]] Core::CursorShape GetCursor() const noexcept;
-        void SuspendFocus();   // 다른 탭 · 대화상자로 입력을 넘길 때
-        void RestoreFocus();
+        void Render(Core::Renderer& renderer, const Core::RectF& contentArea) override;
 
     private:
         // 표에 올릴 책 한 권 (분류 + 시세)
@@ -72,9 +59,7 @@ export namespace LostArkMultiTool::Views
         void DrawStatCards(Core::Renderer& renderer) const;
         void Layout(const Core::RectF& contentArea);
 
-        UI::ControlHost m_host;
-
-        // 부품은 m_host가 소유 (참조는 배치 · 값 설정용, 추가 순서 = Tab 이동 순서)
+        // 부품은 m_host(FinderViewBase)가 소유 (참조는 배치 · 값 설정용, 추가 순서 = Tab 이동 순서)
         UI::TextBox& m_searchBox;
         UI::Button& m_clearButton;
         UI::ComboBox& m_kindBox;
@@ -96,8 +81,5 @@ export namespace LostArkMultiTool::Views
         Core::RectF m_marketRect;
         Core::RectF m_emptyRect;                  // 결과가 없을 때 안내가 들어가는 자리
         Core::RectF m_footerRect;
-
-        std::function<void()> m_onRefresh;
-        std::function<void(bool)> m_onAutoRefreshChanged;
     };
 }

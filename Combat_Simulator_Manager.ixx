@@ -5,7 +5,6 @@ import LostArkMultiTool.Core.BackgroundTask;  // 백그라운드 작업 모듈 �
 import LostArkMultiTool.Core.CombatPowerCalculator;  // 전투력 계산기 모듈 가져오기
 import LostArkMultiTool.Core.Input;  // 입력 모듈 가져오기
 import LostArkMultiTool.Core.Renderer;  // 렌더러 모듈 가져오기
-import LostArkMultiTool.Core.Singleton;  // 싱글톤 모듈 가져오기
 import LostArkMultiTool.Core.ToolContext;  // 도구 문맥 모듈 가져오기
 import LostArkMultiTool.Core.ToolManager;  // 도구 매니저 기반 모듈 가져오기
 import LostArkMultiTool.Models.CharacterArmory;  // 캐릭터 무기고 모델 가져오기
@@ -18,12 +17,17 @@ import LostArkMultiTool.Views.CombatSimulatorView;  // 전투력 시뮬레이터
 export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내기 시작
 {
     // 전투력 시뮬레이터 최상위 매니저 (캐릭터 무기고 조회 → 목표 재련 · 품질 · 보석 · 악세서리 · 팔찌 · 스톤/각인서 · 아바타 · 아크 그리드/패시브 · 완갑 → 예상 전투력)
-    // ToolManager(탭으로 동작) + Singleton(프로그램에 하나만 존재) 다중 상속
+    // ToolManager(탭으로 동작) 상속 (Application이 하나만 만들어 소유)
     // 화면구성 · 렌더링 = CombatSimulatorView, 계산 = CombatPowerCalculator(배율 요소 전략들),
     // 저장 = CombatSimulatorStore (마지막 캐릭터 이름 + 목표), 조회 = MarketAPI::GetArmory (백그라운드)
-    class CombatSimulatorManager final : public Core::ToolManager, public Core::Singleton<CombatSimulatorManager>
+    class CombatSimulatorManager final : public Core::ToolManager
     {
     public:  // 공개 멤버 시작
+        CombatSimulatorManager();                                        // 생성 (Application이 소유)
+        ~CombatSimulatorManager() override;                              // 소멸
+        CombatSimulatorManager(const CombatSimulatorManager&) = delete;            // 복사 금지 (하나만 존재)
+        CombatSimulatorManager& operator=(const CombatSimulatorManager&) = delete;   // 복사 대입 금지
+
         [[nodiscard]] std::wstring_view GetTabTitle() const noexcept override;  // 탭 제목 조회
 
         void Initialize(Core::ToolContext& context) override;  // 초기화: 저장소 · 계산기 · 편집기 · 화면 생성
@@ -33,17 +37,13 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         void OnDeactivated() override;  // 탭이 선택 해제되었을 때
 
         void Update(double deltaSeconds) override;  // 프레임 갱신
+        void UpdateBackground(double deltaSeconds) override;   // 안 보는 탭: 백그라운드 작업 결과 반영 · 자동 갱신만 (화면 갱신 뺌)
         void Render(Core::Renderer& renderer, const Core::RectF& contentArea) override;  // 화면 그리기
 
         [[nodiscard]] bool HandleInput(const Core::InputEvent& event) override;  // 입력 처리
         [[nodiscard]] Core::CursorShape GetCursor() const noexcept override;  // 마우스 커서 모양 조회
 
     private:  // 비공개 멤버 시작
-        friend class Core::Singleton<CombatSimulatorManager>;   // GetInstance만 생성 · 소멸할 수 있게
-
-        CombatSimulatorManager();  // 생성자 (싱글톤 전용)
-        ~CombatSimulatorManager() override;  // 소멸자
-
         // ===== 조회 =====
         void RequestSearch(const std::wstring& characterName);  // 무기고 조회 요청
         void FinishSearch();   // 백그라운드 조회가 끝났을 때 (화면 스레드에서)

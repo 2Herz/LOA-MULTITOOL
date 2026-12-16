@@ -128,7 +128,7 @@
   <header>
     <div>
       <h1>로스트아크 멀티툴 구조도</h1>
-      <div class="sub">C++23 모듈 · v1.12.14 · Win32 + Direct3D 11 / Direct2D 자체 UI · Lost Ark Open API · 기준 2026-12-16</div>
+      <div class="sub">C++23 모듈 · v1.13.0 · Win32 + Direct3D 11 / Direct2D 자체 UI · Lost Ark Open API · 기준 2026-12-16</div>
     </div>
     <button class="theme-btn" id="themeBtn" type="button">테마 전환</button>
   </header>
@@ -215,15 +215,13 @@ const MODULES = [
   "imports": [
    "LostArkMultiTool.Core.AccessorySearchService",
    "LostArkMultiTool.Core.BackgroundTask",
-   "LostArkMultiTool.Core.Input",
-   "LostArkMultiTool.Core.Renderer",
-   "LostArkMultiTool.Core.Singleton",
    "LostArkMultiTool.Core.ToolContext",
-   "LostArkMultiTool.Core.ToolManager",
    "LostArkMultiTool.Models.AccessoryListing",
    "LostArkMultiTool.Models.AccessorySearchQuery",
    "LostArkMultiTool.Models.AuctionOption",
-   "LostArkMultiTool.Views.AccessoryFinderView"
+   "LostArkMultiTool.Views.AccessoryFinderView",
+   "LostArkMultiTool.Views.FinderManagerBase",
+   "LostArkMultiTool.Views.FinderViewBase"
   ],
   "cppImports": [
    "LostArkMultiTool.Core.APPConstants",
@@ -235,10 +233,11 @@ const MODULES = [
    "LostArkMultiTool.Core.TextEncoding",
    "LostArkMultiTool.Models.RateLimitState",
    "LostArkMultiTool.Services.AuctionAccessorySearchService",
+   "LostArkMultiTool.Views.FinderFormat",
    "LostArkMultiTool.Views.Theme"
   ],
-  "lines": 83,
-  "cppLines": 398,
+  "lines": 78,
+  "cppLines": 360,
   "hasCpp": true,
   "filter": "1. 코어\\1. 기반\\7. 매니저\\2. 객체\\5. 악세 검색기 매니저",
   "desc": "악세 검색기 최상위 매니저 (이 툴의 화면구성 · 렌더링 · 모델을 묶어서 관리)",
@@ -255,6 +254,7 @@ const MODULES = [
    "LostArkMultiTool.Core.Platform",
    "LostArkMultiTool.Core.Renderer",
    "LostArkMultiTool.Models.AccessoryListing",
+   "LostArkMultiTool.Views.FinderViewBase",
    "LostArkMultiTool.Views.UI.Button",
    "LostArkMultiTool.Views.UI.ComboBox",
    "LostArkMultiTool.Views.UI.ControlHost",
@@ -268,8 +268,8 @@ const MODULES = [
    "LostArkMultiTool.Views.PageLayout",
    "LostArkMultiTool.Views.Theme"
   ],
-  "lines": 129,
-  "cppLines": 668,
+  "lines": 121,
+  "cppLines": 644,
   "hasCpp": true,
   "filter": "4. 뷰\\9. 악세검색기",
   "desc": "악세 검색기 화면 구성",
@@ -446,14 +446,27 @@ const MODULES = [
    "LostArkMultiTool.Models.ServerConfig",
    "LostArkMultiTool.Services.UpdateInstaller",
    "LostArkMultiTool.Views.APIKeyDialog",
+   "LostArkMultiTool.Views.AccessoryFinderManager",
+   "LostArkMultiTool.Views.ArkGemFinderManager",
+   "LostArkMultiTool.Views.CalculatorManager",
+   "LostArkMultiTool.Views.CombatSimulatorManager",
    "LostArkMultiTool.Views.DX11Renderer",
+   "LostArkMultiTool.Views.EngravingFinderManager",
+   "LostArkMultiTool.Views.GemFinderManager",
    "LostArkMultiTool.Views.MainWindow",
+   "LostArkMultiTool.Views.OverlayManager",
    "LostArkMultiTool.Views.OverlayPlaceholderTool",
+   "LostArkMultiTool.Views.OverlaySetupManager",
+   "LostArkMultiTool.Views.RefineBookFinderManager",
+   "LostArkMultiTool.Views.RefineSimulatorManager",
+   "LostArkMultiTool.Views.TrackerManager",
+   "LostArkMultiTool.Views.TransferManager",
    "LostArkMultiTool.Views.UI.Button",
    "LostArkMultiTool.Views.UI.ControlHost",
    "LostArkMultiTool.Views.UI.Dialog",
    "LostArkMultiTool.Views.UI.OverlayNotifier",
-   "LostArkMultiTool.Views.UI.TextBox"
+   "LostArkMultiTool.Views.UI.TextBox",
+   "LostArkMultiTool.Views.VisionManager"
   ],
   "cppImports": [
    "LostArkMultiTool.Core.APIFormatMonitor",
@@ -463,26 +476,10 @@ const MODULES = [
    "LostArkMultiTool.Core.TextEncoding",
    "LostArkMultiTool.Services.DPAPIKeyStore",
    "LostArkMultiTool.Services.GistServerConfigChecker",
-   "LostArkMultiTool.Services.WinHTTPMarketAPI",
-   "LostArkMultiTool.Views.AccessoryFinderManager",
-   "LostArkMultiTool.Views.ArkGemFinderManager",
-   "LostArkMultiTool.Views.CalculatorManager",
-   "LostArkMultiTool.Views.CombatSimulatorManager",
-   "LostArkMultiTool.Views.EngravingFinderManager",
-   "LostArkMultiTool.Views.GemFinderManager",
-   "LostArkMultiTool.Views.OverlayManager",
-   "LostArkMultiTool.Views.OverlaySetupManager",
-   "LostArkMultiTool.Views.PageLayout",
-   "LostArkMultiTool.Views.RefineBookFinderManager",
-   "LostArkMultiTool.Views.RefineSimulatorManager",
-   "LostArkMultiTool.Views.ServerCheckDialog",
-   "LostArkMultiTool.Views.Theme",
-   "LostArkMultiTool.Views.TrackerManager",
-   "LostArkMultiTool.Views.TransferManager",
-   "LostArkMultiTool.Views.VisionManager"
+   "LostArkMultiTool.Services.WinHTTPMarketAPI"
   ],
-  "lines": 149,
-  "cppLines": 1288,
+  "lines": 181,
+  "cppLines": 518,
   "hasCpp": true,
   "filter": "소스 파일\\1. 앱",
   "desc": "프로그램 본체 (xmind의 Main)",
@@ -497,39 +494,36 @@ const MODULES = [
    "LostArkMultiTool.Core.ArkGemPriceService",
    "LostArkMultiTool.Core.BackgroundTask",
    "LostArkMultiTool.Core.BoundGemRepository",
-   "LostArkMultiTool.Core.Input",
-   "LostArkMultiTool.Core.IntervalTimer",
+   "LostArkMultiTool.Core.MarketAPI",
    "LostArkMultiTool.Core.PriceHistoryRepository",
-   "LostArkMultiTool.Core.Renderer",
-   "LostArkMultiTool.Core.Singleton",
    "LostArkMultiTool.Core.ToolContext",
-   "LostArkMultiTool.Core.ToolManager",
    "LostArkMultiTool.Models.BoundGemData",
    "LostArkMultiTool.Models.BoundGemRosterData",
    "LostArkMultiTool.Models.CharacterInfo",
    "LostArkMultiTool.Models.MarketItem",
-   "LostArkMultiTool.Views.ArkGemFinderView"
+   "LostArkMultiTool.Views.ArkGemFinderView",
+   "LostArkMultiTool.Views.MarketFinderManagerBase",
+   "LostArkMultiTool.Views.MarketFinderViewBase"
   ],
   "cppImports": [
    "LostArkMultiTool.Core.APPConstants",
    "LostArkMultiTool.Core.APPExceptions",
    "LostArkMultiTool.Core.LocalTime",
-   "LostArkMultiTool.Core.MarketAPI",
    "LostArkMultiTool.Core.Notifier",
    "LostArkMultiTool.Core.NumberFormat",
    "LostArkMultiTool.Core.Platform",
    "LostArkMultiTool.Core.TextEncoding",
    "LostArkMultiTool.Models.ArkGemQuote",
    "LostArkMultiTool.Models.PriceHistory",
-   "LostArkMultiTool.Models.RateLimitState",
    "LostArkMultiTool.Services.JSONBoundGemRepository",
    "LostArkMultiTool.Services.JSONPriceHistoryRepository",
    "LostArkMultiTool.Services.MarketArkGemPriceService",
+   "LostArkMultiTool.Views.FinderFormat",
    "LostArkMultiTool.Views.PriceHistoryChart",
    "LostArkMultiTool.Views.UI.LineChart"
   ],
-  "lines": 105,
-  "cppLines": 759,
+  "lines": 83,
+  "cppLines": 611,
   "hasCpp": true,
   "filter": "1. 코어\\1. 기반\\7. 매니저\\2. 객체\\7. 젬 시세 검색기 매니저",
   "desc": "젬 시세 검색기 최상위 매니저 (이 툴의 화면구성 · 렌더링 · 모델을 묶어서 관리)",
@@ -545,6 +539,7 @@ const MODULES = [
    "LostArkMultiTool.Core.Platform",
    "LostArkMultiTool.Core.Renderer",
    "LostArkMultiTool.Models.BoundGemData",
+   "LostArkMultiTool.Views.MarketFinderViewBase",
    "LostArkMultiTool.Views.UI.Button",
    "LostArkMultiTool.Views.UI.CheckBox",
    "LostArkMultiTool.Views.UI.ComboBox",
@@ -555,13 +550,13 @@ const MODULES = [
   ],
   "cppImports": [
    "LostArkMultiTool.Core.APPConstants",
-   "LostArkMultiTool.Core.NumberFormat",
    "LostArkMultiTool.Core.TextEncoding",
+   "LostArkMultiTool.Views.FinderFormat",
    "LostArkMultiTool.Views.PageLayout",
    "LostArkMultiTool.Views.Theme"
   ],
-  "lines": 157,
-  "cppLines": 829,
+  "lines": 142,
+  "cppLines": 741,
   "hasCpp": true,
   "filter": "4. 뷰\\11. 젬검색기",
   "desc": "젬 표 한 행 (값이 0이면 \"-\"로 표시)",
@@ -619,12 +614,14 @@ const MODULES = [
    "LostArkMultiTool.Models.CombatExtraState",
    "LostArkMultiTool.Models.CombatSupporterData"
   ],
-  "lines": 17,
-  "cppLines": 749,
+  "lines": 28,
+  "cppLines": 849,
   "hasCpp": true,
   "filter": "3. 서비스\\15. 전투력\\1. 전투정보실",
-  "desc": "무기고 응답 해석 (API /armories/characters/{이름}?filters=profiles+equipment+gems)",
-  "types": []
+  "desc": "무기고 응답 글자가 JSON 형식이 아닐 때 (BOM · 문법 오류 · 숫자 넘침, 문구는 ParseJSONText와 같음)",
+  "types": [
+   "ArmoryFormatError"
+  ]
  },
  {
   "file": "Asset_Calculator.ixx",
@@ -948,12 +945,12 @@ const MODULES = [
    "LostArkMultiTool.Core.Input",
    "LostArkMultiTool.Core.IntervalTimer",
    "LostArkMultiTool.Core.Renderer",
-   "LostArkMultiTool.Core.Singleton",
    "LostArkMultiTool.Core.ToolContext",
    "LostArkMultiTool.Core.ToolManager",
    "LostArkMultiTool.Models.Character",
    "LostArkMultiTool.Models.CharacterInfo",
-   "LostArkMultiTool.Views.CalculatorView"
+   "LostArkMultiTool.Views.CalculatorView",
+   "LostArkMultiTool.Views.RosterProvider"
   ],
   "cppImports": [
    "LostArkMultiTool.Core.APPConstants",
@@ -972,8 +969,8 @@ const MODULES = [
    "LostArkMultiTool.Services.JSONDataRepository",
    "LostArkMultiTool.Views.UI.LineChart"
   ],
-  "lines": 98,
-  "cppLines": 677,
+  "lines": 99,
+  "cppLines": 683,
   "hasCpp": true,
   "filter": "1. 코어\\1. 기반\\7. 매니저\\2. 객체\\1. 귀속재료 계산기 매니저",
   "desc": "귀속재료 계산기 최상위 매니저 (이 툴의 화면구성 · 렌더링 · 모델을 묶어서 관리)",
@@ -1315,7 +1312,6 @@ const MODULES = [
    "LostArkMultiTool.Core.CombatPowerCalculator",
    "LostArkMultiTool.Core.Input",
    "LostArkMultiTool.Core.Renderer",
-   "LostArkMultiTool.Core.Singleton",
    "LostArkMultiTool.Core.ToolContext",
    "LostArkMultiTool.Core.ToolManager",
    "LostArkMultiTool.Models.CharacterArmory",
@@ -1339,7 +1335,7 @@ const MODULES = [
    "LostArkMultiTool.Models.RateLimitState"
   ],
   "lines": 88,
-  "cppLines": 1020,
+  "cppLines": 1027,
   "hasCpp": true,
   "filter": "1. 코어\\1. 기반\\7. 매니저\\2. 객체\\9. 전투력 시뮬레이터 매니저",
   "desc": "전투력 시뮬레이터 최상위 매니저 (캐릭터 무기고 조회 → 목표 재련 · 품질 · 보석 · 악세서리 · 팔찌 · 스톤/각인서 · 아바타 · 아크 그리드/패시브 · 완갑 → 예상 전투력)",
@@ -1662,35 +1658,28 @@ const MODULES = [
   "file": "Engraving_Finder_Manager.ixx",
   "module": "LostArkMultiTool.Views.EngravingFinderManager",
   "imports": [
-   "LostArkMultiTool.Core.BackgroundTask",
    "LostArkMultiTool.Core.EngravingPriceService",
-   "LostArkMultiTool.Core.Input",
-   "LostArkMultiTool.Core.IntervalTimer",
+   "LostArkMultiTool.Core.MarketAPI",
    "LostArkMultiTool.Core.PriceHistoryRepository",
-   "LostArkMultiTool.Core.Renderer",
-   "LostArkMultiTool.Core.Singleton",
    "LostArkMultiTool.Core.ToolContext",
-   "LostArkMultiTool.Core.ToolManager",
    "LostArkMultiTool.Models.EngravingQuote",
    "LostArkMultiTool.Models.MarketItem",
-   "LostArkMultiTool.Views.EngravingFinderView"
+   "LostArkMultiTool.Views.EngravingFinderView",
+   "LostArkMultiTool.Views.MarketFinderManagerBase",
+   "LostArkMultiTool.Views.MarketFinderViewBase"
   ],
   "cppImports": [
-   "LostArkMultiTool.Core.APPConstants",
-   "LostArkMultiTool.Core.APPExceptions",
    "LostArkMultiTool.Core.LocalTime",
-   "LostArkMultiTool.Core.MarketAPI",
    "LostArkMultiTool.Core.Notifier",
    "LostArkMultiTool.Core.Platform",
-   "LostArkMultiTool.Core.TextEncoding",
    "LostArkMultiTool.Models.PriceHistory",
-   "LostArkMultiTool.Models.RateLimitState",
    "LostArkMultiTool.Services.JSONPriceHistoryRepository",
    "LostArkMultiTool.Services.MarketEngravingPriceService",
+   "LostArkMultiTool.Views.FinderFormat",
    "LostArkMultiTool.Views.PriceHistoryChart"
   ],
-  "lines": 88,
-  "cppLines": 525,
+  "lines": 65,
+  "cppLines": 370,
   "hasCpp": true,
   "filter": "1. 코어\\1. 기반\\7. 매니저\\2. 객체\\4. 유각 시세 검색기 매니저",
   "desc": "유각 시세 검색기 최상위 매니저 (이 툴의 화면구성 · 렌더링 · 모델을 묶어서 관리)",
@@ -1705,6 +1694,7 @@ const MODULES = [
    "LostArkMultiTool.Core.Input",
    "LostArkMultiTool.Core.Platform",
    "LostArkMultiTool.Core.Renderer",
+   "LostArkMultiTool.Views.MarketFinderViewBase",
    "LostArkMultiTool.Views.PageLayout",
    "LostArkMultiTool.Views.UI.Button",
    "LostArkMultiTool.Views.UI.CheckBox",
@@ -1717,11 +1707,11 @@ const MODULES = [
   ],
   "cppImports": [
    "LostArkMultiTool.Core.APPConstants",
-   "LostArkMultiTool.Core.NumberFormat",
+   "LostArkMultiTool.Views.FinderFormat",
    "LostArkMultiTool.Views.Theme"
   ],
-  "lines": 138,
-  "cppLines": 517,
+  "lines": 123,
+  "cppLines": 429,
   "hasCpp": true,
   "filter": "4. 뷰\\8. 유각검색기",
   "desc": "시세 표 정렬 기준 (정렬 콤보 상자 항목 순서와 같음)",
@@ -1763,6 +1753,66 @@ const MODULES = [
   "desc": "유물 각인서 하나의 시세 (거래소 조회 결과 + 직전 갱신 때의 최저가)",
   "types": [
    "EngravingQuote"
+  ]
+ },
+ {
+  "file": "Finder_Format.ixx",
+  "module": "LostArkMultiTool.Views.FinderFormat",
+  "imports": [
+   "LostArkMultiTool.Core.Renderer"
+  ],
+  "cppImports": [
+   "LostArkMultiTool.Core.NumberFormat",
+   "LostArkMultiTool.Core.TextEncoding",
+   "LostArkMultiTool.Views.Theme"
+  ],
+  "lines": 20,
+  "cppLines": 79,
+  "hasCpp": true,
+  "filter": "4. 뷰\\16. 검색기 공용",
+  "desc": "시세 검색기 5종(보석 · 젬 · 유각 · 악세 · 강화책)이 함께 쓰는 글자 형식 · 등락 색",
+  "types": []
+ },
+ {
+  "file": "Finder_Manager_Base.ixx",
+  "module": "LostArkMultiTool.Views.FinderManagerBase",
+  "imports": [
+   "LostArkMultiTool.Core.Input",
+   "LostArkMultiTool.Core.Renderer",
+   "LostArkMultiTool.Core.ToolContext",
+   "LostArkMultiTool.Core.ToolManager",
+   "LostArkMultiTool.Views.FinderViewBase"
+  ],
+  "cppImports": [
+   "LostArkMultiTool.Core.Notifier",
+   "LostArkMultiTool.Core.Platform",
+   "LostArkMultiTool.Views.FinderFormat"
+  ],
+  "lines": 41,
+  "cppLines": 77,
+  "hasCpp": true,
+  "filter": "1. 코어\\1. 기반\\7. 매니저\\2. 객체\\0. 검색기 공용 매니저",
+  "desc": "시세 검색기 5종 매니저의 공통 바탕 (템플릿 메서드 패턴)",
+  "types": [
+   "FinderManagerBase"
+  ]
+ },
+ {
+  "file": "Finder_View_Base.ixx",
+  "module": "LostArkMultiTool.Views.FinderViewBase",
+  "imports": [
+   "LostArkMultiTool.Core.Input",
+   "LostArkMultiTool.Core.Renderer",
+   "LostArkMultiTool.Views.UI.ControlHost"
+  ],
+  "cppImports": [],
+  "lines": 35,
+  "cppLines": 44,
+  "hasCpp": true,
+  "filter": "4. 뷰\\16. 검색기 공용",
+  "desc": "시세 검색기 5종 화면의 공통 바탕 (템플릿 메서드 패턴)",
+  "types": [
+   "FinderViewBase"
   ]
  },
  {
@@ -1861,11 +1911,11 @@ const MODULES = [
    "LostArkMultiTool.Core.Input",
    "LostArkMultiTool.Core.IntervalTimer",
    "LostArkMultiTool.Core.Renderer",
-   "LostArkMultiTool.Core.Singleton",
    "LostArkMultiTool.Core.ToolContext",
-   "LostArkMultiTool.Core.ToolManager",
    "LostArkMultiTool.Models.GemCatalog",
    "LostArkMultiTool.Services.RefreshScheduler",
+   "LostArkMultiTool.Views.FinderManagerBase",
+   "LostArkMultiTool.Views.FinderViewBase",
    "LostArkMultiTool.Views.GemFinderView"
   ],
   "cppImports": [
@@ -1883,10 +1933,12 @@ const MODULES = [
    "LostArkMultiTool.Models.RefreshSettings",
    "LostArkMultiTool.Services.AuctionGemPriceService",
    "LostArkMultiTool.Services.JSONGemDataRepository",
+   "LostArkMultiTool.Views.FinderFormat",
+   "LostArkMultiTool.Views.MarketFinderViewBase",
    "LostArkMultiTool.Views.UI.LineChart"
   ],
-  "lines": 95,
-  "cppLines": 814,
+  "lines": 88,
+  "cppLines": 762,
   "hasCpp": true,
   "filter": "1. 코어\\1. 기반\\7. 매니저\\2. 객체\\2. 보석 최저가 검색기 매니저",
   "desc": "보석 최저가 검색기 최상위 매니저 (이 툴의 화면구성 · 렌더링 · 모델을 묶어서 관리)",
@@ -1903,6 +1955,7 @@ const MODULES = [
    "LostArkMultiTool.Core.Renderer",
    "LostArkMultiTool.Models.GemCatalog",
    "LostArkMultiTool.Models.GemQuote",
+   "LostArkMultiTool.Views.MarketFinderViewBase",
    "LostArkMultiTool.Views.PageLayout",
    "LostArkMultiTool.Views.UI.Button",
    "LostArkMultiTool.Views.UI.CheckBox",
@@ -1917,10 +1970,11 @@ const MODULES = [
    "LostArkMultiTool.Core.APPConstants",
    "LostArkMultiTool.Core.NumberFormat",
    "LostArkMultiTool.Core.TextEncoding",
+   "LostArkMultiTool.Views.FinderFormat",
    "LostArkMultiTool.Views.Theme"
   ],
-  "lines": 203,
-  "cppLines": 881,
+  "lines": 189,
+  "cppLines": 804,
   "hasCpp": true,
   "filter": "4. 뷰\\6. 보석검색기",
   "desc": "알림 목록 한 행의 상태 (위에서부터 순서대로 판정, 원본 FillAlarmRow)",
@@ -2362,9 +2416,15 @@ const MODULES = [
    "LostArkMultiTool.Core.Platform",
    "LostArkMultiTool.Core.Renderer"
   ],
-  "cppImports": [],
+  "cppImports": [
+   "LostArkMultiTool.Views.MainWindowClipboard",
+   "LostArkMultiTool.Views.MainWindowIME",
+   "LostArkMultiTool.Views.MainWindowIcon",
+   "LostArkMultiTool.Views.MainWindowInput",
+   "LostArkMultiTool.Views.MainWindowTray"
+  ],
   "lines": 85,
-  "cppLines": 1283,
+  "cppLines": 793,
   "hasCpp": true,
   "filter": "4. 뷰\\2. 메인윈도우",
   "desc": "트레이 아이콘 메뉴에서 고른 항목 (원본 트레이 메뉴: 열기 · API 키 변경 · 종료)",
@@ -2372,6 +2432,79 @@ const MODULES = [
    "WindowEventHandler",
    "PixelSize",
    "MainWindow"
+  ]
+ },
+ {
+  "file": "Main_Window_Clipboard.ixx",
+  "module": "LostArkMultiTool.Views.MainWindowClipboard",
+  "imports": [],
+  "cppImports": [],
+  "lines": 15,
+  "cppLines": 139,
+  "hasCpp": true,
+  "filter": "4. 뷰\\2. 메인윈도우",
+  "desc": "메인 창 클립보드 읽기 · 쓰기 (Main_Window.cpp에서 옮김, 동작은 그대로)",
+  "types": []
+ },
+ {
+  "file": "Main_Window_Icon.ixx",
+  "module": "LostArkMultiTool.Views.MainWindowIcon",
+  "imports": [
+   "LostArkMultiTool.Core.Renderer"
+  ],
+  "cppImports": [],
+  "lines": 42,
+  "cppLines": 146,
+  "hasCpp": true,
+  "filter": "4. 뷰\\2. 메인윈도우",
+  "desc": "메인 창 프로그램 아이콘 (Main_Window.cpp에서 옮김, 동작은 그대로)",
+  "types": [
+   "MainWindowIcon"
+  ]
+ },
+ {
+  "file": "Main_Window_IME.ixx",
+  "module": "LostArkMultiTool.Views.MainWindowIME",
+  "imports": [
+   "LostArkMultiTool.Core.Input"
+  ],
+  "cppImports": [],
+  "lines": 22,
+  "cppLines": 120,
+  "hasCpp": true,
+  "filter": "4. 뷰\\2. 메인윈도우",
+  "desc": "메인 창 한글 입력기(IME) 처리: 켜기 · 끄기 · 조합 창 위치 · 조합 취소 · 조합 글자 읽기 (Main_Window.cpp에서 옮김, 동작은 그대로)",
+  "types": []
+ },
+ {
+  "file": "Main_Window_Input.ixx",
+  "module": "LostArkMultiTool.Views.MainWindowInput",
+  "imports": [
+   "LostArkMultiTool.Core.Input"
+  ],
+  "cppImports": [],
+  "lines": 19,
+  "cppLines": 66,
+  "hasCpp": true,
+  "filter": "4. 뷰\\2. 메인윈도우",
+  "desc": "메인 창 메시지 값 → 화면 코드용 입력 값 변환 (Main_Window.cpp에서 옮김, 동작은 그대로)",
+  "types": []
+ },
+ {
+  "file": "Main_Window_Tray.ixx",
+  "module": "LostArkMultiTool.Views.MainWindowTray",
+  "imports": [
+   "LostArkMultiTool.Core.Notifier",
+   "LostArkMultiTool.Views.MainWindow"
+  ],
+  "cppImports": [],
+  "lines": 39,
+  "cppLines": 178,
+  "hasCpp": true,
+  "filter": "4. 뷰\\2. 메인윈도우",
+  "desc": "메인 창 트레이 아이콘: 등록 · 해제 · 풍선 알림 · 마우스 올림 글자 · 오른쪽 클릭 메뉴 (Main_Window.cpp에서 옮김, 동작은 그대로)",
+  "types": [
+   "MainWindowTray"
   ]
  },
  {
@@ -2438,6 +2571,57 @@ const MODULES = [
   "desc": "거래소 기반 유물 각인서 시세 (조회 결과는 실행 중에만 보관 → 등락은 직전 갱신 대비)",
   "types": [
    "MarketEngravingPriceService"
+  ]
+ },
+ {
+  "file": "Market_Finder_Manager_Base.ixx",
+  "module": "LostArkMultiTool.Views.MarketFinderManagerBase",
+  "imports": [
+   "LostArkMultiTool.Core.BackgroundTask",
+   "LostArkMultiTool.Core.IntervalTimer",
+   "LostArkMultiTool.Core.MarketAPI",
+   "LostArkMultiTool.Models.MarketItem",
+   "LostArkMultiTool.Views.FinderManagerBase",
+   "LostArkMultiTool.Views.FinderViewBase",
+   "LostArkMultiTool.Views.MarketFinderViewBase"
+  ],
+  "cppImports": [
+   "LostArkMultiTool.Core.APPConstants",
+   "LostArkMultiTool.Core.APPExceptions",
+   "LostArkMultiTool.Core.LocalTime",
+   "LostArkMultiTool.Core.Notifier",
+   "LostArkMultiTool.Core.ToolContext",
+   "LostArkMultiTool.Models.RateLimitState",
+   "LostArkMultiTool.Views.FinderFormat"
+  ],
+  "lines": 70,
+  "cppLines": 198,
+  "hasCpp": true,
+  "filter": "1. 코어\\1. 기반\\7. 매니저\\2. 객체\\0. 검색기 공용 매니저",
+  "desc": "검색기마다 다른 안내 글자 (나머지 문구는 3종이 같아서 바탕 클래스에 둠)",
+  "types": [
+   "MarketFinderTexts",
+   "MarketFinderManagerBase"
+  ]
+ },
+ {
+  "file": "Market_Finder_View_Base.ixx",
+  "module": "LostArkMultiTool.Views.MarketFinderViewBase",
+  "imports": [
+   "LostArkMultiTool.Views.FinderViewBase",
+   "LostArkMultiTool.Views.UI.Button",
+   "LostArkMultiTool.Views.UI.CheckBox"
+  ],
+  "cppImports": [
+   "LostArkMultiTool.Views.UI.ControlHost"
+  ],
+  "lines": 43,
+  "cppLines": 75,
+  "hasCpp": true,
+  "filter": "4. 뷰\\16. 검색기 공용",
+  "desc": "거래소 시세를 갱신하는 검색기 화면(보석 · 젬 · 유각 · 강화책)의 공통 바탕",
+  "types": [
+   "MarketFinderViewBase"
   ]
  },
  {
@@ -2616,13 +2800,14 @@ const MODULES = [
    "LostArkMultiTool.Core.Input",
    "LostArkMultiTool.Core.Notifier",
    "LostArkMultiTool.Core.Renderer",
-   "LostArkMultiTool.Core.Singleton",
    "LostArkMultiTool.Core.ToolManager",
    "LostArkMultiTool.Views.DX11Renderer",
    "LostArkMultiTool.Views.OverlayPanel",
    "LostArkMultiTool.Views.OverlaySettings",
    "LostArkMultiTool.Views.OverlayWindow",
-   "LostArkMultiTool.Views.UI.ToastHost"
+   "LostArkMultiTool.Views.ParadiseSummaryProvider",
+   "LostArkMultiTool.Views.UI.ToastHost",
+   "LostArkMultiTool.Views.VisionManager"
   ],
   "cppImports": [
    "LostArkMultiTool.Views.BossPanel",
@@ -2632,16 +2817,14 @@ const MODULES = [
    "LostArkMultiTool.Views.MiniToolPanel",
    "LostArkMultiTool.Views.ParadisePanel",
    "LostArkMultiTool.Views.Theme",
-   "LostArkMultiTool.Views.TrackerManager",
-   "LostArkMultiTool.Views.VisionManager",
    "LostArkMultiTool.Vision.FrameImage",
    "LostArkMultiTool.Vision.GameWindowFinder"
   ],
-  "lines": 115,
-  "cppLines": 582,
+  "lines": 119,
+  "cppLines": 586,
   "hasCpp": true,
   "filter": "4. 뷰\\15. 오버레이\\0. 매니저",
-  "desc": "인게임 오버레이 매니저 (프로그램에 하나 → 싱글톤, 탭이 아니라 Application이 직접 부름)",
+  "desc": "인게임 오버레이 매니저 (프로그램에 하나, Application이 소유하고 탭이 아니라 직접 부름)",
   "types": [
    "OverlayElementInfo",
    "OverlayManager",
@@ -2738,18 +2921,17 @@ const MODULES = [
   "imports": [
    "LostArkMultiTool.Core.Input",
    "LostArkMultiTool.Core.Renderer",
-   "LostArkMultiTool.Core.Singleton",
    "LostArkMultiTool.Core.ToolContext",
    "LostArkMultiTool.Core.ToolManager",
-   "LostArkMultiTool.Views.OverlaySetupView"
-  ],
-  "cppImports": [
-   "LostArkMultiTool.Core.Notifier",
    "LostArkMultiTool.Views.OverlayManager",
+   "LostArkMultiTool.Views.OverlaySetupView",
    "LostArkMultiTool.Views.VisionManager"
   ],
-  "lines": 49,
-  "cppLines": 148,
+  "cppImports": [
+   "LostArkMultiTool.Core.Notifier"
+  ],
+  "lines": 54,
+  "cppLines": 157,
   "hasCpp": true,
   "filter": "4. 뷰\\15. 오버레이\\0. 매니저",
   "desc": "오버레이 · 인식 설정 탭 (현재 캐릭터 · UI 구성 · 인식 설정)",
@@ -2838,7 +3020,7 @@ const MODULES = [
   "imports": [
    "LostArkMultiTool.Core.Renderer",
    "LostArkMultiTool.Views.OverlayPanel",
-   "LostArkMultiTool.Views.TrackerManager"
+   "LostArkMultiTool.Views.ParadiseSummaryProvider"
   ],
   "cppImports": [
    "LostArkMultiTool.Core.NumberFormat",
@@ -2851,6 +3033,22 @@ const MODULES = [
   "desc": "오버레이 낙원력 패널: 이번 주차 캐릭터별 낙원력 (기록 높은 순, 미기록 캐릭터는 강조)",
   "types": [
    "ParadisePanel"
+  ]
+ },
+ {
+  "file": "Paradise_Summary_Provider.ixx",
+  "module": "LostArkMultiTool.Views.ParadiseSummaryProvider",
+  "imports": [],
+  "cppImports": [],
+  "lines": 33,
+  "cppLines": 7,
+  "hasCpp": true,
+  "filter": "1. 코어\\1. 기반\\7. 매니저\\1. 최상위\\1. 툴",
+  "desc": "인게임 오버레이 낙원력 패널이 읽는 이번 주 현황 형식 + 그것을 빌려주는 좁은 인터페이스 (낙원력 트래커가 구현)",
+  "types": [
+   "TrackerOverlayRow",
+   "TrackerOverlaySummary",
+   "ParadiseSummaryProvider"
   ]
  },
  {
@@ -3003,31 +3201,22 @@ const MODULES = [
   "file": "Refine_Book_Finder_Manager.ixx",
   "module": "LostArkMultiTool.Views.RefineBookFinderManager",
   "imports": [
-   "LostArkMultiTool.Core.BackgroundTask",
-   "LostArkMultiTool.Core.Input",
-   "LostArkMultiTool.Core.IntervalTimer",
+   "LostArkMultiTool.Core.MarketAPI",
    "LostArkMultiTool.Core.RefineBookPriceService",
-   "LostArkMultiTool.Core.Renderer",
-   "LostArkMultiTool.Core.Singleton",
    "LostArkMultiTool.Core.ToolContext",
-   "LostArkMultiTool.Core.ToolManager",
    "LostArkMultiTool.Models.MarketItem",
+   "LostArkMultiTool.Views.MarketFinderManagerBase",
+   "LostArkMultiTool.Views.MarketFinderViewBase",
    "LostArkMultiTool.Views.RefineBookFinderView"
   ],
   "cppImports": [
-   "LostArkMultiTool.Core.APPConstants",
-   "LostArkMultiTool.Core.APPExceptions",
    "LostArkMultiTool.Core.LocalTime",
-   "LostArkMultiTool.Core.MarketAPI",
-   "LostArkMultiTool.Core.Notifier",
-   "LostArkMultiTool.Core.Platform",
-   "LostArkMultiTool.Core.TextEncoding",
-   "LostArkMultiTool.Models.RateLimitState",
    "LostArkMultiTool.Models.RefineBookQuote",
-   "LostArkMultiTool.Services.MarketRefineBookPriceService"
+   "LostArkMultiTool.Services.MarketRefineBookPriceService",
+   "LostArkMultiTool.Views.FinderFormat"
   ],
-  "lines": 69,
-  "cppLines": 305,
+  "lines": 45,
+  "cppLines": 142,
   "hasCpp": true,
   "filter": "1. 코어\\1. 기반\\7. 매니저\\2. 객체\\6. 강화책 검색기 매니저",
   "desc": "강화책 검색기 최상위 매니저 (이 툴의 화면구성 · 렌더링 · 모델을 묶어서 관리)",
@@ -3042,6 +3231,7 @@ const MODULES = [
    "LostArkMultiTool.Core.Input",
    "LostArkMultiTool.Core.Platform",
    "LostArkMultiTool.Core.Renderer",
+   "LostArkMultiTool.Views.MarketFinderViewBase",
    "LostArkMultiTool.Views.UI.Button",
    "LostArkMultiTool.Views.UI.CheckBox",
    "LostArkMultiTool.Views.UI.ComboBox",
@@ -3051,12 +3241,12 @@ const MODULES = [
   ],
   "cppImports": [
    "LostArkMultiTool.Core.APPConstants",
-   "LostArkMultiTool.Core.NumberFormat",
+   "LostArkMultiTool.Views.FinderFormat",
    "LostArkMultiTool.Views.PageLayout",
    "LostArkMultiTool.Views.Theme"
   ],
-  "lines": 104,
-  "cppLines": 461,
+  "lines": 86,
+  "cppLines": 373,
   "hasCpp": true,
   "filter": "4. 뷰\\10. 강화책검색기",
   "desc": "강화책 표 한 행 (값이 0이면 \"-\"로 표시)",
@@ -3178,6 +3368,24 @@ const MODULES = [
   ]
  },
  {
+  "file": "Refine_Simulator_Common.ixx",
+  "module": "LostArkMultiTool.Views.RefineSimulatorCommon",
+  "imports": [
+   "LostArkMultiTool.Core.RefineSimulationService",
+   "LostArkMultiTool.Models.RefinePlan"
+  ],
+  "cppImports": [
+   "LostArkMultiTool.Core.NumberFormat",
+   "LostArkMultiTool.Core.TextEncoding"
+  ],
+  "lines": 45,
+  "cppLines": 70,
+  "hasCpp": true,
+  "filter": "1. 코어\\1. 기반\\7. 매니저\\2. 객체\\8. 재련 시뮬레이터 매니저",
+  "desc": "재련 시뮬레이터 매니저의 구현 파일들(Refine_Simulator_Manager*.cpp)이 함께 쓰는 상수 · 문구 · 글자 변환",
+  "types": []
+ },
+ {
   "file": "Refine_Simulator_Manager.ixx",
   "module": "LostArkMultiTool.Views.RefineSimulatorManager",
   "imports": [
@@ -3186,7 +3394,6 @@ const MODULES = [
    "LostArkMultiTool.Core.IntervalTimer",
    "LostArkMultiTool.Core.RefineSimulationService",
    "LostArkMultiTool.Core.Renderer",
-   "LostArkMultiTool.Core.Singleton",
    "LostArkMultiTool.Core.ToolContext",
    "LostArkMultiTool.Core.ToolManager",
    "LostArkMultiTool.Models.CharacterArmory",
@@ -3199,21 +3406,15 @@ const MODULES = [
    "LostArkMultiTool.Core.LocalTime",
    "LostArkMultiTool.Core.MarketAPI",
    "LostArkMultiTool.Core.Notifier",
-   "LostArkMultiTool.Core.NumberFormat",
    "LostArkMultiTool.Core.Platform",
-   "LostArkMultiTool.Core.TextEncoding",
-   "LostArkMultiTool.Models.Character",
-   "LostArkMultiTool.Models.CombatState",
-   "LostArkMultiTool.Models.ItemData",
    "LostArkMultiTool.Models.RateLimitState",
    "LostArkMultiTool.Models.RefineData",
-   "LostArkMultiTool.Models.UserData",
-   "LostArkMultiTool.Services.JSONDataRepository",
    "LostArkMultiTool.Services.MarketRefineSimulationService",
-   "LostArkMultiTool.Services.RefineCalculator"
+   "LostArkMultiTool.Services.RefineCalculator",
+   "LostArkMultiTool.Views.RefineSimulatorCommon"
   ],
   "lines": 117,
-  "cppLines": 1248,
+  "cppLines": 391,
   "hasCpp": true,
   "filter": "1. 코어\\1. 기반\\7. 매니저\\2. 객체\\8. 재련 시뮬레이터 매니저",
   "desc": "재련 시뮬레이터 최상위 매니저 (로아업 통합 재련 형식: 일반 재련 + 상급 재련 + 계승을 한 번에)",
@@ -3331,6 +3532,22 @@ const MODULES = [
   "desc": "원정대 변화 처리 (원본 RosterService)",
   "types": [
    "RosterChangeService"
+  ]
+ },
+ {
+  "file": "Roster_Provider.ixx",
+  "module": "LostArkMultiTool.Views.RosterProvider",
+  "imports": [
+   "LostArkMultiTool.Models.Character"
+  ],
+  "cppImports": [],
+  "lines": 23,
+  "cppLines": 7,
+  "hasCpp": true,
+  "filter": "1. 코어\\1. 기반\\7. 매니저\\1. 최상위\\1. 툴",
+  "desc": "원정대 목록을 빌려주는 좁은 인터페이스 (귀속재료 계산기가 구현, 화면 인식이 현재 캐릭터 비교에 씀)",
+  "types": [
+   "RosterProvider"
   ]
  },
  {
@@ -3464,16 +3681,30 @@ const MODULES = [
    "LostArkMultiTool.Services.ArmoryParser",
    "LostArkMultiTool.Services.JSONValue",
    "LostArkMultiTool.Services.TransferCalculator",
+   "LostArkMultiTool.Views.AccessoryFinderManager",
+   "LostArkMultiTool.Views.ArkGemFinderManager",
    "LostArkMultiTool.Views.BossPanel",
+   "LostArkMultiTool.Views.CalculatorManager",
    "LostArkMultiTool.Views.CharacterPanel",
+   "LostArkMultiTool.Views.CombatSimulatorManager",
    "LostArkMultiTool.Views.DX11Renderer",
    "LostArkMultiTool.Views.DamagePanel",
+   "LostArkMultiTool.Views.EngravingFinderManager",
+   "LostArkMultiTool.Views.FinderFormat",
+   "LostArkMultiTool.Views.GemFinderManager",
    "LostArkMultiTool.Views.MainWindow",
    "LostArkMultiTool.Views.MiniToolPanel",
+   "LostArkMultiTool.Views.OverlayManager",
    "LostArkMultiTool.Views.OverlayPanel",
    "LostArkMultiTool.Views.OverlayPlaceholderTool",
+   "LostArkMultiTool.Views.OverlaySetupManager",
    "LostArkMultiTool.Views.OverlayWindow",
+   "LostArkMultiTool.Views.RefineBookFinderManager",
+   "LostArkMultiTool.Views.RefineSimulatorManager",
+   "LostArkMultiTool.Views.TrackerManager",
+   "LostArkMultiTool.Views.TransferManager",
    "LostArkMultiTool.Views.UI.Slider",
+   "LostArkMultiTool.Views.VisionManager",
    "LostArkMultiTool.Vision.BossHealthDetector",
    "LostArkMultiTool.Vision.BossTimerDetector",
    "LostArkMultiTool.Vision.BuffDetector",
@@ -3492,7 +3723,7 @@ const MODULES = [
    "LostArkMultiTool.Vision.TextRecognizer"
   ],
   "lines": 15,
-  "cppLines": 1654,
+  "cppLines": 1840,
   "hasCpp": true,
   "filter": "1. 코어\\1. 기반\\4. 시간\\4. 자체검사",
   "desc": "데이터 자체 검사 (실행 파일에 --self-test 인자를 주면 화면 없이 실행 → build_all.bat이 빌드 직후 호출)",
@@ -3561,7 +3792,7 @@ const MODULES = [
   "cppLines": 0,
   "hasCpp": false,
   "filter": "1. 코어\\1. 기반\\7. 매니저\\1. 최상위\\2. 싱글톤",
-  "desc": "CRTP 싱글톤 베이스 (최상위 매니저 3종이 함께 상속)",
+  "desc": "CRTP 싱글톤 베이스 (v1.13.0부터 AppLogger만 상속, 매니저들은 Application이 소유하고 주입)",
   "types": [
    "Singleton"
   ]
@@ -3733,8 +3964,8 @@ const MODULES = [
    "LostArkMultiTool.Core.ToolContext"
   ],
   "cppImports": [],
-  "lines": 40,
-  "cppLines": 16,
+  "lines": 43,
+  "cppLines": 21,
   "hasCpp": true,
   "filter": "1. 코어\\1. 기반\\7. 매니저\\1. 최상위\\1. 툴",
   "desc": "최상위 매니저 인터페이스 (귀속재료 계산기 · 보석 최저가 검색기 · 낙원력 트래커 매니저가 각각 구현)",
@@ -3753,11 +3984,11 @@ const MODULES = [
    "LostArkMultiTool.Core.IntervalTimer",
    "LostArkMultiTool.Core.Renderer",
    "LostArkMultiTool.Core.RosterService",
-   "LostArkMultiTool.Core.Singleton",
    "LostArkMultiTool.Core.ToolContext",
    "LostArkMultiTool.Core.ToolManager",
    "LostArkMultiTool.Models.CharacterInfo",
    "LostArkMultiTool.Models.Season",
+   "LostArkMultiTool.Views.ParadiseSummaryProvider",
    "LostArkMultiTool.Views.TrackerView"
   ],
   "cppImports": [
@@ -3778,14 +4009,12 @@ const MODULES = [
    "LostArkMultiTool.Views.Theme",
    "LostArkMultiTool.Views.UI.LineChart"
   ],
-  "lines": 121,
-  "cppLines": 951,
+  "lines": 107,
+  "cppLines": 958,
   "hasCpp": true,
   "filter": "1. 코어\\1. 기반\\7. 매니저\\2. 객체\\3. 낙원력 트래커 매니저",
-  "desc": "인게임 오버레이 낙원력 패널 한 줄",
+  "desc": "낙원력 트래커 최상위 매니저 (이 툴의 화면구성 · 렌더링 · 모델을 묶어서 관리)",
   "types": [
-   "TrackerOverlayRow",
-   "TrackerOverlaySummary",
    "TrackerManager"
   ]
  },
@@ -3872,7 +4101,6 @@ const MODULES = [
    "LostArkMultiTool.Core.BackgroundTask",
    "LostArkMultiTool.Core.Input",
    "LostArkMultiTool.Core.Renderer",
-   "LostArkMultiTool.Core.Singleton",
    "LostArkMultiTool.Core.ToolContext",
    "LostArkMultiTool.Core.ToolManager",
    "LostArkMultiTool.Models.CharacterArmory",
@@ -3891,7 +4119,7 @@ const MODULES = [
    "LostArkMultiTool.Models.TransferData"
   ],
   "lines": 69,
-  "cppLines": 571,
+  "cppLines": 577,
   "hasCpp": true,
   "filter": "1. 코어\\1. 기반\\7. 매니저\\2. 객체\\10. 2부 이관 매니저",
   "desc": "2부 이관 최상위 매니저 (캐릭터 무기고 조회 → 2부에서 받을 장비 · 슬롯 재련 · 장신구/인장 주문서 · 광휘/성휘 · 각인 업그레이드)",
@@ -3967,8 +4195,8 @@ const MODULES = [
   "file": "Vision_Manager.ixx",
   "module": "LostArkMultiTool.Views.VisionManager",
   "imports": [
-   "LostArkMultiTool.Core.Singleton",
    "LostArkMultiTool.Core.ToolContext",
+   "LostArkMultiTool.Views.RosterProvider",
    "LostArkMultiTool.Vision.FrameImage",
    "LostArkMultiTool.Vision.NameplateMemory",
    "LostArkMultiTool.Vision.ScreenWatcher",
@@ -3978,11 +4206,10 @@ const MODULES = [
    "LostArkMultiTool.Core.Notifier",
    "LostArkMultiTool.Core.TextEncoding",
    "LostArkMultiTool.Models.Character",
-   "LostArkMultiTool.Views.CalculatorManager",
    "LostArkMultiTool.Vision.CharacterDetector"
   ],
-  "lines": 120,
-  "cppLines": 360,
+  "lines": 121,
+  "cppLines": 363,
   "hasCpp": true,
   "filter": "4. 뷰\\15. 오버레이\\0. 매니저",
   "desc": "화면 인식 매니저: 게임 화면 감시기를 맡아 오버레이(현재 캐릭터 · 보스 체력 · 딜 지분 · 버프)에 결과를 넘김",
@@ -4066,7 +4293,7 @@ const MODULES = [
    "LostArkMultiTool.Services.ArmoryParser"
   ],
   "lines": 79,
-  "cppLines": 818,
+  "cppLines": 825,
   "hasCpp": true,
   "filter": "3. 서비스\\3. API\\2. 거래소",
   "desc": "로스트아크 Open API 통신 (거래소 시세 · 거래소 목록 · 원정대 목록 · 경매장 보석 최저가)",

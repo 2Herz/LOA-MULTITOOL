@@ -23,7 +23,11 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view RESTARTED_TEXT{ L"게임 창을 다시 찾고 현재 캐릭터를 다시 확인할게요." };
     }
 
-    OverlaySetupManager::OverlaySetupManager() = default;    // 기본 생성
+    OverlaySetupManager::OverlaySetupManager(VisionManager& vision, OverlayManager& overlay)   // 생성 (두 매니저를 받아 둠)
+        : m_vision{ vision }     // 화면 인식
+        , m_overlay{ overlay }   // 오버레이
+    {
+    }
     OverlaySetupManager::~OverlaySetupManager() = default;   // 기본 소멸
 
     std::wstring_view OverlaySetupManager::GetTabTitle() const noexcept
@@ -42,32 +46,32 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         m_view = std::make_unique<OverlaySetupView>(context.m_platform);         // 화면
         OverlaySetupCallbacks callbacks;                                         // 동작 연결
         callbacks.m_onPageChanged = [this](SetupPage) { UpdatePreview(); Refresh(); };   // 쪽이 바뀌면 미리 보기 · 상태
-        callbacks.m_onAutoChanged = [this](bool isEnabled) { VisionManager::GetInstance().SetCharacterAutoEnabled(isEnabled); Refresh(); };
-        callbacks.m_onPickCharacter = [this](std::size_t index) { VisionManager::GetInstance().PickCurrentCharacter(index); Refresh(); };
-        callbacks.m_onRefreshCharacter = [this] { VisionManager::GetInstance().RefreshCurrentCharacter(); Refresh(); };
-        callbacks.m_onClearShapes = [this] { VisionManager::GetInstance().ClearNameplateShapes(); ShowToast(std::wstring{ SHAPES_CLEARED_TEXT }); Refresh(); };
-        callbacks.m_onClearAliases = [this] { VisionManager::GetInstance().ClearCharacterAliases(); ShowToast(std::wstring{ ALIASES_CLEARED_TEXT }); Refresh(); };
-        callbacks.m_onOverlayEnabled = [this](bool isEnabled) { OverlayManager::GetInstance().SetEnabled(isEnabled); Refresh(); };
-        callbacks.m_onCaptureHidden = [this](bool isHidden) { OverlayManager::GetInstance().SetCaptureHidden(isHidden); Refresh(); };
+        callbacks.m_onAutoChanged = [this](bool isEnabled) { m_vision.SetCharacterAutoEnabled(isEnabled); Refresh(); };
+        callbacks.m_onPickCharacter = [this](std::size_t index) { m_vision.PickCurrentCharacter(index); Refresh(); };
+        callbacks.m_onRefreshCharacter = [this] { m_vision.RefreshCurrentCharacter(); Refresh(); };
+        callbacks.m_onClearShapes = [this] { m_vision.ClearNameplateShapes(); ShowToast(std::wstring{ SHAPES_CLEARED_TEXT }); Refresh(); };
+        callbacks.m_onClearAliases = [this] { m_vision.ClearCharacterAliases(); ShowToast(std::wstring{ ALIASES_CLEARED_TEXT }); Refresh(); };
+        callbacks.m_onOverlayEnabled = [this](bool isEnabled) { m_overlay.SetEnabled(isEnabled); Refresh(); };
+        callbacks.m_onCaptureHidden = [this](bool isHidden) { m_overlay.SetCaptureHidden(isHidden); Refresh(); };
         callbacks.m_onEditing = [this](bool isEditing)                           // 편집 · 잠금
             {
-                const bool isDone = OverlayManager::GetInstance().SetEditing(isEditing);   // 조작 모드
+                const bool isDone = m_overlay.SetEditing(isEditing);   // 조작 모드
                 if (isEditing) ShowToast(std::wstring{ isDone ? EDIT_STARTED_TEXT : EDIT_FAILED_TEXT });   // 결과 안내
                 Refresh();
             };
-        callbacks.m_onElementVisible = [this](std::string_view id, bool isVisible) { OverlayManager::GetInstance().SetElementVisible(id, isVisible); Refresh(); };
-        callbacks.m_onElementAlpha = [this](std::string_view id, float alpha, bool isCommit) { OverlayManager::GetInstance().SetElementAlpha(id, alpha, isCommit); Refresh(); };
-        callbacks.m_onElementReset = [this](std::string_view id) { OverlayManager::GetInstance().ResetElementPosition(id); Refresh(); };
-        callbacks.m_onBackOpacity = [this](float opacity, bool isCommit) { OverlayManager::GetInstance().SetBackOpacity(opacity, isCommit); Refresh(); };
-        callbacks.m_onVisionEnabled = [this](bool isEnabled) { VisionManager::GetInstance().SetVisionEnabled(isEnabled); UpdatePreview(); Refresh(); };
-        callbacks.m_onRestartVision = [this] { VisionManager::GetInstance().RestartVision(); UpdatePreview(); ShowToast(std::wstring{ RESTARTED_TEXT }); Refresh(); };
-        callbacks.m_onIntervalChanged = [this](int seconds) { VisionManager::GetInstance().SetCharacterIntervalSeconds(seconds); Refresh(); };
+        callbacks.m_onElementVisible = [this](std::string_view id, bool isVisible) { m_overlay.SetElementVisible(id, isVisible); Refresh(); };
+        callbacks.m_onElementAlpha = [this](std::string_view id, float alpha, bool isCommit) { m_overlay.SetElementAlpha(id, alpha, isCommit); Refresh(); };
+        callbacks.m_onElementReset = [this](std::string_view id) { m_overlay.ResetElementPosition(id); Refresh(); };
+        callbacks.m_onBackOpacity = [this](float opacity, bool isCommit) { m_overlay.SetBackOpacity(opacity, isCommit); Refresh(); };
+        callbacks.m_onVisionEnabled = [this](bool isEnabled) { m_vision.SetVisionEnabled(isEnabled); UpdatePreview(); Refresh(); };
+        callbacks.m_onRestartVision = [this] { m_vision.RestartVision(); UpdatePreview(); ShowToast(std::wstring{ RESTARTED_TEXT }); Refresh(); };
+        callbacks.m_onIntervalChanged = [this](int seconds) { m_vision.SetCharacterIntervalSeconds(seconds); Refresh(); };
         m_view->SetCallbacks(std::move(callbacks));                              // 연결
     }
 
     void OverlaySetupManager::Shutdown()
     {
-        if (m_isPreviewOn) VisionManager::GetInstance().SetVisionPreview(false);   // 미리 보기 끔
+        if (m_isPreviewOn) m_vision.SetVisionPreview(false);   // 미리 보기 끔
         m_isPreviewOn = false;                                                   // 기록
         m_view.reset();                                                          // 화면 정리
         m_context = nullptr;                                                     // 공용 서비스 놓기
@@ -93,13 +97,13 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         const bool isWanted = m_isActive && m_view && m_view->GetPage() == SetupPage::PAGE_VISION;   // 인식 설정 쪽이 보일 때만
         if (isWanted == m_isPreviewOn) return;                                   // 그대로
         m_isPreviewOn = isWanted;                                                // 기록
-        VisionManager::GetInstance().SetVisionPreview(isWanted);             // 감시기에 알림
+        m_vision.SetVisionPreview(isWanted);             // 감시기에 알림
     }
 
     OverlaySetupSnapshot OverlaySetupManager::BuildSnapshot() const
     {
-        VisionManager& vision = VisionManager::GetInstance();                    // 화면 인식 · 현재 캐릭터
-        OverlayManager& overlay = OverlayManager::GetInstance();                 // 오버레이
+        VisionManager& vision = m_vision;                                        // 화면 인식 · 현재 캐릭터
+        OverlayManager& overlay = m_overlay;                                     // 오버레이
         OverlaySetupSnapshot snapshot;                                           // 결과
         snapshot.m_character = vision.GetCurrentCharacter();                 // 현재 캐릭터
         snapshot.m_rosterCount = vision.GetRosterCount();                    // 원정대 수
@@ -128,6 +132,11 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         m_view->Update(deltaSeconds);                                            // 부품 갱신
         m_refreshElapsed += deltaSeconds;                                        // 시간 누적
         if (m_refreshElapsed >= (m_isActive ? REFRESH_SECONDS : HIDDEN_REFRESH_SECONDS)) Refresh();   // 주기적으로 상태 모으기
+    }
+
+    void OverlaySetupManager::UpdateBackground([[maybe_unused]] double deltaSeconds)   // 안 보는 탭의 가벼운 갱신
+    {
+        // 백그라운드 작업 · 자동 갱신이 없고 상태 모으기는 화면용이라 쉼 (탭을 다시 열면 OnActivated의 Refresh로 바로 최신)
     }
 
     void OverlaySetupManager::Render(Core::Renderer& renderer, const Core::RectF& contentArea)

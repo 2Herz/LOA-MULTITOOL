@@ -602,8 +602,15 @@ namespace LostArkMultiTool::Services
 #endif  // Debug 빌드 전용 구간 끝
 
         // 없는 닉네임은 200 + null로 옴 → ParseArmory가 "캐릭터를 찾을 수 없어요" 예외
-        const JSONValue root{ response.m_body.empty() ? JSONValue{} : ParseResponseBody(response, INVALID_ARMORY_RESPONSE_MESSAGE) };  // 빈 응답이면 빈 JSON 값, 아니면 JSON 해석
-        return ParseArmory(root);  // JSON 값을 무기고 모델로 해석해 반환
+        if (response.m_body.empty()) return ParseArmory(JSONValue{});  // 빈 응답은 null 응답과 같음 (예전과 같은 "캐릭터를 찾을 수 없어요")
+        try  // 응답 글자를 nlohmann 트리로 바로 해석 (JSONValue 트리로 한 번 더 옮기지 않음)
+        {
+            return ParseArmory(std::string_view{ response.m_body });  // 글자 → 무기고 모델
+        }
+        catch (const ArmoryFormatError&)  // HTML 오류 페이지 등 JSON이 아닌 응답
+        {
+            throw Core::APIRequestException{ HTTP_STATUS_OK, std::string{ INVALID_ARMORY_RESPONSE_MESSAGE } };  // 예전 ParseResponseBody와 같은 예외
+        }
     }
 
     std::vector<Models::MarketItem> WinHTTPMarketAPI::SearchMarketItems(int categoryCode, std::string_view itemGrade, std::string_view itemName)

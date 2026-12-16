@@ -5,7 +5,7 @@ import LostArkMultiTool.Core.NumberFormat;  // 숫자 글자 가져오기
 import LostArkMultiTool.Core.Renderer;  // 렌더러 가져오기
 import LostArkMultiTool.Views.OverlayPanel;  // 패널 기반 가져오기
 import LostArkMultiTool.Views.Theme;  // 색 가져오기
-import LostArkMultiTool.Views.TrackerManager;  // 트래커 요약 형식 가져오기
+import LostArkMultiTool.Views.ParadiseSummaryProvider;  // 트래커 요약 형식 가져오기 (트래커 매니저 전체 대신 요약 인터페이스만)
 
 namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 {

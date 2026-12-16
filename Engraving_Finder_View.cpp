@@ -3,9 +3,10 @@
 import std;
 import LostArkMultiTool.Core.APPConstants;
 import LostArkMultiTool.Core.Input;
-import LostArkMultiTool.Core.NumberFormat;
 import LostArkMultiTool.Core.Platform;
 import LostArkMultiTool.Core.Renderer;
+import LostArkMultiTool.Views.FinderFormat;          // 금액 · 변동률 글자 · 등락 색 (검색기 공용)
+import LostArkMultiTool.Views.MarketFinderViewBase;  // 갱신 버튼 · 자동 갱신 체크 · 프레임 전달 공통 바탕
 import LostArkMultiTool.Views.PageLayout;
 import LostArkMultiTool.Views.Theme;
 import LostArkMultiTool.Views.UI.Button;
@@ -21,6 +22,13 @@ namespace LostArkMultiTool::Views
 {
     namespace
     {
+        using FinderFormat::FormatAmount;        // 골드 금액 "12,345"
+        using FinderFormat::FormatDiffSuffix;    // 직전 갱신 대비 " (▲123)"
+        using FinderFormat::FormatPrice;         // 0 이하는 "-"
+        using FinderFormat::FormatRate;          // "+3.2%"
+        using FinderFormat::GetStatTrendColor;   // 통계 카드 청록 / 분홍
+        using FinderFormat::GetTrendColor;       // ▲ 빨강 / ▼ 파랑
+
         // ===== 시세 표 열 =====
         constexpr std::size_t COL_NAME{ 0 };
         constexpr std::size_t COL_CURRENT{ 1 };
@@ -35,13 +43,10 @@ namespace LostArkMultiTool::Views
         constexpr float CHANGE_COLUMN_WEIGHT{ 0.8f };
         constexpr float TREND_COLUMN_WEIGHT{ 1.0f };     // 추이 선 칸
 
-        constexpr int AMOUNT_DECIMALS{ 0 };   // 골드는 정수로
-        constexpr int RATE_DECIMALS{ 1 };     // 변동률은 소수 첫째 자리까지
         constexpr std::size_t SEARCH_MAX_LENGTH{ 20 };
         constexpr std::size_t BADGE_LETTER_LENGTH{ 1 };   // 이름 앞 배지에 넣는 글자 수 (첫 글자)
 
         // ===== 글자 =====
-        constexpr std::wstring_view REFRESH_TEXT{ L"시세 갱신" };
         constexpr std::wstring_view REFRESHING_TEXT{ L"조회 중…" };   // 조회하는 동안 버튼 글자
         constexpr std::wstring_view AUTO_REFRESH_FORMAT{ L"{}분마다 자동 갱신" };
         constexpr std::wstring_view SEARCH_PLACEHOLDER{ L"각인서 이름 검색" };
@@ -59,10 +64,6 @@ namespace LostArkMultiTool::Views
         constexpr std::wstring_view EMPTY_DATA_TITLE{ L"아직 불러온 시세가 없어요" };
         constexpr std::wstring_view EMPTY_DATA_HINT{ L"[시세 갱신]을 누르면 거래소 시세를 불러와요." };
         constexpr std::wstring_view EMPTY_TEXT{ L"-" };
-        constexpr std::wstring_view UP_MARK{ L"▲" };
-        constexpr std::wstring_view DOWN_MARK{ L"▼" };
-        constexpr std::wstring_view PLUS_SIGN{ L"+" };
-        constexpr std::wstring_view PERCENT_SUFFIX{ L"%" };
         constexpr std::wstring_view CHART_VALUE_SUFFIX{ L" 골드" };   // 말풍선 값 뒤 단위
         constexpr std::wstring_view FAVORITE_ADD_TEXT{ L"☆ 즐겨찾기" };      // 고른 각인서가 즐겨찾기가 아닐 때 버튼 글자
         constexpr std::wstring_view FAVORITE_REMOVE_TEXT{ L"★ 해제" };       // 고른 각인서가 즐겨찾기일 때 버튼 글자
@@ -110,17 +111,6 @@ namespace LostArkMultiTool::Views
 
         constexpr Core::TextStyle BAR_TEXT_STYLE{ Theme::FONT_SIZE_NORMAL, Core::FontWeight::NORMAL, Core::TextAlign::LEADING };
 
-        [[nodiscard]] std::wstring FormatAmount(double value)
-        {
-            return Core::NumberFormat::FormatNumber(value, AMOUNT_DECIMALS);
-        }
-
-        // 0 이하(거래 · 매물 없음)는 "-"
-        [[nodiscard]] std::wstring FormatPrice(double value)
-        {
-            return value > 0.0 ? FormatAmount(value) : std::wstring{ EMPTY_TEXT };
-        }
-
         // 등락이 0으로 반올림되면 표시하지 않음 (부동소수 오차로 "▲0"이 뜨지 않게)
         [[nodiscard]] std::int64_t RoundDiff(const std::optional<double>& diff) noexcept
         {
@@ -146,31 +136,12 @@ namespace LostArkMultiTool::Views
             for (const std::wstring_view item : SORT_ITEMS) items.emplace_back(item);
             return items;
         }
-
-        // 오름 · 내림에 맞는 글자색 (▲ 빨강 / ▼ 파랑 / 변화 없음 기본색)
-        [[nodiscard]] const Core::Color& GetTrendColor(double value) noexcept
-        {
-            if (value > 0.0) return Theme::UP_TEXT_COLOR;
-            if (value < 0.0) return Theme::DOWN_TEXT_COLOR;
-            return Theme::TEXT_COLOR;
-        }
-
-        // 통계 카드 작은 글자색 (오르면 청록 · 내리면 분홍 · 그 외 회색, 추이 선과 같은 색)
-        [[nodiscard]] const Core::Color& GetStatTrendColor(double value) noexcept
-        {
-            if (value > 0.0) return Theme::SPARKLINE_UP_COLOR;
-            if (value < 0.0) return Theme::SPARKLINE_DOWN_COLOR;
-            return Theme::MUTED_TEXT_COLOR;
-        }
     }
 
     EngravingFinderView::EngravingFinderView(Core::Platform& platform)
-        : m_refreshButton{ m_host.Emplace<UI::Button>(std::wstring{ REFRESH_TEXT }, UI::ButtonStyle::BUTTON_PRIMARY, nullptr) }
-        , m_autoRefreshBox{ m_host.Emplace<UI::CheckBox>(std::format(AUTO_REFRESH_FORMAT, Core::APPConstants::AUTO_REFRESH_MINUTES),
-            [this](bool isChecked)
-            {
-                if (const auto onAutoRefreshChanged{ m_onAutoRefreshChanged }) onAutoRefreshChanged(isChecked);
-            }) }
+        : MarketFinderViewBase{ REFRESHING_TEXT }
+        , m_refreshButton{ EmplaceRefreshButton() }                                                                              // 누르면 매니저에 알림
+        , m_autoRefreshBox{ EmplaceAutoRefreshBox(std::format(AUTO_REFRESH_FORMAT, Core::APPConstants::AUTO_REFRESH_MINUTES)) }   // 바꾸면 매니저에 알림
         , m_searchBox{ m_host.Emplace<UI::TextBox>(platform, std::wstring{ SEARCH_PLACEHOLDER }) }
         , m_clearButton{ m_host.Emplace<UI::Button>(std::wstring{ CLEAR_TEXT }, UI::ButtonStyle::BUTTON_SECONDARY, nullptr) }
         , m_sortBox{ m_host.Emplace<UI::ComboBox>() }
@@ -180,11 +151,6 @@ namespace LostArkMultiTool::Views
         , m_priceGrid{ m_host.Emplace<UI::Grid>(platform, MakeColumns(), 0) }
         , m_chart{ m_host.Emplace<UI::LineChart>() }
     {
-        m_refreshButton.SetOnClick([this]
-        {
-            if (const auto onRefresh{ m_onRefresh }) onRefresh();
-        });
-
         // 검색: 한글 입력, 글자가 바뀔 때마다 바로 거름
         m_searchBox.SetMaxLength(SEARCH_MAX_LENGTH);
         m_searchBox.SetOnTextChanged([this] { NotifyFilterChanged(); });
@@ -223,16 +189,6 @@ namespace LostArkMultiTool::Views
     }
 
     EngravingFinderView::~EngravingFinderView() = default;
-
-    void EngravingFinderView::SetOnRefresh(std::function<void()> onRefresh)
-    {
-        m_onRefresh = std::move(onRefresh);
-    }
-
-    void EngravingFinderView::SetOnAutoRefreshChanged(std::function<void(bool isEnabled)> onAutoRefreshChanged)
-    {
-        m_onAutoRefreshChanged = std::move(onAutoRefreshChanged);
-    }
 
     void EngravingFinderView::SetOnFilterChanged(std::function<void()> onFilterChanged)
     {
@@ -276,22 +232,6 @@ namespace LostArkMultiTool::Views
         m_chart.SetPoints(std::move(points));
     }
 
-    void EngravingFinderView::SetAutoRefreshChecked(bool isChecked) noexcept
-    {
-        m_autoRefreshBox.SetChecked(isChecked);
-    }
-
-    bool EngravingFinderView::IsAutoRefreshChecked() const noexcept
-    {
-        return m_autoRefreshBox.IsChecked();
-    }
-
-    void EngravingFinderView::SetRefreshEnabled(bool isEnabled) noexcept
-    {
-        m_refreshButton.SetEnabled(isEnabled);
-        m_refreshButton.SetText(std::wstring{ isEnabled ? REFRESH_TEXT : REFRESHING_TEXT });   // 조회 중에는 글자도 바꿔 알림
-    }
-
     void EngravingFinderView::SetStatusText(std::wstring text)
     {
         m_statusLabel.SetText(std::move(text));
@@ -328,8 +268,7 @@ namespace LostArkMultiTool::Views
             // 현재 최저가 + 직전 갱신 대비 등락 (▲ 빨강 / ▼ 파랑, 원본 보석 검색기와 같은 형식)
             std::wstring currentText{ FormatPrice(engraving.m_currentMinPrice) };
             const std::int64_t diff{ RoundDiff(engraving.m_diff) };
-            if (diff > 0) currentText += std::format(L" ({}{})", UP_MARK, FormatAmount(static_cast<double>(diff)));
-            else if (diff < 0) currentText += std::format(L" ({}{})", DOWN_MARK, FormatAmount(static_cast<double>(-diff)));
+            currentText += FormatDiffSuffix(diff);   // " (▲123)" / " (▼45)" / 변화 없으면 없음
             m_priceGrid.SetCellText(row, COL_CURRENT, std::move(currentText));
             m_priceGrid.SetCellStyle(row, COL_CURRENT, engraving.m_currentMinPrice > 0.0
                 ? UI::GridCellStyle{ Theme::CELL_BACK_COLOR, GetTrendColor(static_cast<double>(diff)), Core::FontWeight::BOLD } : mutedStyle);
@@ -344,8 +283,7 @@ namespace LostArkMultiTool::Views
             if (engraving.m_dayChangeRate.has_value())
             {
                 const double rate{ *engraving.m_dayChangeRate };
-                const std::wstring sign{ rate > 0.0 ? PLUS_SIGN : std::wstring_view{} };
-                m_priceGrid.SetCellText(row, COL_CHANGE, sign + Core::NumberFormat::FormatNumber(rate, RATE_DECIMALS) + std::wstring{ PERCENT_SUFFIX });
+                m_priceGrid.SetCellText(row, COL_CHANGE, FormatRate(rate));
                 m_priceGrid.SetCellStyle(row, COL_CHANGE, UI::GridCellStyle{ Theme::CELL_BACK_COLOR, GetTrendColor(rate) });
             }
             else
@@ -366,11 +304,6 @@ namespace LostArkMultiTool::Views
         m_stats = std::move(stats);
     }
 
-    void EngravingFinderView::Update(double deltaSeconds)
-    {
-        m_host.Update(deltaSeconds);
-    }
-
     void EngravingFinderView::Render(Core::Renderer& renderer, const Core::RectF& contentArea)
     {
         Layout(contentArea);
@@ -387,26 +320,6 @@ namespace LostArkMultiTool::Views
         PageLayout::DrawCardWithHeader(renderer, m_chartPanelBounds, CHART_EYEBROW, CHART_PANEL_TITLE);                  // 그래프 카드
         m_host.Render(renderer);
         RenderTableExtras(renderer);                                                                                    // 표 위에 얹는 "총 N개" 줄 · 빈 안내
-    }
-
-    bool EngravingFinderView::HandleInput(const Core::InputEvent& event)
-    {
-        return m_host.HandleInput(event);
-    }
-
-    Core::CursorShape EngravingFinderView::GetCursor() const noexcept
-    {
-        return m_host.GetCursor();
-    }
-
-    void EngravingFinderView::SuspendFocus()
-    {
-        m_host.SuspendFocus();
-    }
-
-    void EngravingFinderView::RestoreFocus()
-    {
-        m_host.RestoreFocus();
     }
 
     // 위에서부터: 통계 카드 4장 → 검색 · 정렬 줄 → (왼쪽 시세 표 카드 | 오른쪽 그래프 카드)
@@ -474,8 +387,7 @@ namespace LostArkMultiTool::Views
         if (m_stats.m_averageRate.has_value())
         {
             const double rate{ *m_stats.m_averageRate };
-            const std::wstring sign{ rate > 0.0 ? PLUS_SIGN : std::wstring_view{} };
-            rateCard.m_value = sign + Core::NumberFormat::FormatNumber(rate, RATE_DECIMALS) + std::wstring{ PERCENT_SUFFIX };
+            rateCard.m_value = FormatRate(rate);
             rateCard.m_sub = std::wstring{ STAT_RATE_SUB };
             rateCard.m_subColor = GetStatTrendColor(rate);
             if (rate != 0.0) rateCard.m_iconColor = GetStatTrendColor(rate);   // 아이콘도 오르내림 색

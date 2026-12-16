@@ -248,6 +248,12 @@
     <Filter Include="1. 코어\1. 기반\7. 매니저\2. 객체\7. 젬 시세 검색기 매니저">
       <UniqueIdentifier>{0dd8a8a6-c5f6-4e3e-8a14-30b8f7015ad0}</UniqueIdentifier>
     </Filter>
+    <Filter Include="4. 뷰\16. 검색기 공용">
+      <UniqueIdentifier>{8b1f3c52-6d0e-4a7b-9c21-5e4f7a90d1c3}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="1. 코어\1. 기반\7. 매니저\2. 객체\0. 검색기 공용 매니저">
+      <UniqueIdentifier>{4e7a2d91-3b5c-4f08-a6e2-1c9d8b07f5a4}</UniqueIdentifier>
+    </Filter>
     <Filter Include="2. 모델\1. 데이터\10. 재련">
       <UniqueIdentifier>{f6dde387-a8c9-4334-8552-94fa491c825f}</UniqueIdentifier>
     </Filter>
@@ -646,6 +652,18 @@
     <ClCompile Include="Tool_Manager.cpp">
       <Filter>1. 코어\1. 기반\7. 매니저\1. 최상위\1. 툴</Filter>
     </ClCompile>
+    <ClCompile Include="Roster_Provider.ixx">
+      <Filter>1. 코어\1. 기반\7. 매니저\1. 최상위\1. 툴</Filter>
+    </ClCompile>
+    <ClCompile Include="Roster_Provider.cpp">
+      <Filter>1. 코어\1. 기반\7. 매니저\1. 최상위\1. 툴</Filter>
+    </ClCompile>
+    <ClCompile Include="Paradise_Summary_Provider.ixx">
+      <Filter>1. 코어\1. 기반\7. 매니저\1. 최상위\1. 툴</Filter>
+    </ClCompile>
+    <ClCompile Include="Paradise_Summary_Provider.cpp">
+      <Filter>1. 코어\1. 기반\7. 매니저\1. 최상위\1. 툴</Filter>
+    </ClCompile>
     <ClCompile Include="DX11_Renderer.ixx">
       <Filter>4. 뷰\1. DX11</Filter>
     </ClCompile>
@@ -656,6 +674,36 @@
       <Filter>4. 뷰\2. 메인윈도우</Filter>
     </ClCompile>
     <ClCompile Include="Main_Window.cpp">
+      <Filter>4. 뷰\2. 메인윈도우</Filter>
+    </ClCompile>
+    <ClCompile Include="Main_Window_Clipboard.ixx">
+      <Filter>4. 뷰\2. 메인윈도우</Filter>
+    </ClCompile>
+    <ClCompile Include="Main_Window_Clipboard.cpp">
+      <Filter>4. 뷰\2. 메인윈도우</Filter>
+    </ClCompile>
+    <ClCompile Include="Main_Window_IME.ixx">
+      <Filter>4. 뷰\2. 메인윈도우</Filter>
+    </ClCompile>
+    <ClCompile Include="Main_Window_IME.cpp">
+      <Filter>4. 뷰\2. 메인윈도우</Filter>
+    </ClCompile>
+    <ClCompile Include="Main_Window_Icon.ixx">
+      <Filter>4. 뷰\2. 메인윈도우</Filter>
+    </ClCompile>
+    <ClCompile Include="Main_Window_Icon.cpp">
+      <Filter>4. 뷰\2. 메인윈도우</Filter>
+    </ClCompile>
+    <ClCompile Include="Main_Window_Input.ixx">
+      <Filter>4. 뷰\2. 메인윈도우</Filter>
+    </ClCompile>
+    <ClCompile Include="Main_Window_Input.cpp">
+      <Filter>4. 뷰\2. 메인윈도우</Filter>
+    </ClCompile>
+    <ClCompile Include="Main_Window_Tray.ixx">
+      <Filter>4. 뷰\2. 메인윈도우</Filter>
+    </ClCompile>
+    <ClCompile Include="Main_Window_Tray.cpp">
       <Filter>4. 뷰\2. 메인윈도우</Filter>
     </ClCompile>
     <ClCompile Include="Theme.ixx">
@@ -698,6 +746,18 @@
       <Filter>소스 파일\1. 앱</Filter>
     </ClCompile>
     <ClCompile Include="Application.cpp">
+      <Filter>소스 파일\1. 앱</Filter>
+    </ClCompile>
+    <ClCompile Include="Application_Server_Check.cpp">
+      <Filter>소스 파일\1. 앱</Filter>
+    </ClCompile>
+    <ClCompile Include="Application_Tool_Navigation.cpp">
+      <Filter>소스 파일\1. 앱</Filter>
+    </ClCompile>
+    <ClCompile Include="Application_Input_Router.cpp">
+      <Filter>소스 파일\1. 앱</Filter>
+    </ClCompile>
+    <ClCompile Include="Application_Shell_Render.cpp">
       <Filter>소스 파일\1. 앱</Filter>
     </ClCompile>
     <ClCompile Include="Input.ixx">
@@ -1096,6 +1156,36 @@
     <ClCompile Include="Ark_Gem_Finder_Manager.cpp">
       <Filter>1. 코어\1. 기반\7. 매니저\2. 객체\7. 젬 시세 검색기 매니저</Filter>
     </ClCompile>
+    <ClCompile Include="Finder_Format.ixx">
+      <Filter>4. 뷰\16. 검색기 공용</Filter>
+    </ClCompile>
+    <ClCompile Include="Finder_Format.cpp">
+      <Filter>4. 뷰\16. 검색기 공용</Filter>
+    </ClCompile>
+    <ClCompile Include="Finder_View_Base.ixx">
+      <Filter>4. 뷰\16. 검색기 공용</Filter>
+    </ClCompile>
+    <ClCompile Include="Finder_View_Base.cpp">
+      <Filter>4. 뷰\16. 검색기 공용</Filter>
+    </ClCompile>
+    <ClCompile Include="Market_Finder_View_Base.ixx">
+      <Filter>4. 뷰\16. 검색기 공용</Filter>
+    </ClCompile>
+    <ClCompile Include="Market_Finder_View_Base.cpp">
+      <Filter>4. 뷰\16. 검색기 공용</Filter>
+    </ClCompile>
+    <ClCompile Include="Finder_Manager_Base.ixx">
+      <Filter>1. 코어\1. 기반\7. 매니저\2. 객체\0. 검색기 공용 매니저</Filter>
+    </ClCompile>
+    <ClCompile Include="Finder_Manager_Base.cpp">
+      <Filter>1. 코어\1. 기반\7. 매니저\2. 객체\0. 검색기 공용 매니저</Filter>
+    </ClCompile>
+    <ClCompile Include="Market_Finder_Manager_Base.ixx">
+      <Filter>1. 코어\1. 기반\7. 매니저\2. 객체\0. 검색기 공용 매니저</Filter>
+    </ClCompile>
+    <ClCompile Include="Market_Finder_Manager_Base.cpp">
+      <Filter>1. 코어\1. 기반\7. 매니저\2. 객체\0. 검색기 공용 매니저</Filter>
+    </ClCompile>
     <ClCompile Include="Bound_Gem_Data.ixx">
       <Filter>2. 모델\1. 데이터\9. 젬</Filter>
     </ClCompile>
@@ -1163,6 +1253,21 @@
       <Filter>1. 코어\1. 기반\7. 매니저\2. 객체\8. 재련 시뮬레이터 매니저</Filter>
     </ClCompile>
     <ClCompile Include="Refine_Simulator_Manager.cpp">
+      <Filter>1. 코어\1. 기반\7. 매니저\2. 객체\8. 재련 시뮬레이터 매니저</Filter>
+    </ClCompile>
+    <ClCompile Include="Refine_Simulator_Common.ixx">
+      <Filter>1. 코어\1. 기반\7. 매니저\2. 객체\8. 재련 시뮬레이터 매니저</Filter>
+    </ClCompile>
+    <ClCompile Include="Refine_Simulator_Common.cpp">
+      <Filter>1. 코어\1. 기반\7. 매니저\2. 객체\8. 재련 시뮬레이터 매니저</Filter>
+    </ClCompile>
+    <ClCompile Include="Refine_Simulator_Manager_Lookup.cpp">
+      <Filter>1. 코어\1. 기반\7. 매니저\2. 객체\8. 재련 시뮬레이터 매니저</Filter>
+    </ClCompile>
+    <ClCompile Include="Refine_Simulator_Manager_Input.cpp">
+      <Filter>1. 코어\1. 기반\7. 매니저\2. 객체\8. 재련 시뮬레이터 매니저</Filter>
+    </ClCompile>
+    <ClCompile Include="Refine_Simulator_Manager_Display.cpp">
       <Filter>1. 코어\1. 기반\7. 매니저\2. 객체\8. 재련 시뮬레이터 매니저</Filter>
     </ClCompile>
     <ClCompile Include="Character_Armory.ixx">

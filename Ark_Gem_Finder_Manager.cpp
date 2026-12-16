@@ -5,8 +5,6 @@ import LostArkMultiTool.Core.APPConstants;
 import LostArkMultiTool.Core.APPExceptions;
 import LostArkMultiTool.Core.BackgroundTask;
 import LostArkMultiTool.Core.BoundGemRepository;
-import LostArkMultiTool.Core.Input;
-import LostArkMultiTool.Core.IntervalTimer;
 import LostArkMultiTool.Core.LocalTime;
 import LostArkMultiTool.Core.MarketAPI;
 import LostArkMultiTool.Core.Notifier;
@@ -14,7 +12,6 @@ import LostArkMultiTool.Core.NumberFormat;
 import LostArkMultiTool.Core.Platform;
 import LostArkMultiTool.Core.PriceHistoryRepository;
 import LostArkMultiTool.Core.ArkGemPriceService;
-import LostArkMultiTool.Core.Renderer;
 import LostArkMultiTool.Core.TextEncoding;
 import LostArkMultiTool.Core.ToolContext;
 import LostArkMultiTool.Models.BoundGemData;
@@ -22,12 +19,14 @@ import LostArkMultiTool.Models.BoundGemRosterData;
 import LostArkMultiTool.Models.CharacterInfo;
 import LostArkMultiTool.Models.MarketItem;
 import LostArkMultiTool.Models.PriceHistory;
-import LostArkMultiTool.Models.RateLimitState;
 import LostArkMultiTool.Models.ArkGemQuote;
 import LostArkMultiTool.Services.JSONBoundGemRepository;
 import LostArkMultiTool.Services.JSONPriceHistoryRepository;
 import LostArkMultiTool.Services.MarketArkGemPriceService;
 import LostArkMultiTool.Views.ArkGemFinderView;
+import LostArkMultiTool.Views.FinderFormat;
+import LostArkMultiTool.Views.MarketFinderManagerBase;
+import LostArkMultiTool.Views.MarketFinderViewBase;
 import LostArkMultiTool.Views.PriceHistoryChart;
 import LostArkMultiTool.Views.UI.LineChart;
 
@@ -35,27 +34,18 @@ namespace LostArkMultiTool::Views
 {
     namespace
     {
+        using FinderFormat::ToWideMessage;   // 예외 메시지(UTF-8) → 화면 문구 (검색기 공용)
+
         constexpr std::wstring_view TAB_TITLE{ L"젬 시세 검색기" };
         constexpr double PERCENT_SCALE{ 100.0 };   // 비율 → 퍼센트
 
         // ===== 문구 =====
         constexpr std::wstring_view NOT_UPDATED_TEXT{ L"아직 조회하지 않았어요." };
-        constexpr std::wstring_view REFRESHING_TEXT{ L"질서 · 혼돈의 젬 시세 조회 중..." };
         constexpr std::wstring_view STATUS_FORMAT{ L"마지막 갱신 {}" };
-        constexpr std::wstring_view BACKGROUND_STATUS_FORMAT{ L"젬: {}분마다 시세를 자동으로 갱신해요." };
-        constexpr std::wstring_view AUTO_ERROR_FORMAT{ L"{}: {}" };
-        constexpr std::wstring_view REFRESH_DONE_TEXT{ L"젬 시세를 갱신했어요." };   // 직접 갱신을 눌렀을 때 완료 알림
         constexpr std::size_t TREND_DAYS{ 14 };   // 표 추이 선에 쓰는 최근 기록 일수
 
         constexpr std::wstring_view NOTICE_TITLE{ L"알림" };
         constexpr std::wstring_view ERROR_TITLE{ L"오류" };
-        constexpr std::wstring_view RATE_LIMIT_TITLE{ L"호출 한도" };
-        constexpr std::wstring_view MAINTENANCE_TITLE{ L"API 서버 점검" };
-        constexpr std::wstring_view AUTO_REFRESH_FAILED_TITLE{ L"젬 시세 자동 갱신 실패" };
-        constexpr std::wstring_view RATE_SHORTAGE_FORMAT{ L"남은 호출이 부족해서 이번 시세 갱신은 건너뛰었어요.\n{} 이후 다시 시도해 주세요." };
-        constexpr std::wstring_view API_KEY_ERROR_TITLE{ L"API 키 오류" };
-        constexpr std::wstring_view API_KEY_RETRY_TEXT{ L"\n\nAPI 키를 다시 입력할까요?" };
-        constexpr std::wstring_view UNKNOWN_ERROR_TEXT{ L"(알 수 없는 오류)" };
         constexpr std::wstring_view LOAD_WARNING_TITLE{ L"저장 파일 안내" };
         constexpr std::wstring_view SAVE_ERROR_TITLE{ L"저장 오류" };
         constexpr std::wstring_view SAVE_ERROR_TEXT{ L"귀속 젬 수량을 저장하지 못했어요.\n" };
@@ -64,6 +54,9 @@ namespace LostArkMultiTool::Views
         constexpr std::wstring_view PRICE_CHART_EMPTY_FORMAT{ L"{} — 아직 기록이 없어요" };      // 고른 젬에 기록이 없을 때
         constexpr std::wstring_view PRICE_CHART_HINT_TEXT{ L"젬 표에서 행을 고르면 일별 최저가 그래프가 보여요" };   // 아직 아무것도 고르지 않았을 때
         constexpr std::wstring_view IGNORED_CHARACTERS{ L" \t" };   // 이름을 비교할 때 무시하는 글자
+
+        // 공통 조회 흐름에 넘길 젬 검색기 글자 (트레이 안내 · 조회 중 · 자동 갱신 실패 · 완료 토스트)
+        constexpr MarketFinderTexts FINDER_TEXTS{ L"젬", L"질서 · 혼돈의 젬 시세 조회 중...", L"젬 시세 자동 갱신 실패", L"젬 시세를 갱신했어요." };
 
         // ===== 원정대 동기화 · 캐릭터 선택 =====
         constexpr std::size_t ROSTER_ALL_INDEX{ 0 };          // 캐릭터 선택 0번 = ★ 원정대 전체 ★
@@ -129,19 +122,6 @@ namespace LostArkMultiTool::Views
             return unitPrice;
         }
 
-        // 예외 메시지(UTF-8) → 화면 문구 (변환할 수 없으면 기본 문구)
-        [[nodiscard]] std::wstring ToWideMessage(const char* message)
-        {
-            try
-            {
-                return Core::TextEncoding::UTF8ToWide(message);
-            }
-            catch (const std::exception&)
-            {
-                return std::wstring{ UNKNOWN_ERROR_TEXT };
-            }
-        }
-
         // 일별 최저가 기록(날짜 오름차순) → 최근 TREND_DAYS일의 값 (추이 선용)
         [[nodiscard]] std::vector<double> BuildTrend(const std::map<std::string, std::int64_t>& days)
         {
@@ -171,9 +151,16 @@ namespace LostArkMultiTool::Views
         }
     }
 
-    ArkGemFinderManager::ArkGemFinderManager() = default;
+    ArkGemFinderManager::ArkGemFinderManager()
+        : MarketFinderManagerBase{ FINDER_TEXTS }   // 젬 검색기 글자로 공통 흐름 준비
+    {
+    }
 
-    ArkGemFinderManager::~ArkGemFinderManager() = default;
+    // 진행 중인 조회가 서비스를 쓰고 있을 수 있으므로 서비스보다 먼저 끝냄 (Shutdown 없이 종료되는 경우 대비)
+    ArkGemFinderManager::~ArkGemFinderManager()
+    {
+        StopRefresh();
+    }
 
     std::wstring_view ArkGemFinderManager::GetTabTitle() const noexcept
     {
@@ -201,12 +188,7 @@ namespace LostArkMultiTool::Views
 
         // 화면: 사용자 동작을 매니저 함수로 연결
         m_view = std::make_unique<ArkGemFinderView>(context.m_platform);
-        m_view->SetOnRefresh([this] { RequestRefresh(false); });
-        m_view->SetOnAutoRefreshChanged([this](bool isEnabled)
-        {
-            m_isAutoRefreshWanted = isEnabled;
-            SetAutoRefresh(isEnabled);
-        });
+        ConnectRefreshControls();   // [시세 갱신] · 자동 갱신 체크 → 공통 조회 흐름
         m_view->SetOnQuantityEdited([this](std::size_t gemIndex, std::size_t gradeIndex, const std::wstring& text)
         {
             ChangeQuantity(gemIndex, gradeIndex, text);
@@ -224,8 +206,7 @@ namespace LostArkMultiTool::Views
     void ArkGemFinderManager::Shutdown()
     {
         // 진행 중인 요청이 끝날 때까지 기다린 뒤 정리 (Application이 공용 API를 지우기 전에 → 사라진 객체를 쓰지 않게)
-        m_autoTimer.Stop();
-        m_refreshTask.Wait();
+        StopRefresh();
         m_rosterTask.Wait();
 
         // 저장하지 못한 시세 기록이 남아 있으면 마지막으로 한 번 더 저장 (종료 중이라 실패해도 알리지 않음)
@@ -248,159 +229,38 @@ namespace LostArkMultiTool::Views
         m_context = nullptr;
     }
 
-    void ArkGemFinderManager::OnActivated()
+    MarketFinderViewBase* ArkGemFinderManager::GetMarketView() const noexcept
     {
-        if (m_view) m_view->RestoreFocus();
+        return m_view.get();   // 공통 흐름 · 그리기 · 입력이 쓰는 화면
     }
 
-    void ArkGemFinderManager::OnDeactivated()
+    // 서비스 포인터만 담아 백그라운드에서 조회 (매니저 상태는 건드리지 않음)
+    auto ArkGemFinderManager::MakeFetchWork(Core::MarketAPI& marketAPI) const -> FetchWork
     {
-        if (m_view) m_view->SuspendFocus();
-    }
-
-    void ArkGemFinderManager::Update(double deltaSeconds)
-    {
-        if (!m_view) return;
-
-        m_view->Update(deltaSeconds);
-
-        // 조회가 끝났으면 결과 반영, 자동 갱신 주기가 되면 조회 (다른 탭 · 트레이에 숨어 있어도 진행)
-        if (m_refreshTask.IsReady()) FinishRefresh();
-        if (m_rosterTask.IsReady()) FinishRosterSync();
-        if (m_autoTimer.Poll()) RequestRefresh(true);
-    }
-
-    void ArkGemFinderManager::Render(Core::Renderer& renderer, const Core::RectF& contentArea)
-    {
-        if (m_view) m_view->Render(renderer, contentArea);
-    }
-
-    bool ArkGemFinderManager::HandleInput(const Core::InputEvent& event)
-    {
-        return m_view && m_view->HandleInput(event);
-    }
-
-    Core::CursorShape ArkGemFinderManager::GetCursor() const noexcept
-    {
-        return m_view ? m_view->GetCursor() : Core::CursorShape::CURSOR_ARROW;
-    }
-
-    std::optional<std::wstring> ArkGemFinderManager::GetBackgroundStatus() const
-    {
-        if (!m_view || !m_view->IsAutoRefreshChecked()) return std::nullopt;
-        return std::format(BACKGROUND_STATUS_FORMAT, Core::APPConstants::AUTO_REFRESH_MINUTES);
-    }
-
-    // 키를 바꿨고 사용자가 자동 갱신을 켜 두었다면 다시 시작 (키 오류로 멈췄던 경우)
-    void ArkGemFinderManager::OnAPIKeyChanged()
-    {
-        if (!m_view || m_view->IsAutoRefreshChecked() || !m_isAutoRefreshWanted) return;
-        SetAutoRefresh(true);
-    }
-
-    void ArkGemFinderManager::RequestRefresh(bool isAuto)
-    {
-        if (m_refreshTask.IsRunning()) return;   // 이미 조회 중이면 겹치지 않게 건너뜀
-
-        // 남은 호출이 안전 여유분 이하면 이번 회차는 건너뜀 (다른 툴과 키를 함께 쓰므로)
-        const std::int64_t now{ Core::LocalTime::GetUnixSeconds() };
-        const Models::RateLimitState rate{ m_context->m_marketAPI.GetRateLimit() };
-        if (rate.IsExhausted(now))
-        {
-            if (!isAuto)
-            {
-                m_context->m_notifier.ShowMessage(std::wstring{ NOTICE_TITLE },
-                    std::format(RATE_SHORTAGE_FORMAT, Core::LocalTime::FormatClock(rate.GetResetAtLocal().value_or(now))), Core::NoticeKind::NOTICE_INFO, nullptr);
-            }
-            return;
-        }
-
-        m_isRunningAuto = isAuto;
-        m_view->SetRefreshEnabled(false);
-        m_view->SetStatusText(std::wstring{ REFRESHING_TEXT });
-
         const Core::ArkGemPriceService* service{ m_service.get() };
-        Core::MarketAPI* marketAPI{ &m_context->m_marketAPI };
-        m_refreshTask.Start([service, marketAPI]
+        return [service, &marketAPI]
         {
-            return service->FetchQuotes(*marketAPI);
-        });
+            return service->FetchQuotes(marketAPI);
+        };
     }
 
-    // 자동 갱신 켜면 바로 한 번 + 5분마다 (계산기 · 유각 검색기와 같은 방식)
-    void ArkGemFinderManager::SetAutoRefresh(bool isEnabled)
+    void ArkGemFinderManager::ApplyQuotes(QuoteList quotes)
     {
-        m_view->SetAutoRefreshChecked(isEnabled);
-        if (!isEnabled)
-        {
-            m_autoTimer.Stop();
-            return;
-        }
-
-        m_lastAutoError.reset();
-        m_autoTimer.Start(Core::APPConstants::AUTO_REFRESH_INTERVAL_MS);
-        RequestRefresh(true);
+        m_service->ApplyQuotes(std::move(quotes));   // 직전 시세와 비교해 등락 계산
     }
 
-    // 조회가 끝남 → 시세 반영 · 오류 처리
-    void ArkGemFinderManager::FinishRefresh()
+    // 조회가 끝난 뒤 (성공 · 실패 모두)
+    void ArkGemFinderManager::RefreshQuotes(bool isApplied)
     {
-        m_view->SetRefreshEnabled(true);
-        const bool isAuto{ m_isRunningAuto };
-        std::optional<std::string> keyError;
-        bool isApplied{};
-
-        try
-        {
-            m_service->ApplyQuotes(m_refreshTask.TakeResult());   // 백그라운드에서 난 예외는 여기서 다시 던져짐
-            m_lastAutoError.reset();
-            isApplied = true;
-        }
-        catch (const Core::APIKeyInvalidException& error)
-        {
-            if (m_view->IsAutoRefreshChecked()) SetAutoRefresh(false);   // 잘못된 키로 계속 재시도하지 않도록 중지 (사용자 설정은 기억)
-            keyError = error.what();
-        }
-        catch (const Core::APIRateLimitException& error)
-        {
-            if (isAuto) ShowAutoError(RATE_LIMIT_TITLE, ToWideMessage(error.what()));
-            else m_context->m_notifier.ShowMessage(std::wstring{ RATE_LIMIT_TITLE }, ToWideMessage(error.what()), Core::NoticeKind::NOTICE_WARNING, nullptr);
-        }
-        catch (const Core::APIMaintenanceException& error)
-        {
-            if (isAuto) ShowAutoError(MAINTENANCE_TITLE, ToWideMessage(error.what()));
-            else m_context->m_notifier.ShowMessage(std::wstring{ MAINTENANCE_TITLE }, ToWideMessage(error.what()), Core::NoticeKind::NOTICE_INFO, nullptr);
-        }
-        catch (const std::exception& error)
-        {
-            if (isAuto) ShowAutoError(AUTO_REFRESH_FAILED_TITLE, ToWideMessage(error.what()));
-            else m_context->m_notifier.ShowMessage(std::wstring{ ERROR_TITLE }, ToWideMessage(error.what()), Core::NoticeKind::NOTICE_ERROR, nullptr);
-        }
-
         if (isApplied) RecordPriceHistory();   // 새 시세의 젬별 최저가를 오늘 기록으로 (표 추이 선에 오늘 값이 들어가도록 먼저)
         RefreshTables();
         if (isApplied) RecordHistory();        // 새 시세로 계산한 원정대 총 가치를 오늘 기록으로
-        if (isApplied && !isAuto) m_context->m_notifier.ShowToast(std::wstring{ REFRESH_DONE_TEXT }, Core::NoticeKind::NOTICE_SUCCESS);   // 완료 토스트
-
-        // 조회가 끝난 뒤에 키 재입력 안내
-        if (keyError.has_value()) HandleAPIKeyError(*keyError);
     }
 
-    // API 키 오류(401): 창이 보이면 다시 입력할지 묻고, 숨어 있으면 풍선 알림 (다른 검색기와 같음)
-    void ArkGemFinderManager::HandleAPIKeyError(const std::string& message)
+    // 시세 조회 결과 반영 뒤 · 자동 갱신 주기 앞에 원정대 동기화 결과 확인
+    void ArkGemFinderManager::PollExtraTasks()
     {
-        const std::wstring reason{ ToWideMessage(message.c_str()) };
-        if (!m_context->m_platform.IsWindowShown())
-        {
-            m_context->m_notifier.ShowToast(reason, Core::NoticeKind::NOTICE_ERROR);
-            return;
-        }
-
-        m_context->m_notifier.AskYesNo(std::wstring{ API_KEY_ERROR_TITLE }, reason + std::wstring{ API_KEY_RETRY_TEXT },
-            [openAPIKeyDialog = m_context->m_openAPIKeyDialog](bool isYes)
-        {
-            if (isYes && openAPIKeyDialog) openAPIKeyDialog();
-        });
+        if (m_rosterTask.IsReady()) FinishRosterSync();
     }
 
     // 서비스가 정해 둔 순서 그대로 종류별로 나눠 채움
@@ -445,7 +305,7 @@ namespace LostArkMultiTool::Views
         RefreshBoundGems();
 
         // 상태: 조회 중이면 그대로, 아니면 종류 수 + 마지막 갱신 시각
-        if (m_refreshTask.IsRunning()) return;
+        if (IsRefreshing()) return;
 
         const std::optional<std::int64_t>& lastUpdated{ m_service->GetLastUpdated() };
         if (!lastUpdated.has_value())
@@ -688,14 +548,6 @@ namespace LostArkMultiTool::Views
 
         // 수량이 바뀌면 오늘 가치도 바뀜 → 그래프 기록 갱신 (저장이 실패했으면 같은 안내를 두 번 띄우지 않게 건너뜀)
         if (isSaved) RecordHistory();
-    }
-
-    // 자동 갱신 오류는 내용이 바뀌었을 때만 알림 (같은 오류가 반복해서 뜨는 것 방지, 숨어 있으면 풍선 알림)
-    void ArkGemFinderManager::ShowAutoError(std::wstring_view title, const std::wstring& message)
-    {
-        if (m_lastAutoError == message) return;
-        m_lastAutoError = message;
-        m_context->m_notifier.ShowToast(std::format(AUTO_ERROR_FORMAT, title, message), Core::NoticeKind::NOTICE_ERROR);
     }
 
     // 조회가 성공했을 때: 표에 보이는(영웅 등급) 젬 중 매물이 있는(현재 최저가 > 0) 젬마다 오늘(오전 6시 기준) 최저가를 기록 (그날 더 싸면 갱신)

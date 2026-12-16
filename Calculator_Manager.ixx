@@ -7,22 +7,27 @@ import LostArkMultiTool.Core.DataRepository;
 import LostArkMultiTool.Core.Input;
 import LostArkMultiTool.Core.IntervalTimer;
 import LostArkMultiTool.Core.Renderer;
-import LostArkMultiTool.Core.Singleton;
 import LostArkMultiTool.Core.ToolContext;
 import LostArkMultiTool.Core.ToolManager;
 import LostArkMultiTool.Models.Character;
 import LostArkMultiTool.Models.CharacterInfo;
 import LostArkMultiTool.Views.CalculatorView;
+import LostArkMultiTool.Views.RosterProvider;   // 원정대 목록 제공 인터페이스 (화면 인식이 씀)
 
 export namespace LostArkMultiTool::Views
 {
     // 귀속재료 계산기 최상위 매니저 (이 툴의 화면구성 · 렌더링 · 모델을 묶어서 관리)
-    // ToolManager(탭으로 동작) + Singleton(프로그램에 하나만 존재) 다중 상속
+    // ToolManager(탭으로 동작) + RosterProvider(화면 인식에 원정대 목록 제공) 다중 상속, Application이 하나만 만들어 소유
     // 화면구성 · 렌더링 = CalculatorView, 모델 = DataRepository(저장 파일) + AssetCalculator(시세 · 계산)
     // 매니저는 둘 사이에서 사용자 동작 → 모델 변경 → 화면 갱신을 이어 줌 (원본 Form1의 이벤트 처리 부분)
-    class CalculatorManager final : public Core::ToolManager, public Core::Singleton<CalculatorManager>
+    class CalculatorManager final : public Core::ToolManager, public RosterProvider
     {
     public:
+        CalculatorManager();                                          // 생성 (Application이 소유)
+        ~CalculatorManager() override;                                // 소멸
+        CalculatorManager(const CalculatorManager&) = delete;         // 복사 금지 (하나만 존재)
+        CalculatorManager& operator=(const CalculatorManager&) = delete;   // 복사 대입 금지
+
         [[nodiscard]] std::wstring_view GetTabTitle() const noexcept override;
 
         void Initialize(Core::ToolContext& context) override;
@@ -32,26 +37,22 @@ export namespace LostArkMultiTool::Views
         void OnDeactivated() override;
 
         void Update(double deltaSeconds) override;
+        void UpdateBackground(double deltaSeconds) override;   // 안 보는 탭: 시세 · 원정대 결과 반영 · 자동 갱신만 (화면 갱신 뺌)
         void Render(Core::Renderer& renderer, const Core::RectF& contentArea) override;
 
         [[nodiscard]] bool HandleInput(const Core::InputEvent& event) override;
         [[nodiscard]] Core::CursorShape GetCursor() const noexcept override;
         [[nodiscard]] std::optional<std::wstring> GetBackgroundStatus() const override;
 
-        // ===== 원정대 목록 (오버레이 화면 인식이 현재 캐릭터 비교에 씀) =====
-        [[nodiscard]] const std::vector<std::string>& GetRosterNames() const noexcept;    // 캐릭터 선택 순서의 이름 (UTF-8)
-        [[nodiscard]] std::uint64_t GetRosterRevision() const noexcept;                  // 목록을 다시 만들 때마다 바뀌는 번호
-        [[nodiscard]] const Models::Character* FindCharacter(const std::string& name) const;   // 저장된 캐릭터 (없으면 nullptr)
-        [[nodiscard]] bool IsRosterSyncing() const noexcept;                             // 원정대 불러오는 중
-        void RefreshRoster(const std::wstring& mainCharacterName);                       // 이 캐릭터 기준으로 원정대 다시 받기 ([갱신])
+        // ===== 원정대 목록 (RosterProvider: 오버레이 화면 인식이 현재 캐릭터 비교에 씀) =====
+        [[nodiscard]] const std::vector<std::string>& GetRosterNames() const noexcept override;    // 캐릭터 선택 순서의 이름 (UTF-8)
+        [[nodiscard]] std::uint64_t GetRosterRevision() const noexcept override;                  // 목록을 다시 만들 때마다 바뀌는 번호
+        [[nodiscard]] const Models::Character* FindCharacter(const std::string& name) const override;   // 저장된 캐릭터 (없으면 nullptr)
+        [[nodiscard]] bool IsRosterSyncing() const noexcept override;                             // 원정대 불러오는 중
+        void RefreshRoster(const std::wstring& mainCharacterName) override;                       // 이 캐릭터 기준으로 원정대 다시 받기 ([갱신])
         void RequestRefresh();                                              // 시세 갱신 (단축키 Ctrl+Shift+F5)
 
     private:
-        friend class Core::Singleton<CalculatorManager>;   // GetInstance만 생성 · 소멸할 수 있게
-
-        CalculatorManager();
-        ~CalculatorManager() override;
-
         // ===== 사용자 동작 =====
         void SyncRoster(const std::wstring& mainCharacterName);   // 원정대 동기화 (백그라운드)
         void StartRefresh(bool isAuto);                             // 시세 갱신 (백그라운드)

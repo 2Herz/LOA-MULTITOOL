@@ -301,7 +301,7 @@ namespace LostArkMultiTool::Core::CombatRegression
             if (!text.has_value()) return std::nullopt;                                            // 아직 안 받음
             try
             {
-                return Services::ParseArmory(Services::ParseJSONText(*text)).m_combatPower;       // 실제 앱 해석기로 전투력
+                return Services::ParseArmory(std::string_view{ *text }).m_combatPower;            // 실제 앱 해석기로 전투력 (앱과 같은 nlohmann 직접 경로)
             }
             catch (const std::exception&)
             {
@@ -338,7 +338,7 @@ namespace LostArkMultiTool::Core::CombatRegression
             if (!text.has_value()) return std::unexpected{ std::string{ "무기고 파일 없음 (tools/Fetch-RegressionArmory.py 실행 필요)" } };   // 아직 안 받음
             try
             {
-                const Models::CharacterArmory armory{ Services::ParseArmory(Services::ParseJSONText(*text)) };   // 실제 앱 해석기
+                const Models::CharacterArmory armory{ Services::ParseArmory(std::string_view{ *text }) };   // 실제 앱 해석기 (앱과 같은 nlohmann 직접 경로)
                 Models::CombatState state;                                                         // 전투력 상태
                 state.m_extra = armory.m_extra;                                                    // 시뮬레이터와 같은 방식으로 복사
                 state.m_combatPower = armory.m_combatPower.value_or(0.0);                          // API 전투력 (서포터 계수용, 시뮬레이터와 같음)

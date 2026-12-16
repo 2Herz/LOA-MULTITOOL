@@ -4,6 +4,7 @@ import std;
 import LostArkMultiTool.Core.Input;
 import LostArkMultiTool.Core.Platform;
 import LostArkMultiTool.Core.Renderer;
+import LostArkMultiTool.Views.MarketFinderViewBase;   // 갱신 버튼 · 자동 갱신 체크 · 프레임 전달 공통 바탕
 import LostArkMultiTool.Views.PageLayout;
 import LostArkMultiTool.Views.UI.Button;
 import LostArkMultiTool.Views.UI.CheckBox;
@@ -53,27 +54,20 @@ export namespace LostArkMultiTool::Views
 
     // 유각 시세 검색기 화면 구성
     // 부품 배치 · 표시 형식만 알고, 조회 · 검색 · 정렬 · 자동 갱신 일정은 EngravingFinderManager가 맡음
-    class EngravingFinderView
+    // 갱신 버튼 · 자동 갱신 체크 · 프레임 전달은 MarketFinderViewBase가 맡음
+    class EngravingFinderView : public MarketFinderViewBase
     {
     public:
         explicit EngravingFinderView(Core::Platform& platform);
-        ~EngravingFinderView();
-
-        EngravingFinderView(const EngravingFinderView&) = delete;
-        EngravingFinderView& operator=(const EngravingFinderView&) = delete;
+        ~EngravingFinderView() override;
 
         // ===== 사용자 동작 알림 (EngravingFinderManager가 연결) =====
-        void SetOnRefresh(std::function<void()> onRefresh);
-        void SetOnAutoRefreshChanged(std::function<void(bool isEnabled)> onAutoRefreshChanged);
         void SetOnFilterChanged(std::function<void()> onFilterChanged);   // 검색어 · 정렬이 바뀜
         void SetOnRowSelected(std::function<void()> onRowSelected);       // 시세 표에서 행을 골랐음 (그래프 대상)
         void SetOnFavoriteToggled(std::function<void()> onFavoriteToggled);   // [즐겨찾기] 버튼을 눌렀음 (고른 행 추가 ↔ 해제)
 
         // ===== 상단 바 =====
-        void SetAutoRefreshChecked(bool isChecked) noexcept;   // 코드에서 바꿈 (알림 없음)
-        [[nodiscard]] bool IsAutoRefreshChecked() const noexcept;
-        void SetRefreshEnabled(bool isEnabled) noexcept;       // 조회 중에는 [시세 갱신] 비활성
-        void SetStatusText(std::wstring text);
+        void SetStatusText(std::wstring text) override;
         [[nodiscard]] const std::wstring& GetSearchText() const noexcept;
         [[nodiscard]] EngravingSortOrder GetSortOrder() const noexcept;
         [[nodiscard]] bool IsFavoriteOnly() const noexcept;                        // [즐겨찾기만] 체크 상태
@@ -89,12 +83,7 @@ export namespace LostArkMultiTool::Views
         void SetChart(std::wstring title, std::vector<UI::ChartPoint> points);
 
         // ===== 프레임 =====
-        void Update(double deltaSeconds);
-        void Render(Core::Renderer& renderer, const Core::RectF& contentArea);
-        [[nodiscard]] bool HandleInput(const Core::InputEvent& event);
-        [[nodiscard]] Core::CursorShape GetCursor() const noexcept;
-        void SuspendFocus();   // 다른 탭 · 대화상자로 입력을 넘길 때 (조합 확정 · IME 끔)
-        void RestoreFocus();
+        void Render(Core::Renderer& renderer, const Core::RectF& contentArea) override;
 
     private:
         void Layout(const Core::RectF& contentArea);
@@ -102,9 +91,7 @@ export namespace LostArkMultiTool::Views
         [[nodiscard]] std::vector<PageLayout::StatCard> BuildStatCards() const;   // 통계 값 → 카드 4장
         void RenderTableExtras(Core::Renderer& renderer) const;                    // 표 아래 "총 N개" 줄 · 빈 안내
 
-        UI::ControlHost m_host;
-
-        // 부품은 m_host가 소유 (참조는 배치 · 값 설정용, 추가 순서 = Tab 이동 순서)
+        // 부품은 m_host(FinderViewBase)가 소유 (참조는 배치 · 값 설정용, 추가 순서 = Tab 이동 순서)
         UI::Button& m_refreshButton;
         UI::CheckBox& m_autoRefreshBox;
         UI::TextBox& m_searchBox;
@@ -128,8 +115,6 @@ export namespace LostArkMultiTool::Views
         Core::RectF m_layoutArea;
         bool m_hasLayout{};
 
-        std::function<void()> m_onRefresh;
-        std::function<void(bool)> m_onAutoRefreshChanged;
         std::function<void()> m_onFilterChanged;
         std::function<void()> m_onRowSelected;
         std::function<void()> m_onFavoriteToggled;

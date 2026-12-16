@@ -1,3 +1,7 @@
+module;   // 전역 모듈 조각 시작 (외부 헤더는 import std보다 먼저 여기서만 include)
+
+#include <nlohmann/json.hpp>   // nlohmann/json 단일 헤더 (무기고 응답을 JSONValue로 옮기지 않고 바로 읽음, .ixx에는 노출하지 않음)
+
 module LostArkMultiTool.Services.ArmoryParser;  // 무기고 해석기 모듈 구현 파일
 
 import std;  // 표준 라이브러리 모듈 가져오기
@@ -62,6 +66,61 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
 
         constexpr std::string_view NOT_FOUND_MESSAGE{ "캐릭터를 찾을 수 없어요. 이름을 다시 확인해 주세요." };  // 캐릭터를 찾지 못했을 때 안내 문구
 
+        // ===== nlohmann 트리 직접 읽기 (JSONValue의 GetNumber · GetString · GetItems · FindMember와 같은 의미) =====
+        using OrderedJSON = nlohmann::ordered_json;   // 객체 키를 넣은 순서 그대로 지키는 nlohmann JSON 트리 (JSONValue와 같은 순서)
+
+        constexpr std::string_view JSON_FORMAT_ERROR_MESSAGE{ "JSON 형식이 올바르지 않습니다." };   // ParseJSONText와 같은 오류 문구
+        constexpr std::string_view UTF8_BOM{ "\xEF\xBB\xBF" };                                       // UTF-8 BOM (ParseJSONText처럼 형식 오류로 봄)
+        constexpr bool ALLOW_PARSE_EXCEPTIONS{ true };                                               // 형식 오류를 예외로 받음 (ParseJSONText와 같음)
+        constexpr bool IGNORE_COMMENTS{ false };                                                     // 주석 허용 안 함 (ParseJSONText와 같음)
+
+        // JSON 글자 → nlohmann 트리 (ParseJSONText와 같은 규칙: BOM · 문법 오류 · 숫자 넘침은 ArmoryFormatError)
+        [[nodiscard]] OrderedJSON ParseDocument(std::string_view text)
+        {
+            if (text.starts_with(UTF8_BOM)) throw ArmoryFormatError{ std::string{ JSON_FORMAT_ERROR_MESSAGE } };   // BOM은 형식 오류 (ParseJSONText와 같음)
+            try  // 해석 시도
+            {
+                // 포인터 범위로 넘김 (string_view는 NUL로 끝나지 않을 수 있음) · 콜백 없음 · 예외 사용 · 주석 금지
+                return OrderedJSON::parse(text.data(), text.data() + text.size(), nullptr, ALLOW_PARSE_EXCEPTIONS, IGNORE_COMMENTS);
+            }
+            catch (const OrderedJSON::exception&)   // parse_error(문법) · out_of_range(숫자 넘침) 등
+            {
+                throw ArmoryFormatError{ std::string{ JSON_FORMAT_ERROR_MESSAGE } };   // 같은 문구로 바꿔 던짐
+            }
+        }
+
+        // 객체에서 키로 값 찾기 (없거나 객체가 아니면 null, 앞에서부터 처음 맞는 키 = JSONValue::FindMember)
+        [[nodiscard]] const OrderedJSON& FindMember(const OrderedJSON& node, std::string_view key) noexcept
+        {
+            static const OrderedJSON NULL_NODE = nullptr;                          // 공용 null 값
+            if (!node.is_object()) return NULL_NODE;                               // 객체가 아니면 null
+            for (auto member{ node.cbegin() }; member != node.cend(); ++member)    // 넣은 순서대로 찾음
+            {
+                if (member.key() == key) return member.value();                    // 처음 맞는 키의 값
+            }
+            return NULL_NODE;                                                      // 없으면 null
+        }
+
+        // 숫자 (숫자가 아니면 0, 정수 · 실수 모두 double로 = JSONValue::GetNumber)
+        [[nodiscard]] double GetNumber(const OrderedJSON& node) noexcept
+        {
+            return node.is_number() ? node.get<double>() : 0.0;   // 숫자일 때만 값 (ToJSONValue와 같은 변환)
+        }
+
+        // 문자열 (문자열이 아니면 빈 문자열 = JSONValue::GetString)
+        [[nodiscard]] const std::string& GetString(const OrderedJSON& node) noexcept
+        {
+            static const std::string EMPTY_STRING{};                                                   // 공용 빈 문자열
+            return node.is_string() ? node.get_ref<const std::string&>() : EMPTY_STRING;              // 문자열일 때만 값
+        }
+
+        // 배열 원소 (배열이 아니면 빈 배열 = JSONValue::GetItems, nlohmann은 단일 값도 한 번 순회하므로 반드시 이걸로 순회)
+        [[nodiscard]] const OrderedJSON& GetItems(const OrderedJSON& node)
+        {
+            static const OrderedJSON EMPTY_ARRAY = OrderedJSON::array();   // 공용 빈 배열
+            return node.is_array() ? node : EMPTY_ARRAY;                   // 배열일 때만 원소
+        }
+
         // "1,764.17" · "1764.17" → 숫자 (쉼표는 무시, 읽을 수 없으면 nullopt)
         [[nodiscard]] std::optional<double> ParseDecimal(std::string_view text)
         {
@@ -80,17 +139,11 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
         }
 
         // 문자열 또는 숫자로 오는 값 → 숫자 (없거나 읽을 수 없으면 nullopt)
-        [[nodiscard]] std::optional<double> ReadFlexibleNumber(const JSONValue& value)
+        [[nodiscard]] std::optional<double> ReadFlexibleNumber(const OrderedJSON& value)
         {
-            switch (value.GetType())  // JSON 값 종류에 따라 분기
-            {
-                case JSONType::NUMBER_VALUE:  // 숫자 형식
-                    return value.GetNumber();  // 숫자 그대로 반환
-                case JSONType::STRING_VALUE:  // 문자열 형식
-                    return ParseDecimal(value.GetString());  // 문자열을 숫자로 변환
-                default:  // 그 밖의 형식
-                    return std::nullopt;  // 값 없음
-            }
+            if (value.is_number()) return GetNumber(value);  // 숫자 형식이면 숫자 그대로 반환
+            if (value.is_string()) return ParseDecimal(GetString(value));  // 문자열 형식이면 숫자로 변환
+            return std::nullopt;  // 그 밖의 형식은 값 없음
         }
 
         // <...> 태그를 지운 글자 (태그 자리는 공백 하나 → "+123<BR>힘" 같은 글자가 붙지 않게)
@@ -118,31 +171,31 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
         }
 
         // 툴팁 JSON 트리의 글자를 순서대로 이어 붙임 (키 순서 = 툴팁 표시 순서) + qualityValue 찾기
-        void CollectTooltip(const JSONValue& node, std::string& text, std::optional<int>& quality)
+        void CollectTooltip(const OrderedJSON& node, std::string& text, std::optional<int>& quality)
         {
-            switch (node.GetType())  // 노드 형식에 따라 분기
+            if (node.is_string())  // 문자열 형식
             {
-                case JSONType::STRING_VALUE:  // 문자열 형식
-                    text += node.GetString();  // 툴팁 글자에 이어 붙임
-                    text.push_back(TEXT_SEPARATOR);  // 줄 구분 글자 추가
-                    break;  // 분기 끝
-                case JSONType::ARRAY_VALUE:  // 배열 형식
-                    for (const JSONValue& item : node.GetItems()) CollectTooltip(item, text, quality);  // 각 원소를 재귀로 수집
-                    break;  // 분기 끝
-                case JSONType::OBJECT_VALUE:  // 객체 형식
-                    for (const auto& [key, value] : std::views::zip(node.GetKeys(), node.GetValues()))  // 키와 값 쌍을 순회
-                    {
-                        if (key == KEY_QUALITY_VALUE && value.GetType() == JSONType::NUMBER_VALUE && !quality.has_value())  // 품질 키이면서 숫자이고 아직 품질을 못 찾았으면
-                        {
-                            quality = static_cast<int>(value.GetNumber());  // 품질 기록
-                            continue;  // 이 항목은 글자 수집에서 제외
-                        }
-                        CollectTooltip(value, text, quality);  // 그 밖의 값은 재귀로 수집
-                    }
-                    break;  // 분기 끝
-                default:  // 그 밖의 형식
-                    break;  // 무시
+                text += GetString(node);  // 툴팁 글자에 이어 붙임
+                text.push_back(TEXT_SEPARATOR);  // 줄 구분 글자 추가
             }
+            else if (node.is_array())  // 배열 형식
+            {
+                for (const OrderedJSON& item : node) CollectTooltip(item, text, quality);  // 각 원소를 재귀로 수집
+            }
+            else if (node.is_object())  // 객체 형식
+            {
+                for (auto member{ node.cbegin() }; member != node.cend(); ++member)  // 키와 값 쌍을 넣은 순서대로 순회
+                {
+                    const OrderedJSON& value{ member.value() };  // 멤버 값
+                    if (member.key() == KEY_QUALITY_VALUE && value.is_number() && !quality.has_value())  // 품질 키이면서 숫자이고 아직 품질을 못 찾았으면
+                    {
+                        quality = static_cast<int>(GetNumber(value));  // 품질 기록 (double을 거쳐 정수로, 예전과 같음)
+                        continue;  // 이 항목은 글자 수집에서 제외
+                    }
+                    CollectTooltip(value, text, quality);  // 그 밖의 값은 재귀로 수집
+                }
+            }
+            // 그 밖의 형식(숫자 · 불리언 · null)은 무시
         }
 
         // 표시 위치 뒤의 첫 정수 (공백 · '+'는 건너뜀, 쉼표는 무시, 숫자가 없으면 nullopt)
@@ -276,21 +329,21 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
         }
 
         // 툴팁 JSON 트리에서 제목에 header가 들어 있는 상자의 본문 글자 찾기 (없으면 nullptr)
-        [[nodiscard]] const std::string* FindPartBody(const JSONValue& node, std::string_view header)
+        [[nodiscard]] const std::string* FindPartBody(const OrderedJSON& node, std::string_view header)
         {  // 객체 노드이면
-            if (node.GetType() == JSONType::OBJECT_VALUE)
+            if (node.is_object())
             {
-                const JSONValue& title{ node.FindMember(KEY_ELEMENT_HEADER) };  // 부위 제목 글자
-                const JSONValue& body{ node.FindMember(KEY_ELEMENT_BODY) };  // 부위 내용 글자
-                if (title.GetType() == JSONType::STRING_VALUE && body.GetType() == JSONType::STRING_VALUE && title.GetString().contains(header)) return &body.GetString();  // 제목이 맞으면 내용 반환
-                for (const JSONValue& value : node.GetValues())  // 하위 값을 순회
+                const OrderedJSON& title{ FindMember(node, KEY_ELEMENT_HEADER) };  // 부위 제목 글자
+                const OrderedJSON& body{ FindMember(node, KEY_ELEMENT_BODY) };  // 부위 내용 글자
+                if (title.is_string() && body.is_string() && GetString(title).contains(header)) return &GetString(body);  // 제목이 맞으면 내용 반환
+                for (const OrderedJSON& value : node)  // 하위 값을 넣은 순서대로 순회 (객체 순회 = 값 순회)
                 {
                     if (const std::string* found{ FindPartBody(value, header) }; found != nullptr) return found;  // 하위에서 찾았으면 반환
                 }
             }
-            else if (node.GetType() == JSONType::ARRAY_VALUE)  // 배열 노드이면
+            else if (node.is_array())  // 배열 노드이면
             {
-                for (const JSONValue& item : node.GetItems())  // 원소를 순회
+                for (const OrderedJSON& item : node)  // 원소를 순회
                 {
                     if (const std::string* found{ FindPartBody(item, header) }; found != nullptr) return found;  // 원소에서 찾았으면 반환
                 }
@@ -360,7 +413,7 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
         }
 
         // 악세서리: 연마 효과 상자의 줄들 → 옵션 문구
-        void ParseAccessoryOptions(const JSONValue& tooltip, Models::AccessoryState& accessory)
+        void ParseAccessoryOptions(const OrderedJSON& tooltip, Models::AccessoryState& accessory)
         {
             const std::string* body{ FindPartBody(tooltip, POLISH_HEADER) };  // 연마 효과 부위 내용 찾기
             if (body == nullptr) return;  // 없으면 중단
@@ -377,7 +430,7 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
 
         // 팔찌: 고정 줄(스탯 · 고정 옵션)과 바꿀 수 있는 옵션 줄 → 스탯 4개 · 옵션 4개
         // 옵션 하나가 문장 여러 줄이면 아이콘이 없는 다음 줄들을 앞 옵션에 이어 붙임
-        void ParseBracelet(const JSONValue& tooltip, Models::ExtraState& extra)  // 팔찌 효과 해석
+        void ParseBracelet(const OrderedJSON& tooltip, Models::ExtraState& extra)  // 팔찌 효과 해석
         {
             const std::string* body{ FindPartBody(tooltip, BRACELET_HEADER) };  // 팔찌 효과 부위 내용 찾기
             if (body == nullptr) return;  // 없으면 중단
@@ -442,21 +495,31 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
             return Models::ArkCoreGrade::CORE_EPIC;  // 그 밖에는 영웅 등급
         }
 
-        // 툴팁 JSON 글자를 읽어 트리로 (읽지 못하면 null 값)
-        [[nodiscard]] JSONValue ReadTooltipTree(std::string_view tooltip)  // 툴팁 글자를 JSON 트리로 변환
+        // 한 번 해석한 툴팁 트리 (nullopt = JSON으로 읽지 못함, 장비 하나의 모든 해석이 이 결과를 함께 씀)
+        using TooltipTree = std::optional<OrderedJSON>;  // 툴팁 해석 결과 (실패 상태 포함)
+
+        // 툴팁 JSON 글자를 한 번만 해석 (읽지 못하면 nullopt → 실패 상태를 모든 사용처가 공유)
+        [[nodiscard]] TooltipTree ParseTooltip(std::string_view tooltip)  // 툴팁 글자를 JSON 트리로 변환
         {
             try
             {
-                return ParseJSONText(tooltip);  // JSON으로 해석해 반환
+                return ParseDocument(tooltip);  // JSON으로 해석해 반환 (JSONValue로 옮기지 않음)
             }
             catch (const std::exception&)  // 해석 실패 시
             {
-                return JSONValue{};  // 빈 JSON 반환
+                return std::nullopt;  // 실패 상태
             }
         }
 
-        // 툴팁 트리의 글자를 이어 붙이고 태그를 지움
-        [[nodiscard]] std::string ReadTooltipText(std::string_view tooltip)  // 툴팁 글자만 뽑아냄
+        // 해석한 툴팁 트리 (실패했으면 null 값 = 예전 ReadTooltipTree의 실패 결과와 같음)
+        [[nodiscard]] const OrderedJSON& ReadTooltipTree(const TooltipTree& tooltip) noexcept  // 트리 또는 null 반환
+        {
+            static const OrderedJSON NULL_TREE = nullptr;  // 공용 null 값
+            return tooltip.has_value() ? *tooltip : NULL_TREE;  // 성공했으면 트리, 실패했으면 null
+        }
+
+        // 툴팁 트리의 글자를 이어 붙이고 태그를 지움 (해석한 트리를 다시 씀)
+        [[nodiscard]] std::string ReadTooltipText(const TooltipTree& tooltip)  // 툴팁 글자만 뽑아냄
         {
             std::string joined;  // 이어 붙인 글자
             std::optional<int> unusedQuality;  // 품질 (사용 안 함)
@@ -464,8 +527,88 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
             return StripTags(joined);  // 태그를 지워 반환
         }
 
+        // 툴팁 글자 → 태그를 지운 글자 (장비가 아닌 아크 그리드 젬 툴팁용, 한 번 해석)
+        [[nodiscard]] std::string ReadTooltipTextFrom(std::string_view tooltip)  // 글자를 해석해 글자만 뽑아냄 (트리 오버로드와 이름을 나눠 std::string 인자의 모호한 변환을 막음)
+        {
+            return ReadTooltipText(ParseTooltip(tooltip));  // 해석 후 위 함수로 처리
+        }
+
+        // 해석한 툴팁 트리에서 재련 · 품질 · 능력치 읽기 (ParseGearTooltip 본문, 실패 상태면 원문 + 정규식 품질)
+        void ReadGearTooltip(const TooltipTree& tree, std::string_view tooltip, bool isWeapon, Models::GearItem& item)
+        {
+            // 툴팁은 JSON 문자열 → 트리의 글자를 이어 붙임 (읽지 못했으면 원문 그대로 + 정규식으로 품질)
+            std::string joined;  // 툴팁 글자 수집용 변수
+            std::optional<int> quality;  // 품질 변수
+            bool isCollected{};  // 트리에서 글자를 다 모았는지
+            if (tree.has_value())  // 해석에 성공한 툴팁이면
+            {
+                try  // 글자 수집 시도 (예전 try 범위와 같음)
+                {
+                    CollectTooltip(*tree, joined, quality);  // 글자와 품질 수집
+                    isCollected = true;  // 수집 완료
+                }
+                catch (const std::exception&)  // 수집 중 실패 시 (메모리 부족 등) → 아래 대체 처리
+                {
+                }
+            }
+            if (!isCollected)  // 해석 · 수집에 실패했으면
+            {
+                joined = std::string{ tooltip };  // 원본 글자를 그대로 사용
+                std::match_results<std::string_view::const_iterator> match;  // 정규식 결과
+                if (std::regex_search(tooltip.begin(), tooltip.end(), match, std::regex{ QUALITY_TEXT_PATTERN.begin(), QUALITY_TEXT_PATTERN.end() }))  // 정규식으로 품질 찾기
+                {
+                    quality = ParseDecimal(match[QUALITY_GROUP].str()).transform([](double value) { return static_cast<int>(value); });  // 찾은 품질 기록
+                }
+            }
+            if (quality.has_value() && *quality <= NO_QUALITY) quality.reset();  // 품질이 -1 이하면 없음 처리
+            item.m_quality = quality;  // 품질 기록
+
+            const std::string text{ StripTags(joined) };  // 태그를 지운 글자
+            item.m_advancedEnhancement = static_cast<int>(ReadNumberAfter(text, ADVANCED_MARKER, 0, text.size()).value_or(0));  // 상급 재련 단계 읽기
+            item.m_itemLevel = static_cast<int>(ReadNumberAfter(text, ITEM_LEVEL_MARKER, 0, text.size()).value_or(0));  // 아이템 레벨 읽기 (제목 줄이 먼저 나옴)
+            item.m_tier = static_cast<int>(ReadNumberAfter(text, ITEM_TIER_MARKER, 0, text.size()).value_or(0));  // 아이템 티어 읽기 (장비 부위는 없음)
+            item.m_elaStage = static_cast<int>(ReadNumberAfter(text, ELA_STAGE_MARKER, 0, text.size()).value_or(0));  // 에스더 엘라 단계 읽기 (없으면 0)
+
+            // 주스탯: 기본 효과 구간에서 힘 · 민첩 · 지능 중 처음 나오는 것
+            if (const auto basic{ FindBasicEffect(text) }; basic.has_value())  // 기본 효과 구간을 찾으면
+            {
+                std::size_t firstPosition{ std::string::npos };  // 가장 앞선 표식 위치
+                for (const std::string_view marker : MAIN_STAT_MARKERS)  // 주스탯 표식(힘 · 민첩 · 지능)을 순회
+                {
+                    const std::size_t found{ text.find(marker, basic->first) };  // 구간 안에서 표식 찾기
+                    if (found < basic->second && found < firstPosition)  // 더 앞선 표식이면
+                    {
+                        firstPosition = found;  // 위치 갱신
+                        item.m_mainStat = static_cast<double>(ReadNumberAt(text, found + marker.size()).value_or(0));  // 주스탯 기록
+                    }
+                }
+                if (isWeapon) item.m_weaponAttack = static_cast<double>(ReadNumberAfter(text, WEAPON_ATTACK_MARKER, basic->first, basic->second).value_or(0));  // 무기이면 무기 공격력 기록
+            }
+
+            // 팔찌: 주스탯이 기본 효과가 아니라 팔찌 효과 묶음에 "힘 +12345"처럼 나옴 → 툴팁 전체의 힘 · 민첩 · 지능 줄을 모두 더함
+            // ⚠️ 실제 API 응답으로 확인하지 않은 규칙 (팔찌 툴팁 형식이 다르면 S0가 조금 달라짐)
+            if (item.m_type == BRACELET_TYPE)  // 팔찌이면
+            {
+                double braceletStat{};  // 팔찌 주스탯 합계
+                for (const std::string_view marker : MAIN_STAT_MARKERS)  // 주스탯 표식을 순회
+                {
+                    for (std::size_t found{ text.find(marker) }; found != std::string::npos; found = text.find(marker, found + marker.size()))  // 툴팁 전체에서 표식이 나오는 곳마다
+                    {
+                        braceletStat += static_cast<double>(ReadNumberAt(text, found + marker.size()).value_or(0));  // 수치를 합산
+                    }
+                }
+                item.m_mainStat = braceletStat;  // 합계 기록
+            }
+
+            // 기본 효과 구간을 못 찾은 무기는 툴팁 전체에서 무기 공격력 찾기
+            if (isWeapon && item.m_weaponAttack <= 0.0)  // 무기 공격력을 못 읽었으면
+            {
+                item.m_weaponAttack = static_cast<double>(ReadNumberAfter(text, WEAPON_ATTACK_MARKER, 0, text.size()).value_or(0));  // 툴팁 전체에서 무기 공격력 다시 찾기
+            }
+        }
+
         // 장비 한 개의 악세서리 · 팔찌 · 스톤 · 완갑 정보를 extra에 반영 (earringCount · ringCount = 지금까지 읽은 귀걸이 · 반지 수)
-        void ParseEquipmentExtra(const Models::GearItem& item, std::string_view tooltip, Models::ExtraState& extra, std::size_t& earringCount, std::size_t& ringCount)  // 장비 하나에서 추가 장착 정보 읽기
+        void ParseEquipmentExtra(const Models::GearItem& item, const TooltipTree& tooltip, Models::ExtraState& extra, std::size_t& earringCount, std::size_t& ringCount)  // 장비 하나에서 추가 장착 정보 읽기 (이미 해석한 툴팁 트리를 받음)
         {
             if (item.m_type == VAMBRACE_TYPE)  // 완갑이면
             {
@@ -508,17 +651,17 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
         }
 
         // 아바타: 장착 중인 아바타(IsInner) 중 부위별 가장 높은 등급 (덧입기 이벤트 아바타는 능력치가 없어서 제외)
-        void ParseAvatars(const JSONValue& avatars, Models::ExtraState& extra)
+        void ParseAvatars(const OrderedJSON& avatars, Models::ExtraState& extra)
         {  // 아바타 목록을 순회
-            for (const JSONValue& avatar : avatars.GetItems())
+            for (const OrderedJSON& avatar : GetItems(avatars))
             {
-                const JSONValue& inner{ avatar.FindMember(KEY_IS_INNER) };  // 안쪽 슬롯 여부
-                if (inner.GetType() == JSONType::BOOL_VALUE && !inner.GetBool()) continue;  // 겉모습 아바타면 건너뜀
+                const OrderedJSON& inner{ FindMember(avatar, KEY_IS_INNER) };  // 안쪽 슬롯 여부
+                if (inner.is_boolean() && !inner.get<bool>()) continue;  // 겉모습 아바타면 건너뜀 (불리언 false일 때만)
 
-                const auto slot{ std::ranges::find(AVATAR_SLOT_NAMES, std::string_view{ avatar.FindMember(KEY_TYPE).GetString() }) };  // 아바타 부위 찾기
+                const auto slot{ std::ranges::find(AVATAR_SLOT_NAMES, std::string_view{ GetString(FindMember(avatar, KEY_TYPE)) }) };  // 아바타 부위 찾기
                 if (slot == AVATAR_SLOT_NAMES.end()) continue;  // 모르는 부위면 건너뜀
 
-                const std::string_view grade{ avatar.FindMember(KEY_GRADE).GetString() };  // 아바타 등급 글자
+                const std::string_view grade{ GetString(FindMember(avatar, KEY_GRADE)) };  // 아바타 등급 글자
                 Models::AvatarGrade parsed{ Models::AvatarGrade::AVATAR_NONE };  // 등급 기본값은 없음
                 if (grade == AVATAR_LEGENDARY) parsed = Models::AvatarGrade::AVATAR_LEGENDARY;  // 전설 등급
                 else if (grade == AVATAR_EPIC) parsed = Models::AvatarGrade::AVATAR_EPIC;  // 영웅 등급
@@ -529,28 +672,28 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
         }
 
         // 각인서 5개: ArkPassiveEffects의 이름 · 등급 · 레벨(각인서 레벨)
-        void ParseBooks(const JSONValue& engraving, Models::ExtraState& extra)
+        void ParseBooks(const OrderedJSON& engraving, Models::ExtraState& extra)
         {
             std::size_t index{};  // 각인서 번호
-            for (const JSONValue& effect : engraving.FindMember(KEY_ARK_PASSIVE_EFFECTS).GetItems())  // 아크 패시브 각인 효과를 순회
+            for (const OrderedJSON& effect : GetItems(FindMember(engraving, KEY_ARK_PASSIVE_EFFECTS)))  // 아크 패시브 각인 효과를 순회
             {
                 if (index >= Models::BOOK_COUNT) break;  // 칸이 가득 차면 중단
-                extra.m_books[index++] = Models::BookState{ effect.FindMember(KEY_NAME).GetString(), effect.FindMember(KEY_GRADE).GetString() == AVATAR_LEGENDARY,  // 이름 · 전설 여부 · 레벨로 각인서 기록
-                    static_cast<int>(effect.FindMember(KEY_LEVEL).GetNumber()) };
+                extra.m_books[index++] = Models::BookState{ GetString(FindMember(effect, KEY_NAME)), GetString(FindMember(effect, KEY_GRADE)) == AVATAR_LEGENDARY,  // 이름 · 전설 여부 · 레벨로 각인서 기록
+                    static_cast<int>(GetNumber(FindMember(effect, KEY_LEVEL))) };
             }
         }
 
         // 아크 패시브: 진화 · 깨달음 · 도약의 "N랭크 M레벨" → 트리별 랭크 · 레벨 (설명이 비면 랭크 0 · 레벨 1, 표시 랭크는 세 트리 중 가장 낮은 값)
-        void ParseArkPassive(const JSONValue& arkPassive, Models::ExtraState& extra)
+        void ParseArkPassive(const OrderedJSON& arkPassive, Models::ExtraState& extra)
         {
             std::optional<int> lowestRank;  // 가장 낮은 랭크
-            for (const JSONValue& point : arkPassive.FindMember(KEY_POINTS).GetItems())  // 패시브 포인트를 순회
+            for (const OrderedJSON& point : GetItems(FindMember(arkPassive, KEY_POINTS)))  // 패시브 포인트를 순회
             {
-                const auto tree{ std::ranges::find(PASSIVE_TREE_NAMES, std::string_view{ point.FindMember(KEY_NAME).GetString() }) };  // 트리 이름 찾기
+                const auto tree{ std::ranges::find(PASSIVE_TREE_NAMES, std::string_view{ GetString(FindMember(point, KEY_NAME)) }) };  // 트리 이름 찾기
                 if (tree == PASSIVE_TREE_NAMES.end()) continue;  // 모르는 트리면 건너뜀
 
                 const auto treeIndex{ static_cast<std::size_t>(std::distance(PASSIVE_TREE_NAMES.begin(), tree)) };  // 트리 번호
-                const std::vector<int> numbers{ ExtractIntegers(point.FindMember(KEY_DESCRIPTION).GetString()) };  // 설명에서 숫자 추출
+                const std::vector<int> numbers{ ExtractIntegers(GetString(FindMember(point, KEY_DESCRIPTION))) };  // 설명에서 숫자 추출
                 const bool hasRank{ numbers.size() > PASSIVE_LEVEL_INDEX };  // "N랭크 M레벨"이 모두 있는지
                 const int rank{ hasRank ? numbers[PASSIVE_RANK_INDEX] : EMPTY_TREE_RANK };  // 트리 랭크 (없으면 랭크 미달성)
                 extra.m_passive.m_levels[treeIndex] = hasRank ? numbers[PASSIVE_LEVEL_INDEX] : EMPTY_TREE_LEVEL;  // 트리 레벨 기록 (없으면 최소 레벨)
@@ -558,26 +701,26 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
                 lowestRank = std::min(lowestRank.value_or(rank), rank);  // 가장 낮은 랭크 갱신
             }
             if (lowestRank.has_value()) extra.m_passive.m_rank = *lowestRank;  // 랭크가 있으면 기록
-            const bool isSupporter{ Models::CombatSupporterData::IsSupporterTitle(arkPassive.FindMember(KEY_TITLE).GetString()) };  // 칭호가 서포터 칭호인지
+            const bool isSupporter{ Models::CombatSupporterData::IsSupporterTitle(GetString(FindMember(arkPassive, KEY_TITLE))) };  // 칭호가 서포터 칭호인지
             extra.m_role = isSupporter ? Models::CombatRole::ROLE_SUPPORTER : Models::CombatRole::ROLE_DEALER;  // 역할 기록
         }
 
         // 아크 그리드: 코어 6개(등급 · 포인트) + 젬 효과 레벨 합
-        void ParseArkGrid(const JSONValue& arkGrid, Models::ExtraState& extra)
+        void ParseArkGrid(const OrderedJSON& arkGrid, Models::ExtraState& extra)
         {
-            for (const JSONValue& slot : arkGrid.FindMember(KEY_SLOTS).GetItems())  // 코어 슬롯을 순회
+            for (const OrderedJSON& slot : GetItems(FindMember(arkGrid, KEY_SLOTS)))  // 코어 슬롯을 순회
             {
-                const auto index{ static_cast<std::size_t>(slot.FindMember(KEY_INDEX).GetNumber()) };  // 코어 번호
+                const auto index{ static_cast<std::size_t>(GetNumber(FindMember(slot, KEY_INDEX))) };  // 코어 번호
                 if (index >= Models::ARK_CORE_COUNT) continue;  // 범위 밖이면 건너뜀
                 // 코어 이름: "혼돈의 해 코어 : 재빠른 공격" → ":" 뒤 글자 (없으면 빈 글자)
-                const std::string coreTitle{ slot.FindMember(KEY_NAME).GetString() };  // 코어 제목 글자
+                const std::string coreTitle{ GetString(FindMember(slot, KEY_NAME)) };  // 코어 제목 글자
                 const std::size_t nameBegin{ coreTitle.find(CORE_NAME_SEPARATOR) };  // 이름 구분 글자 위치
                 const std::string coreName{ nameBegin == std::string::npos ? std::string{} : Models::NormalizeSpaces(std::string_view{ coreTitle }.substr(nameBegin + CORE_NAME_SEPARATOR.size())) };  // 구분 글자 뒤 이름 (없으면 빈 글자)
-                extra.m_cores[index] = Models::ArkCoreState{ ToCoreGrade(slot.FindMember(KEY_GRADE).GetString()), static_cast<int>(slot.FindMember(KEY_POINT).GetNumber()), coreName };  // 등급 · 포인트 · 이름으로 코어 기록
+                extra.m_cores[index] = Models::ArkCoreState{ ToCoreGrade(GetString(FindMember(slot, KEY_GRADE))), static_cast<int>(GetNumber(FindMember(slot, KEY_POINT))), coreName };  // 등급 · 포인트 · 이름으로 코어 기록
 
-                for (const JSONValue& gem : slot.FindMember(KEY_GEMS).GetItems())  // 코어에 장착된 젬을 순회
+                for (const OrderedJSON& gem : GetItems(FindMember(slot, KEY_GEMS)))  // 코어에 장착된 젬을 순회
                 {
-                    for (const auto& [name, level] : FindLevelTags(ReadTooltipText(gem.FindMember(KEY_TOOLTIP).GetString())))  // 젬 툴팁의 효과 이름과 레벨 태그를 순회
+                    for (const auto& [name, level] : FindLevelTags(ReadTooltipTextFrom(GetString(FindMember(gem, KEY_TOOLTIP)))))  // 젬 툴팁의 효과 이름과 레벨 태그를 순회
                     {
                         const auto effect{ std::ranges::find(Models::ARK_GEM_EFFECT_NAMES, std::string_view{ name }) };  // 효과 종류 찾기
                         if (effect != Models::ARK_GEM_EFFECT_NAMES.end()) extra.m_arkGemLevels[static_cast<std::size_t>(std::distance(Models::ARK_GEM_EFFECT_NAMES.begin(), effect))] += level;  // 알려진 효과면 레벨 합산
@@ -587,162 +730,119 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
         }
     }
 
-    void ParseGearTooltip(std::string_view tooltip, bool isWeapon, Models::GearItem& item)
+    void ParseGearTooltip(std::string_view tooltip, bool isWeapon, Models::GearItem& item)  // 공개 시그니처 유지 (툴팁 글자 하나만 받는 호출용)
     {
-        // 툴팁은 JSON 문자열 → 트리로 읽어 글자를 이어 붙임 (읽지 못하면 원문 그대로 + 정규식으로 품질)
-        std::string joined;  // 툴팁 글자 수집용 변수
-        std::optional<int> quality;  // 품질 변수
-        try  // JSON 해석 시도
-        {
-            CollectTooltip(ParseJSONText(tooltip), joined, quality);  // 글자와 품질 수집
-        }
-        catch (const std::exception&)  // 해석 실패 시
-        {
-            joined = std::string{ tooltip };  // 원본 글자를 그대로 사용
-            std::match_results<std::string_view::const_iterator> match;  // 정규식 결과
-            if (std::regex_search(tooltip.begin(), tooltip.end(), match, std::regex{ QUALITY_TEXT_PATTERN.begin(), QUALITY_TEXT_PATTERN.end() }))  // 정규식으로 품질 찾기
-            {
-                quality = ParseDecimal(match[QUALITY_GROUP].str()).transform([](double value) { return static_cast<int>(value); });  // 찾은 품질 기록
-            }
-        }
-        if (quality.has_value() && *quality <= NO_QUALITY) quality.reset();  // 품질이 -1 이하면 없음 처리
-        item.m_quality = quality;  // 품질 기록
-
-        const std::string text{ StripTags(joined) };  // 태그를 지운 글자
-        item.m_advancedEnhancement = static_cast<int>(ReadNumberAfter(text, ADVANCED_MARKER, 0, text.size()).value_or(0));  // 상급 재련 단계 읽기
-        item.m_itemLevel = static_cast<int>(ReadNumberAfter(text, ITEM_LEVEL_MARKER, 0, text.size()).value_or(0));  // 아이템 레벨 읽기 (제목 줄이 먼저 나옴)
-        item.m_tier = static_cast<int>(ReadNumberAfter(text, ITEM_TIER_MARKER, 0, text.size()).value_or(0));  // 아이템 티어 읽기 (장비 부위는 없음)
-        item.m_elaStage = static_cast<int>(ReadNumberAfter(text, ELA_STAGE_MARKER, 0, text.size()).value_or(0));  // 에스더 엘라 단계 읽기 (없으면 0)
-
-        // 주스탯: 기본 효과 구간에서 힘 · 민첩 · 지능 중 처음 나오는 것
-        if (const auto basic{ FindBasicEffect(text) }; basic.has_value())  // 기본 효과 구간을 찾으면
-        {
-            std::size_t firstPosition{ std::string::npos };  // 가장 앞선 표식 위치
-            for (const std::string_view marker : MAIN_STAT_MARKERS)  // 주스탯 표식(힘 · 민첩 · 지능)을 순회
-            {
-                const std::size_t found{ text.find(marker, basic->first) };  // 구간 안에서 표식 찾기
-                if (found < basic->second && found < firstPosition)  // 더 앞선 표식이면
-                {
-                    firstPosition = found;  // 위치 갱신
-                    item.m_mainStat = static_cast<double>(ReadNumberAt(text, found + marker.size()).value_or(0));  // 주스탯 기록
-                }
-            }
-            if (isWeapon) item.m_weaponAttack = static_cast<double>(ReadNumberAfter(text, WEAPON_ATTACK_MARKER, basic->first, basic->second).value_or(0));  // 무기이면 무기 공격력 기록
-        }
-
-        // 팔찌: 주스탯이 기본 효과가 아니라 팔찌 효과 묶음에 "힘 +12345"처럼 나옴 → 툴팁 전체의 힘 · 민첩 · 지능 줄을 모두 더함
-        // ⚠️ 실제 API 응답으로 확인하지 않은 규칙 (팔찌 툴팁 형식이 다르면 S0가 조금 달라짐)
-        if (item.m_type == BRACELET_TYPE)  // 팔찌이면
-        {
-            double braceletStat{};  // 팔찌 주스탯 합계
-            for (const std::string_view marker : MAIN_STAT_MARKERS)  // 주스탯 표식을 순회
-            {
-                for (std::size_t found{ text.find(marker) }; found != std::string::npos; found = text.find(marker, found + marker.size()))  // 툴팁 전체에서 표식이 나오는 곳마다
-                {
-                    braceletStat += static_cast<double>(ReadNumberAt(text, found + marker.size()).value_or(0));  // 수치를 합산
-                }
-            }
-            item.m_mainStat = braceletStat;  // 합계 기록
-        }
-
-        // 기본 효과 구간을 못 찾은 무기는 툴팁 전체에서 무기 공격력 찾기
-        if (isWeapon && item.m_weaponAttack <= 0.0)  // 무기 공격력을 못 읽었으면
-        {
-            item.m_weaponAttack = static_cast<double>(ReadNumberAfter(text, WEAPON_ATTACK_MARKER, 0, text.size()).value_or(0));  // 툴팁 전체에서 무기 공격력 다시 찾기
-        }
+        ReadGearTooltip(ParseTooltip(tooltip), tooltip, isWeapon, item);  // 한 번 해석해 내부 도우미로 처리
     }
 
-    Models::CharacterArmory ParseArmory(const JSONValue& root)  // 무기고 응답 해석
+    namespace  // 파일 내부 전용: nlohmann 트리 → 무기고 모델
     {
-        // 없는 이름은 200 + null (또는 프로필 null)
-        const JSONValue& profile{ root.FindMember(KEY_PROFILE) };  // 프로필 노드
-        if (root.GetType() != JSONType::OBJECT_VALUE || profile.GetType() != JSONType::OBJECT_VALUE)  // 응답이나 프로필이 객체가 아니면
+        // 무기고 응답 트리 해석 (없는 캐릭터면 runtime_error, 두 공개 ParseArmory가 함께 씀)
+        [[nodiscard]] Models::CharacterArmory ParseArmoryDocument(const OrderedJSON& root)  // 무기고 응답 해석
         {
-            throw std::runtime_error{ std::string{ NOT_FOUND_MESSAGE } };  // 캐릭터를 찾을 수 없다는 오류
-        }
-        // 캐릭터를 찾은 응답인데 꼭 있어야 할 묶음이 없으면 형식 변경으로 신고 (값이 조용히 0이 되지 않게)
-        if (profile.FindMember(KEY_COMBAT_POWER).GetType() == JSONType::NULL_VALUE)  // 전투력 필드가 사라짐
-            Core::APIFormatMonitor::Report("무기고", "ArmoryProfile.CombatPower 없음");  // 신고 (실행 중 한 번)
-        if (root.FindMember(KEY_EQUIPMENT).GetType() != JSONType::ARRAY_VALUE)  // 장비 목록이 배열이 아님
-            Core::APIFormatMonitor::Report("무기고", "ArmoryEquipment 배열 없음");  // 신고
-
-        Models::CharacterArmory armory;  // 해석 결과
-        armory.m_characterName = profile.FindMember(KEY_CHARACTER_NAME).GetString();  // 캐릭터 이름
-        armory.m_className = profile.FindMember(KEY_CHARACTER_CLASS_NAME).GetString();  // 직업 이름
-        armory.m_itemAvgLevel = ReadFlexibleNumber(profile.FindMember(KEY_ITEM_AVG_LEVEL)).value_or(0.0);  // 평균 아이템 레벨
-        armory.m_combatPower = ReadFlexibleNumber(profile.FindMember(KEY_COMBAT_POWER));  // API 전투력
-        if (armory.m_combatPower.has_value() && *armory.m_combatPower <= 0.0) armory.m_combatPower.reset();  // 0 이하면 없음 처리
-
-        // 장비: 모든 항목의 주스탯을 더하고(S0), 시뮬레이터 부위만 따로 보관
-        std::size_t earringCount{};  // 귀걸이 개수
-        std::size_t ringCount{};  // 반지 개수
-        for (const JSONValue& entry : root.FindMember(KEY_EQUIPMENT).GetItems())  // 장비 목록을 순회
-        {
-            Models::GearItem item;  // 장비 하나
-            item.m_type = entry.FindMember(KEY_TYPE).GetString();  // 종류
-            item.m_name = entry.FindMember(KEY_NAME).GetString();  // 이름
-            item.m_grade = entry.FindMember(KEY_GRADE).GetString();  // 등급
-            item.m_enhancement = ReadEnhancement(item.m_name);  // 재련 단계
-
-            const std::optional<Models::GearPart> part{ Models::FindGearPart(item.m_type) };  // 전투력 시뮬레이터 대상 부위
-            ParseGearTooltip(entry.FindMember(KEY_TOOLTIP).GetString(), part == Models::GearPart::PART_WEAPON, item);  // 툴팁에서 재련 · 품질 · 능력치 읽기
-            armory.m_totalMainStat += item.m_mainStat;  // 주스탯 합계에 더함
-
-            // 악세서리 · 팔찌 · 스톤 · 완갑은 따로 정리
-            const std::size_t earringsBefore{ earringCount };  // 이 장비를 읽기 전 귀걸이 수 (슬롯 번호 계산용)
-            const std::size_t ringsBefore{ ringCount };        // 이 장비를 읽기 전 반지 수
-            ParseEquipmentExtra(item, entry.FindMember(KEY_TOOLTIP).GetString(), armory.m_extra, earringCount, ringCount);  // 악세서리 · 팔찌 · 스톤 · 완갑 정보 읽기
-
-            // 장신구 · 팔찌 · 스톤 장비 정보 (2부 이관 계산용 등급 · 품질 · 티어, 슬롯 번호는 ParseEquipmentExtra와 같은 규칙)
-            if (item.m_type == ACCESSORY_TYPE_NECKLACE) armory.m_accessoryItems[ACCESSORY_NECKLACE_SLOT] = item;  // 목걸이
-            else if (item.m_type == ACCESSORY_TYPE_EARRING && earringCount > earringsBefore) armory.m_accessoryItems[ACCESSORY_FIRST_EARRING_SLOT + earringsBefore] = item;  // 귀걸이 (순서대로)
-            else if (item.m_type == ACCESSORY_TYPE_RING && ringCount > ringsBefore) armory.m_accessoryItems[ACCESSORY_FIRST_RING_SLOT + ringsBefore] = item;  // 반지 (순서대로)
-            else if (item.m_type == BRACELET_TYPE && !armory.m_braceletItem.has_value()) armory.m_braceletItem = item;  // 팔찌
-            else if (item.m_type == STONE_TYPE && !armory.m_stoneItem.has_value()) armory.m_stoneItem = item;  // 어빌리티 스톤
-
-            if (!part.has_value()) continue;  // 대상 부위가 아니면 다음으로
-            std::optional<Models::GearItem>& slot{ armory.m_gears[Models::ToGearIndex(*part)] };  // 부위 칸 참조
-            if (!slot.has_value()) slot = std::move(item);   // 같은 부위가 두 번 오면 첫 항목
-        }
-
-        // 보석 (없으면 빈 목록)
-        for (const JSONValue& gem : root.FindMember(KEY_GEM).FindMember(KEY_GEMS).GetItems())  // 보석 목록을 순회
-        {
-            armory.m_gemLevels.push_back(static_cast<int>(gem.FindMember(KEY_LEVEL).GetNumber()));  // 보석 레벨 기록
-
-            // 종류: 이름("10레벨 겁화의 보석", 태그 포함 가능)에 들어 있는 종류 글자 (없으면 빈 문자열)
-            const std::string gemName{ StripTags(gem.FindMember(KEY_NAME).GetString()) };  // 보석 이름 (태그 제거)
-            const auto kind{ std::ranges::find_if(GEM_KINDS, [&gemName](std::string_view candidate) { return gemName.contains(candidate); }) };  // 이름에 포함된 보석 종류 찾기
-            armory.m_gemKinds.emplace_back(kind != GEM_KINDS.end() ? *kind : std::string_view{});  // 종류 기록 (모르면 빈 글자)
-        }
-
-        // 보석 이름에 종류가 없으면(예: "광휘의 보석") 스킬 효과 설명으로 구분 (피해 증가 = 겁화, 재사용 대기시간 감소 = 작열)
-        for (const JSONValue& skill : root.FindMember(KEY_GEM).FindMember(KEY_EFFECTS).FindMember(KEY_SKILLS).GetItems())  // 보석 효과의 스킬 목록을 순회
-        {
-            const auto slot{ static_cast<std::size_t>(skill.FindMember(KEY_GEM_SLOT).GetNumber()) };  // 보석 칸 번호
-            if (slot >= armory.m_gemKinds.size() || !armory.m_gemKinds[slot].empty()) continue;  // 범위 밖이거나 종류를 이미 알면 건너뜀
-
-            for (const JSONValue& description : skill.FindMember(KEY_DESCRIPTION).GetItems())  // 스킬 설명을 순회
+            // 없는 이름은 200 + null (또는 프로필 null)
+            const OrderedJSON& profile{ FindMember(root, KEY_PROFILE) };  // 프로필 노드
+            if (!root.is_object() || !profile.is_object())  // 응답이나 프로필이 객체가 아니면
             {
-                const std::string& text{ description.GetString() };  // 설명 글자
-                if (text.contains(GEM_COOLDOWN_TEXT)) armory.m_gemKinds[slot] = GEM_COOLDOWN_KIND;  // 재사용 효과 설명이면 작열
-                else if (text.contains(GEM_DAMAGE_TEXT)) armory.m_gemKinds[slot] = GEM_DAMAGE_KIND;  // 피해 효과 설명이면 겁화
+                throw std::runtime_error{ std::string{ NOT_FOUND_MESSAGE } };  // 캐릭터를 찾을 수 없다는 오류
             }
-        }
+            // 캐릭터를 찾은 응답인데 꼭 있어야 할 묶음이 없으면 형식 변경으로 신고 (값이 조용히 0이 되지 않게)
+            if (FindMember(profile, KEY_COMBAT_POWER).is_null())  // 전투력 필드가 사라짐 (없거나 null)
+                Core::APIFormatMonitor::Report("무기고", "ArmoryProfile.CombatPower 없음");  // 신고 (실행 중 한 번)
+            if (!FindMember(root, KEY_EQUIPMENT).is_array())  // 장비 목록이 배열이 아님
+                Core::APIFormatMonitor::Report("무기고", "ArmoryEquipment 배열 없음");  // 신고
 
-        // 보석 기본 공격력 총합 (퍼센트 → 비율, 없으면 0)
-        const std::string gemEffectText{ StripTags(root.FindMember(KEY_GEM).FindMember(KEY_EFFECTS).FindMember(KEY_DESCRIPTION).GetString()) };  // 보석 효과 설명 글자
-        if (const std::size_t marker{ gemEffectText.find(GEM_BASE_ATTACK_MARKER) }; marker != std::string::npos)  // "기본 공격력 총합" 표식을 찾으면
-        {
-            const std::size_t colon{ gemEffectText.find(':', marker) };  // 콜론 위치
-            if (colon != std::string::npos) armory.m_gemBaseAttackRate = ParseDecimal(std::string_view{ gemEffectText }.substr(colon + 1, gemEffectText.find('%', colon) - colon - 1)).value_or(0.0) / PERCENT_DIVISOR;  // 퍼센트 값을 비율로 변환해 기록
-        }
+            Models::CharacterArmory armory;  // 해석 결과
+            armory.m_characterName = GetString(FindMember(profile, KEY_CHARACTER_NAME));  // 캐릭터 이름
+            armory.m_className = GetString(FindMember(profile, KEY_CHARACTER_CLASS_NAME));  // 직업 이름
+            armory.m_itemAvgLevel = ReadFlexibleNumber(FindMember(profile, KEY_ITEM_AVG_LEVEL)).value_or(0.0);  // 평균 아이템 레벨
+            armory.m_combatPower = ReadFlexibleNumber(FindMember(profile, KEY_COMBAT_POWER));  // API 전투력
+            if (armory.m_combatPower.has_value() && *armory.m_combatPower <= 0.0) armory.m_combatPower.reset();  // 0 이하면 없음 처리
 
-        // 아바타 · 각인서 · 아크 패시브 · 아크 그리드 (응답에 없으면 기본값 그대로)
-        ParseAvatars(root.FindMember(KEY_AVATARS), armory.m_extra);  // 아바타 해석
-        ParseBooks(root.FindMember(KEY_ENGRAVING), armory.m_extra);  // 각인서 해석
-        ParseArkPassive(root.FindMember(KEY_ARK_PASSIVE), armory.m_extra);  // 아크 패시브 해석
-        ParseArkGrid(root.FindMember(KEY_ARK_GRID), armory.m_extra);  // 아크 그리드 해석
-        return armory;  // 해석 결과 반환
+            // 장비: 모든 항목의 주스탯을 더하고(S0), 시뮬레이터 부위만 따로 보관
+            std::size_t earringCount{};  // 귀걸이 개수
+            std::size_t ringCount{};  // 반지 개수
+            for (const OrderedJSON& entry : GetItems(FindMember(root, KEY_EQUIPMENT)))  // 장비 목록을 순회
+            {
+                Models::GearItem item;  // 장비 하나
+                item.m_type = GetString(FindMember(entry, KEY_TYPE));  // 종류
+                item.m_name = GetString(FindMember(entry, KEY_NAME));  // 이름
+                item.m_grade = GetString(FindMember(entry, KEY_GRADE));  // 등급
+                item.m_enhancement = ReadEnhancement(item.m_name);  // 재련 단계
+
+                const std::optional<Models::GearPart> part{ Models::FindGearPart(item.m_type) };  // 전투력 시뮬레이터 대상 부위
+                const std::string& tooltipText{ GetString(FindMember(entry, KEY_TOOLTIP)) };  // 장비 툴팁 글자 (JSON 문자열)
+                const TooltipTree tooltipTree{ ParseTooltip(tooltipText) };  // 툴팁은 장비마다 한 번만 해석 (실패 상태도 아래에서 함께 씀)
+                ReadGearTooltip(tooltipTree, tooltipText, part == Models::GearPart::PART_WEAPON, item);  // 툴팁에서 재련 · 품질 · 능력치 읽기
+                armory.m_totalMainStat += item.m_mainStat;  // 주스탯 합계에 더함
+
+                // 악세서리 · 팔찌 · 스톤 · 완갑은 따로 정리
+                const std::size_t earringsBefore{ earringCount };  // 이 장비를 읽기 전 귀걸이 수 (슬롯 번호 계산용)
+                const std::size_t ringsBefore{ ringCount };        // 이 장비를 읽기 전 반지 수
+                ParseEquipmentExtra(item, tooltipTree, armory.m_extra, earringCount, ringCount);  // 악세서리 · 팔찌 · 스톤 · 완갑 정보 읽기 (같은 트리 재사용)
+
+                // 장신구 · 팔찌 · 스톤 장비 정보 (2부 이관 계산용 등급 · 품질 · 티어, 슬롯 번호는 ParseEquipmentExtra와 같은 규칙)
+                if (item.m_type == ACCESSORY_TYPE_NECKLACE) armory.m_accessoryItems[ACCESSORY_NECKLACE_SLOT] = item;  // 목걸이
+                else if (item.m_type == ACCESSORY_TYPE_EARRING && earringCount > earringsBefore) armory.m_accessoryItems[ACCESSORY_FIRST_EARRING_SLOT + earringsBefore] = item;  // 귀걸이 (순서대로)
+                else if (item.m_type == ACCESSORY_TYPE_RING && ringCount > ringsBefore) armory.m_accessoryItems[ACCESSORY_FIRST_RING_SLOT + ringsBefore] = item;  // 반지 (순서대로)
+                else if (item.m_type == BRACELET_TYPE && !armory.m_braceletItem.has_value()) armory.m_braceletItem = item;  // 팔찌
+                else if (item.m_type == STONE_TYPE && !armory.m_stoneItem.has_value()) armory.m_stoneItem = item;  // 어빌리티 스톤
+
+                if (!part.has_value()) continue;  // 대상 부위가 아니면 다음으로
+                std::optional<Models::GearItem>& slot{ armory.m_gears[Models::ToGearIndex(*part)] };  // 부위 칸 참조
+                if (!slot.has_value()) slot = std::move(item);   // 같은 부위가 두 번 오면 첫 항목
+            }
+
+            // 보석 (없으면 빈 목록)
+            for (const OrderedJSON& gem : GetItems(FindMember(FindMember(root, KEY_GEM), KEY_GEMS)))  // 보석 목록을 순회
+            {
+                armory.m_gemLevels.push_back(static_cast<int>(GetNumber(FindMember(gem, KEY_LEVEL))));  // 보석 레벨 기록
+
+                // 종류: 이름("10레벨 겁화의 보석", 태그 포함 가능)에 들어 있는 종류 글자 (없으면 빈 문자열)
+                const std::string gemName{ StripTags(GetString(FindMember(gem, KEY_NAME))) };  // 보석 이름 (태그 제거)
+                const auto kind{ std::ranges::find_if(GEM_KINDS, [&gemName](std::string_view candidate) { return gemName.contains(candidate); }) };  // 이름에 포함된 보석 종류 찾기
+                armory.m_gemKinds.emplace_back(kind != GEM_KINDS.end() ? *kind : std::string_view{});  // 종류 기록 (모르면 빈 글자)
+            }
+
+            // 보석 이름에 종류가 없으면(예: "광휘의 보석") 스킬 효과 설명으로 구분 (피해 증가 = 겁화, 재사용 대기시간 감소 = 작열)
+            for (const OrderedJSON& skill : GetItems(FindMember(FindMember(FindMember(root, KEY_GEM), KEY_EFFECTS), KEY_SKILLS)))  // 보석 효과의 스킬 목록을 순회
+            {
+                const auto slot{ static_cast<std::size_t>(GetNumber(FindMember(skill, KEY_GEM_SLOT))) };  // 보석 칸 번호
+                if (slot >= armory.m_gemKinds.size() || !armory.m_gemKinds[slot].empty()) continue;  // 범위 밖이거나 종류를 이미 알면 건너뜀
+
+                for (const OrderedJSON& description : GetItems(FindMember(skill, KEY_DESCRIPTION)))  // 스킬 설명을 순회
+                {
+                    const std::string& text{ GetString(description) };  // 설명 글자
+                    if (text.contains(GEM_COOLDOWN_TEXT)) armory.m_gemKinds[slot] = GEM_COOLDOWN_KIND;  // 재사용 효과 설명이면 작열
+                    else if (text.contains(GEM_DAMAGE_TEXT)) armory.m_gemKinds[slot] = GEM_DAMAGE_KIND;  // 피해 효과 설명이면 겁화
+                }
+            }
+
+            // 보석 기본 공격력 총합 (퍼센트 → 비율, 없으면 0)
+            const std::string gemEffectText{ StripTags(GetString(FindMember(FindMember(FindMember(root, KEY_GEM), KEY_EFFECTS), KEY_DESCRIPTION))) };  // 보석 효과 설명 글자
+            if (const std::size_t marker{ gemEffectText.find(GEM_BASE_ATTACK_MARKER) }; marker != std::string::npos)  // "기본 공격력 총합" 표식을 찾으면
+            {
+                const std::size_t colon{ gemEffectText.find(':', marker) };  // 콜론 위치
+                if (colon != std::string::npos) armory.m_gemBaseAttackRate = ParseDecimal(std::string_view{ gemEffectText }.substr(colon + 1, gemEffectText.find('%', colon) - colon - 1)).value_or(0.0) / PERCENT_DIVISOR;  // 퍼센트 값을 비율로 변환해 기록
+            }
+
+            // 아바타 · 각인서 · 아크 패시브 · 아크 그리드 (응답에 없으면 기본값 그대로)
+            ParseAvatars(FindMember(root, KEY_AVATARS), armory.m_extra);  // 아바타 해석
+            ParseBooks(FindMember(root, KEY_ENGRAVING), armory.m_extra);  // 각인서 해석
+            ParseArkPassive(FindMember(root, KEY_ARK_PASSIVE), armory.m_extra);  // 아크 패시브 해석
+            ParseArkGrid(FindMember(root, KEY_ARK_GRID), armory.m_extra);  // 아크 그리드 해석
+            return armory;  // 해석 결과 반환
+        }
+    }  // 파일 내부 전용 영역 끝
+
+    Models::CharacterArmory ParseArmory(std::string_view jsonText)  // 무기고 응답 글자 해석 (새 경로)
+    {
+        return ParseArmoryDocument(ParseDocument(jsonText));  // nlohmann 트리를 JSONValue로 옮기지 않고 바로 해석 (형식 오류는 ArmoryFormatError)
+    }
+
+    Models::CharacterArmory ParseArmory(const JSONValue& root)  // 무기고 응답 트리 해석 (예전 경로 호환, Self_Test가 사용)
+    {
+        // JSONValue → JSON 글자 → nlohmann 트리 (WriteJSONText는 정수 · 실수를 되읽으면 같은 double이 되게 쓰고, 키 순서도 그대로)
+        return ParseArmoryDocument(ParseDocument(WriteJSONText(root)));  // 새 경로와 같은 해석기로 처리
     }
 }

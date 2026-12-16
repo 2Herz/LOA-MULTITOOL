@@ -26,6 +26,7 @@ import LostArkMultiTool.Vision.BuffDetector;  // 버프 타이머 인식기
 import LostArkMultiTool.Vision.BossTimerDetector;  // 광폭화 · 토벌 남은 시간
 import LostArkMultiTool.Vision.BuffTemplates;  // 버프 종류
 import LostArkMultiTool.Views.BossPanel;
+import LostArkMultiTool.Views.FinderFormat;  // 검색기 5종 공통 글자 형식
 import LostArkMultiTool.Views.OverlayPanel;  // 패널 위치 · 사용자 위치 검사
 import LostArkMultiTool.Vision.CombatAnalyzerDetector;  // 전투 분석기 인식기
 import LostArkMultiTool.Views.DamagePanel;  // 딜 지분 계산
@@ -50,6 +51,19 @@ import LostArkMultiTool.Vision.ScreenLayout;
 import LostArkMultiTool.Vision.ScreenWatcher;
 import LostArkMultiTool.Vision.TemplateMatcher;
 import LostArkMultiTool.Vision.TextRecognizer;
+import LostArkMultiTool.Views.GemFinderManager;  // 탭 매니저 헤드리스 생성 검사
+import LostArkMultiTool.Views.AccessoryFinderManager;  // 탭 매니저 헤드리스 생성 검사
+import LostArkMultiTool.Views.ArkGemFinderManager;  // 탭 매니저 헤드리스 생성 검사
+import LostArkMultiTool.Views.EngravingFinderManager;  // 탭 매니저 헤드리스 생성 검사
+import LostArkMultiTool.Views.RefineBookFinderManager;  // 탭 매니저 헤드리스 생성 검사
+import LostArkMultiTool.Views.CalculatorManager;  // 탭 매니저 헤드리스 생성 검사
+import LostArkMultiTool.Views.TrackerManager;  // 탭 매니저 헤드리스 생성 검사
+import LostArkMultiTool.Views.CombatSimulatorManager;  // 탭 매니저 헤드리스 생성 검사
+import LostArkMultiTool.Views.RefineSimulatorManager;  // 탭 매니저 헤드리스 생성 검사
+import LostArkMultiTool.Views.TransferManager;  // 탭 매니저 헤드리스 생성 검사
+import LostArkMultiTool.Views.VisionManager;  // 주입 순서 검사
+import LostArkMultiTool.Views.OverlayManager;  // 주입 순서 검사
+import LostArkMultiTool.Views.OverlaySetupManager;  // 주입 순서 검사
 
 namespace LostArkMultiTool::Core::SelfTest
 {
@@ -366,6 +380,82 @@ namespace LostArkMultiTool::Core::SelfTest
             reporter.Check(characterCount > 0 && missingSlotCount == 0, "2부 이관 계산 · 저장된 무기고",
                 std::format("{}명 · 에스더 {}명 · 주문서 대상 장신구 {}개 · 스톤 표 안 {}명 · 빈 슬롯 {}개 · 분류 못 한 팔찌 옵션 {}종",
                     characterCount, estherCount, scrollCount, stoneCount, missingSlotCount, unknownBracelet.size()));   // 요약
+        }
+
+        // ===== 무기고 해석 두 경로 비교 (글자 직접 해석 vs JSONValue 경유) + 오류 경로 =====
+        void CheckArmoryParsePaths(Reporter& reporter, const std::filesystem::path& reportPath)
+        {
+            const std::optional<std::filesystem::path> dataDirectory{ CombatRegression::FindDataDirectory(reportPath.parent_path()) };   // Verify/lopec_results
+            const std::filesystem::path armoryDirectory{ dataDirectory.value_or(std::filesystem::path{}) / "regression" / "armory" };   // 무기고 폴더
+            bool isFormatError{};   // 형식 오류가 났는지
+            try { (void)Services::ParseArmory(std::string_view{ "<html>" }); }   // HTML 응답
+            catch (const Services::ArmoryFormatError&) { isFormatError = true; }  // 기대한 오류
+            reporter.Check(isFormatError, "무기고 해석 · HTML 응답 → ArmoryFormatError");   // 오류 경로 1
+            isFormatError = false;   // 다시 초기화
+            try { (void)Services::ParseArmory(std::string_view{ "" }); }   // 빈 응답
+            catch (const Services::ArmoryFormatError&) { isFormatError = true; }  // 기대한 오류
+            reporter.Check(isFormatError, "무기고 해석 · 빈 글자 → ArmoryFormatError");   // 오류 경로 2
+
+            if (!dataDirectory.has_value() || !std::filesystem::is_directory(armoryDirectory))
+            {
+                reporter.Check(true, "무기고 해석 두 경로 비교 (건너뜀)", "저장된 무기고 응답 없음");   // 데이터 없는 PC
+                return;
+            }
+            std::vector<std::filesystem::path> files;   // 무기고 JSON 파일들
+            for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator{ armoryDirectory })   // 폴더 순회
+            {
+                if (entry.path().extension() == ".json") files.push_back(entry.path());   // JSON만
+            }
+            std::ranges::sort(files);   // 매번 같은 순서
+            std::size_t comparedCount{};   // 비교한 파일 수
+            std::size_t mismatchCount{};   // 다른 파일 수
+            std::string firstMismatch;     // 처음 다른 파일 이름
+            for (const std::filesystem::path& path : files)   // 파일마다 (전부 비교)
+            {
+                std::ifstream file{ path, std::ios::binary };   // 파일
+                const std::string text{ std::istreambuf_iterator<char>{ file }, std::istreambuf_iterator<char>{} };   // 내용
+                const Models::CharacterArmory direct{ Services::ParseArmory(std::string_view{ text }) };   // 새 경로
+                const Models::CharacterArmory viaValue{ Services::ParseArmory(Services::ParseJSONText(text)) };   // 기존 경로
+                bool isSame{ direct.m_characterName == viaValue.m_characterName && direct.m_className == viaValue.m_className
+                    && direct.m_itemAvgLevel == viaValue.m_itemAvgLevel && direct.m_combatPower == viaValue.m_combatPower
+                    && direct.m_totalMainStat == viaValue.m_totalMainStat && direct.m_gemLevels == viaValue.m_gemLevels
+                    && direct.m_gemKinds == viaValue.m_gemKinds && direct.m_gemBaseAttackRate == viaValue.m_gemBaseAttackRate };   // 기본 필드
+                for (std::size_t index{}; index < Models::GEAR_PART_COUNT; ++index)   // 부위마다
+                {
+                    const std::optional<Models::GearItem>& left{ direct.m_gears[index] };      // 새 경로 장비
+                    const std::optional<Models::GearItem>& right{ viaValue.m_gears[index] };   // 기존 경로 장비
+                    if (left.has_value() != right.has_value()) { isSame = false; continue; }   // 장비 유무가 다름
+                    if (!left.has_value()) continue;   // 둘 다 없음
+                    isSame = isSame && left->m_type == right->m_type && left->m_name == right->m_name && left->m_grade == right->m_grade
+                        && left->m_enhancement == right->m_enhancement && left->m_advancedEnhancement == right->m_advancedEnhancement
+                        && left->m_quality == right->m_quality && left->m_mainStat == right->m_mainStat && left->m_weaponAttack == right->m_weaponAttack
+                        && left->m_itemLevel == right->m_itemLevel && left->m_tier == right->m_tier && left->m_elaStage == right->m_elaStage;   // 레벨 · 품질 포함
+                }
+                for (std::size_t index{}; index < direct.m_extra.m_accessories.size(); ++index)   // 악세서리마다
+                {
+                    isSame = isSame && direct.m_extra.m_accessories[index] == viaValue.m_extra.m_accessories[index];   // 옵션 · 주스탯
+                    isSame = isSame && direct.m_accessoryItems[index].has_value() == viaValue.m_accessoryItems[index].has_value();   // 장비 정보 유무
+                    if (isSame && direct.m_accessoryItems[index].has_value())
+                    {
+                        isSame = direct.m_accessoryItems[index]->m_quality == viaValue.m_accessoryItems[index]->m_quality
+                            && direct.m_accessoryItems[index]->m_tier == viaValue.m_accessoryItems[index]->m_tier;   // 품질 · 티어
+                    }
+                }
+                isSame = isSame && direct.m_extra.m_braceletStats == viaValue.m_extra.m_braceletStats && direct.m_extra.m_braceletOptions == viaValue.m_extra.m_braceletOptions
+                    && direct.m_extra.m_stone == viaValue.m_extra.m_stone && direct.m_extra.m_books == viaValue.m_extra.m_books
+                    && direct.m_extra.m_cores == viaValue.m_extra.m_cores && direct.m_extra.m_arkGemLevels == viaValue.m_extra.m_arkGemLevels
+                    && direct.m_extra.m_passive == viaValue.m_extra.m_passive && direct.m_extra.m_vambraceLevel == viaValue.m_extra.m_vambraceLevel
+                    && direct.m_extra.m_isEstherWeapon == viaValue.m_extra.m_isEstherWeapon && direct.m_extra.m_role == viaValue.m_extra.m_role
+                    && direct.m_braceletItem.has_value() == viaValue.m_braceletItem.has_value() && direct.m_stoneItem.has_value() == viaValue.m_stoneItem.has_value();   // 나머지 필드
+                ++comparedCount;   // 비교 수
+                if (!isSame)
+                {
+                    if (mismatchCount == 0) firstMismatch = path.filename().string();   // 처음 다른 파일
+                    ++mismatchCount;   // 다른 파일 수
+                }
+            }
+            reporter.Check(comparedCount > 0 && mismatchCount == 0, "무기고 해석 · 글자 직접 해석 = JSONValue 경유 해석",
+                std::format("{}개 비교 · 다른 파일 {}개 {}", comparedCount, mismatchCount, firstMismatch));   // 요약
         }
 
         // ===== lopec 회귀 (실제 엔진 예측 vs lopec 측정, 측정 데이터가 없는 PC면 건너뜀) =====
@@ -1605,6 +1695,99 @@ namespace LostArkMultiTool::Core::SelfTest
             const std::string escaped{ Services::WriteJSONText(Services::JSONValue::CreateString("\"\\\n")) };   // 따옴표 · 역슬래시 · 줄바꿈
             reporter.Check(escaped == "\"\\\"\\\\\\n\"\n", "JSON 문자열 이스케이프 출력", escaped);
         }
+
+        // ===== 매니저 헤드리스 생성 · 주입 · 안 보는 탭 갱신 =====
+        // 갱신 횟수만 세는 테스트용 탭 (UpdateBackground 기본 구현이 Update를 부르는지 확인)
+        class CountingTool final : public ToolManager
+        {
+        public:
+            [[nodiscard]] std::wstring_view GetTabTitle() const noexcept override { return L"test"; }   // 탭 이름
+            void Initialize(ToolContext&) override {}                                                    // 할 일 없음
+            void Shutdown() override {}                                                                  // 할 일 없음
+            void OnActivated() override {}                                                               // 할 일 없음
+            void OnDeactivated() override {}                                                             // 할 일 없음
+            void Update(double) override { ++m_updateCount; }                                            // 호출 횟수 세기
+            void Render(Renderer&, const RectF&) override {}                                             // 그리지 않음
+            [[nodiscard]] bool HandleInput(const InputEvent&) override { return false; }                 // 입력 안 먹음
+            [[nodiscard]] CursorShape GetCursor() const noexcept override { return CursorShape{}; }     // 기본 커서
+            int m_updateCount{};   // Update 호출 횟수
+        };
+
+        // 탭 매니저를 Initialize 없이 만들어 두 갱신을 불러도 예외가 없는지
+        template <typename Manager>
+        void CheckHeadlessTab(Reporter& reporter, std::string_view name)
+        {
+            constexpr double HEADLESS_DELTA_SECONDS{ 0.1 };   // 가짜 프레임 시간
+            try
+            {
+                Manager manager;                                   // 창 · 렌더러 없이 생성
+                manager.Update(HEADLESS_DELTA_SECONDS);            // 보는 탭 갱신
+                manager.UpdateBackground(HEADLESS_DELTA_SECONDS);  // 안 보는 탭 갱신
+                reporter.Check(true, std::format("헤드리스 탭 · {} (생성 · Update · UpdateBackground · 소멸)", name));   // 통과
+            }
+            catch (const std::exception& error)
+            {
+                reporter.Check(false, std::format("헤드리스 탭 · {}", name), error.what());   // 예외
+            }
+        }
+
+        void CheckManagerInjection(Reporter& reporter)
+        {
+            constexpr double INJECTION_DELTA_SECONDS{ 0.1 };   // 가짜 프레임 시간
+            // UpdateBackground 기본 구현 = Update 호출
+            CountingTool tool;                                       // 더미 탭
+            ToolManager& base{ tool };                               // 인터페이스로 호출
+            base.UpdateBackground(INJECTION_DELTA_SECONDS);                              // 기본 구현
+            reporter.Check(tool.m_updateCount == 1, "ToolManager::UpdateBackground 기본 구현이 Update를 1번 부름", std::format("{}번", tool.m_updateCount));
+
+            // 탭 매니저 10개
+            CheckHeadlessTab<Views::GemFinderManager>(reporter, "보석 검색기");
+            CheckHeadlessTab<Views::AccessoryFinderManager>(reporter, "장신구 검색기");
+            CheckHeadlessTab<Views::ArkGemFinderManager>(reporter, "아크 그리드 젬 검색기");
+            CheckHeadlessTab<Views::EngravingFinderManager>(reporter, "각인서 검색기");
+            CheckHeadlessTab<Views::RefineBookFinderManager>(reporter, "재련책 검색기");
+            CheckHeadlessTab<Views::CalculatorManager>(reporter, "귀속재료 계산기");
+            CheckHeadlessTab<Views::TrackerManager>(reporter, "낙원력 트래커");
+            CheckHeadlessTab<Views::CombatSimulatorManager>(reporter, "전투력 시뮬레이터");
+            CheckHeadlessTab<Views::RefineSimulatorManager>(reporter, "재련 시뮬레이터");
+            CheckHeadlessTab<Views::TransferManager>(reporter, "초월 계산기");
+
+            // 주입: 계산기 · 트래커 → 화면 인식 → 오버레이 → 오버레이 설정
+            try
+            {
+                Views::CalculatorManager calculator;                                  // 원정대 목록 제공자
+                Views::TrackerManager tracker;                                        // 낙원력 요약 제공자
+                Views::VisionManager vision{ calculator };                            // 계산기를 빌림
+                Views::OverlayManager overlay{ vision, tracker };                     // 인식기 · 트래커를 빌림
+                Views::OverlaySetupManager setup{ vision, overlay };                  // 두 매니저를 빌림
+                setup.Update(INJECTION_DELTA_SECONDS);                                                    // 갱신
+                setup.UpdateBackground(INJECTION_DELTA_SECONDS);                                          // 안 보는 탭 갱신
+                reporter.Check(true, "주입 · 계산기 · 트래커 → 화면 인식 → 오버레이 → 설정 (Initialize 없이 생성 · 소멸)");
+            }
+            catch (const std::exception& error)
+            {
+                reporter.Check(false, "주입 · 매니저 연결", error.what());   // 예외
+            }
+        }
+
+        // ===== 검색기 공통 글자 형식 (예전 각 화면 · 매니저에 있던 함수와 같은 결과) =====
+        void CheckFinderFormat(Reporter& reporter)
+        {
+            namespace Format = Views::FinderFormat;   // 공통 형식 모듈
+
+            // 금액: 소수점 없이 천 단위 콤마
+            reporter.Check(Format::FormatAmount(12345.0) == L"12,345" && Format::FormatAmount(0.0) == L"0" && Format::FormatAmount(1234567.0) == L"1,234,567", "검색기 형식 · 금액 (12,345 · 0 · 1,234,567)");
+
+            // 가격: 0 이하는 "-"
+            reporter.Check(Format::FormatPrice(12345.0) == L"12,345" && Format::FormatPrice(0.0) == L"-" && Format::FormatPrice(-5.0) == L"-", "검색기 형식 · 가격 (양수 금액 · 0과 음수는 \"-\")");
+
+            // 변동률: 양수만 "+" 기호
+            reporter.Check(Format::FormatRate(3.2) == L"+3.2%" && Format::FormatRate(-1.5) == L"-1.5%" && Format::FormatRate(0.0) == L"0.0%", "검색기 형식 · 변동률 (+3.2% · -1.5% · 0.0%)",
+                TextEncoding::WideToUTF8(Format::FormatRate(3.2) + L" " + Format::FormatRate(-1.5) + L" " + Format::FormatRate(0.0)));
+
+            // 등락: 오르면 ▲ · 내리면 ▼ · 0이면 빈 글자
+            reporter.Check(Format::FormatDiffSuffix(123) == L" (\u25B2123)" && Format::FormatDiffSuffix(-45) == L" (\u25BC45)" && Format::FormatDiffSuffix(0).empty() && Format::FormatDiffSuffix(1234) == L" (\u25B21,234)", "검색기 형식 · 등락 ( (▲123) · (▼45) · 0은 빈 글자)");
+        }
     }
 
     bool IsRequested(std::wstring_view commandLine) noexcept
@@ -1622,6 +1805,7 @@ namespace LostArkMultiTool::Core::SelfTest
             CheckVersionResource(reporter);                      // 실행 파일 버전 정보
             CheckTransferRules(reporter);                        // 2부 이관 표 규칙
             CheckTransferArmories(reporter, reportPath);         // 2부 이관 계산 (저장된 무기고)
+            CheckArmoryParsePaths(reporter, reportPath);         // 무기고 해석 두 경로 · 오류 경로
             CheckLopecRegression(reporter, reportPath);          // lopec 회귀
             CheckVision(reporter);                               // 화면 인식 기반
             CheckCharacterMatching(reporter);                    // 현재 캐릭터 이름 맞추기
@@ -1638,6 +1822,8 @@ namespace LostArkMultiTool::Core::SelfTest
             CheckParadiseManualInput(reporter);                  // 낙원력 손 입력
             CheckPanelUserBounds(reporter);                      // 오버레이 패널 사용자 위치
             CheckJSON(reporter);                                 // JSON 해석 · 출력
+            CheckFinderFormat(reporter);                         // 검색기 5종 공통 글자 형식
+            CheckManagerInjection(reporter);                     // 매니저 헤드리스 생성 · 주입
             CheckVisionBenchmark(reporter, reportPath);          // 화면 인식 정답률 · 속도 측정
         }
         catch (const std::exception& exception)

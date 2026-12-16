@@ -1,12 +1,12 @@
 export module LostArkMultiTool.Views.VisionManager;  // 화면 인식 매니저 모듈 선언 (내보내기)
 
 import std;  // 표준 라이브러리 모듈 가져오기
-import LostArkMultiTool.Core.Singleton;  // 싱글톤 기반 가져오기
 import LostArkMultiTool.Core.ToolContext;  // 공용 서비스 가져오기
 import LostArkMultiTool.Vision.FrameImage;  // 픽셀 사각형 가져오기
 import LostArkMultiTool.Vision.NameplateMemory;  // 이름표 모양 기억 가져오기
 import LostArkMultiTool.Vision.ScreenWatcher;  // 화면 인식 감시기 가져오기
 import LostArkMultiTool.Vision.VisionSettings;  // 화면 인식 켜기 설정 가져오기
+import LostArkMultiTool.Views.RosterProvider;  // 원정대 목록 제공 인터페이스 가져오기 (귀속재료 계산기가 구현)
 
 // 화면 인식 매니저: 게임 화면 감시기를 맡아 오버레이(현재 캐릭터 · 보스 체력 · 딜 지분 · 버프)에 결과를 넘김
 // - 귀속재료 계산기 · 귀속 젬 계산기 · 낙원력 트래커는 직접 입력 방식이라 화면 인식을 쓰지 않음 (원정대 이름 목록만 빌려 옴)
@@ -54,10 +54,15 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         Vision::WatcherDiagnostics m_diagnostics;  // 미리 보기 · 상자 · 처리 시간 · 마지막 값
     };
 
-    // 화면 인식 매니저 (프로그램에 하나만 존재, Application이 초기화 · 갱신 · 정리)
-    class VisionManager final : public Core::Singleton<VisionManager>
+    // 화면 인식 매니저 (프로그램에 하나만 존재, Application이 소유하고 초기화 · 갱신 · 정리)
+    class VisionManager final
     {
     public:
+        explicit VisionManager(RosterProvider& roster);           // 생성 (roster: 원정대 목록을 빌려줄 계산기, 이 매니저보다 오래 살아야 함)
+        ~VisionManager();                                          // 소멸
+        VisionManager(const VisionManager&) = delete;              // 복사 금지 (하나만 존재)
+        VisionManager& operator=(const VisionManager&) = delete;   // 복사 대입 금지
+
         void Initialize(Core::ToolContext& context);   // 설정 불러오기 · 켜 두었으면 감시 시작 (탭 매니저 초기화 뒤)
         void Shutdown();                               // 감시 스레드 정리 (탭 매니저 정리 전)
         void Update(double deltaSeconds);              // 원정대 목록 변경 확인 · 확정 결과 반영 (화면 스레드에서)
@@ -88,11 +93,6 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         void SetBuffScan(bool isEnabled);                                   // 버프 · 디버프 읽기 (버프 타이머 패널이 보일 때만)
 
     private:
-        friend class Core::Singleton<VisionManager>;   // GetInstance만 생성 · 소멸할 수 있게
-
-        VisionManager();    // 생성자
-        ~VisionManager();   // 소멸자
-
         void SaveSettings();                                  // 설정 저장 (실패하면 안내)
         void StartVision();                                   // 감시기 만들고 시작
         void ApplyScanResults();                              // 확정된 인식 결과 반영 (화면 스레드에서)
@@ -101,6 +101,7 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         void SyncRosterNames();                               // 원정대 목록이 바뀌었으면 이름 · 모양 기억 · 현재 캐릭터 정리
         void PushCharacterNames();                            // 감시기에 원정대 이름 넘기기 (현재 캐릭터 비교용)
 
+        RosterProvider& m_roster;                                   // 원정대 목록 (귀속재료 계산기, Application이 소유 · 이 매니저보다 먼저 생성되고 늦게 해제)
         Core::ToolContext* m_context{};                             // Application이 소유 (Initialize ~ Shutdown 동안만 유효)
         std::unique_ptr<Vision::VisionSettings> m_visionSettings;   // 화면 인식 켜기 설정
         std::unique_ptr<Vision::ScreenWatcher> m_screenWatcher;     // 화면 인식 감시기 (켜져 있을 때만)

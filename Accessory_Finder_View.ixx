@@ -6,6 +6,7 @@ import LostArkMultiTool.Core.Input;
 import LostArkMultiTool.Core.Platform;
 import LostArkMultiTool.Core.Renderer;
 import LostArkMultiTool.Models.AccessoryListing;
+import LostArkMultiTool.Views.FinderViewBase;   // 프레임 전달 공통 바탕
 import LostArkMultiTool.Views.UI.Button;
 import LostArkMultiTool.Views.UI.ComboBox;
 import LostArkMultiTool.Views.UI.ControlHost;
@@ -17,14 +18,12 @@ export namespace LostArkMultiTool::Views
 {
     // 악세 검색기 화면 구성
     // 부품 배치 · 표시 형식만 알고, 옵션 불러오기 · 검색 · 페이지 이동은 AccessoryFinderManager가 맡음
-    class AccessoryFinderView
+    // 프레임 갱신 · 입력 · 커서 · 포커스 전달은 FinderViewBase가 맡음 (자동 갱신이 없어 갱신 부품 바탕은 쓰지 않음)
+    class AccessoryFinderView : public FinderViewBase
     {
     public:
         explicit AccessoryFinderView(Core::Platform& platform);
-        ~AccessoryFinderView();
-
-        AccessoryFinderView(const AccessoryFinderView&) = delete;
-        AccessoryFinderView& operator=(const AccessoryFinderView&) = delete;
+        ~AccessoryFinderView() override;
 
         // ===== 사용자 동작 알림 (AccessoryFinderManager가 연결) =====
         void SetOnSearch(std::function<void()> onSearch);
@@ -56,12 +55,7 @@ export namespace LostArkMultiTool::Views
         void ShowListings(const std::vector<Models::AccessoryListing>& listings, int categoryCode, int totalCount, std::wstring searchedAtText);
 
         // ===== 프레임 =====
-        void Update(double deltaSeconds);
-        void Render(Core::Renderer& renderer, const Core::RectF& contentArea);
-        [[nodiscard]] bool HandleInput(const Core::InputEvent& event);
-        [[nodiscard]] Core::CursorShape GetCursor() const noexcept;
-        void SuspendFocus();   // 다른 탭 · 대화상자로 입력을 넘길 때
-        void RestoreFocus();
+        void Render(Core::Renderer& renderer, const Core::RectF& contentArea) override;
 
     private:
         // 연마 효과 조건 칸 하나 (옵션 + 최소 값)
@@ -79,9 +73,7 @@ export namespace LostArkMultiTool::Views
         void RenderEmptyState(Core::Renderer& renderer) const;   // 매물이 없을 때 표 위 안내
         void UpdatePageButtons() noexcept;
 
-        UI::ControlHost m_host;
-
-        // 부품은 m_host가 소유 (참조는 배치 · 값 설정용, 추가 순서 = Tab 이동 순서)
+        // 부품은 m_host(FinderViewBase)가 소유 (참조는 배치 · 값 설정용, 추가 순서 = Tab 이동 순서)
         UI::Label& m_roleLabel;          // "역할"
         UI::ComboBox& m_roleBox;         // 딜러 · 서포터
         UI::Label& m_categoryLabel;

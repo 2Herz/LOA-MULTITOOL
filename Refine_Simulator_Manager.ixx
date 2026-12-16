@@ -6,7 +6,6 @@ import LostArkMultiTool.Core.Input;
 import LostArkMultiTool.Core.IntervalTimer;
 import LostArkMultiTool.Core.RefineSimulationService;
 import LostArkMultiTool.Core.Renderer;
-import LostArkMultiTool.Core.Singleton;
 import LostArkMultiTool.Core.ToolContext;
 import LostArkMultiTool.Core.ToolManager;
 import LostArkMultiTool.Models.CharacterArmory;
@@ -16,12 +15,17 @@ import LostArkMultiTool.Views.RefineSimulatorView;
 export namespace LostArkMultiTool::Views
 {
     // 재련 시뮬레이터 최상위 매니저 (로아업 통합 재련 형식: 일반 재련 + 상급 재련 + 계승을 한 번에)
-    // ToolManager(탭으로 동작) + Singleton(프로그램에 하나만 존재) 다중 상속
+    // ToolManager(탭으로 동작) 상속 (Application이 하나만 만들어 소유)
     // 화면구성 · 렌더링 = RefineSimulatorView, 모델 = RefineSimulationService(시작 · 목표 · 재료 가격 · 귀속, 저장),
     // 계산 = RefineCalculator (백그라운드 스레드, 비용표는 가격이 바뀔 때만 다시 만듦)
-    class RefineSimulatorManager final : public Core::ToolManager, public Core::Singleton<RefineSimulatorManager>
+    class RefineSimulatorManager final : public Core::ToolManager
     {
     public:
+        RefineSimulatorManager();                                        // 생성 (Application이 소유)
+        ~RefineSimulatorManager() override;                              // 소멸
+        RefineSimulatorManager(const RefineSimulatorManager&) = delete;            // 복사 금지 (하나만 존재)
+        RefineSimulatorManager& operator=(const RefineSimulatorManager&) = delete;   // 복사 대입 금지
+
         [[nodiscard]] std::wstring_view GetTabTitle() const noexcept override;
 
         void Initialize(Core::ToolContext& context) override;
@@ -31,6 +35,7 @@ export namespace LostArkMultiTool::Views
         void OnDeactivated() override;
 
         void Update(double deltaSeconds) override;
+        void UpdateBackground(double deltaSeconds) override;   // 안 보는 탭: 백그라운드 작업 결과 반영 · 자동 갱신만 (화면 갱신 뺌)
         void Render(Core::Renderer& renderer, const Core::RectF& contentArea) override;
 
         [[nodiscard]] bool HandleInput(const Core::InputEvent& event) override;
@@ -39,8 +44,6 @@ export namespace LostArkMultiTool::Views
         void OnAPIKeyChanged() override;
 
     private:
-        friend class Core::Singleton<RefineSimulatorManager>;   // GetInstance만 생성 · 소멸할 수 있게
-
         // 백그라운드 계산 결과 (요청 · 비용표를 함께 돌려받아 화면 스레드에서 캐시)
         struct CalculationOutput
         {
@@ -49,9 +52,6 @@ export namespace LostArkMultiTool::Views
             Models::RefineRequest m_request;
             Models::RefineRouteResult m_result;
         };
-
-        RefineSimulatorManager();
-        ~RefineSimulatorManager() override;
 
         // ===== 시세 조회 · 자동 갱신 =====
         void RequestRefresh(bool isAuto);

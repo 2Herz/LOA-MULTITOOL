@@ -5,7 +5,7 @@ import LostArkMultiTool.Core.Notifier;  // 알림 가져오기
 import LostArkMultiTool.Core.TextEncoding;  // UTF-8 ⇄ 넓은 글자 가져오기
 import LostArkMultiTool.Core.ToolContext;  // 공용 서비스 가져오기
 import LostArkMultiTool.Models.Character;  // 저장된 캐릭터 (직업 · 레벨) 가져오기
-import LostArkMultiTool.Views.CalculatorManager;  // 원정대 이름 목록 · 원정대 갱신 가져오기
+import LostArkMultiTool.Views.RosterProvider;  // 원정대 이름 목록 · 원정대 갱신 (귀속재료 계산기가 구현하는 인터페이스) 가져오기
 import LostArkMultiTool.Vision.CharacterDetector;  // 현재 캐릭터 인식 결과 이름 가져오기
 import LostArkMultiTool.Vision.NameplateMemory;  // 이름표 모양 기억 가져오기
 import LostArkMultiTool.Vision.ScreenWatcher;  // 화면 인식 감시기 가져오기
@@ -41,7 +41,10 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         }
     }
 
-    VisionManager::VisionManager() = default;    // 기본 생성
+    VisionManager::VisionManager(RosterProvider& roster)   // 생성 (원정대 목록 제공자를 받아 둠)
+        : m_roster{ roster }   // 원정대 목록을 빌려줄 계산기 (Application이 소유)
+    {
+    }
     VisionManager::~VisionManager() = default;   // 기본 소멸
 
     void VisionManager::Initialize(Core::ToolContext& context)
@@ -98,7 +101,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
     // 원정대 목록이 바뀌었으면 이름을 다시 받고, 빠진 캐릭터의 모양 기억 · 현재 캐릭터를 정리
     void VisionManager::SyncRosterNames()
     {
-        const CalculatorManager& calculator = CalculatorManager::GetInstance();   // 원정대를 가진 계산기
+        const RosterProvider& calculator = m_roster;                            // 원정대를 가진 계산기
         if (calculator.GetRosterRevision() == m_rosterRevision) return;         // 그대로
         m_rosterRevision = calculator.GetRosterRevision();                      // 기록
         m_characterNames = calculator.GetRosterNames();                         // 이름 (계산기 선택 순서)
@@ -175,7 +178,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             m_context->m_notifier.ShowToast(std::wstring{ REFRESH_NO_CHARACTER_TEXT }, Core::NoticeKind::NOTICE_WARNING);   // 안내
             return;                                                         // 끝
         }
-        CalculatorManager::GetInstance().RefreshRoster(Core::TextEncoding::UTF8ToWide(*m_currentCharacter));   // 원정대 동기화와 같은 흐름 (끝나면 목록 · 레벨 갱신)
+        m_roster.RefreshRoster(Core::TextEncoding::UTF8ToWide(*m_currentCharacter));   // 원정대 동기화와 같은 흐름 (끝나면 목록 · 레벨 갱신)
     }
 
     // 오버레이 현재 캐릭터 패널 · 설정 탭용 상태
@@ -184,7 +187,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         CurrentCharacterSummary summary;                                    // 결과 (기본: 화면 인식 꺼짐)
         if (!m_screenWatcher) return summary;                               // 꺼짐
         if (m_characterNames.empty()) { summary.m_state = CurrentCharacterState::CHARACTER_NO_ROSTER; return summary; }       // 원정대 없음
-        const CalculatorManager& calculator = CalculatorManager::GetInstance();   // 원정대를 가진 계산기
+        const RosterProvider& calculator = m_roster;                            // 원정대를 가진 계산기
         summary.m_isAutoEnabled = m_visionSettings && m_visionSettings->IsCharacterAutoEnabled();   // 자동 인식
         summary.m_aliasCount = m_visionSettings ? m_visionSettings->GetCharacterAliases().size() : 0;   // 별칭 수
         summary.m_shapeCount = m_nameplateMemory ? m_nameplateMemory->GetCharacterCount() : 0;           // 모양을 기억한 캐릭터 수

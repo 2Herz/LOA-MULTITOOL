@@ -4,15 +4,16 @@ import std;  // 표준 라이브러리 모듈 가져오기
 import LostArkMultiTool.Core.Input;  // 입력 이벤트 가져오기
 import LostArkMultiTool.Core.Notifier;  // 알림 종류 가져오기
 import LostArkMultiTool.Core.Renderer;  // 도형 형식 가져오기
-import LostArkMultiTool.Core.Singleton;  // 싱글톤 가져오기
 import LostArkMultiTool.Core.ToolManager;  // 탭 매니저 가져오기 (미니 모드)
 import LostArkMultiTool.Views.DX11Renderer;  // 렌더러 가져오기
 import LostArkMultiTool.Views.OverlayPanel;  // 패널 기반 가져오기
 import LostArkMultiTool.Views.OverlaySettings;  // 설정 가져오기
 import LostArkMultiTool.Views.OverlayWindow;  // 오버레이 창 가져오기
+import LostArkMultiTool.Views.ParadiseSummaryProvider;  // 낙원력 요약 제공 인터페이스 가져오기 (트래커가 구현)
+import LostArkMultiTool.Views.VisionManager;  // 화면 인식 매니저 가져오기 (현재 캐릭터 · 보스 체력 · 전투 분석기 · 버프)
 import LostArkMultiTool.Views.UI.ToastHost;  // 토스트 가져오기
 
-// 인게임 오버레이 매니저 (프로그램에 하나 → 싱글톤, 탭이 아니라 Application이 직접 부름)
+// 인게임 오버레이 매니저 (프로그램에 하나, Application이 소유하고 탭이 아니라 직접 부름)
 // - 게임 창(로스트아크)을 찾아 그 위에 투명 창을 겹치고, 게임이 맨 앞일 때만 보임
 // - 패널(낙원력 주간 현황, 탭 미니 모드 등)을 컴포넌트로 모아 그림
 // - 전역 단축키: Ctrl+Shift+O = 오버레이 켜기 · 끄기, Ctrl+Shift+I = 조작 모드 (패널 옮기기 · 미니 탭 사용)
@@ -31,10 +32,16 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
     };
 
     // 오버레이 매니저
-    class OverlayManager final : public Core::Singleton<OverlayManager>
+    class OverlayManager final
     {
     public:
-        // tools: 미니 모드에서 그릴 탭들 (Application의 탭 순서, 매니저는 싱글톤이 소유)
+        // vision: 화면 인식 결과를 읽을 곳, paradise: 낙원력 요약을 읽을 곳 (둘 다 Application이 소유 · 이 매니저보다 늦게 해제)
+        OverlayManager(VisionManager& vision, ParadiseSummaryProvider& paradise);   // 생성 (읽을 곳만 받음, 창 · 렌더러는 Initialize에서)
+        ~OverlayManager();                                          // 소멸
+        OverlayManager(const OverlayManager&) = delete;             // 복사 금지 (하나만 존재)
+        OverlayManager& operator=(const OverlayManager&) = delete;  // 복사 대입 금지
+
+        // tools: 미니 모드에서 그릴 탭들 (Application의 탭 순서, 매니저는 Application이 소유)
         void Initialize(std::span<const std::reference_wrapper<Core::ToolManager>> tools);
         void Shutdown();                                         // 창 · 렌더러 정리 (설정 저장)
 
@@ -65,11 +72,6 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         void SetCaptureHidden(bool isHidden);                                               // 숨기기 바꾸기 (저장)
 
     private:
-        friend class Core::Singleton<OverlayManager>;   // GetInstance만 생성 · 소멸
-
-        OverlayManager();             // 생성자
-        ~OverlayManager();            // 소멸자
-
         void HandleInput(const Core::InputEvent& event);   // 오버레이 창 입력
         void HandleHotkey(int hotkeyId);                    // 전역 단축키
         void TogglePanel(std::string_view id);              // 패널 켜기 · 끄기 (오버레이가 꺼져 있으면 켜고 보임, 저장)
@@ -93,6 +95,8 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
             Core::RectF m_bounds;                  // 위치 (그릴 때 정함)
         };
 
+        VisionManager& m_vision;                                  // 화면 인식 (Application이 소유)
+        ParadiseSummaryProvider& m_paradise;                      // 낙원력 요약 (트래커, Application이 소유)
         std::unique_ptr<OverlaySettings> m_settings;              // 설정
         std::unique_ptr<OverlayWindow> m_window;                  // 투명 창
         std::unique_ptr<DX11Renderer> m_renderer;                 // 투명 렌더러

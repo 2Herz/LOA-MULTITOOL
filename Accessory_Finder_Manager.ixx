@@ -3,45 +3,43 @@ export module LostArkMultiTool.Views.AccessoryFinderManager;
 import std;
 import LostArkMultiTool.Core.AccessorySearchService;
 import LostArkMultiTool.Core.BackgroundTask;
-import LostArkMultiTool.Core.Input;
-import LostArkMultiTool.Core.Renderer;
-import LostArkMultiTool.Core.Singleton;
 import LostArkMultiTool.Core.ToolContext;
-import LostArkMultiTool.Core.ToolManager;
 import LostArkMultiTool.Models.AccessoryListing;
 import LostArkMultiTool.Models.AccessorySearchQuery;
 import LostArkMultiTool.Models.AuctionOption;
 import LostArkMultiTool.Views.AccessoryFinderView;
+import LostArkMultiTool.Views.FinderManagerBase;   // 탭 전달 · API 키 오류 안내 공통 바탕
+import LostArkMultiTool.Views.FinderViewBase;
 
 export namespace LostArkMultiTool::Views
 {
     // 악세 검색기 최상위 매니저 (이 툴의 화면구성 · 렌더링 · 모델을 묶어서 관리)
-    // ToolManager(탭으로 동작) + Singleton(프로그램에 하나만 존재) 다중 상속
+    // FinderManagerBase(탭으로 동작 · 공통 안내) 상속 (Application이 하나만 만들어 소유)
+    // 자동 갱신 없이 검색할 때만 조회하므로 MarketFinderManagerBase는 쓰지 않음
     // 화면구성 · 렌더링 = AccessoryFinderView, 모델 = AccessorySearchService(경매장 악세 검색)
     // 매니저는 연마 효과 목록 불러오기 · 검색 조건 만들기 · 페이지 이동 · 오류 안내를 맡음
-    class AccessoryFinderManager final : public Core::ToolManager, public Core::Singleton<AccessoryFinderManager>
+    class AccessoryFinderManager final : public FinderManagerBase
     {
     public:
+        AccessoryFinderManager();                                        // 생성 (Application이 소유)
+        ~AccessoryFinderManager() override;                              // 소멸
+        AccessoryFinderManager(const AccessoryFinderManager&) = delete;            // 복사 금지 (하나만 존재)
+        AccessoryFinderManager& operator=(const AccessoryFinderManager&) = delete;   // 복사 대입 금지
+
         [[nodiscard]] std::wstring_view GetTabTitle() const noexcept override;
 
         void Initialize(Core::ToolContext& context) override;
         void Shutdown() override;
 
-        void OnActivated() override;
-        void OnDeactivated() override;
+        void OnActivated() override;   // 포커스 복귀 + 처음 열 때 연마 효과 목록 불러오기
 
         void Update(double deltaSeconds) override;
-        void Render(Core::Renderer& renderer, const Core::RectF& contentArea) override;
+        void UpdateBackground(double deltaSeconds) override;   // 안 보는 탭: 백그라운드 작업 결과 반영 · 자동 갱신만 (화면 갱신 뺌)
 
-        [[nodiscard]] bool HandleInput(const Core::InputEvent& event) override;
-        [[nodiscard]] Core::CursorShape GetCursor() const noexcept override;
         void OnAPIKeyChanged() override;
 
     private:
-        friend class Core::Singleton<AccessoryFinderManager>;   // GetInstance만 생성 · 소멸할 수 있게
-
-        AccessoryFinderManager();
-        ~AccessoryFinderManager() override;
+        [[nodiscard]] FinderViewBase* GetFinderView() const noexcept override;   // 탭 전달(그리기 · 입력 · 포커스)에 쓰는 화면
 
         // ===== 연마 효과 목록 =====
         void RequestOptions();         // 아직 불러오지 않았을 때만 (탭을 처음 열 때 · 키를 바꿨을 때)
@@ -59,10 +57,7 @@ export namespace LostArkMultiTool::Views
         // ===== 안내 =====
         [[nodiscard]] bool CheckRateLimit();   // 남은 호출이 부족하면 안내하고 false
         void ShowRequestError(const std::exception& error);   // 키 오류면 재입력 안내, 나머지는 메시지
-        void HandleAPIKeyError(const std::string& message);
         void UpdatePageInfo();
-
-        Core::ToolContext* m_context{};   // Application이 소유 (Initialize ~ Shutdown 동안만 유효)
 
         // 선언 순서 = 생성 순서 (화면은 서비스 결과를 쓰므로 반대 순서로 해제)
         std::unique_ptr<Core::AccessorySearchService> m_service;

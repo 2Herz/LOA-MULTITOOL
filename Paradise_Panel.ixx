@@ -3,7 +3,7 @@
 import std;  // 표준 라이브러리 모듈 가져오기
 import LostArkMultiTool.Core.Renderer;  // 렌더러 가져오기
 import LostArkMultiTool.Views.OverlayPanel;  // 패널 기반 가져오기
-import LostArkMultiTool.Views.TrackerManager;  // 트래커 요약 형식 가져오기
+import LostArkMultiTool.Views.ParadiseSummaryProvider;  // 트래커 요약 형식 가져오기 (트래커 매니저 전체 대신 요약 인터페이스만)
 
 // 오버레이 낙원력 패널: 이번 주차 캐릭터별 낙원력 (기록 높은 순, 미기록 캐릭터는 강조)
 export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내기 시작
