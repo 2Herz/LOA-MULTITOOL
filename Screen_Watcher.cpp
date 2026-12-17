@@ -348,6 +348,8 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         auto nextCharacterScan = std::chrono::steady_clock::now();                 // 다음 캐릭터 확인 시각
         bool wasLoading = false;                                                   // 직전 확인이 로딩 화면이었는지 (로딩 알림은 한 번만)
         std::string lastCharacterName;                                             // 마지막으로 확정한 캐릭터 (같으면 확인 간격을 늘림)
+        bool isLobby = false;                                                      // 캐릭터 선택 화면에 있는지 (이 동안은 이름을 무시 → 접속한 뒤부터 확정)
+        bool isScreenChecked = false;                                              // 화면 전체 OCR로 선택 화면이 아님을 봤는지 (시작 · 로딩 · 선택 화면 뒤엔 다시 봐야 함)
         auto nextPreview = std::chrono::steady_clock::now();                       // 다음 미리 보기 그림 시각
         auto nextFullScan = std::chrono::steady_clock::now();                      // 다음 화면 전체 OCR 시각
         auto nextBossScan = std::chrono::steady_clock::now();                      // 다음 보스 체력 읽기 시각
@@ -507,9 +509,18 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
                     }
                     const auto scanStart = std::chrono::steady_clock::now();      // 처리 시간 재기
                     const bool isFullScanAllowed = steadyNow >= nextFullScan;      // 화면 전체 OCR 해도 되는지
-                    const bool isVerifyRequired = lastCharacterName.empty();       // 로딩 직후 · 시작 직후 → 이름표 글자로 다시 확인 (다른 캐릭터 모양과 헷갈리지 않게)
+                    const bool isVerifyRequired = !isScreenChecked;                // 시작 · 로딩 · 선택 화면 뒤 → 이름표로 찾아도 화면 전체로 선택 화면이 아닌지 봄
                     const CharacterReading reading = characterDetector->Detect(*frame, text, isFullScanAllowed, isVerifyRequired);   // 로딩 · 이름표 (+ 가끔 화면 전체)
-                    if (isFullScanAllowed && reading.m_signal != CharacterSignal::SIGNAL_NAME) nextFullScan = steadyNow + FULL_SCAN_INTERVAL;   // 화면 전체를 봤으면 한동안 쉼 (이름표 모양으로 알아보면 화면 전체는 안 봄)
+                    if (reading.m_isFullScanned && reading.m_signal != CharacterSignal::SIGNAL_NAME) nextFullScan = steadyNow + FULL_SCAN_INTERVAL;   // 화면 전체를 실제로 봤으면 한동안 쉼 (픽셀 로딩 화면은 안 봤으니 로딩이 끝나면 바로 봄)
+                    if (reading.m_isFullScanned && reading.m_signal != CharacterSignal::SIGNAL_LOBBY && reading.m_signal != CharacterSignal::SIGNAL_LOADING)   // 화면 전체를 봤는데 선택 화면이 아님
+                    {
+                        const bool isSlotName = reading.m_signal == CharacterSignal::SIGNAL_NAME && reading.m_source == CharacterSource::SOURCE_INFO_WINDOW;   // 정보 창 모양 이름 (선택 화면 슬롯도 이렇게 보임)
+                        if (!isLobby || !isSlotName)                               // 선택 화면 중 버튼 글자만 놓친 경우는 그대로 둠
+                        {
+                            isLobby = false;                                       // 선택 화면을 벗어남 (로딩을 놓쳐도 게임 화면이면 풀림)
+                            isScreenChecked = true;                                // 확인함 → 이제 이름표 이름을 바로 씀
+                        }
+                    }
                     {
                         const std::scoped_lock lock{ m_mutex };                    // 보호
                         const double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - scanStart).count() * MILLISECONDS_PER_SECOND;   // 밀리초
@@ -525,6 +536,8 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
                         lastCharacterName.clear();                                 // 확정 이름도 지움
                         m_isCharacterPicked = false;                               // 직접 고른 캐릭터도 이제 모름
                         gate.Discard();                                            // 로딩 전후에 읽은 값은 어느 캐릭터 것인지 모름 → 버림
+                        isLobby = false;                                           // 로딩 = 선택 화면에서 접속함 (또는 지역 이동)
+                        isScreenChecked = false;                                   // 로딩 뒤 첫 화면 전체 OCR까지 이름표 이름 보류
                         if (!wasLoading)                                           // 이번 로딩에서 처음 봄
                         {
                             characterResult.m_screenName = std::string{ CharacterDetector::LOADING_SCREEN_NAME };   // 로딩 알림
@@ -532,6 +545,26 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
                             m_results.push_back(std::move(characterResult));       // 바로 알림 (확정 기다리지 않음)
                         }
                         wasLoading = true;                                         // 기록
+                    }
+                    else if (reading.m_signal == CharacterSignal::SIGNAL_LOBBY)    // 캐릭터 선택 화면 → 아직 접속 전
+                    {
+                        characterConfirmer = ScanConfirmer{};                      // 확정 기록 지움 (접속한 뒤 다시 확정)
+                        lastCharacterName.clear();                                 // 확정 이름도 지움
+                        m_isCharacterPicked = false;                               // 직접 고른 캐릭터도 이제 모름
+                        gate.Discard();                                            // 선택 화면 전후 값은 어느 캐릭터 것인지 모름 → 버림
+                        isScreenChecked = false;                                   // 다시 화면 전체로 확인해야 함
+                        wasLoading = false;                                        // 다음 로딩(접속)은 다시 알림
+                        if (!isLobby)                                              // 선택 화면에 막 들어옴
+                        {
+                            characterResult.m_screenName = std::string{ CharacterDetector::LOADING_SCREEN_NAME };   // 로딩 알림 재사용 (화면 쪽은 현재 캐릭터를 비움)
+                            const std::scoped_lock lock{ m_mutex };                // 큐 보호
+                            m_results.push_back(std::move(characterResult));       // 바로 알림 (확정 기다리지 않음)
+                        }
+                        isLobby = true;                                            // 기록 (로딩 · 게임 화면을 볼 때까지 이름 무시)
+                    }
+                    else if (reading.m_signal == CharacterSignal::SIGNAL_NAME && (isLobby || !isScreenChecked))   // 선택 화면 중이거나 아직 확인 전에 찾은 이름 → 무시
+                    {
+                        characterConfirmer.Reset(CharacterDetector::SCREEN_NAME);  // 캐릭터 연속 횟수 초기화 (선택 화면 슬롯 이름이 확정되지 않게)
                     }
                     else if (reading.m_signal == CharacterSignal::SIGNAL_NAME)     // 원정대 이름을 찾음
                     {
@@ -561,7 +594,7 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
                     else                                                           // 못 찾음 → 연속 횟수만 초기화 (지금 캐릭터는 유지)
                     {
                         characterConfirmer.Reset(CharacterDetector::SCREEN_NAME);  // 캐릭터 연속 횟수 초기화
-                        if (!reading.m_unknownName.empty() || reading.m_hasUnknownPlate)   // 이름을 못 맞춤 → 직접 고를 때 별칭 · 모양으로 쓰도록 알림
+                        if (!isLobby && (!reading.m_unknownName.empty() || reading.m_hasUnknownPlate))   // 이름을 못 맞춤 → 직접 고를 때 별칭 · 모양으로 쓰도록 알림 (선택 화면 글자는 별칭 후보로 안 씀)
                         {
                             characterResult.m_screenName = std::string{ CharacterDetector::UNKNOWN_SCREEN_NAME };   // 못 맞춘 이름
                             characterResult.m_characterName = Core::TextEncoding::WideToUTF8(reading.m_unknownName);   // 읽은 글자

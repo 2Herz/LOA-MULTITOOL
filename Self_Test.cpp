@@ -828,6 +828,61 @@ namespace LostArkMultiTool::Core::SelfTest
                         loading && loading->m_signal == Vision::CharacterSignal::SIGNAL_LOADING);
                     const bool isNotLoading = plateFrame && !Vision::CharacterDetector::IsLoadingScreen(*plateFrame);   // 게임 화면은 로딩 아님
                     outcomes.emplace_back("게임 화면은 로딩 화면이 아님", isNotLoading);
+
+                    // v1.13.1: 캐릭터 선택 화면 (실제 캡처) — 슬롯의 이름을 정보 창으로 잡던 문제 · 접속 전이라 캐릭터를 정하지 않음
+                    const auto selectFrame = load(L"character_select.webp");             // 캐릭터 선택 화면
+                    const auto selectRead = read(L"character_select.webp");              // 기본 인자로 읽기
+                    outcomes.emplace_back("선택 화면 → 접속 전 (기본 인자) : " + describe(selectRead),
+                        selectRead && selectRead->m_signal == Vision::CharacterSignal::SIGNAL_LOBBY);
+                    const auto selectFull = selectFrame ? std::optional{ detector.Detect(*selectFrame, recognizer, true, true) } : std::nullopt;   // 시작 · 로딩 직후 확인
+                    outcomes.emplace_back("선택 화면 → 접속 전 + 화면 전체 확인함 : " + describe(selectFull),
+                        selectFull && selectFull->m_signal == Vision::CharacterSignal::SIGNAL_LOBBY && selectFull->m_isFullScanned);
+                    const auto selectText = selectFrame ? recognizer.Recognize(*selectFrame) : std::nullopt;   // 선택 화면 OCR
+                    outcomes.emplace_back("선택 화면 글자에서 아래쪽 버튼 두 개 이상 찾음",
+                        selectFrame && selectText && Vision::CharacterDetector::IsLobbyScreen(*selectText, selectFrame->GetHeight()));
+                    const auto isLobbyOf = [&](const std::optional<Vision::FrameImage>& frame)   // 샘플 화면이 선택 화면으로 보이는지
+                        {
+                            const auto ocr = frame ? recognizer.Recognize(*frame) : std::nullopt;   // OCR
+                            return ocr && Vision::CharacterDetector::IsLobbyScreen(*ocr, frame->GetHeight());
+                        };
+                    const auto infoFrameLobby = load(L"character_info.webp");            // 정보 창 화면
+                    outcomes.emplace_back("정보 창 · 이름표 · 창고 화면은 선택 화면이 아님",
+                        !isLobbyOf(infoFrameLobby) && !isLobbyOf(plateFrame) && !isLobbyOf(storageFrame));
+                    // 선택 화면 회귀: 이름표 화면은 화면 전체까지 확인해도 이름 그대로
+                    const auto plateBasic = plateFrame ? std::optional{ detector.Detect(*plateFrame, recognizer, false, true) } : std::nullopt;   // 이름표만 (화면 전체 없이)
+                    outcomes.emplace_back("이름표 화면 (전체 확인 없이, 확인 요구) → 캐릭터A : " + describe(plateBasic),
+                        plateBasic && plateBasic->m_signal == Vision::CharacterSignal::SIGNAL_NAME && plateBasic->m_name == L"캐릭터A");
+                    const auto plateFull = plateFrame ? std::optional{ detector.Detect(*plateFrame, recognizer, true, true) } : std::nullopt;   // 화면 전체까지 확인
+                    outcomes.emplace_back("이름표 화면 (전체 확인) → 캐릭터A + 화면 전체 확인함 : " + describe(plateFull),
+                        plateFull && plateFull->m_signal == Vision::CharacterSignal::SIGNAL_NAME && plateFull->m_name == L"캐릭터A" && plateFull->m_isFullScanned);
+
+                    // OCR 없는 가짜 글자로 선택 화면 판정 (1920x1080)
+                    constexpr int FAKE_WIDTH{ 1920 };                                    // 가짜 화면 가로
+                    constexpr int FAKE_HEIGHT{ 1080 };                                   // 가짜 화면 세로
+                    constexpr int FAKE_LINE_X{ 900 };                                    // 가짜 줄 X
+                    constexpr int FAKE_LINE_WIDTH{ 100 };                                // 가짜 줄 가로
+                    constexpr int FAKE_LINE_HEIGHT{ 16 };                                // 가짜 줄 세로
+                    constexpr int FAKE_BOTTOM_Y{ 1000 };                                 // 아래쪽 줄 Y
+                    constexpr int FAKE_BOTTOM_Y2{ 1020 };                                // 아래쪽 둘째 줄 Y
+                    constexpr int FAKE_MIDDLE_Y{ 500 };                                  // 가운데 줄 Y
+                    const auto fakeLines = [&](std::initializer_list<std::pair<std::wstring_view, int>> lines)   // (글자, Y)로 가짜 OCR 결과 만들기
+                        {
+                            Vision::TextResult result;                                   // 결과
+                            for (const auto& [line, y] : lines)
+                            {
+                                const Vision::PixelRect box{ FAKE_LINE_X, y, FAKE_LINE_WIDTH, FAKE_LINE_HEIGHT };   // 줄 위치
+                                result.m_lines.push_back(Vision::TextLine{ std::wstring{ line }, box, { Vision::TextWord{ std::wstring{ line }, box } } });
+                            }
+                            return result;
+                        };
+                    const auto lobbyBottom = detector.Parse(fakeLines({ { L"게임시작", FAKE_BOTTOM_Y }, { L"서버 선택", FAKE_BOTTOM_Y2 } }), FAKE_WIDTH, FAKE_HEIGHT);
+                    outcomes.emplace_back("아래쪽 '게임시작' · '서버 선택' → 선택 화면", lobbyBottom.m_signal == Vision::CharacterSignal::SIGNAL_LOBBY);
+                    const auto lobbyMiddle = detector.Parse(fakeLines({ { L"게임시작", FAKE_MIDDLE_Y }, { L"서버 선택", FAKE_MIDDLE_Y } }), FAKE_WIDTH, FAKE_HEIGHT);
+                    outcomes.emplace_back("같은 글자가 화면 가운데(ESC 메뉴 위치)면 선택 화면 아님", lobbyMiddle.m_signal != Vision::CharacterSignal::SIGNAL_LOBBY);
+                    const auto lobbyOneLine = detector.Parse(fakeLines({ { L"외형 변경 캐릭터명변경", FAKE_BOTTOM_Y2 } }), FAKE_WIDTH, FAKE_HEIGHT);
+                    outcomes.emplace_back("버튼 두 개가 한 줄로 읽혀도 선택 화면", lobbyOneLine.m_signal == Vision::CharacterSignal::SIGNAL_LOBBY);
+                    const auto lobbySingle = detector.Parse(fakeLines({ { L"게임시작", FAKE_BOTTOM_Y } }), FAKE_WIDTH, FAKE_HEIGHT);
+                    outcomes.emplace_back("버튼 글자 하나만 보이면 선택 화면 아님", lobbySingle.m_signal != Vision::CharacterSignal::SIGNAL_LOBBY);
                 } };
             worker.join();                                                                // 끝날 때까지 기다림
             for (const auto& [text, isPassed] : outcomes) reporter.Check(isPassed, "현재 캐릭터 샘플", text);   // 기록

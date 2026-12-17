@@ -10,6 +10,7 @@ import LostArkMultiTool.Vision.TextRecognizer;  // 글자 인식 가져오기
 // 2) 머리 위 이름표: 내 이름만 연한 노란색 → 색으로 잘라 기억한 모양과 비교 (OCR 없음, 가장 빠름)
 // 3) 처음 보는 이름표: 이름표만 3배로 OCR → 원정대 이름과 맞으면 그 모양을 기억
 // 4) 캐릭터 정보 창(P): "Lv." 줄 바로 위가 이름 (화면 전체 OCR, 이름표가 안 보일 때)
+// 5) 캐릭터 선택 화면: 아래쪽 "게임시작" · "서버 선택" 같은 버튼 글자 → 아직 접속 전이라 캐릭터를 정하지 않음 (화면 전체 OCR, 정보 창 · 이름표보다 먼저)
 // - 이름 비교는 한글 자모(초성 · 중성 · 종성) 단위 → "숡"을 "숙"으로 읽는 OCR 실수는 한 글자 차이로 봄
 // - 직접 고른 캐릭터(별칭): OCR이 늘 다르게 읽는 이름은 "읽은 글자 → 캐릭터" 짝으로 기억해 정확히 같으면 바로 알아봄
 // 커서 위치와 상관없이 감시 스레드가 몇 초마다 화면 전체를 한 번 OCR해서 부름
@@ -20,7 +21,8 @@ export namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 �
     {
         SIGNAL_NONE,       // 아무것도 못 찾음 (전투 중 · 이름표가 가려짐 등 → 지금 캐릭터 유지)
         SIGNAL_NAME,       // 원정대 캐릭터 이름을 찾음
-        SIGNAL_LOADING     // 로딩 화면 (캐릭터가 바뀌었을 수 있음)
+        SIGNAL_LOADING,    // 로딩 화면 (캐릭터가 바뀌었을 수 있음)
+        SIGNAL_LOBBY       // 캐릭터 선택 화면 (아직 접속 전 → 캐릭터를 정하지 않음)
     };
 
     // 신호를 찾은 곳
@@ -41,6 +43,7 @@ export namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 �
         std::wstring m_unknownName;                                 // 이름 자리에서 읽었지만 원정대와 안 맞은 글자 (직접 고를 때 별칭으로 기억)
         bool m_hasUnknownPlate{};                                   // 내 이름표는 보이지만 누군지 모름 (모양은 기억 대기 → 직접 고르면 기억)
         std::optional<PixelRect> m_plateBounds;                     // 찾은 내 이름표 위치 (설정 탭 미리 보기용)
+        bool m_isFullScanned{};                                     // 이번에 화면 전체 OCR을 돌렸는지 (선택 화면인지 확인했는지, Detect만 채움)
     };
 
     // 별칭 하나 (OCR이 읽은 글자 → 원정대 캐릭터 이름)
@@ -67,7 +70,7 @@ export namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 �
         [[nodiscard]] bool HasNames() const noexcept;                  // 비교할 이름이 있는지
 
         // 프레임 한 장 읽기 (감시 스레드에서만), isFullScanAllowed가 false면 화면 전체 OCR(정보 창 찾기)을 건너뜀 (무거워서 가끔만)
-        // isVerifyRequired: 로딩 직후 다시 확인 (v1.12.9~ 이름표는 늘 글자로 확인하므로 결과는 같음, 호출 호환용)
+        // isVerifyRequired: 시작 · 로딩 직후처럼 아직 선택 화면이 아닌지 모를 때 → 이름표로 이름을 찾아도 화면 전체 OCR까지 보고 선택 화면이면 SIGNAL_LOBBY (isFullScanAllowed일 때만)
         [[nodiscard]] CharacterReading Detect(const FrameImage& frame, const TextRecognizer& text, bool isFullScanAllowed = true, bool isVerifyRequired = false) const;
 
         // OCR 결과 해석 (위치는 프레임 기준, frame이 있으면 이름표 글자색도 봄, 자체 검사용으로도 공개)
@@ -80,6 +83,7 @@ export namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 �
         [[nodiscard]] static std::optional<double> ParseItemLevel(std::wstring_view text);                  // "1775.00" · "1,775.00" · "I775.0O" → 1775.0
         [[nodiscard]] static bool IsOwnNameColor(const FrameImage& frame, const PixelRect& bounds) noexcept; // 글자가 연한 노란색(내 이름표)인지
         [[nodiscard]] static bool IsLoadingScreen(const FrameImage& frame) noexcept;                        // 로딩 화면인지 (아래쪽 검은 띠 + 진행 막대)
+        [[nodiscard]] static bool IsLobbyScreen(const TextResult& text, int frameHeight);                   // 캐릭터 선택 화면인지 (아래쪽 버튼 글자 두 개 이상)
 
     private:
         std::vector<std::wstring> m_names;          // 원정대 이름 (원래 글자)

@@ -31,6 +31,13 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         constexpr double LOADING_TIP_MIN_X_RATIO{ 0.35 };              // "팁" 가로 가운데 범위 시작
         constexpr double LOADING_TIP_MAX_X_RATIO{ 0.65 };              // "팁" 가로 가운데 범위 끝
 
+        // ----- 캐릭터 선택 화면 (OCR) -----
+        constexpr std::array<std::wstring_view, 5> LOBBY_BUTTON_TEXTS{ L"게임시작", L"서버선택", L"외형변경", L"캐릭터명변경", L"캐릭터삭제" };   // 선택 화면 아래쪽 버튼 (띄어쓰기 없이, 게임 안 ESC 메뉴와 겹치는 "환경설정"은 뺌)
+        constexpr double LOBBY_BUTTON_MIN_Y_RATIO{ 0.85 };             // 버튼은 화면 아래쪽 (위에서 이 비율보다 아래, ESC 메뉴는 가운데라 제외)
+        constexpr std::size_t LOBBY_SHORT_TEXT_LENGTH{ 4 };            // 이 길이 이하 버튼 글자는 정확히 같아야 함 (짧은 말은 한 글자만 달라도 다른 말)
+        constexpr std::size_t LOBBY_LONG_TEXT_DISTANCE{ 1 };           // 긴 버튼 글자는 한 글자 오인식까지
+        constexpr std::size_t LOBBY_MIN_BUTTONS{ 2 };                  // 서로 다른 버튼이 이만큼 보여야 선택 화면 (채팅 · 오버레이 글자 한 줄로는 안 바뀜)
+
         // ----- 캐릭터 정보 창 -----
         constexpr std::wstring_view LEVEL_PREFIX_UPPER{ L"LV" };       // 전투 레벨 줄 머리 ("Lv.70.00", 대문자로 비교)
         constexpr wchar_t ROMAN_SIX{ 0x2165 };                         // Ⅵ (OCR이 "v."를 로마 숫자로 읽음)
@@ -259,6 +266,22 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         return false;                                                                        // 그냥 검은 화면 (암전 · 컷신)
     }
 
+    bool CharacterDetector::IsLobbyScreen(const TextResult& text, int frameHeight)
+    {
+        std::size_t found = 0;                                                                       // 찾은 버튼 수
+        for (const std::wstring_view button : LOBBY_BUTTON_TEXTS)                                    // 버튼마다 (같은 버튼은 한 번만 셈)
+        {
+            const std::size_t allowed = button.size() <= LOBBY_SHORT_TEXT_LENGTH ? 0 : LOBBY_LONG_TEXT_DISTANCE;   // 허용 오인식
+            const bool isSeen = std::ranges::any_of(text.m_lines, [&](const TextLine& line)          // 아래쪽 줄 중 하나에 있으면
+                {
+                    if (line.m_bounds.m_y < frameHeight * LOBBY_BUTTON_MIN_Y_RATIO) return false;    // 아래쪽이 아님
+                    return OCRTextParser::FindDistance(button, OCRTextParser::Compact(line.m_text)) <= allowed;   // 줄 안 어딘가에 버튼 글자 (여러 버튼이 한 줄로 읽혀도 찾음)
+                });
+            if (isSeen && ++found >= LOBBY_MIN_BUTTONS) return true;                                 // 충분히 보임 → 선택 화면
+        }
+        return false;                                                                                // 선택 화면 아님
+    }
+
     std::optional<std::pair<std::wstring, std::size_t>> CharacterDetector::MatchName(std::wstring_view word) const
     {
         const std::wstring compact = OCRTextParser::Compact(word);               // 띄어쓰기 지운 단어
@@ -300,6 +323,10 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
             if (isCentered && line.m_bounds.m_y >= frameHeight * LOADING_TIP_MIN_Y_RATIO)            // 아래쪽 가운데
                 return CharacterReading{ CharacterSignal::SIGNAL_LOADING, CharacterSource::SOURCE_NONE, {}, std::nullopt, {}, false };   // 로딩 화면
         }
+
+        // 캐릭터 선택 화면: 아래쪽 버튼 글자 (슬롯의 "Lv.70" 줄 위 이름을 정보 창으로 잘못 보던 문제 → 정보 창 · 이름표보다 먼저 봄)
+        if (IsLobbyScreen(text, frameHeight))                                                        // 선택 화면
+            return CharacterReading{ CharacterSignal::SIGNAL_LOBBY, CharacterSource::SOURCE_NONE, {}, std::nullopt, {}, false };   // 아직 접속 전
 
         CharacterReading reading;                                                                    // 결과 (기본: 못 찾음)
 
@@ -390,7 +417,7 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         return reading;   // 결과 (못 찾으면 SIGNAL_NONE + 정보 창 레벨 · 별칭 후보)
     }
 
-    CharacterReading CharacterDetector::Detect(const FrameImage& frame, const TextRecognizer& text, bool isFullScanAllowed, [[maybe_unused]] bool isVerifyRequired) const
+    CharacterReading CharacterDetector::Detect(const FrameImage& frame, const TextRecognizer& text, bool isFullScanAllowed, bool isVerifyRequired) const
     {
         const int width = frame.GetWidth();                                                          // 프레임 가로
         const int height = frame.GetHeight();                                                        // 프레임 세로
@@ -398,6 +425,8 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
             return CharacterReading{ CharacterSignal::SIGNAL_LOADING, CharacterSource::SOURCE_NONE, {}, std::nullopt, {}, false };
 
         CharacterReading reading;                                                                    // 결과
+        std::optional<CharacterReading> plateReading;                                                // 이름표로 찾은 이름 (선택 화면 확인을 기다림)
+        const bool isLobbyCheckNeeded = isVerifyRequired && isFullScanAllowed;                      // 이름표로 찾아도 화면 전체로 선택 화면이 아닌지 볼지
         const auto blob = HasNames() ? NameplateMemory::FindOwnNameplate(frame) : std::nullopt;      // 내 이름표 (연한 노란 글자)
         const auto toResult = [](std::wstring name, CharacterSource source)                          // 이름 결과 만들기
             {
@@ -419,35 +448,53 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
                     {
                         if (auto matched = MatchName(word.m_text))                                   // 원정대 이름
                         {
-                            if (m_memory) m_memory->Learn(Core::TextEncoding::WideToUTF8(matched->first), blob->m_shape);   // 모양 기억
                             CharacterReading read_reading = toResult(std::move(matched->first), CharacterSource::SOURCE_NAMEPLATE);   // 결과
                             read_reading.m_plateBounds = blob->m_bounds;                             // 이름표 위치
+                            if (isLobbyCheckNeeded) { plateReading = std::move(read_reading); break; }   // 선택 화면이 아닌지 화면 전체로 본 뒤에 정함
+                            if (m_memory) m_memory->Learn(Core::TextEncoding::WideToUTF8(read_reading.m_name), blob->m_shape);   // 모양 기억
                             return read_reading;
                         }
                         const std::wstring compact = OCRTextParser::Compact(word.m_text);            // 띄어쓰기 없이
                         if (compact.size() > longest.size()) longest = compact;                      // 가장 긴 단어
                     }
+                    if (plateReading) break;                                                         // 이름을 찾았으면 그만 봄
                 }
-                if (longest.size() >= MIN_NAME_LENGTH && longest.size() <= MAX_NAME_LENGTH) reading.m_unknownName = longest;   // 별칭 후보
+                if (!plateReading && longest.size() >= MIN_NAME_LENGTH && longest.size() <= MAX_NAME_LENGTH) reading.m_unknownName = longest;   // 별칭 후보
             }
-            if (m_memory) m_memory->SetPending(blob->m_shape);                                       // 직접 고르면 기억하도록 대기
-            reading.m_hasUnknownPlate = true;                                                        // 누군지 모르는 내 이름표
-            reading.m_plateBounds = blob->m_bounds;                                                  // 이름표 위치
+            if (!plateReading)                                                                       // 이름표 글자가 원정대 이름이 아님
+            {
+                if (m_memory) m_memory->SetPending(blob->m_shape);                                   // 직접 고르면 기억하도록 대기
+                reading.m_hasUnknownPlate = true;                                                    // 누군지 모르는 내 이름표
+                reading.m_plateBounds = blob->m_bounds;                                              // 이름표 위치
+            }
         }
 
         // 4) 화면 전체 OCR: 캐릭터 정보 창 · 글자 이름표 · "팁" (1초 안팎으로 무거워서 감시기가 허락할 때만 = 몇 초에 한 번)
         if (!isFullScanAllowed) return reading;                                                      // 건너뜀
+        reading.m_isFullScanned = true;                                                              // 화면 전체를 봄 (못 읽어도 감시기는 한동안 쉼)
         if (const auto whole = text.Recognize(frame))                                                // 원래 크기
         {
             CharacterReading parsed = Parse(*whole, width, height, &frame);                          // 해석
+            parsed.m_isFullScanned = true;                                                           // 화면 전체를 봄
+            if (parsed.m_signal == CharacterSignal::SIGNAL_LOBBY || parsed.m_signal == CharacterSignal::SIGNAL_LOADING) return parsed;   // 선택 화면 · "팁" 로딩 화면 (이름표 이름보다 먼저)
+            if (plateReading)                                                                        // 선택 화면이 아님 → 이름표로 찾은 이름 확정
+            {
+                if (m_memory) m_memory->Learn(Core::TextEncoding::WideToUTF8(plateReading->m_name), blob->m_shape);   // 모양 기억
+                plateReading->m_isFullScanned = true;                                                // 화면 전체로 확인함
+                return *plateReading;                                                                // 이름표 이름
+            }
             if (parsed.m_signal == CharacterSignal::SIGNAL_NAME)                                     // 찾음
             {
                 if (blob && m_memory && parsed.m_source == CharacterSource::SOURCE_NAMEPLATE)        // 이름표 글자로 찾았으면 모양도 기억
                     m_memory->Learn(Core::TextEncoding::WideToUTF8(parsed.m_name), blob->m_shape);
                 return parsed;                                                                       // 결과
             }
-            if (parsed.m_signal == CharacterSignal::SIGNAL_LOADING) return parsed;                   // "팁"으로 찾은 로딩 화면
             if (!parsed.m_unknownName.empty()) reading.m_unknownName = parsed.m_unknownName;          // 정보 창 이름이 더 믿을 만함
+        }
+        if (plateReading)                                                                            // 화면 전체 OCR을 못 함 → 선택 화면인지 모르니 이름표 이름은 확인 안 된 채로 돌려줌
+        {
+            plateReading->m_isFullScanned = false;                                                   // 확인 못 함 (감시기가 선택 화면 확인 전이면 무시)
+            return *plateReading;                                                                    // 이름표 이름 (모양은 기억하지 않음)
         }
         return reading;   // 못 찾음 (별칭 후보 · 대기 모양만)
     }
