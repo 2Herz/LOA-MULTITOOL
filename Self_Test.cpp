@@ -64,6 +64,7 @@ import LostArkMultiTool.Views.TransferManager;  // 탭 매니저 헤드리스 �
 import LostArkMultiTool.Views.VisionManager;  // 주입 순서 검사
 import LostArkMultiTool.Views.OverlayManager;  // 주입 순서 검사
 import LostArkMultiTool.Views.OverlaySetupManager;  // 주입 순서 검사
+import LostArkMultiTool.Views.APIKeyDialog;  // API 키 정리 · 형식 검사
 
 namespace LostArkMultiTool::Core::SelfTest
 {
@@ -1720,6 +1721,25 @@ namespace LostArkMultiTool::Core::SelfTest
                 std::format("오른쪽 {}", drag.GetUserBounds().m_right));
         }
 
+        // ===== API 키 정리 · 형식 =====
+        void CheckAPIKeyNormalize(Reporter& reporter)
+        {
+            constexpr std::wstring_view KEY{ L"eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ0ZXN0In0.abc-_123" };   // 가짜 JWT 모양 (진짜 키 아님)
+            const std::wstring key{ KEY };                                                                // 합치기용 복사본
+            const auto IsSame = [&](std::wstring_view input) { return Views::NormalizeAPIKey(input) == key; };   // 정리 결과가 키와 같은지
+            reporter.Check(IsSame(KEY) && Views::IsAPIKeyFormat(KEY), "API 키 · 올바른 키는 그대로 통과");                  // 변화 없음
+            reporter.Check(IsSame(L"bearer " + key) && IsSame(L"Bearer " + key) && IsSame(L"BEARER" + key), "API 키 · 앞의 bearer 제거 (대소문자 무시)");   // 인증 방식 글자
+            reporter.Check(IsSame(L"eyJhbGciOiJIUzI1NiJ9. eyJzdWIiOiJ0ZXN0In0 .abc-_123"), "API 키 · 가운데 공백 제거");     // 가운데 공백
+            reporter.Check(IsSame(L"\u3000" + key + L"\u3000") && IsSame(L"\u00A0" + key + L"\u00A0"), "API 키 · 전각 공백 · NBSP 제거");   // 특수 공백
+            reporter.Check(IsSame(L"\n" + key + L"\r\n") && IsSame(L"\t" + key + L"\t") && IsSame(L"  " + key + L"  "), "API 키 · 줄바꿈 · 탭 · 앞뒤 공백 제거");   // 공백류
+            const std::array<std::wstring_view, 11> badKeys{ L"", L"abc", L"eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ0ZXN0In0", L"eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ0ZXN0In0.",
+                L"eyJhbGciOiJIUzI1NiJ9..abc", L"abcdefg.eyJzdWIiOiJ0ZXN0In0.abc", L"eyJhbGciOiJ+.eyJzdWIiOiJ0ZXN0In0.abc",
+                L"eyJhbGciOiJI/.eyJzdWIiOiJ0ZXN0In0.abc", L"eyJhbGciOiJI.eyJzdWIiOiJ0ZXN0In0.abc=", L"eyJhbGciOiJI.eyJzdWIiOiJ0ZXN0In0.한글",
+                L"eyJ.eyJ.abc d" };                                                                          // 거절해야 하는 모양들
+            const bool allRejected{ std::ranges::none_of(badKeys, [](std::wstring_view bad) { return Views::IsAPIKeyFormat(bad); }) };   // 모두 거절
+            reporter.Check(allRejected, "API 키 · 잘못된 모양 거절 (빈 값 · 점 수 · 빈 조각 · 시작 · 허용 안 된 글자)");   // 형식 검사
+        }
+
         // ===== JSON 해석 · 출력 =====
         void CheckJSON(Reporter& reporter)
         {
@@ -1876,6 +1896,7 @@ namespace LostArkMultiTool::Core::SelfTest
             CheckParadiseWeek(reporter);                         // 낙원력 이번 주차
             CheckParadiseManualInput(reporter);                  // 낙원력 손 입력
             CheckPanelUserBounds(reporter);                      // 오버레이 패널 사용자 위치
+            CheckAPIKeyNormalize(reporter);                      // API 키 정리 · 형식
             CheckJSON(reporter);                                 // JSON 해석 · 출력
             CheckFinderFormat(reporter);                         // 검색기 5종 공통 글자 형식
             CheckManagerInjection(reporter);                     // 매니저 헤드리스 생성 · 주입

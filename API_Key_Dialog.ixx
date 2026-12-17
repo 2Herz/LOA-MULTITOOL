@@ -18,6 +18,12 @@ export namespace LostArkMultiTool::Views
         API_KEY_CHANGE       // 키 변경 · 키 오류 후 재입력: [저장] [취소]
     };
 
+    // 붙여 넣은 API 키 정리: 모든 공백(가운데 포함) · 앞에 붙은 "bearer" 제거 (서버가 401로 거절하던 흔한 실수)
+    [[nodiscard]] std::wstring NormalizeAPIKey(std::wstring_view text);
+
+    // 로스트아크 API 키 모양인지 (JWT: "eyJ"로 시작, 점 2개로 나뉜 세 조각, base64url 글자만)
+    [[nodiscard]] bool IsAPIKeyFormat(std::wstring_view key) noexcept;
+
     // API 키 입력 대화상자 (원본 APIKeyForm 대응, 세 툴 공용 키를 한 번만 입력)
     class APIKeyDialog final : public UI::Dialog
     {

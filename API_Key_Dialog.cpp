@@ -50,17 +50,51 @@ namespace LostArkMultiTool::Views
             Core::VerticalAlign::ALIGN_TOP, Core::TextWrap::WORD_WRAP };
         constexpr Core::TextStyle STATUS_STYLE{ Theme::FONT_SIZE_SMALL, Core::FontWeight::NORMAL, Core::TextAlign::LEADING };
 
-        constexpr std::wstring_view TRIM_CHARACTERS{ L" \u3000" };   // 일반 공백 · 전각 공백
+        constexpr std::wstring_view SPACE_CHARACTERS{ L" \u3000\u00A0\u200B\uFEFF" };   // 일반 · 전각 · 줄바꿈 없는 공백, 폭 없는 공백, BOM (붙여 넣을 때 딸려 옴)
+        constexpr std::wstring_view BEARER_PREFIX{ L"bearer" };      // 키 앞에 같이 복사되는 인증 방식 글자 (대소문자 무시)
+        constexpr std::wstring_view JWT_PREFIX{ L"eyJ" };            // JWT 머리 조각의 시작 ('{"'를 base64로 바꾼 글자)
+        constexpr wchar_t JWT_SEPARATOR{ L'.' };                     // JWT 조각 구분 점
+        constexpr std::size_t JWT_SEPARATOR_COUNT{ 2 };              // 머리 · 내용 · 서명 = 점 2개
+        constexpr std::wstring_view EMPTY_PART{ L".." };             // 비어 있는 조각 (점 두 개가 붙음)
+        constexpr std::wstring_view FORMAT_ERROR_TEXT{ L"API 키 형식이 아니에요! eyJ로 시작하는 키 전체를 붙여 넣어 주세요." };   // 키 모양이 아닐 때
 
-        // 앞뒤 공백 제거 (붙여 넣을 때 딸려 온 공백)
-        [[nodiscard]] std::wstring_view TrimSpaces(std::wstring_view text) noexcept
+        // base64url 글자인지 (영문 · 숫자 · '-' · '_')
+        [[nodiscard]] constexpr bool IsBase64URLCharacter(wchar_t character) noexcept
         {
-            const std::size_t first{ text.find_first_not_of(TRIM_CHARACTERS) };
-            if (first == std::wstring_view::npos) return {};
-
-            const std::size_t last{ text.find_last_not_of(TRIM_CHARACTERS) };
-            return text.substr(first, last - first + 1);
+            return (character >= L'A' && character <= L'Z')         // 대문자
+                || (character >= L'a' && character <= L'z')          // 소문자
+                || (character >= L'0' && character <= L'9')          // 숫자
+                || character == L'-' || character == L'_';           // URL용 기호
         }
+
+        // 앞이 "bearer"인지 (대소문자 무시)
+        [[nodiscard]] bool StartsWithBearer(std::wstring_view text) noexcept
+        {
+            if (text.size() < BEARER_PREFIX.size()) return false;                                  // 짧음
+            return std::ranges::equal(text.substr(0, BEARER_PREFIX.size()), BEARER_PREFIX,
+                [](wchar_t left, wchar_t right) { return static_cast<wchar_t>(std::towlower(left)) == right; });   // 소문자로 비교
+        }
+    }
+
+    std::wstring NormalizeAPIKey(std::wstring_view text)
+    {
+        std::wstring key;                                                                          // 결과
+        key.reserve(text.size());                                                                  // 미리 확보
+        for (const wchar_t character : text)                                                       // 글자마다
+        {
+            const bool isSpace = SPACE_CHARACTERS.find(character) != std::wstring_view::npos || std::iswspace(character) != 0;   // 공백 · 줄바꿈 · 탭
+            if (!isSpace) key.push_back(character);                                                // 공백이 아니면 남김 (가운데 공백도 뺌)
+        }
+        if (StartsWithBearer(key)) key.erase(0, BEARER_PREFIX.size());                             // "bearer eyJ..." → "eyJ..." (JWT는 bearer로 시작하지 않음)
+        return key;                                                                                // 정리한 키
+    }
+
+    bool IsAPIKeyFormat(std::wstring_view key) noexcept
+    {
+        if (!key.starts_with(JWT_PREFIX)) return false;                                            // JWT 머리가 아님
+        if (std::ranges::count(key, JWT_SEPARATOR) != static_cast<std::ptrdiff_t>(JWT_SEPARATOR_COUNT)) return false;   // 세 조각이 아님 (일부만 복사 등)
+        if (key.ends_with(JWT_SEPARATOR) || key.find(EMPTY_PART) != std::wstring_view::npos) return false;   // 빈 조각 (서명이 잘림 등)
+        return std::ranges::all_of(key, [](wchar_t character) { return character == JWT_SEPARATOR || IsBase64URLCharacter(character); });   // 키에 쓰는 글자만
     }
 
     APIKeyDialog::APIKeyDialog(Core::Platform& platform, Core::Notifier& notifier, APIKeyDialogMode mode, std::wstring currentKey,
@@ -144,11 +178,18 @@ namespace LostArkMultiTool::Views
         if (IsClosed()) return;
 
         m_keyBox.CommitComposition();
-        const std::wstring_view trimmedKey{ TrimSpaces(m_keyBox.GetText()) };
+        const std::wstring trimmedKey{ NormalizeAPIKey(m_keyBox.GetText()) };   // 공백 · "bearer" 뺀 키
         if (trimmedKey.empty())
         {
             ShowError(std::wstring{ EMPTY_KEY_TEXT });
             GetHost().SetFocus(&m_keyBox);
+            return;
+        }
+        if (trimmedKey != m_keyBox.GetText()) m_keyBox.SetText(trimmedKey);   // 정리한 키를 칸에도 보여 줌 (무엇이 저장되는지 알 수 있게)
+        if (!IsAPIKeyFormat(trimmedKey))                                      // 키 모양이 아님 (일부만 복사 · 다른 칸 값 등) → 서버에 보내지 않음
+        {
+            ShowError(std::wstring{ FORMAT_ERROR_TEXT });                     // 형식 안내
+            GetHost().SetFocus(&m_keyBox);                                    // 다시 붙여 넣을 수 있게
             return;
         }
 
