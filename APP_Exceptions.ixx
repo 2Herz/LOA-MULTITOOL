@@ -9,6 +9,7 @@ export namespace LostArkMultiTool::Core
 	{
 	public:
 		APIKeyInvalidException();
+		explicit APIKeyInvalidException(const std::string& serverDetail);	//	서버가 보낸 거절 이유를 덧붙임 (비어 있으면 "서버 설명 없음")
 	};
 
 	//	API 호출 한도를 넘었을 때 (HTTP 429)

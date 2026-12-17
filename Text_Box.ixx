@@ -20,6 +20,7 @@ export namespace LostArkMultiTool::Views::UI
 
         void SetMaxLength(std::size_t maxLength) noexcept;
         void SetIMEAllowed(bool isAllowed) noexcept;   // false: 영문 · 숫자 전용 칸 (한/영 상태와 상관없이 영문 입력)
+        void SetPasteReplacesAll(bool isReplacing) noexcept;   // true: 붙여 넣으면 칸 전체를 바꿈 (API 키처럼 통째로 넣는 칸, 기존 글자 사이에 끼어들지 않게)
         void SetInputFilter(std::function<bool(wchar_t character)> inputFilter);   // 받을 글자만 true (숫자 칸 등, 비우면 모든 글자)
         void SetOnTextChanged(std::function<void()> onTextChanged);
         void SetOnSubmit(std::function<void()> onSubmit);   // Enter
@@ -79,6 +80,7 @@ export namespace LostArkMultiTool::Views::UI
         std::size_t m_anchor{};         // 선택 시작 위치 (m_caret과 같으면 선택 없음)
         std::size_t m_maxLength{};
         bool m_isIMEAllowed{ true };
+        bool m_isPasteReplacingAll{};   // 붙여 넣기 = 칸 전체 바꾸기
         bool m_isDragSelecting{};       // 마우스로 끌어서 선택 중 (더블 클릭 전체 선택 뒤에는 끌기 무시)
         double m_blinkSeconds{};
         float m_scrollX{};              // 글자가 칸보다 길 때 왼쪽으로 밀어 낸 양

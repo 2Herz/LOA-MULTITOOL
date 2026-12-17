@@ -128,7 +128,7 @@
   <header>
     <div>
       <h1>로스트아크 멀티툴 구조도</h1>
-      <div class="sub">C++23 모듈 · v1.13.2 · Win32 + Direct3D 11 / Direct2D 자체 UI · Lost Ark Open API · 기준 2026-12-17</div>
+      <div class="sub">C++23 모듈 · v1.13.3 · Win32 + Direct3D 11 / Direct2D 자체 UI · Lost Ark Open API · 기준 2026-12-17</div>
     </div>
     <button class="theme-btn" id="themeBtn" type="button">테마 전환</button>
   </header>
@@ -360,7 +360,7 @@ const MODULES = [
    "LostArkMultiTool.Views.Theme"
   ],
   "lines": 66,
-  "cppLines": 230,
+  "cppLines": 231,
   "hasCpp": true,
   "filter": "4. 뷰\\4. UI\\5. 모달",
   "desc": "API 키 입력 창을 연 상황",
@@ -399,8 +399,8 @@ const MODULES = [
   "module": "LostArkMultiTool.Core.APPExceptions",
   "imports": [],
   "cppImports": [],
-  "lines": 47,
-  "cppLines": 51,
+  "lines": 48,
+  "cppLines": 59,
   "hasCpp": true,
   "filter": "1. 코어\\1. 기반\\2. 예외처리",
   "desc": "API 키가 잘못됐을 때 (HTTP 401)",
@@ -3667,8 +3667,10 @@ const MODULES = [
   "imports": [],
   "cppImports": [
    "LostArkMultiTool.Core.APPConstants",
+   "LostArkMultiTool.Core.APPExceptions",
    "LostArkMultiTool.Core.CombatRegression",
    "LostArkMultiTool.Core.Input",
+   "LostArkMultiTool.Core.Platform",
    "LostArkMultiTool.Core.Renderer",
    "LostArkMultiTool.Core.TextEncoding",
    "LostArkMultiTool.Core.ToolManager",
@@ -3705,6 +3707,7 @@ const MODULES = [
    "LostArkMultiTool.Views.TrackerManager",
    "LostArkMultiTool.Views.TransferManager",
    "LostArkMultiTool.Views.UI.Slider",
+   "LostArkMultiTool.Views.UI.TextBox",
    "LostArkMultiTool.Views.VisionManager",
    "LostArkMultiTool.Vision.BossHealthDetector",
    "LostArkMultiTool.Vision.BossTimerDetector",
@@ -3724,7 +3727,7 @@ const MODULES = [
    "LostArkMultiTool.Vision.TextRecognizer"
   ],
   "lines": 15,
-  "cppLines": 1916,
+  "cppLines": 1980,
   "hasCpp": true,
   "filter": "1. 코어\\1. 기반\\4. 시간\\4. 자체검사",
   "desc": "데이터 자체 검사 (실행 파일에 --self-test 인자를 주면 화면 없이 실행 → build_all.bat이 빌드 직후 호출)",
@@ -3862,8 +3865,8 @@ const MODULES = [
   "cppImports": [
    "LostArkMultiTool.Views.Theme"
   ],
-  "lines": 97,
-  "cppLines": 543,
+  "lines": 99,
+  "cppLines": 550,
   "hasCpp": true,
   "filter": "4. 뷰\\4. UI\\2. 텍스트박스",
   "desc": "한 줄 글자 입력칸 (커서 · 선택 · 복사/잘라내기/붙여넣기 · 한글 조합 · 가로 스크롤)",
@@ -4294,7 +4297,7 @@ const MODULES = [
    "LostArkMultiTool.Services.ArmoryParser"
   ],
   "lines": 79,
-  "cppLines": 825,
+  "cppLines": 836,
   "hasCpp": true,
   "filter": "3. 서비스\\3. API\\2. 거래소",
   "desc": "로스트아크 Open API 통신 (거래소 시세 · 거래소 목록 · 원정대 목록 · 경매장 보석 최저가)",
