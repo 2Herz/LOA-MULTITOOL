@@ -10,6 +10,7 @@ module LostArkMultiTool.Core.SelfTest;
 
 import std;
 import LostArkMultiTool.Core.APPConstants;
+import LostArkMultiTool.Core.APPExceptions;  // API 키 오류 문구 검사
 import LostArkMultiTool.Core.CombatRegression;
 import LostArkMultiTool.Models.CombatCoefficientData;
 import LostArkMultiTool.Models.Season;  // 낙원력 이번 주차 계산
@@ -44,6 +45,8 @@ import LostArkMultiTool.Views.MiniToolPanel;
 import LostArkMultiTool.Views.CharacterPanel;
 import LostArkMultiTool.Views.MainWindow;
 import LostArkMultiTool.Views.UI.Slider;
+import LostArkMultiTool.Views.UI.TextBox;  // 입력칸 붙여넣기 검사
+import LostArkMultiTool.Core.Platform;  // 가짜 클립보드
 import LostArkMultiTool.Views.OverlayPlaceholderTool;
 import LostArkMultiTool.Core.Input;
 import LostArkMultiTool.Core.ToolManager;
@@ -1740,6 +1743,65 @@ namespace LostArkMultiTool::Core::SelfTest
             reporter.Check(allRejected, "API 키 · 잘못된 모양 거절 (빈 값 · 점 수 · 빈 조각 · 시작 · 허용 안 된 글자)");   // 형식 검사
         }
 
+        // ===== 입력칸 붙여넣기 검사용 가짜 운영체제 (클립보드만 진짜처럼 동작) =====
+        class FakeClipboardPlatform final : public Platform
+        {
+        public:
+            explicit FakeClipboardPlatform(std::wstring clipboardText) : m_clipboardText{ std::move(clipboardText) } {}   // 붙여 넣을 글자
+            [[nodiscard]] std::wstring GetClipboardText() override { return m_clipboardText; }                         // 클립보드 읽기
+            bool SetClipboardText(std::wstring_view text) override { m_clipboardText = std::wstring{ text }; return true; }   // 클립보드 쓰기
+            void SetCursor(CursorShape) override {}                                      // 사용 안 함
+            void SetIMEEnabled(bool) override {}                                         // 사용 안 함
+            void SetIMEPosition(const RectF&) override {}                                // 사용 안 함
+            void CancelComposition() override {}                                         // 사용 안 함
+            [[nodiscard]] bool OpenURL(std::wstring_view) override { return false; }     // 사용 안 함
+            [[nodiscard]] bool IsWindowShown() const override { return true; }           // 사용 안 함
+            void RestoreWindow() override {}                                             // 사용 안 함
+            void ShowTrayBalloon(std::wstring_view, std::wstring_view, NoticeKind) override {}   // 사용 안 함
+            void SetTrayTooltip(std::wstring_view) override {}                           // 사용 안 함
+        private:
+            std::wstring m_clipboardText;   // 가짜 클립보드
+        };
+
+        // ===== 입력칸 붙여넣기 (칸 전체 바꾸기 옵션) =====
+        void CheckTextBoxPaste(Reporter& reporter)
+        {
+            constexpr std::size_t PASTE_TEST_MAX_LENGTH{ 64 };   // 입력칸 길이 제한 (넉넉히)
+            const std::wstring oldKey{ L"OLDKEY" };   // 칸에 있던 옛 글자
+            const std::wstring newKey{ L"NEW" };      // 붙여 넣을 새 글자
+            FakeClipboardPlatform platform{ newKey };   // 가짜 클립보드
+            const auto PasteAfterHome = [&](bool isReplacingAll) -> std::wstring   // 커서를 맨 앞에 두고 Ctrl+V 한 결과
+            {
+                Views::UI::TextBox box{ platform, L"" };                                   // 입력칸
+                box.SetMaxLength(PASTE_TEST_MAX_LENGTH);                                   // 길이 제한 넉넉히
+                box.SetPasteReplacesAll(isReplacingAll);                                   // 옵션
+                box.SetText(oldKey);                                                       // 옛 글자 (커서는 끝)
+                (void)box.OnKeyDown(Core::KeyEvent{ Core::Key::KEY_HOME, false, false, false });   // 커서를 맨 앞으로 (선택 없음)
+                (void)box.OnKeyDown(Core::KeyEvent{ Core::Key::KEY_V, true, false, false });       // Ctrl+V
+                return box.GetText();                                                      // 결과
+            };
+            const std::wstring replaced{ PasteAfterHome(true) };    // 옵션 켬
+            const std::wstring inserted{ PasteAfterHome(false) };   // 옵션 끔
+            reporter.Check(replaced == newKey, "입력칸 붙여넣기 · 칸 전체 바꾸기 켜면 옛 글자가 사라짐", Core::TextEncoding::WideToUTF8(replaced));   // 통째로 교체
+            reporter.Check(inserted == newKey + oldKey, "입력칸 붙여넣기 · 끄면 커서 위치에 끼워 넣음", Core::TextEncoding::WideToUTF8(inserted));   // 기존 동작 유지
+        }
+
+        // ===== API 키 오류 문구 (401 서버 설명) =====
+        void CheckAPIKeyErrorMessage(Reporter& reporter)
+        {
+            constexpr std::string_view BASE_MESSAGE{ "API 키가 유효하지 않아요!, 키를 확인해 주세요!" };   // 예전 문구 그대로
+            constexpr std::string_view DETAIL_LABEL{ "서버 설명: " };                                    // 서버 설명 앞 글자
+            constexpr std::string_view SAMPLE_DETAIL{ "Authorization has been denied for this request." };   // 실제 서버 응답 예
+            constexpr std::string_view NO_DETAIL{ "없음 (HTTP 401)" };                                   // 이유가 없을 때
+            const std::string plain{ APIKeyInvalidException{}.what() };                                  // 기본 생성자 문구
+            reporter.Check(plain == BASE_MESSAGE, "API 키 오류 · 기본 생성자는 예전 문구 그대로", plain);   // 변화 없음
+            const std::string withDetail{ APIKeyInvalidException{ std::string{ SAMPLE_DETAIL } }.what() };   // 설명 있는 문구
+            reporter.Check(withDetail.starts_with(BASE_MESSAGE) && withDetail.contains(std::format("{}{}", DETAIL_LABEL, SAMPLE_DETAIL)),
+                "API 키 오류 · 서버 설명이 문구에 붙음", withDetail);                                       // 설명 포함
+            const std::string emptyDetail{ APIKeyInvalidException{ std::string{} }.what() };             // 빈 설명 문구
+            reporter.Check(emptyDetail.contains(std::format("{}{}", DETAIL_LABEL, NO_DETAIL)), "API 키 오류 · 설명이 비면 '없음 (HTTP 401)'", emptyDetail);   // 빈 값 대체
+        }
+
         // ===== JSON 해석 · 출력 =====
         void CheckJSON(Reporter& reporter)
         {
@@ -1897,6 +1959,8 @@ namespace LostArkMultiTool::Core::SelfTest
             CheckParadiseManualInput(reporter);                  // 낙원력 손 입력
             CheckPanelUserBounds(reporter);                      // 오버레이 패널 사용자 위치
             CheckAPIKeyNormalize(reporter);                      // API 키 정리 · 형식
+            CheckAPIKeyErrorMessage(reporter);                   // API 키 오류 문구
+            CheckTextBoxPaste(reporter);                         // 입력칸 붙여넣기
             CheckJSON(reporter);                                 // JSON 해석 · 출력
             CheckFinderFormat(reporter);                         // 검색기 5종 공통 글자 형식
             CheckManagerInjection(reporter);                     // 매니저 헤드리스 생성 · 주입

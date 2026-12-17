@@ -55,6 +55,8 @@ namespace LostArkMultiTool::Services
         constexpr int HTTP_STATUS_SERVICE_UNAVAILABLE{ 503 };
 
         // ===== 호출 한도 응답 헤더 =====
+        constexpr std::wstring_view HEADER_WWW_AUTHENTICATE{ L"WWW-Authenticate" };   // 401 응답의 인증 실패 이유 헤더
+        constexpr std::string_view DETAIL_SEPARATOR{ " / " };                         // 본문 설명과 헤더 설명 사이
         constexpr std::wstring_view HEADER_RATE_LIMIT{ L"X-RateLimit-Limit" };
         constexpr std::wstring_view HEADER_RATE_REMAINING{ L"X-RateLimit-Remaining" };
         constexpr std::wstring_view HEADER_RATE_RESET{ L"X-RateLimit-Reset" };
@@ -333,7 +335,16 @@ namespace LostArkMultiTool::Services
         void EnsureSuccess(const HTTPResponse& response, std::string_view apiName)
         {
             if (WinHTTPClient::IsSuccessStatus(response.m_statusCode)) return;
-            if (response.m_statusCode == HTTP_STATUS_UNAUTHORIZED) throw Core::APIKeyInvalidException{};
+            if (response.m_statusCode == HTTP_STATUS_UNAUTHORIZED)                                             // 키 거절 → 서버가 알려 준 이유를 같이 보여 줌 (원인 파악용, 키 값은 담지 않음)
+            {
+                std::string serverDetail{ ExtractErrorDetail(response.m_body).value_or(std::string{}) };      // 본문의 Message (없으면 빈칸)
+                if (const std::optional<std::wstring> challenge{ FindHeader(response, HEADER_WWW_AUTHENTICATE) }; challenge.has_value() && !challenge->empty())   // 인증 실패 헤더 (예: invalid_token)
+                {
+                    if (!serverDetail.empty()) serverDetail += DETAIL_SEPARATOR;                              // 둘 다 있으면 구분
+                    serverDetail += Core::TextEncoding::WideToUTF8(*challenge);                               // 헤더 값
+                }
+                throw Core::APIKeyInvalidException{ serverDetail };                                            // 비어 있으면 "서버 설명: 없음"
+            }
             if (response.m_statusCode == HTTP_STATUS_TOO_MANY_REQUESTS) throw Core::APIRateLimitException{};
             if (response.m_statusCode == HTTP_STATUS_SERVICE_UNAVAILABLE) throw Core::APIMaintenanceException{};
 

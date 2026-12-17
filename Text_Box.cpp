@@ -90,6 +90,11 @@ namespace LostArkMultiTool::Views::UI
         m_isIMEAllowed = isAllowed;
     }
 
+    void TextBox::SetPasteReplacesAll(bool isReplacing) noexcept
+    {
+        m_isPasteReplacingAll = isReplacing;   // 기록 (Paste에서 사용)
+    }
+
     void TextBox::SetInputFilter(std::function<bool(wchar_t character)> inputFilter)
     {
         m_inputFilter = std::move(inputFilter);
@@ -419,7 +424,9 @@ namespace LostArkMultiTool::Views::UI
     void TextBox::Paste()
     {
         const std::wstring clipboardText{ m_platform.GetClipboardText() };
-        if (!clipboardText.empty()) InsertText(clipboardText);
+        if (clipboardText.empty()) return;                   // 붙여 넣을 글자 없음
+        if (m_isPasteReplacingAll) SelectAll();              // 칸 전체를 바꾸는 칸 → 기존 글자를 모두 선택해 덮어씀
+        InsertText(clipboardText);                           // 넣기 (선택한 글자는 지워짐)
     }
 
     bool TextBox::HasSelection() const noexcept

@@ -120,6 +120,7 @@ namespace LostArkMultiTool::Views
         // API 키는 영문 · 숫자 · 기호뿐 → 한/영 상태와 상관없이 영문으로 입력되게 IME를 끔
         m_keyBox.SetIMEAllowed(false);
         m_keyBox.SetMaxLength(API_KEY_MAX_LENGTH);
+        m_keyBox.SetPasteReplacesAll(true);   // 칸을 클릭한 뒤 붙여 넣어도 기존 키 사이에 끼어들지 않고 통째로 바뀜 (두 키가 이어 붙어 401이 나던 문제)
         m_keyBox.SetText(std::move(currentKey));   // 재입력이면 기존 키를 채워서 표시 (원본과 같음)
         m_keyBox.SetOnTextChanged([this] { ShowHint(); });
         m_keyBox.SetOnSubmit([this] { Save(); });   // Enter = 저장
