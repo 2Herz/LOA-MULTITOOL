@@ -6,7 +6,7 @@ import std;
 export namespace LostArkMultiTool::Core::APPConstants
 {
 	//	프로그램 버전 (원격 설정의 LatestVersion과 비교 → 패치노트 버전을 올릴 때 같이 올릴 것)
-	inline constexpr std::string_view APP_VERSION{ "1.14.0" };
+	inline constexpr std::string_view APP_VERSION{ "1.14.1" };
 
 	//	툴별 저장 파일 이름 (툴마다 파일을 따로 씀, 전체 경로는 GetUserDataFilePath가 사용자 데이터 폴더 기준으로 계산)
 	//	예전 버전은 실행 파일 폴더에 저장했음 → 처음 실행할 때 한 번만 사용자 데이터 폴더로 가져옴 (예전 파일은 그대로 둠)
@@ -60,21 +60,22 @@ export namespace LostArkMultiTool::Core::APPConstants
 	//	상위 재료(결정·위대한·상급) 사용 기준 아이템 레벨
 	inline constexpr double TOP_MATERIAL_MIN_LEVEL{ 1730.00 };
 
-	//	표와 열 번호(1~6)와 같은 순서의 재료 키 (0번은 구분 열이라 비워 둠)
-	//	2부 <신들의 전쟁> 재료 (12/23): 운명의 파편 · 생명의 파괴석 · 생명의 수호석 · 루멘테르 융화 재료 · 위대한 불씨 · 위대한 바늘
+	//	표와 열 번호(1~5)와 같은 순서의 재료 키 (0번은 구분 열이라 비워 둠)
+	//	2부 <신들의 전쟁> 재료 (12/23): 생명의 파괴석 · 생명의 수호석 · 루멘테르 융화 재료 · 위대한 불씨 · 위대한 바늘
+	//	운명의 파편("Shard")은 2부 거래소에서 주머니가 사라져 표에서 뺌 → 아래 LEGACY_MAT_KEYS로 옮겨 저장 수량만 보존
 	//	⚠️ 키는 저장 파일(LostArkRosterData.json)의 재료 이름 → 한 번 정한 뒤 바꾸지 말 것
-	inline constexpr std::size_t MAT_COLUMN_COUNT{ 7 };
+	inline constexpr std::size_t MAT_COLUMN_COUNT{ 6 };
 	inline constexpr std::array<std::string_view, MAT_COLUMN_COUNT> MAT_KEYS
 	{
-		"", "Shard", "LifeDest", "LifeGuard", "LifeFusion", "Ember", "Needle"   //	구분 · 운파 · 생명의 파괴석 · 생명의 수호석 · 루멘테르 융화 · 위대한 불씨 · 위대한 바늘
+		"", "LifeDest", "LifeGuard", "LifeFusion", "Ember", "Needle"   //	구분 · 생명의 파괴석 · 생명의 수호석 · 루멘테르 융화 · 위대한 불씨 · 위대한 바늘
 	};
 
-	//	1부 재료 키 (운명의 파괴석 · 수호석 · 돌파석, 아비도스 융화, 용암 · 빙하의 숨결 → 2부에서 토큰으로 바뀜)
+	//	표에 없는 옛 재료 키 (1부 운명의 파괴석 · 수호석 · 돌파석, 아비도스 융화, 용암 · 빙하의 숨결 + 2부에서 표에서 뺀 운명의 파편)
 	//	표에는 안 보이지만 저장 파일에 남은 수량은 지우지 않고 그대로 읽고 다시 저장함 (재련 시뮬레이터 보유량 불러오기도 이 키를 씀)
-	inline constexpr std::size_t LEGACY_MAT_COUNT{ 6 };
+	inline constexpr std::size_t LEGACY_MAT_COUNT{ 7 };
 	inline constexpr std::array<std::string_view, LEGACY_MAT_COUNT> LEGACY_MAT_KEYS
 	{
-		"Dest", "Guard", "Leap", "Fusion", "Yong", "Bing"   //	운명의 파괴석 · 수호석 · 돌파석 · 아비도스 융화 · 용암의 숨결 · 빙하의 숨결
+		"Dest", "Guard", "Leap", "Fusion", "Yong", "Bing", "Shard"   //	운명의 파괴석 · 수호석 · 돌파석 · 아비도스 융화 · 용암의 숨결 · 빙하의 숨결 · 운명의 파편
 	};
 
 	//	===== 보석 최저가 검색기 =====

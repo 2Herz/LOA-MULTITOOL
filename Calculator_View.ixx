@@ -24,7 +24,7 @@ export namespace LostArkMultiTool::Views
 
     // 귀속재료 계산기 화면 구성 (xmind: 화면구성 · 렌더링)
     // 부품 배치 · 표의 칸 위치 · 표시 형식만 알고, 계산 · 저장 · API 요청은 CalculatorManager가 맡음
-    // 재료 번호(materialIndex)는 APPConstants::MAT_KEYS 번호와 같음 (1 ~ 7, 표의 재료 열)
+    // 재료 번호(materialIndex)는 APPConstants::MAT_KEYS 번호와 같음 (1 ~ 5, 표의 재료 열)
     class CalculatorView
     {
     public:

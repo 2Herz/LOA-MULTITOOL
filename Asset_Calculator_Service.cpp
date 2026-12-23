@@ -22,18 +22,17 @@ namespace LostArkMultiTool::Services
         {
             std::string_view m_name;
             std::size_t m_col;      // 표의 열 번호 = Core::APPConstants::MAT_KEYS 인덱스
-            bool m_isShard;         // 파편 주머니 (소 · 중 · 대 중 파편 1개가 가장 싼 값)
+            bool m_isShard;         // 파편 주머니 (소 · 중 · 대 중 파편 1개가 가장 싼 값, 2부 표에는 파편이 없어서 지금은 모두 false)
             bool m_isBundle;        // 묶음 판매 (묶음 개수로 나눈 시세)
             bool m_isConfirmed;     // 거래소에서 조회할 수 있는지 (12/23 API로 확인, false면 조회하지 않음 → 없는 재료 때문에 요청을 쓰지 않게)
         };
 
         // 표의 열 번호 (MAT_KEYS 인덱스와 같음)
-        constexpr std::size_t COL_SHARD{ 1 };         // 운명의 파편
-        constexpr std::size_t COL_LIFE_DEST{ 2 };     // 생명의 파괴석
-        constexpr std::size_t COL_LIFE_GUARD{ 3 };    // 생명의 수호석
-        constexpr std::size_t COL_LIFE_FUSION{ 4 };   // 루멘테르 융화 재료
-        constexpr std::size_t COL_EMBER{ 5 };         // 위대한 불씨
-        constexpr std::size_t COL_NEEDLE{ 6 };        // 위대한 바늘
+        constexpr std::size_t COL_LIFE_DEST{ 1 };     // 생명의 파괴석
+        constexpr std::size_t COL_LIFE_GUARD{ 2 };    // 생명의 수호석
+        constexpr std::size_t COL_LIFE_FUSION{ 3 };   // 루멘테르 융화 재료
+        constexpr std::size_t COL_EMBER{ 4 };         // 위대한 불씨
+        constexpr std::size_t COL_NEEDLE{ 5 };        // 위대한 바늘
 
         constexpr double ZERO_PRICE{ 0.0 };
 
@@ -47,10 +46,9 @@ namespace LostArkMultiTool::Services
         //   - 거래소 '성장 재료'(50000, 1부 이름 '강화 재료') 카테고리에 있음 → WinHTTP_Market_API.cpp의 MARKET_CATEGORY_CODE 그대로 씀
         //   - 2부 재료는 모두 BundleCount 1 (1부 파괴석은 10개 묶음이었음) → 오늘 평균가 = 1개 단가 (m_isBundle = false)
         //   - 거래소에 상위 · 하위(결정 등) 아이템이 따로 없음 (재료마다 한 종류) → 하위 단가 = 상위 단가
-        //   - 운명의 파편 주머니(소 · 중 · 대)는 거래소에서 사라짐 → 조회하지 않음 (단가 칸은 '시세 없음' = 비어 있음)
+        //   - 운명의 파편 주머니(소 · 중 · 대)는 거래소에서 사라짐 → 계산기 표에서 운파 열을 뺌 (저장 수량은 LEGACY_MAT_KEYS로 보존, 자산 계산에 안 들어감)
         //   - 아이템 ID: 생명의 파괴석 66420011 · 생명의 수호석 66420012 · 위대한 불씨 66420013 · 위대한 바늘 66420014 · 루멘테르 융화 재료 66420015
         constexpr std::array MATERIALS{
-            MaterialQuery{ .m_name = "운명의 파편 주머니", .m_col = COL_SHARD, .m_isShard = true, .m_isBundle = false, .m_isConfirmed = false },     // 2부 거래소에 없음 (12/23 확인) → 조회 안 함
             MaterialQuery{ .m_name = "생명의 파괴석", .m_col = COL_LIFE_DEST, .m_isShard = false, .m_isBundle = false, .m_isConfirmed = true },      // 66420011 · 일반 · 묶음 1
             MaterialQuery{ .m_name = "생명의 수호석", .m_col = COL_LIFE_GUARD, .m_isShard = false, .m_isBundle = false, .m_isConfirmed = true },     // 66420012 · 일반 · 묶음 1
             MaterialQuery{ .m_name = LUMENTER_FUSION_NAME, .m_col = COL_LIFE_FUSION, .m_isShard = false, .m_isBundle = false, .m_isConfirmed = true },   // 66420015 · 영웅 · 묶음 1
@@ -119,7 +117,7 @@ namespace LostArkMultiTool::Services
         return !m_topPrices.empty() && !m_botPrices.empty();
     }
 
-    // 갱신 한 번에 드는 최대 거래소 요청 수 (파편은 주머니 3종, 나머지는 검색 + 통계)
+    // 갱신 한 번에 드는 최대 거래소 요청 수 (재료마다 검색 + 통계, 파편 주머니 재료가 다시 생기면 주머니 3종)
     int AssetCalculationService::GetRequestCount() const noexcept
     {
         int count{};   // 요청 수 합계

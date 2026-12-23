@@ -1444,15 +1444,17 @@ namespace LostArkMultiTool::Core::SelfTest
         // 2부 귀속재료 (12/23): 재료 키 표 · 옛 키 보존 · 시세 요청 수
         void CheckMaterialsSecondUpdate(Reporter& reporter)
         {
-            constexpr std::size_t EXPECTED_COLUMNS{ 7 };           // 구분 + 재료 6
+            constexpr std::size_t EXPECTED_COLUMNS{ 6 };           // 구분 + 재료 5
             constexpr double LEGACY_DEST_AMOUNT{ 100.0 };          // 옛 파일의 Dest 수량
             constexpr double SHARD_AMOUNT{ 7.0 };                  // Shard 수량
             constexpr int EXPECTED_REQUESTS{ 10 };                 // 확인된 재료 5종 × (검색 1 + 통계 1)
             const bool isColumns{ Core::APPConstants::MAT_COLUMN_COUNT == EXPECTED_COLUMNS && Core::APPConstants::MAT_KEYS.size() == EXPECTED_COLUMNS
-                && Core::APPConstants::MAT_KEYS[1] == "Shard" && Core::APPConstants::MAT_KEYS[2] == "LifeDest" && Core::APPConstants::MAT_KEYS[6] == "Needle" };   // 열 7개
+                && Core::APPConstants::MAT_KEYS[1] == "LifeDest" && Core::APPConstants::MAT_KEYS[5] == "Needle"
+                && !std::ranges::contains(Core::APPConstants::MAT_KEYS, std::string_view{ "Shard" }) };   // 열 6개 (운파 열 없음)
             const bool isLegacyKeys{ Core::APPConstants::LEGACY_MAT_COUNT == Core::APPConstants::LEGACY_MAT_KEYS.size() && std::ranges::contains(Core::APPConstants::LEGACY_MAT_KEYS, std::string_view{ "Dest" })
-                && std::ranges::contains(Core::APPConstants::LEGACY_MAT_KEYS, std::string_view{ "Yong" }) };   // 1부 키 보존 목록
-            reporter.Check(isColumns && isLegacyKeys, "2부 재료 키 (열 7개 · Shard · LifeDest ... Needle · 1부 6키 보존 목록)");
+                && std::ranges::contains(Core::APPConstants::LEGACY_MAT_KEYS, std::string_view{ "Yong" })
+                && std::ranges::contains(Core::APPConstants::LEGACY_MAT_KEYS, std::string_view{ "Shard" }) };   // 옛 7키 보존 목록 (Shard 포함)
+            reporter.Check(isColumns && isLegacyKeys, "2부 재료 키 (열 6개 · LifeDest ... Needle · 옛 7키(Shard 포함) 보존 목록)");
 
             // 옛 재료 키 JSON ("Yong": null 포함)은 읽힘
             bool isParsed{};   // 해석 성공 여부
