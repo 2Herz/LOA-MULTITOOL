@@ -60,14 +60,15 @@ export namespace LostArkMultiTool::Core::APPConstants
 	//	상위 재료(결정·위대한·상급) 사용 기준 아이템 레벨
 	inline constexpr double TOP_MATERIAL_MIN_LEVEL{ 1730.00 };
 
-	//	표와 열 번호(1~5)와 같은 순서의 재료 키 (0번은 구분 열이라 비워 둠)
-	//	2부 <신들의 전쟁> 재료 (12/23): 생명의 파괴석 · 생명의 수호석 · 루멘테르 융화 재료 · 위대한 불씨 · 위대한 바늘
+	//	표와 열 번호(1~7)와 같은 순서의 재료 키 (0번은 구분 열이라 비워 둠)
+	//	2부 <신들의 전쟁> 재료 (12/23): 생명의 파괴석 · 생명의 수호석 · 루멘테르 융화 재료 · 위대한 불씨 · 위대한 바늘 · 장신구 마력핵 · 보구 마력핵
+	//	장신구 마력핵 = "AccCore" · 보구 마력핵 = "RelicCore" (12/23 새로 정한 저장 키 → ⚠️ 저장 파일 키라 이후 절대 바꾸지 말 것)
 	//	운명의 파편("Shard")은 2부 거래소에서 주머니가 사라져 표에서 뺌 → 아래 LEGACY_MAT_KEYS로 옮겨 저장 수량만 보존
 	//	⚠️ 키는 저장 파일(LostArkRosterData.json)의 재료 이름 → 한 번 정한 뒤 바꾸지 말 것
-	inline constexpr std::size_t MAT_COLUMN_COUNT{ 6 };
+	inline constexpr std::size_t MAT_COLUMN_COUNT{ 8 };
 	inline constexpr std::array<std::string_view, MAT_COLUMN_COUNT> MAT_KEYS
 	{
-		"", "LifeDest", "LifeGuard", "LifeFusion", "Ember", "Needle"   //	구분 · 생명의 파괴석 · 생명의 수호석 · 루멘테르 융화 · 위대한 불씨 · 위대한 바늘
+		"", "LifeDest", "LifeGuard", "LifeFusion", "Ember", "Needle", "AccCore", "RelicCore"   //	구분 · 생명의 파괴석 · 생명의 수호석 · 루멘테르 융화 · 위대한 불씨 · 위대한 바늘 · 장신구 마력핵 · 보구 마력핵
 	};
 
 	//	표에 없는 옛 재료 키 (1부 운명의 파괴석 · 수호석 · 돌파석, 아비도스 융화, 용암 · 빙하의 숨결 + 2부에서 표에서 뺀 운명의 파편)

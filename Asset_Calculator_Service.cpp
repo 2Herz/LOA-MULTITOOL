@@ -33,9 +33,13 @@ namespace LostArkMultiTool::Services
         constexpr std::size_t COL_LIFE_FUSION{ 3 };   // 루멘테르 융화 재료
         constexpr std::size_t COL_EMBER{ 4 };         // 위대한 불씨
         constexpr std::size_t COL_NEEDLE{ 5 };        // 위대한 바늘
+        constexpr std::size_t COL_ACC_CORE{ 6 };      // 장신구 마력핵
+        constexpr std::size_t COL_RELIC_CORE{ 7 };    // 보구 마력핵
 
         constexpr double ZERO_PRICE{ 0.0 };
 
+        constexpr std::string_view ACC_CORE_NAME{ "장신구 마력핵" };     // 장신구 마력핵의 거래소 이름 (12/23 API 확인, 66420001)
+        constexpr std::string_view RELIC_CORE_NAME{ "보구 마력핵" };     // 보구 마력핵의 거래소 이름 (12/23 API 확인, 66420003)
         constexpr std::string_view LUMENTER_FUSION_NAME{ "루멘테르 융화 재료" };   // 2부 융화 재료의 거래소 이름 (12/23 API 확인, 예전 임시 표기 "2부 융화 재료")
 
         // 재료 1개 조회에 드는 최대 요청 수 (처음 한 번은 검색 + 상세, 이후엔 기억한 번호로 상세만)
@@ -48,12 +52,15 @@ namespace LostArkMultiTool::Services
         //   - 거래소에 상위 · 하위(결정 등) 아이템이 따로 없음 (재료마다 한 종류) → 하위 단가 = 상위 단가
         //   - 운명의 파편 주머니(소 · 중 · 대)는 거래소에서 사라짐 → 계산기 표에서 운파 열을 뺌 (저장 수량은 LEGACY_MAT_KEYS로 보존, 자산 계산에 안 들어감)
         //   - 아이템 ID: 생명의 파괴석 66420011 · 생명의 수호석 66420012 · 위대한 불씨 66420013 · 위대한 바늘 66420014 · 루멘테르 융화 재료 66420015
+        //                장신구 마력핵 66420001 · 보구 마력핵 66420003 (둘 다 희귀 · 묶음 1)
         constexpr std::array MATERIALS{
             MaterialQuery{ .m_name = "생명의 파괴석", .m_col = COL_LIFE_DEST, .m_isShard = false, .m_isBundle = false, .m_isConfirmed = true },      // 66420011 · 일반 · 묶음 1
             MaterialQuery{ .m_name = "생명의 수호석", .m_col = COL_LIFE_GUARD, .m_isShard = false, .m_isBundle = false, .m_isConfirmed = true },     // 66420012 · 일반 · 묶음 1
             MaterialQuery{ .m_name = LUMENTER_FUSION_NAME, .m_col = COL_LIFE_FUSION, .m_isShard = false, .m_isBundle = false, .m_isConfirmed = true },   // 66420015 · 영웅 · 묶음 1
             MaterialQuery{ .m_name = Core::APPConstants::GREAT_EMBER_KEYWORD, .m_col = COL_EMBER, .m_isShard = false, .m_isBundle = false, .m_isConfirmed = true },     // 66420013 · 영웅 · 묶음 1 (강화책 검색기와 같은 상수)
-            MaterialQuery{ .m_name = Core::APPConstants::GREAT_NEEDLE_KEYWORD, .m_col = COL_NEEDLE, .m_isShard = false, .m_isBundle = false, .m_isConfirmed = true }    // 66420014 · 영웅 · 묶음 1 (강화책 검색기와 같은 상수)
+            MaterialQuery{ .m_name = Core::APPConstants::GREAT_NEEDLE_KEYWORD, .m_col = COL_NEEDLE, .m_isShard = false, .m_isBundle = false, .m_isConfirmed = true },   // 66420014 · 영웅 · 묶음 1 (강화책 검색기와 같은 상수)
+            MaterialQuery{ .m_name = ACC_CORE_NAME, .m_col = COL_ACC_CORE, .m_isShard = false, .m_isBundle = false, .m_isConfirmed = true },     // 66420001 · 희귀 · 묶음 1
+            MaterialQuery{ .m_name = RELIC_CORE_NAME, .m_col = COL_RELIC_CORE, .m_isShard = false, .m_isBundle = false, .m_isConfirmed = true }  // 66420003 · 희귀 · 묶음 1
         };
 
         // 단가 갱신 (처음이면 직전값 = 현재값 → 등락 0)

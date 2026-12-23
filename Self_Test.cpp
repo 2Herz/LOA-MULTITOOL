@@ -1444,17 +1444,18 @@ namespace LostArkMultiTool::Core::SelfTest
         // 2부 귀속재료 (12/23): 재료 키 표 · 옛 키 보존 · 시세 요청 수
         void CheckMaterialsSecondUpdate(Reporter& reporter)
         {
-            constexpr std::size_t EXPECTED_COLUMNS{ 6 };           // 구분 + 재료 5
+            constexpr std::size_t EXPECTED_COLUMNS{ 8 };           // 구분 + 재료 7
             constexpr double LEGACY_DEST_AMOUNT{ 100.0 };          // 옛 파일의 Dest 수량
             constexpr double SHARD_AMOUNT{ 7.0 };                  // Shard 수량
-            constexpr int EXPECTED_REQUESTS{ 10 };                 // 확인된 재료 5종 × (검색 1 + 통계 1)
+            constexpr int EXPECTED_REQUESTS{ 14 };                 // 확인된 재료 7종 × (검색 1 + 통계 1)
             const bool isColumns{ Core::APPConstants::MAT_COLUMN_COUNT == EXPECTED_COLUMNS && Core::APPConstants::MAT_KEYS.size() == EXPECTED_COLUMNS
                 && Core::APPConstants::MAT_KEYS[1] == "LifeDest" && Core::APPConstants::MAT_KEYS[5] == "Needle"
-                && !std::ranges::contains(Core::APPConstants::MAT_KEYS, std::string_view{ "Shard" }) };   // 열 6개 (운파 열 없음)
+                && Core::APPConstants::MAT_KEYS[6] == "AccCore" && Core::APPConstants::MAT_KEYS[7] == "RelicCore"
+                && !std::ranges::contains(Core::APPConstants::MAT_KEYS, std::string_view{ "Shard" }) };   // 열 8개 (운파 열 없음)
             const bool isLegacyKeys{ Core::APPConstants::LEGACY_MAT_COUNT == Core::APPConstants::LEGACY_MAT_KEYS.size() && std::ranges::contains(Core::APPConstants::LEGACY_MAT_KEYS, std::string_view{ "Dest" })
                 && std::ranges::contains(Core::APPConstants::LEGACY_MAT_KEYS, std::string_view{ "Yong" })
                 && std::ranges::contains(Core::APPConstants::LEGACY_MAT_KEYS, std::string_view{ "Shard" }) };   // 옛 7키 보존 목록 (Shard 포함)
-            reporter.Check(isColumns && isLegacyKeys, "2부 재료 키 (열 6개 · LifeDest ... Needle · 옛 7키(Shard 포함) 보존 목록)");
+            reporter.Check(isColumns && isLegacyKeys, "2부 재료 키 (열 8개 · LifeDest ... RelicCore · 옛 7키(Shard 포함) 보존 목록)");
 
             // 옛 재료 키 JSON ("Yong": null 포함)은 읽힘
             bool isParsed{};   // 해석 성공 여부
@@ -1509,7 +1510,7 @@ namespace LostArkMultiTool::Core::SelfTest
             // 시세 요청 수: 이름이 확인된 재료만 조회
             MemoryRepository repository;   // 메모리 저장소
             const Services::AssetCalculationService service{ repository };   // 재료 자산 서비스
-            reporter.Check(service.GetRequestCount() == EXPECTED_REQUESTS, "재료 시세 요청 수 (확인된 재료 5종 = 10)", std::format("{}", service.GetRequestCount()));
+            reporter.Check(service.GetRequestCount() == EXPECTED_REQUESTS, "재료 시세 요청 수 (확인된 재료 7종 = 14)", std::format("{}", service.GetRequestCount()));
         }
 
         // 강화책 (12/23): 위대한 불씨 · 바늘만 남기고 정확한 이름 먼저 정렬
@@ -2329,20 +2330,20 @@ namespace LostArkMultiTool::Core::SelfTest
             reporter.Check(matchedCount == TOOLTIP_CASE_COUNT, "무기고 V11 · 툴팁 해석 (인장 위상 4 · 연마 3 / 성물 1 · 2 / 보주 0 · 0)", std::format("{}/{}", matchedCount, TOOLTIP_CASE_COUNT));   // 결과
         }
 
-        // 4. 자산 계산: 재료 5종만 · 묶음 아님 · 한 재료 실패는 나머지 반영 · API 오류는 위로
+        // 4. 자산 계산: 재료 7종만 · 묶음 아님 · 한 재료 실패는 나머지 반영 · API 오류는 위로
         void CheckAssetFetch(Reporter& reporter)
         {
-            constexpr int EXPECTED_REQUESTS{ 10 };               // 재료 5종 × 2
-            constexpr std::size_t EXPECTED_CALLS{ 5 };           // GetPrice 호출 수
-            constexpr std::size_t EXPECTED_KEYS_AFTER_FAIL{ 4 }; // 하나 실패 뒤 반영된 재료 수
+            constexpr int EXPECTED_REQUESTS{ 14 };               // 재료 7종 × 2
+            constexpr std::size_t EXPECTED_CALLS{ 7 };           // GetPrice 호출 수
+            constexpr std::size_t EXPECTED_KEYS_AFTER_FAIL{ 6 }; // 하나 실패 뒤 반영된 재료 수
             constexpr std::string_view SHARD_NAME{ "운명의 파편 주머니" };   // 거래소에 없는 재료
-            const std::array<std::string_view, EXPECTED_CALLS> expectedNames{ "생명의 파괴석", "생명의 수호석", "루멘테르 융화 재료", "위대한 불씨", "위대한 바늘" };   // 조회해야 할 이름
+            const std::array<std::string_view, EXPECTED_CALLS> expectedNames{ "생명의 파괴석", "생명의 수호석", "루멘테르 융화 재료", "위대한 불씨", "위대한 바늘", "장신구 마력핵", "보구 마력핵" };   // 조회해야 할 이름
 
             MemoryRepository repository;                                       // 메모리 저장소
             Services::AssetCalculationService service{ repository };           // 자산 서비스
             FakeMarketAPI api;                                                 // 가짜 API
             service.FetchMarketPrices(api);                                    // 시세 갱신
-            bool isNames{ api.m_priceCalls.size() == EXPECTED_CALLS };         // 호출 5번
+            bool isNames{ api.m_priceCalls.size() == EXPECTED_CALLS };         // 호출 7번
             bool isNoBundle{ true };                                           // 묶음 아님
             bool isNoShard{ true };                                            // 파편 주머니 호출 없음
             for (const FakeMarketAPI::PriceCall& call : api.m_priceCalls)      // 호출마다
@@ -2351,17 +2352,17 @@ namespace LostArkMultiTool::Core::SelfTest
                 isNoBundle = isNoBundle && !call.m_isBundle;                   // 묶음 false
                 isNoShard = isNoShard && call.m_name != SHARD_NAME && !call.m_isShard;   // 파편 주머니 아님
             }
-            reporter.Check(service.GetRequestCount() == EXPECTED_REQUESTS && isNames && isNoBundle && isNoShard, "2부 자산 계산 · 요청 수 10 · 재료 5종만 · 묶음 아님 · 파편 주머니 호출 없음",
+            reporter.Check(service.GetRequestCount() == EXPECTED_REQUESTS && isNames && isNoBundle && isNoShard, "2부 자산 계산 · 요청 수 14 · 재료 7종만 · 묶음 아님 · 파편 주머니 호출 없음",
                 std::format("요청 수 {} · 호출 {}번", service.GetRequestCount(), api.m_priceCalls.size()));   // 결과
 
-            // 한 재료가 runtime_error → 나머지 4개 반영
+            // 한 재료가 runtime_error → 나머지 6개 반영
             MemoryRepository failRepository;                                   // 메모리 저장소
             Services::AssetCalculationService failService{ failRepository };   // 자산 서비스
             FakeMarketAPI failApi;                                             // 가짜 API
             failApi.m_runtimeFailName = "위대한 불씨";                          // 이 재료만 실패
             failService.FetchMarketPrices(failApi);                            // 시세 갱신 (예외 없이 끝나야 함)
             const auto topPrices{ failService.GetTopPrices() };                // 반영된 단가
-            reporter.Check(topPrices.size() == EXPECTED_KEYS_AFTER_FAIL && !topPrices.contains("Ember") && topPrices.contains("Needle"), "2부 자산 계산 · 한 재료 시세 없음이어도 나머지 4개 반영", std::format("{}개", topPrices.size()));   // 결과
+            reporter.Check(topPrices.size() == EXPECTED_KEYS_AFTER_FAIL && !topPrices.contains("Ember") && topPrices.contains("Needle"), "2부 자산 계산 · 한 재료 시세 없음이어도 나머지 6개 반영", std::format("{}개", topPrices.size()));   // 결과
 
             // APIRequestException은 위로 전달
             MemoryRepository throwRepository;                                  // 메모리 저장소
