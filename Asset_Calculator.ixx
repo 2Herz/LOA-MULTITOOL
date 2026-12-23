@@ -16,8 +16,8 @@ export namespace LostArkMultiTool::Core
         virtual void AddAssetCalculatedListener(std::function<void()> listener) = 0;
 
         // 복사본을 반환: 백그라운드 시세 갱신과 동시에 읽어도 안전하도록
+        // 재료 키 → 단가 (2부부터 상위 · 하위 구분 없이 재료당 단가 하나, 함수 이름은 예전 그대로 둠)
         [[nodiscard]] virtual std::unordered_map<std::string, Models::PriceData> GetTopPrices() const = 0;
-        [[nodiscard]] virtual std::unordered_map<std::string, Models::PriceData> GetBotPrices() const = 0;
         [[nodiscard]] virtual bool HasPrices() const = 0;
 
         // 시세 갱신 한 번에 보내는 API 요청 수 (갱신 전에 호출 한도가 충분한지 확인할 때 사용)

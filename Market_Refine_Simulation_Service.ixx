@@ -6,27 +6,31 @@ import LostArkMultiTool.Core.RefineSimulationService;
 import LostArkMultiTool.Models.RefineData;
 import LostArkMultiTool.Models.RefinePlan;
 import LostArkMultiTool.Services.JSONFileStore;
+import LostArkMultiTool.Services.JSONValue;
 
 export namespace LostArkMultiTool::Services
 {
     // 재련 시뮬레이터 모델 구현 (거래소 시세 + RefineSimulatorData.json 저장, 사용자 데이터 폴더)
-    // 형식: { "TargetMode": "ItemLevel" | "Stage", "TargetItemLevel": 1750,
-    //         "Starts": [ { "Slot": "무기", "Tier": "세르카", "Enhancement": 11, "Advanced": 0 }, ... ],
-    //         "Targets": [ ... ],
-    //         "Prices": { "아비도스 융화 재료": 192.0, ... }, "Bound": [ "골드", ... ], "LastUpdated": 1790000000,
-    //         "CharacterName": "캐릭터 이름", "Holdings": { "운명의 파편": 120000, ... } }
-    //         (CharacterName · Holdings는 없어도 됨 = 빈 이름 · 보유 0)
+    // 형식 (2부): { ...1부 키(TargetMode · Starts · Targets · Prices · Bound · Holdings · LastUpdated 등)는 읽지 않고 그대로 남김...,
+    //              "CharacterName": "캐릭터 이름",
+    //              "SlotRefine": { "Slots": [ { "Slot": "무기", "Selected": true, "Start": 0, "Target": 25, "Support": false }, ... ],
+    //                              "Costs": [ { "Kind": "무기", "From": 0, "Stone": 10, "Fusion": 2, "Gold": 500 }, ... ],
+    //                              "Prices": { "생명의 파괴석": 71.0, ... }, "Bound": [ "골드", ... ],
+    //                              "Holdings": { "생명의 파괴석": 1200, ... }, "LastUpdated": 1790000000 } }
+    //   (CharacterName · SlotRefine 안의 각 키는 없어도 됨 = 기본값)
     class MarketRefineSimulationService final : public Core::RefineSimulationService
     {
     public:
         MarketRefineSimulationService();
 
         [[nodiscard]] const Models::RefineRequest& GetRequest() const noexcept override;
-        void SetStart(Models::RefineSlot slot, const Models::RefineData::EquipmentState& state) override;
-        void SetTarget(Models::RefineSlot slot, const Models::RefineData::EquipmentState& state) override;
-        void SetTargetMode(Models::RefineTargetMode mode) override;
-        void SetTargetItemLevel(int itemLevel) override;
-        void ApplyStartPreset(Core::RefineStartPreset preset) override;
+        void SetStartStage(Models::RefineSlot slot, int stage) override;
+        void SetTargetStage(Models::RefineSlot slot, int stage) override;
+        void SetSelected(Models::RefineSlot slot, bool isSelected) override;
+        void SetUseSupport(Models::RefineSlot slot, bool useSupport) override;
+
+        [[nodiscard]] const Models::RefineCostTable& GetCostTable() const noexcept override;
+        void SetAttemptCost(Models::RefineData::EquipmentKind kind, std::size_t bandIndex, Models::RefineCostField field, double amount) override;
 
         [[nodiscard]] const std::wstring& GetCharacterName() const noexcept override;   // 마지막으로 조회한 캐릭터 이름
         void SetCharacterName(std::wstring name) override;                              // 조회한 캐릭터 이름 기억
@@ -35,7 +39,6 @@ export namespace LostArkMultiTool::Services
         void SetPrice(Models::RefineData::RefineMaterial material, double price) override;
         void SetBound(Models::RefineData::RefineMaterial material, bool isBound) override;
         [[nodiscard]] bool HasPrices() const noexcept override;
-        [[nodiscard]] std::uint64_t GetPriceRevision() const noexcept override;
         [[nodiscard]] const std::optional<std::int64_t>& GetLastUpdated() const noexcept override;
 
         [[nodiscard]] const Models::MaterialAmounts& GetHoldings() const noexcept override;               // 재료별 보유 수량
@@ -48,16 +51,18 @@ export namespace LostArkMultiTool::Services
         void Save() override;
 
     private:
-        void Load();   // 저장 파일 → 모델 (없거나 손상이면 기본값)
+        void Load();   // 저장 파일 → 모델 (없거나 손상이면 기본값, 1부 키는 보존 목록으로)
 
-        JSONFileStore m_fileStore;
-        Models::RefineRequest m_request;
-        Models::RefinePrices m_prices;
-        bool m_hasPrices{};
-        std::uint64_t m_priceRevision{};
-        std::optional<std::int64_t> m_lastUpdated;
-        std::optional<std::string> m_loadWarning;
-        std::wstring m_characterName;   // 마지막으로 조회한 캐릭터 이름 (저장 파일에 없으면 빈 글자)
-        Models::MaterialAmounts m_holdings{};   // 재료별 보유 수량 (저장 파일에 없으면 모두 0)
+        JSONFileStore m_fileStore;                 // 저장 파일 (백업 · 임시 파일 포함)
+        Models::RefineRequest m_request;           // 슬롯별 현재 · 목표 · 선택 재료
+        Models::RefineCostTable m_costTable{};     // 구간별 1회 시도 비용 (입력 없으면 모두 0)
+        Models::RefinePrices m_prices;             // 재료 가격 · 귀속
+        bool m_hasPrices{};                        // 시세를 한 번이라도 받았는지
+        std::optional<std::int64_t> m_lastUpdated; // 마지막 시세 갱신 시각
+        std::optional<std::string> m_loadWarning;  // 손상 복구 안내
+        std::wstring m_characterName;              // 마지막으로 조회한 캐릭터 이름 (저장 파일에 없으면 빈 글자)
+        Models::MaterialAmounts m_holdings{};      // 재료별 보유 수량 (저장 파일에 없으면 모두 0)
+        std::vector<std::string> m_preservedKeys;  // 읽기만 하고 그대로 다시 쓰는 최상위 키 (1부 재련 시뮬레이터 키 등)
+        std::vector<JSONValue> m_preservedValues;  // 위 키의 값 (같은 순서)
     };
 }

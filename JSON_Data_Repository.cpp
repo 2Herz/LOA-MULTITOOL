@@ -76,6 +76,18 @@ namespace LostArkMultiTool::Services
             return item;
         }
 
+        // 2부 재료(MAT_KEYS)는 상위 · 하위 구분이 없음 → 옛 파일의 하위 수량을 상위 칸에 더해 수량 하나로 합침
+        // (TopQty = 합계 · BottomQty = 0으로 다시 저장되므로 저장 형식은 그대로, 옛 버전으로 열어도 합계가 상위 칸에 보임)
+        // 옛 재료(LEGACY_MAT_KEYS: 1부 결정 / 운명 재료 등)는 상위 · 하위가 서로 다른 아이템이라 합치지 않음 (재련 시뮬레이터 불러오기가 나눠서 씀)
+        void MergeTierQuantity(Models::ItemData& item) noexcept
+        {
+            constexpr double EMPTY_QUANTITY{ 0.0 };                                             // 비운 하위 칸
+            item.SetTopQty(item.GetTopQty() + item.GetBottomQty());                             // 수량 = 상위 + 하위
+            item.SetBottomQty(EMPTY_QUANTITY);                                                  // 하위 칸 비움
+            item.SetPreviousTopQty(item.GetPreviousTopQty() + item.GetPreviousBottomQty());     // 직전 수량도 같은 방식
+            item.SetPreviousBottomQty(EMPTY_QUANTITY);                                          // 하위 직전 칸 비움
+        }
+
         std::unordered_map<std::string, Models::ItemData> ReadMaterials(const JSONValue& materialsValue)
         {
             std::unordered_map<std::string, Models::ItemData> materials;
@@ -84,7 +96,10 @@ namespace LostArkMultiTool::Services
             RequireType(materialsValue, JSONType::OBJECT_VALUE);
             for (const auto& [key, value] : std::views::zip(materialsValue.GetKeys(), materialsValue.GetValues()))
             {
-                materials.insert_or_assign(key, ReadItem(value));
+                Models::ItemData item{ ReadItem(value) };                                                     // 저장된 그대로 읽기
+                const bool isCurrentMaterial{ !key.empty() && std::ranges::contains(Core::APPConstants::MAT_KEYS, std::string_view{ key }) };   // 2부 표 재료인지
+                if (isCurrentMaterial) MergeTierQuantity(item);                                               // 2부 재료만 수량 하나로 합침
+                materials.insert_or_assign(key, item);                                                        // 재료 저장
             }
             return materials;
         }
@@ -144,8 +159,8 @@ namespace LostArkMultiTool::Services
                 std::string{ KEY_PREVIOUS_BOTTOM_QTY }         // 직전 하위 수량
             };
             std::vector<JSONValue> values{                     // 키와 같은 순서의 값
-                JSONValue::CreateNumber(item.GetTopQty()),             // 상위 수량
-                JSONValue::CreateNumber(item.GetBottomQty()),          // 하위 수량
+                JSONValue::CreateNumber(item.GetTopQty()),             // 상위 수량 (2부 재료는 수량 합계)
+                JSONValue::CreateNumber(item.GetBottomQty()),          // 하위 수량 (2부 재료는 항상 0)
                 JSONValue::CreateNumber(item.GetPreviousTopQty()),     // 직전 상위 수량
                 JSONValue::CreateNumber(item.GetPreviousBottomQty())   // 직전 하위 수량
             };

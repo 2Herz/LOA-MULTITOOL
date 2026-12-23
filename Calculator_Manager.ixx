@@ -59,7 +59,7 @@ export namespace LostArkMultiTool::Views
         void SetAutoRefresh(bool isEnabled);
         void SelectCharacter();
         void ResetInput();   // [입력 초기화] (고른 캐릭터의 수량을 확인 후 모두 0으로)
-        void EditQuantity(MaterialTier tier, std::size_t materialIndex, double quantity);
+        void EditQuantity(std::size_t materialIndex, double quantity);   // 보유수량 칸 하나 수정 (재료마다 수량 하나)
 
         // ===== 백그라운드 작업이 끝났을 때 (화면 스레드에서) =====
         void FinishRefresh();
@@ -70,11 +70,10 @@ export namespace LostArkMultiTool::Views
         void LoadCharacterList();
         void RefreshView();   // 계산이 끝날 때마다 호출 (원본 RefreshUI)
         [[nodiscard]] double UpdateChart();
-        void ApplyQuantityLock(const Models::Character& character);
 
         [[nodiscard]] std::vector<const Models::Character*> GetDisplayedCharacters() const;
-        [[nodiscard]] double CalculateRosterTotal() const;   // 모든 캐릭터의 상위 + 하위 재료값 합계
-        void ShowRosterQuantities();                         // 재료마다 모든 캐릭터의 상위 · 하위 보유수량 합계 → ★ 원정대 자산 ★ 행 (파편 · 숨결은 총합 하나)
+        [[nodiscard]] double CalculateRosterTotal() const;   // 모든 캐릭터의 재료값 합계
+        void ShowRosterQuantities();                         // 재료마다 모든 캐릭터의 보유수량 합계 → ★ 원정대 자산 ★ 행
         [[nodiscard]] std::optional<std::string> GetSelectedCharacterName() const;
         void TrySave();
 

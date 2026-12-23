@@ -3,8 +3,8 @@ module LostArkMultiTool.Views.RefineSimulatorManager;
 // 재련 시뮬레이터 매니저 중 생명주기 · 시세 조회(자동 갱신) · 계산 · 저장
 // 다른 역할은 같은 모듈의 구현 파일로 나눔 (모두 module LostArkMultiTool.Views.RefineSimulatorManager;)
 //   Refine_Simulator_Manager_Lookup.cpp : 캐릭터 무기고 조회 · 귀속재료 계산기 보유량 불러오기
-//   Refine_Simulator_Manager_Input.cpp  : 프리셋 · 목표 · 표 칸 편집 등 사용자 입력
-//   Refine_Simulator_Manager_Display.cpp: 설정 · 부위 표 · 재료 표 · 경로 표 · 상태 줄 화면 갱신
+//   Refine_Simulator_Manager_Input.cpp  : 일괄 목표 · 슬롯 표 · 재료 표 · 1회 비용 표 편집 등 사용자 입력
+//   Refine_Simulator_Manager_Display.cpp: 요약 · 슬롯 표 · 재료 표 · 1회 비용 표 · 단계별 상세 · 상태 줄 화면 갱신
 //   Refine_Simulator_Common (모듈)      : 위 파일들이 함께 쓰는 상수 · 문구 · 글자 변환
 
 import std;
@@ -16,6 +16,7 @@ import LostArkMultiTool.Core.IntervalTimer;
 import LostArkMultiTool.Core.LocalTime;
 import LostArkMultiTool.Core.MarketAPI;
 import LostArkMultiTool.Core.Notifier;
+import LostArkMultiTool.Core.NumberFormat;
 import LostArkMultiTool.Core.Platform;
 import LostArkMultiTool.Core.RefineSimulationService;
 import LostArkMultiTool.Core.Renderer;
@@ -36,10 +37,6 @@ namespace LostArkMultiTool::Views
     {
         constexpr std::wstring_view TAB_TITLE{ L"재련 시뮬레이터" };
 
-        // ===== 선택지 =====
-        constexpr std::array<std::wstring_view, 3> START_PRESET_ITEMS{ L"1700 (에기르 +18 / 상급 20)", L"1730 (세르카 +11)", L"1750 (세르카 +15)" };
-        constexpr std::array<std::wstring_view, 2> TARGET_MODE_ITEMS{ L"아이템 레벨", L"부위별 단계" };
-
         // ===== 문구 =====
         constexpr std::wstring_view BACKGROUND_STATUS_FORMAT{ L"재련 시뮬레이터: {}분마다 재료 시세를 자동으로 갱신해요." };
         constexpr std::wstring_view AUTO_ERROR_FORMAT{ L"{}: {}" };
@@ -51,9 +48,10 @@ namespace LostArkMultiTool::Views
         constexpr std::wstring_view LOAD_WARNING_TITLE{ L"저장 파일 안내" };
         constexpr std::wstring_view SAVE_ERROR_TITLE{ L"저장 오류" };
         constexpr std::wstring_view SAVE_ERROR_TEXT{ L"재련 시뮬레이터 설정을 저장하지 못했어요.\n" };
-        constexpr std::wstring_view CALCULATE_NEED_PRICE_TEXT{ L"시세가 아직 없어서 계산할 수 없어요. [시세 갱신]을 먼저 눌러 주세요." };   // 가격 없이 계산 요청
-        constexpr std::wstring_view CALCULATE_DONE_FORMAT{ L"재련 계산 완료 · {}" };   // 계산 완료 토스트 ({} = 요약)
-        constexpr std::wstring_view CALCULATE_FAILED_TEXT{ L"재련 계산을 마쳤지만 목표에 도달할 수 없어요. 요약을 확인해 주세요." };   // 목표 도달 불가 토스트
+        constexpr std::wstring_view CALCULATE_DONE_FORMAT{ L"재련 계산 완료 · 기대 {}회 · {}" };   // 계산 완료 토스트 (기대 시도 · 골드)
+        constexpr std::wstring_view CALCULATE_NO_COST_TEXT{ L"비용 미입력" };   // 1회 비용을 다 넣지 않았을 때 토스트 골드 자리
+        constexpr std::wstring_view CALCULATE_FAILED_TEXT{ L"재련 계산을 할 수 없어요. 요약을 확인해 주세요." };   // 계산 불가 토스트
+        constexpr int TOAST_TRIES_DECIMALS{ 1 };   // 토스트 기대 시도 소수 자리
     }
 
     RefineSimulatorManager::RefineSimulatorManager() = default;
@@ -69,7 +67,7 @@ namespace LostArkMultiTool::Views
     {
         m_context = &context;
 
-        // 모델: 시작 · 목표 · 재료 가격 · 귀속 (RefineSimulatorData.json)
+        // 모델: 슬롯 입력 · 1회 비용 · 재료 가격 · 귀속 · 보유 (RefineSimulatorData.json)
         m_service = std::make_unique<Services::MarketRefineSimulationService>();
         if (const std::optional<std::string>& warning{ m_service->GetLoadWarning() }; warning.has_value())
         {
@@ -84,23 +82,14 @@ namespace LostArkMultiTool::Views
             m_isAutoRefreshWanted = isEnabled;
             SetAutoRefresh(isEnabled);
         });
-        m_view->SetOnStartPresetSelected([this](std::size_t index) { OnStartPresetSelected(index); });
         m_view->SetOnLookup([this](const std::wstring& name) { RequestLookup(name); });   // [조회] · 이름 칸 Enter 연결
         m_view->SetOnCalculate([this] { OnCalculateClicked(); });   // [계산] 버튼 연결
-        m_view->SetOnTargetModeSelected([this](std::size_t index) { OnTargetModeSelected(index); });
-        m_view->SetOnTargetItemLevelChanged([this](const std::wstring& text) { OnTargetItemLevelChanged(text); });
+        m_view->SetOnBulkTarget([this](const std::wstring& text) { OnBulkTarget(text); });   // 일괄 목표 연결
         m_view->SetOnSlotCellClicked([this](std::size_t row, RefineSlotColumn column) { OnSlotCellClicked(row, column); });
         m_view->SetOnSlotCellEdited([this](std::size_t row, RefineSlotColumn column, const std::wstring& text) { OnSlotCellEdited(row, column, text); });
         m_view->SetOnMaterialCellClicked([this](std::size_t row, RefineMaterialColumn column) { OnMaterialCellClicked(row, column); });
         m_view->SetOnMaterialCellEdited([this](std::size_t row, RefineMaterialColumn column, const std::wstring& text) { OnMaterialCellEdited(row, column, text); });
-
-        std::vector<std::wstring> presetItems;
-        for (const std::wstring_view item : START_PRESET_ITEMS) presetItems.emplace_back(item);
-        m_view->SetStartPresetItems(std::move(presetItems));
-
-        std::vector<std::wstring> modeItems;
-        for (const std::wstring_view item : TARGET_MODE_ITEMS) modeItems.emplace_back(item);
-        m_view->SetTargetModeItems(std::move(modeItems));
+        m_view->SetOnCostCellEdited([this](std::size_t row, RefineCostColumn column, const std::wstring& text) { OnCostCellEdited(row, column, text); });   // 1회 비용 연결
 
         m_view->SetCharacterName(m_service->GetCharacterName());   // 저장된 마지막 조회 이름 복원
         m_resultRequest = m_service->GetRequest();
@@ -117,7 +106,6 @@ namespace LostArkMultiTool::Views
 
         m_view.reset();
         m_service.reset();
-        m_catalog.reset();
         m_context = nullptr;
     }
 
@@ -293,38 +281,22 @@ namespace LostArkMultiTool::Views
 
     // ===================== 계산 =====================
 
-    // [계산] 버튼: 가격이 있으면 다시 계산 예약 + 진행 표시 (끝나면 FinishCalculation이 토스트)
+    // [계산] 버튼: 다시 계산 예약 + 진행 표시 (끝나면 FinishCalculation이 토스트, 시세가 없어도 확률 · 시도 수는 계산)
     void RefineSimulatorManager::OnCalculateClicked()
     {
-        if (!m_service->HasPrices())   // 가격이 없으면
-        {
-            m_context->m_notifier.ShowMessage(std::wstring{ NOTICE_TITLE }, std::wstring{ CALCULATE_NEED_PRICE_TEXT }, Core::NoticeKind::NOTICE_INFO, nullptr);   // 안내
-            return;   // 계산하지 않고 종료
-        }
         m_isManualCalculation = true;   // 끝나면 토스트를 띄우도록 표시
         m_isCalculationDirty = true;   // 다음 프레임에 계산 시작
         RefreshStatus();   // 버튼을 "계산 중..."으로
     }
 
-    // 지금 입력으로 백그라운드 계산 시작 (가격이 그대로면 지난 비용표를 다시 씀)
+    // 지금 입력으로 백그라운드 계산 시작 (입력은 값으로 복사해서 넘김 → 화면 스레드와 데이터 공유 없음)
     void RefineSimulatorManager::StartCalculation()
     {
-        m_isCalculationDirty = false;
-        if (!m_service->HasPrices())
+        m_isCalculationDirty = false;   // 예약 해제
+        m_calculationTask.Start([request = m_service->GetRequest(), costTable = m_service->GetCostTable(), prices = m_service->GetPrices(), holdings = m_service->GetHoldings()]
         {
-            RefreshStatus();
-            return;   // 가격 없이는 계산하지 않음 (모든 재료가 0골드로 계산되는 것 방지)
-        }
-
-        const std::uint64_t revision{ m_service->GetPriceRevision() };
-        std::shared_ptr<const Models::RefineCostCatalog> catalog{ m_catalog && m_catalogRevision == revision ? m_catalog : nullptr };
-        m_calculationTask.Start([request = m_service->GetRequest(), prices = m_service->GetPrices(), holdings = m_service->GetHoldings(), catalog = std::move(catalog), revision]
-        {
-            std::shared_ptr<const Models::RefineCostCatalog> usedCatalog{ catalog
-                ? catalog : std::make_shared<const Models::RefineCostCatalog>(Services::RefineCalculator::BuildCostCatalog(prices)) };
-            Models::RefineRouteResult result{ Services::RefineCalculator::CalculateRoute(request, *usedCatalog) };
-            Services::RefineCalculator::ApplyHoldings(result, *usedCatalog, prices, holdings);   // 보유 재료만큼 골드 비용 차감 (경로 순서대로)
-            return CalculationOutput{ std::move(usedCatalog), revision, request, std::move(result) };
+            Models::RefineResult result{ Services::RefineCalculator::Calculate(request, costTable, prices, holdings) };   // 기대값 + 몬테카를로 + 보유 반영
+            return CalculationOutput{ request, std::move(result) };
         });
         RefreshStatus();
     }
@@ -333,9 +305,7 @@ namespace LostArkMultiTool::Views
     {
         try
         {
-            CalculationOutput output{ m_calculationTask.TakeResult() };
-            m_catalog = std::move(output.m_catalog);
-            m_catalogRevision = output.m_priceRevision;
+            CalculationOutput output{ m_calculationTask.TakeResult() };   // 백그라운드에서 난 예외는 여기서 다시 던져짐
             m_resultRequest = output.m_request;
             m_result = std::move(output.m_result);
             m_calculationError.reset();
@@ -354,7 +324,9 @@ namespace LostArkMultiTool::Views
             const bool isSuccess{ !m_calculationError.has_value() && m_result.has_value() && m_result->m_failure == Models::RefineFailure::FAILURE_NONE };   // 성공 여부
             if (isSuccess)
             {
-                m_context->m_notifier.ShowToast(std::format(CALCULATE_DONE_FORMAT, FormatShortGold(m_result->m_totalCost)), Core::NoticeKind::NOTICE_SUCCESS);   // 총 골드와 함께 완료 알림
+                const std::wstring goldText{ m_result->m_totalCost.has_value() ? FormatShortGold(*m_result->m_totalCost) : std::wstring{ CALCULATE_NO_COST_TEXT } };   // 골드 또는 미입력
+                m_context->m_notifier.ShowToast(std::format(CALCULATE_DONE_FORMAT, Core::NumberFormat::FormatNumber(m_result->m_expectedTries, TOAST_TRIES_DECIMALS), goldText),
+                    Core::NoticeKind::NOTICE_SUCCESS);   // 기대 시도 · 골드와 함께 완료 알림
             }
             else
             {
@@ -364,15 +336,16 @@ namespace LostArkMultiTool::Views
         }
     }
 
-    // 입력이 바뀜 → 저장 → 다시 계산 예약 → 설정 · 표 갱신
+    // 입력이 바뀜 → 저장 → 다시 계산 예약 → 요약 · 표 갱신
     void RefineSimulatorManager::MarkChanged(bool isPriceChanged)
     {
-        SaveData();
-        m_isCalculationDirty = true;
-        if (isPriceChanged) RefreshMaterials();
-        RefreshSetup();
-        RefreshSlots();
-        RefreshStatus();
+        SaveData();                    // 바로 저장
+        m_isCalculationDirty = true;   // 다음 프레임에 다시 계산
+        if (isPriceChanged) RefreshMaterials();   // 가격 · 보유 칸
+        RefreshSetup();                // 요약
+        RefreshSlots();                // 슬롯 표
+        RefreshCosts();                // 1회 비용 표 (쓰이는 구간 강조가 슬롯 입력에 따라 바뀜)
+        RefreshStatus();               // 상태 줄
     }
 
     void RefineSimulatorManager::SaveData()

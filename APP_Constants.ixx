@@ -6,7 +6,7 @@ import std;
 export namespace LostArkMultiTool::Core::APPConstants
 {
 	//	프로그램 버전 (원격 설정의 LatestVersion과 비교 → 패치노트 버전을 올릴 때 같이 올릴 것)
-	inline constexpr std::string_view APP_VERSION{ "1.14.1" };
+	inline constexpr std::string_view APP_VERSION{ "1.15.0" };
 
 	//	툴별 저장 파일 이름 (툴마다 파일을 따로 씀, 전체 경로는 GetUserDataFilePath가 사용자 데이터 폴더 기준으로 계산)
 	//	예전 버전은 실행 파일 폴더에 저장했음 → 처음 실행할 때 한 번만 사용자 데이터 폴더로 가져옴 (예전 파일은 그대로 둠)
@@ -57,10 +57,8 @@ export namespace LostArkMultiTool::Core::APPConstants
 	inline constexpr std::chrono::year_month_day PREVIOUS_SEASON_START{ std::chrono::year{ 2026 }, std::chrono::month{ 9 }, std::chrono::day{ 9 } };     // 2026.9.9 (수)
 	inline constexpr std::chrono::year_month_day PREVIOUS_SEASON_END{ std::chrono::year{ 2026 }, std::chrono::month{ 12 }, std::chrono::day{ 16 } };    // 2026.12.16
 
-	//	상위 재료(결정·위대한·상급) 사용 기준 아이템 레벨
-	inline constexpr double TOP_MATERIAL_MIN_LEVEL{ 1730.00 };
-
 	//	표와 열 번호(1~7)와 같은 순서의 재료 키 (0번은 구분 열이라 비워 둠)
+	//	2부 재료는 상위 · 하위 구분 없이 재료마다 수량 하나 (저장 파일에는 TopQty = 합계 · BottomQty = 0으로 기록)
 	//	2부 <신들의 전쟁> 재료 (12/23): 생명의 파괴석 · 생명의 수호석 · 루멘테르 융화 재료 · 위대한 불씨 · 위대한 바늘 · 장신구 마력핵 · 보구 마력핵
 	//	장신구 마력핵 = "AccCore" · 보구 마력핵 = "RelicCore" (12/23 새로 정한 저장 키 → ⚠️ 저장 파일 키라 이후 절대 바꾸지 말 것)
 	//	운명의 파편("Shard")은 2부 거래소에서 주머니가 사라져 표에서 뺌 → 아래 LEGACY_MAT_KEYS로 옮겨 저장 수량만 보존
@@ -68,7 +66,7 @@ export namespace LostArkMultiTool::Core::APPConstants
 	inline constexpr std::size_t MAT_COLUMN_COUNT{ 8 };
 	inline constexpr std::array<std::string_view, MAT_COLUMN_COUNT> MAT_KEYS
 	{
-		"", "LifeDest", "LifeGuard", "LifeFusion", "Ember", "Needle", "AccCore", "RelicCore"   //	구분 · 생명의 파괴석 · 생명의 수호석 · 루멘테르 융화 · 위대한 불씨 · 위대한 바늘 · 장신구 마력핵 · 보구 마력핵
+		"", "LifeDest", "LifeGuard", "LifeFusion", "Ember", "Needle", "AccCore", "RelicCore"   //	구분 · 생명의 파괴석 · 생명의 수호석 · 루멘테르 융화 재료 · 위대한 불씨 · 위대한 바늘 · 장신구 마력핵 · 보구 마력핵
 	};
 
 	//	표에 없는 옛 재료 키 (1부 운명의 파괴석 · 수호석 · 돌파석, 아비도스 융화, 용암 · 빙하의 숨결 + 2부에서 표에서 뺀 운명의 파편)

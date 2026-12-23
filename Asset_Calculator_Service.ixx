@@ -22,8 +22,7 @@ export namespace LostArkMultiTool::Services
 
         void AddAssetCalculatedListener(std::function<void()> listener) override;
 
-        [[nodiscard]] std::unordered_map<std::string, Models::PriceData> GetTopPrices() const override;
-        [[nodiscard]] std::unordered_map<std::string, Models::PriceData> GetBotPrices() const override;
+        [[nodiscard]] std::unordered_map<std::string, Models::PriceData> GetTopPrices() const override;   // 재료당 단가 하나 (상위 · 하위 구분 없음)
         [[nodiscard]] bool HasPrices() const override;
         [[nodiscard]] int GetRequestCount() const noexcept override;
 
@@ -41,8 +40,7 @@ export namespace LostArkMultiTool::Services
 
         Core::DataRepository& m_repository;
         mutable std::mutex m_pricesMutex;   // 시세 맵 보호 (백그라운드 갱신 ↔ UI 읽기)
-        std::unordered_map<std::string, Models::PriceData> m_topPrices;
-        std::unordered_map<std::string, Models::PriceData> m_botPrices;
+        std::unordered_map<std::string, Models::PriceData> m_topPrices;   // 재료 키 → 단가 (재료당 하나)
         std::vector<std::function<void()>> m_assetCalculatedListeners;
     };
 }

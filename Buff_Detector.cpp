@@ -16,6 +16,16 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         constexpr double BUFF_TOP_RATIO{ 0.76 };         // 위쪽
         constexpr double BUFF_RIGHT_RATIO{ 0.75 };       // 오른쪽
         constexpr double BUFF_BOTTOM_RATIO{ 0.885 };     // 아래쪽 (스킬 바 아이콘은 빼려고)
+        // 2부 버프 2줄 영역 (buff_layout_2bu.webp: 두 줄 모두 화면 가운데에서 왼쪽, 오른쪽 끝이 줄마다 같고 왼쪽으로 늘어남)
+        // UI는 세로 크기에 맞춰 가운데 기준으로 놓이니까 가로는 "가운데 - 높이 × 비율"로 잡음 (21:9 등 넓은 화면에서도 같은 자리)
+        constexpr double PART2_LEFT_HEIGHT_RATIO{ 0.45 };    // 왼쪽 = 가운데 - 높이 × 0.45 (1080p 약 486px, 1부 8칸 줄 왼쪽 끝 631도 들어감)
+        constexpr double PART2_RIGHT_HEIGHT_RATIO{ 0.05 };   // 오른쪽 = 가운데 - 높이 × 0.05 (샘플 오른쪽 끝 약 가운데 - 88px, 여유 포함)
+        constexpr double PART2_TOP_RATIO{ 0.76 };            // 위쪽 (윗줄 아이콘 위 = 0.80, 0.74로 넓히면 수련장 밝은 바닥 오탐이 늘어 1부와 같게 둠)
+        constexpr double PART2_BOTTOM_RATIO{ 0.885 };        // 아래쪽 (아랫줄 아이콘 아래 = 0.876, 체력바 · 스킬 바는 뺌)
+        constexpr double ROW_SAME_RATIO{ 0.5 };              // 가운데 높이 차가 아이콘 높이 × 0.5 안이면 같은 줄
+        constexpr double ROW_PITCH_MIN_RATIO{ 1.6 };         // 윗줄 · 아랫줄 간격 하한 (아이콘 높이 배수, 샘플 59px / 27px ≈ 2.2)
+        constexpr double ROW_PITCH_MAX_RATIO{ 3.0 };         // 간격 상한 (남은 시간 · 중첩 글자 줄 포함)
+        constexpr double ROW_SPLIT_RATIO{ 0.835 };           // 한 줄만 보일 때: 아이콘 가운데가 프레임 높이 × 0.835 아래면 아랫줄 (샘플 윗줄 0.81 · 아랫줄 0.865)
         constexpr double MIN_RUN_RATIO{ 0.018 };         // 테두리 한 줄 길이 하한 (프레임 세로 비율, 1080p 약 20px)
         constexpr double MAX_RUN_RATIO{ 0.034 };         // 상한 (약 37px)
         constexpr int AREA_PADDING{ 2 };                 // 테두리 색을 보는 범위 여유 (영역 밖 왼쪽 · 오른쪽 · 위)
@@ -521,9 +531,56 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
 
     PixelRect BuffDetector::GetBuffArea(int frameWidth, int frameHeight) noexcept
     {
-        const int left = static_cast<int>(frameWidth * BUFF_LEFT_RATIO);                           // 왼쪽
-        const int top = static_cast<int>(frameHeight * BUFF_TOP_RATIO);                            // 위
-        return PixelRect{ left, top, static_cast<int>(frameWidth * BUFF_RIGHT_RATIO) - left, static_cast<int>(frameHeight * BUFF_BOTTOM_RATIO) - top };
+        if constexpr (ACTIVE_LAYOUT == BuffLayout::LAYOUT_PART1)                                   // 1부: 아래쪽 가운데 한 줄
+        {
+            const int left = static_cast<int>(frameWidth * BUFF_LEFT_RATIO);                       // 왼쪽
+            const int top = static_cast<int>(frameHeight * BUFF_TOP_RATIO);                        // 위
+            return PixelRect{ left, top, static_cast<int>(frameWidth * BUFF_RIGHT_RATIO) - left, static_cast<int>(frameHeight * BUFF_BOTTOM_RATIO) - top };
+        }
+        else                                                                                       // 2부: 스킬 바 위 왼쪽 두 줄
+        {
+            const double center = frameWidth * HALF;                                               // 화면 가운데 x
+            const int left = std::max(0, static_cast<int>(center - frameHeight * PART2_LEFT_HEIGHT_RATIO));    // 왼쪽 (화면 밖이면 0)
+            const int right = std::max(left, static_cast<int>(center - frameHeight * PART2_RIGHT_HEIGHT_RATIO));   // 오른쪽
+            const int top = static_cast<int>(frameHeight * PART2_TOP_RATIO);                       // 위
+            return PixelRect{ left, top, right - left, static_cast<int>(frameHeight * PART2_BOTTOM_RATIO) - top };
+        }
+    }
+
+    std::vector<BuffRow> BuffDetector::ClassifyRows(std::span<const PixelRect> icons, int frameHeight)
+    {
+        std::vector<BuffRow> rows(icons.size(), BuffRow::ROW_SINGLE);                              // 결과 (icons와 같은 순서, 1부는 모두 한 줄)
+        if (ACTIVE_LAYOUT == BuffLayout::LAYOUT_PART1 || icons.empty()) return rows;               // 1부 · 아이콘 없음
+        const auto centerOf = [](const PixelRect& icon) { return icon.m_y + icon.m_height * HALF; };   // 아이콘 가운데 y
+        std::vector<std::size_t> order(icons.size());                                              // 위에서 아래 순서
+        std::iota(order.begin(), order.end(), std::size_t{ 0 });                                   // 0, 1, 2 …
+        std::ranges::sort(order, {}, [&](std::size_t index) { return centerOf(icons[index]); });   // 가운데 y 순
+        struct RowGroup { double m_center{}; double m_height{}; std::vector<std::size_t> m_members; };   // 같은 줄 아이콘 묶음 (첫 아이콘 가운데 · 크기)
+        std::vector<RowGroup> groups;                                                              // 줄 묶음 (위에서 아래)
+        for (const std::size_t index : order)
+        {
+            const PixelRect& icon = icons[index];                                                  // 아이콘
+            const double center = centerOf(icon);                                                  // 가운데 y
+            if (!groups.empty() && std::abs(center - groups.back().m_center) <= icon.m_height * ROW_SAME_RATIO)
+                groups.back().m_members.push_back(index);                                          // 같은 줄
+            else
+                groups.push_back(RowGroup{ center, static_cast<double>(icon.m_height), { index } });   // 새 줄
+        }
+        const double splitY = frameHeight * ROW_SPLIT_RATIO;                                       // 높이 비율 경계 (한 줄만 보일 때)
+        for (const RowGroup& group : groups)                                                       // 기본: 높이 비율로 판정
+            for (const std::size_t index : group.m_members) rows[index] = group.m_center >= splitY ? BuffRow::ROW_SELF : BuffRow::ROW_OTHERS;
+        if (groups.size() >= 2)                                                                    // 두 줄 이상: 맨 아래 줄과 바로 위 줄 간격이 2줄 배치와 맞으면 상대 위치로 판정 (버프 크기 옵션에도 맞음)
+        {
+            const RowGroup& lower = groups.back();                                                 // 맨 아래 줄
+            const RowGroup& upper = groups[groups.size() - 2];                                     // 바로 위 줄
+            const double pitch = (lower.m_center - upper.m_center) / std::max(lower.m_height, TINY);   // 간격 (아이콘 높이 배수)
+            if (pitch >= ROW_PITCH_MIN_RATIO && pitch <= ROW_PITCH_MAX_RATIO)
+            {
+                for (const std::size_t index : lower.m_members) rows[index] = BuffRow::ROW_SELF;   // 아랫줄 = 내 버프
+                for (const std::size_t index : upper.m_members) rows[index] = BuffRow::ROW_OTHERS; // 윗줄 = 남 버프 (서폿 포함)
+            }
+        }
+        return rows;
     }
 
     std::vector<PixelRect> BuffDetector::FindIcons(const FrameImage& frame, const PixelRect& area, bool isDebuff)
@@ -652,17 +709,22 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
     BuffReading BuffDetector::Detect(const FrameImage& frame)
     {
         BuffReading reading;                                                                       // 결과
-        for (const bool isDebuff : { true, false })                                                // 디버프 줄 · 내 버프 줄
+        for (const bool isDebuff : { true, false })                                                // 디버프 줄 · 버프 줄 (2부: 두 줄)
         {
             const PixelRect area = isDebuff ? GetDebuffArea(frame.GetWidth(), frame.GetHeight()) : GetBuffArea(frame.GetWidth(), frame.GetHeight());
-            for (const PixelRect& icon : FindIcons(frame, area, isDebuff))                         // 아이콘마다
+            const std::vector<PixelRect> icons = FindIcons(frame, area, isDebuff);                 // 찾은 아이콘 (모르는 아이콘 포함, 줄 나누기에 씀)
+            const std::vector<BuffRow> rows = isDebuff ? std::vector<BuffRow>(icons.size(), BuffRow::ROW_DEBUFF)
+                : ClassifyRows(icons, frame.GetHeight());                                          // 아이콘마다 줄
+            for (std::size_t iconIndex = 0; iconIndex < icons.size(); ++iconIndex)                 // 아이콘마다
             {
+                const PixelRect& icon = icons[iconIndex];                                          // 아이콘 위치
                 const auto kind = Identify(frame, icon);                                           // 종류 (통합 아이콘)
                 const auto skill = kind || isDebuff ? std::nullopt : IdentifySkill(frame, icon);   // 아니면 서폿 직업 스킬 버프
                 if (!kind && !skill) continue;                                                     // 모르는 아이콘
                 const auto text = ReadText(frame, icon, isDebuff);                                 // 남은 시간 글자
                 BuffIcon found{ kind ? kind->first : BuffKind::BUFF_SUPPORT_SKILL, icon, isDebuff, kind ? kind->second : skill->second, text ? ParseSeconds(*text) : std::nullopt };
                 if (skill) found.m_skillIndex = skill->first;                                      // 어떤 스킬인지
+                found.m_row = rows[iconIndex];                                                     // 있던 줄 (남 버프 · 내 버프 · 디버프)
                 reading.m_icons.push_back(found);
             }
         }

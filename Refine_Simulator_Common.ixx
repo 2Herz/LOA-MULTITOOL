@@ -1,19 +1,19 @@
 export module LostArkMultiTool.Views.RefineSimulatorCommon;
 
 import std;
-import LostArkMultiTool.Core.RefineSimulationService;
+import LostArkMultiTool.Models.RefineData;
 import LostArkMultiTool.Models.RefinePlan;
 
 // 재련 시뮬레이터 매니저의 구현 파일들(Refine_Simulator_Manager*.cpp)이 함께 쓰는 상수 · 문구 · 글자 변환
-// (Refine_Simulator_Manager.cpp 안 익명 네임스페이스에 있던 것을 옮김, 값 · 동작은 그대로)
 // 재련 시뮬레이터 매니저 구현 파일만 import함 → 다른 모듈은 쓰지 않음
 export namespace LostArkMultiTool::Views::RefineSimulatorCommon
 {
-    // ===== 선택지 =====
-    inline constexpr std::array<Core::RefineStartPreset, 3> START_PRESETS{ Core::RefineStartPreset::PRESET_1700, Core::RefineStartPreset::PRESET_1730, Core::RefineStartPreset::PRESET_1750 };   // 시작 프리셋 (선택지 순서)
-    inline constexpr std::size_t TARGET_MODE_ITEM_LEVEL_INDEX{ 0 };   // 목표 기준 선택지: 아이템 레벨
-    inline constexpr std::size_t TARGET_MODE_STAGE_INDEX{ 1 };        // 목표 기준 선택지: 부위별 단계
-    inline constexpr std::array<std::wstring_view, Models::REFINE_SLOT_COUNT> SLOT_NAMES{ L"투구", L"어깨", L"상의", L"하의", L"장갑", L"무기" };   // 부위 이름 (RefineSlot 순서)
+    // ===== 슬롯 이름 =====
+    inline constexpr std::array<std::wstring_view, Models::REFINE_SLOT_COUNT> SLOT_NAMES{ L"무기", L"완갑", L"투구", L"견갑", L"상의", L"장갑", L"하의", L"허리띠" };   // 슬롯 이름 (RefineSlot 순서)
+
+    // ===== 1회 시도 비용 표 =====
+    inline constexpr std::array<Models::RefineData::EquipmentKind, Models::RefineData::KIND_COUNT> COST_KIND_ORDER{
+        Models::RefineData::EquipmentKind::KIND_WEAPON, Models::RefineData::EquipmentKind::KIND_ARMOR };   // 표 순서 (무기 7구간 → 방어구 7구간, 행 = 종류 순서 × 구간 수 + 구간)
 
     // ===== 숫자 표시 =====
     inline constexpr int GOLD_DECIMALS{ 0 };   // 골드 · 수량 소수 자리
@@ -36,9 +36,9 @@ export namespace LostArkMultiTool::Views::RefineSimulatorCommon
     // 부위별 비용: 만 골드 이상이면 "59.0만 G"
     [[nodiscard]] std::wstring FormatShortGold(double value);
 
-    // 아이템 레벨 글자 (소수 둘째 자리)
+    // 아이템 레벨 글자 (소수 둘째 자리, 무기고 조회 안내에 사용)
     [[nodiscard]] std::wstring FormatLevel(double level);
 
-    // 부위 → 이름 (범위 밖이면 std::out_of_range)
+    // 슬롯 → 이름 (범위 밖이면 std::out_of_range)
     [[nodiscard]] std::wstring_view GetSlotName(Models::RefineSlot slot);
 }

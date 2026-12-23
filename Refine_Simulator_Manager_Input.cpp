@@ -1,7 +1,6 @@
 module LostArkMultiTool.Views.RefineSimulatorManager;
 
-// 재련 시뮬레이터 매니저 중 사용자 입력: 시작 프리셋 · 목표 기준 · 목표 레벨 · 부위 표 · 재료 표 편집
-// (Refine_Simulator_Manager.cpp에서 옮김, 동작은 그대로)
+// 재련 시뮬레이터 매니저 중 사용자 입력: 일괄 목표 · 슬롯 표(포함 · 단계 · 선택 재료 · 상세 대상) · 재료 표 · 1회 시도 비용 표 편집
 
 import std;
 import LostArkMultiTool.Core.RefineSimulationService;
@@ -16,15 +15,8 @@ namespace LostArkMultiTool::Views
 
     namespace
     {
-        using Models::RefineData::EquipmentState;
-        using Models::RefineData::EquipmentTier;
-        using Models::RefineData::RefineMaterial;
-
-        // ===== 입력 범위 =====
-        constexpr int MIN_TARGET_ITEM_LEVEL{ 1600 };
-        constexpr int MAX_TARGET_ITEM_LEVEL{ 1800 };
-        constexpr EquipmentState DEFAULT_SERCA_STATE{ EquipmentTier::TIER_SERCA, Models::RefineData::MIN_SERCA_ENHANCEMENT, 0 };
-        constexpr EquipmentState DEFAULT_AEGIR_STATE{ EquipmentTier::TIER_AEGIR, Models::RefineData::INHERIT_ENHANCEMENT, Models::RefineData::INHERIT_ADVANCED_ENHANCEMENT };
+        namespace RefineData = Models::RefineData;   // 재련 표 별칭
+        using RefineData::RefineMaterial;
 
         // 입력 글자 → 숫자 (쉼표는 무시, 숫자가 아니면 nullopt)
         [[nodiscard]] std::optional<double> ParseNumber(const std::wstring& text)
@@ -48,114 +40,83 @@ namespace LostArkMultiTool::Views
 
     // ===================== 사용자 입력 =====================
 
-    void RefineSimulatorManager::OnStartPresetSelected(std::size_t presetIndex)
+    // 포함 슬롯 목표 일괄: 0 ~ 25 숫자일 때만, 포함한 슬롯마다 목표를 맞춤 (현재보다 낮으면 현재로)
+    void RefineSimulatorManager::OnBulkTarget(const std::wstring& text)
     {
-        if (presetIndex >= START_PRESETS.size()) return;
-        m_lookupMessage.reset();   // 프리셋을 고르면 조회 안내는 지움
-        m_service->ApplyStartPreset(START_PRESETS[presetIndex]);
-        MarkChanged(false);
-    }
+        const std::optional<double> value{ ParseNumber(std::wstring{ TrimSpaces(text) }) };   // 숫자로
+        if (!value.has_value()) return;   // 숫자가 아니면 무시
+        const int stage{ std::clamp(static_cast<int>(*value), RefineData::MIN_STAGE, RefineData::MAX_STAGE) };   // 범위 맞춤
 
-    // 부위별 단계로 바꾸면 목표 칸을 지난 계산의 목표(없으면 시작 상태)로 채워서 시작
-    void RefineSimulatorManager::OnTargetModeSelected(std::size_t modeIndex)
-    {
-        const Models::RefineTargetMode mode{ modeIndex == TARGET_MODE_STAGE_INDEX ? Models::RefineTargetMode::TARGET_STAGE : Models::RefineTargetMode::TARGET_ITEM_LEVEL };
-        if (mode == m_service->GetRequest().m_targetMode) return;
-
-        if (mode == Models::RefineTargetMode::TARGET_STAGE)
+        bool isChanged{};   // 바뀐 슬롯이 있는지
+        for (std::size_t slot{}; slot < Models::REFINE_SLOT_COUNT; ++slot)   // 슬롯마다
         {
-            for (std::size_t slot{}; slot < Models::REFINE_SLOT_COUNT; ++slot)
-            {
-                const bool hasResult{ m_result.has_value() && m_result->m_failure == Models::RefineFailure::FAILURE_NONE };
-                m_service->SetTarget(static_cast<Models::RefineSlot>(slot), hasResult ? m_result->m_slots[slot].m_terminal : m_service->GetRequest().m_starts[slot]);
-            }
+            if (!m_service->GetRequest().m_slots[slot].m_isSelected) continue;   // 제외한 슬롯은 그대로
+            m_service->SetTargetStage(static_cast<Models::RefineSlot>(slot), stage);   // 목표 (현재 이상으로 맞춰짐)
+            isChanged = true;
         }
-        m_service->SetTargetMode(mode);
-        MarkChanged(false);
+        if (isChanged) MarkChanged(false);   // 저장 + 다시 계산 + 화면 갱신
     }
 
-    // 목표 아이템 레벨: 범위 안의 숫자일 때만 반영 (입력 중인 "17" 같은 값은 무시)
-    void RefineSimulatorManager::OnTargetItemLevelChanged(const std::wstring& text)
-    {
-        const std::optional<double> value{ ParseNumber(text) };
-        if (!value.has_value()) return;
-
-        const int level{ static_cast<int>(*value) };
-        if (level < MIN_TARGET_ITEM_LEVEL || level > MAX_TARGET_ITEM_LEVEL || level == m_service->GetRequest().m_targetItemLevel) return;
-        m_service->SetTargetItemLevel(level);
-        MarkChanged(false);
-    }
-
-    // 장비 칸을 누르면 에기르 ↔ 세르카 (에기르 → 세르카 +11, 세르카 → 에기르 +20 · 상급 40)
+    // 슬롯 표 누르기: 이름 = 단계별 상세 대상, 계산 = 포함 ↔ 제외, 선택 재료 = 사용 ↔ 안 씀
     void RefineSimulatorManager::OnSlotCellClicked(std::size_t row, RefineSlotColumn column)
     {
-        if (row >= Models::REFINE_SLOT_COUNT) return;
-        const Models::RefineSlot slot{ static_cast<Models::RefineSlot>(row) };
-        const Models::RefineRequest& request{ m_service->GetRequest() };
-        const auto toggle{ [](const EquipmentState& state)
-        {
-            return state.m_tier == EquipmentTier::TIER_AEGIR ? DEFAULT_SERCA_STATE : DEFAULT_AEGIR_STATE;
-        } };
+        if (row >= Models::REFINE_SLOT_COUNT) return;   // 경계 검사
+        const Models::RefineSlot slot{ static_cast<Models::RefineSlot>(row) };   // 슬롯
+        const Models::RefineSlotSetting& setting{ m_service->GetRequest().m_slots[row] };   // 지금 입력
 
-        if (column == RefineSlotColumn::COLUMN_START_TIER)
+        switch (column)
         {
-            m_service->SetStart(slot, toggle(request.m_starts[row]));
+        case RefineSlotColumn::COLUMN_SLOT:   // 상세 대상만 바꿈 (저장 · 계산 없음)
+            m_focusSlot = row;
+            RefreshSlots();
+            RefreshStages();
+            return;
+        case RefineSlotColumn::COLUMN_SELECTED:   // 포함 ↔ 제외
+            m_service->SetSelected(slot, !setting.m_isSelected);
             MarkChanged(false);
-        }
-        else if (column == RefineSlotColumn::COLUMN_TARGET_TIER && request.m_targetMode == Models::RefineTargetMode::TARGET_STAGE)
-        {
-            m_service->SetTarget(slot, toggle(request.m_targets[row]));
+            return;
+        case RefineSlotColumn::COLUMN_SUPPORT:   // 선택 재료 사용 ↔ 안 씀
+            m_service->SetUseSupport(slot, !setting.m_useSupport);
             MarkChanged(false);
+            return;
+        default:
+            return;   // 그 밖의 칸은 누르기 동작 없음
         }
     }
 
-    // 강화 · 상급 숫자 입력 → 표 범위 안으로 맞춰서 반영
+    // 현재 · 목표 단계 입력 → 0 ~ 25로 맞춰서 반영 (목표는 현재 이상)
     void RefineSimulatorManager::OnSlotCellEdited(std::size_t row, RefineSlotColumn column, const std::wstring& text)
     {
-        if (row >= Models::REFINE_SLOT_COUNT) return;
-        const std::optional<double> value{ ParseNumber(text) };
+        if (row >= Models::REFINE_SLOT_COUNT) return;   // 경계 검사
+        const std::optional<double> value{ ParseNumber(text) };   // 숫자로
         if (!value.has_value())
         {
             RefreshSlots();   // 숫자가 아니면 원래 값으로 되돌림
             return;
         }
 
-        const Models::RefineSlot slot{ static_cast<Models::RefineSlot>(row) };
-        const Models::RefineRequest& request{ m_service->GetRequest() };
-        const bool isStart{ column == RefineSlotColumn::COLUMN_START_ENHANCEMENT || column == RefineSlotColumn::COLUMN_START_ADVANCED };
-        const bool isAdvanced{ column == RefineSlotColumn::COLUMN_START_ADVANCED || column == RefineSlotColumn::COLUMN_TARGET_ADVANCED };
-        EquipmentState state{ isStart ? request.m_starts[row] : request.m_targets[row] };
-
-        const int number{ static_cast<int>(*value) };
-        if (isAdvanced)
-        {
-            if (state.m_tier == EquipmentTier::TIER_SERCA) return;
-            state.m_advancedEnhancement = std::clamp(number, 0, Models::RefineData::MAX_ADVANCED_ENHANCEMENT);
-        }
-        else
-        {
-            const int minLevel{ state.m_tier == EquipmentTier::TIER_SERCA ? Models::RefineData::MIN_SERCA_ENHANCEMENT : Models::RefineData::MIN_AEGIR_ENHANCEMENT };
-            state.m_enhancement = std::clamp(number, minLevel, Models::RefineData::MAX_ENHANCEMENT);
-        }
-
-        if (isStart) m_service->SetStart(slot, state);
-        else m_service->SetTarget(slot, state);
-        MarkChanged(false);
+        const Models::RefineSlot slot{ static_cast<Models::RefineSlot>(row) };   // 슬롯
+        const int stage{ static_cast<int>(*value) };   // 단계 (서비스가 범위를 맞춤)
+        if (column == RefineSlotColumn::COLUMN_START) m_service->SetStartStage(slot, stage);         // 현재
+        else if (column == RefineSlotColumn::COLUMN_TARGET) m_service->SetTargetStage(slot, stage);  // 목표
+        else return;   // 그 밖의 칸은 편집 없음
+        m_focusSlot = row;    // 고친 슬롯을 상세에 보여 줌
+        MarkChanged(false);   // 저장 + 다시 계산 + 화면 갱신
     }
 
     // 거래 칸을 누르면 거래 ↔ 귀속 (귀속 재료는 비용 0)
     void RefineSimulatorManager::OnMaterialCellClicked(std::size_t row, RefineMaterialColumn column)
     {
-        if (row >= Models::RefineData::MATERIAL_COUNT || column != RefineMaterialColumn::COLUMN_TRADE) return;
-        const RefineMaterial material{ static_cast<RefineMaterial>(row) };
-        m_service->SetBound(material, !m_service->GetPrices().m_isBound[row]);
+        if (row >= RefineData::MATERIAL_COUNT || column != RefineMaterialColumn::COLUMN_TRADE) return;   // 경계 검사 · 거래 칸만
+        const RefineMaterial material{ static_cast<RefineMaterial>(row) };   // 재료
+        m_service->SetBound(material, !m_service->GetPrices().m_isBound[row]);   // 전환
         MarkChanged(true);
     }
 
     // 가격 직접 입력 (다음 시세 갱신 때 거래소 시세로 덮어씀) · 보유 수량 직접 입력
     void RefineSimulatorManager::OnMaterialCellEdited(std::size_t row, RefineMaterialColumn column, const std::wstring& text)
     {
-        if (row >= Models::RefineData::MATERIAL_COUNT) return;   // 경계 검사
+        if (row >= RefineData::MATERIAL_COUNT) return;   // 경계 검사
 
         if (column == RefineMaterialColumn::COLUMN_OWNED)   // 보유 수량 칸
         {
@@ -164,7 +125,7 @@ namespace LostArkMultiTool::Views
             if (owned.has_value())   // 숫자일 때만 반영
             {
                 m_service->SetHolding(static_cast<RefineMaterial>(row), *owned);   // 보유 수량 설정
-                MarkChanged(true);    // 저장 + 보유 반영해서 다시 계산 + 재료 표 갱신 (가격표 캐시는 그대로)
+                MarkChanged(true);    // 저장 + 보유 반영해서 다시 계산 + 재료 표 갱신
                 return;
             }
             RefreshMaterials();   // 잘못 입력했으면 원래 값으로 되돌림
@@ -172,14 +133,42 @@ namespace LostArkMultiTool::Views
         }
 
         if (column != RefineMaterialColumn::COLUMN_PRICE) return;   // 그 밖의 칸은 편집 없음
-        const std::optional<double> value{ ParseNumber(text) };
+        const std::optional<double> value{ ParseNumber(text) };   // 숫자로
         if (!value.has_value())
         {
-            RefreshMaterials();
+            RefreshMaterials();   // 되돌림
             return;
         }
 
-        m_service->SetPrice(static_cast<RefineMaterial>(row), *value);
+        m_service->SetPrice(static_cast<RefineMaterial>(row), *value);   // 가격
         MarkChanged(true);
+    }
+
+    // 1회 시도 비용 입력 (행 = 무기 7구간 → 방어구 7구간, 비우면 0 = 미입력)
+    void RefineSimulatorManager::OnCostCellEdited(std::size_t row, RefineCostColumn column, const std::wstring& text)
+    {
+        const std::size_t kindIndex{ row / RefineData::BAND_COUNT };   // 종류 번호 (표 순서)
+        const std::size_t bandIndex{ row % RefineData::BAND_COUNT };   // 구간 번호
+        if (kindIndex >= COST_KIND_ORDER.size()) return;   // 경계 검사
+
+        Models::RefineCostField field{};   // 고칠 항목
+        switch (column)
+        {
+        case RefineCostColumn::COLUMN_STONE: field = Models::RefineCostField::FIELD_STONE; break;     // 파괴석 · 수호석
+        case RefineCostColumn::COLUMN_FUSION: field = Models::RefineCostField::FIELD_FUSION; break;   // 루멘테르
+        case RefineCostColumn::COLUMN_GOLD: field = Models::RefineCostField::FIELD_GOLD; break;       // 골드
+        default: return;   // 그 밖의 칸은 편집 없음
+        }
+
+        const std::wstring_view trimmed{ TrimSpaces(text) };   // 양 끝 공백 제거
+        const std::optional<double> amount{ trimmed.empty() ? std::optional<double>{ 0.0 } : ParseNumber(std::wstring{ trimmed }) };   // 비우면 0
+        if (!amount.has_value())
+        {
+            RefreshCosts();   // 잘못 입력했으면 원래 값으로 되돌림
+            return;
+        }
+
+        m_service->SetAttemptCost(COST_KIND_ORDER[kindIndex], bandIndex, field, *amount);   // 1회 비용 한 칸
+        MarkChanged(false);   // 저장 + 다시 계산 + 표 갱신 (1회 비용 표 포함)
     }
 }

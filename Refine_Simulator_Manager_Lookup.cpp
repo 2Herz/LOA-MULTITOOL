@@ -1,7 +1,6 @@
 module LostArkMultiTool.Views.RefineSimulatorManager;
 
-// 재련 시뮬레이터 매니저 중 캐릭터 조회: 무기고 조회 시작 · 결과 반영 · 귀속재료 계산기 보유량 불러오기
-// (Refine_Simulator_Manager.cpp에서 옮김, 동작은 그대로)
+// 재련 시뮬레이터 매니저 중 캐릭터 조회: 무기고 조회 시작 · 8슬롯 재련 단계 반영 · 귀속재료 계산기 보유량(2부 키) 불러오기
 
 import std;
 import LostArkMultiTool.Core.APPExceptions;
@@ -14,7 +13,7 @@ import LostArkMultiTool.Core.TextEncoding;
 import LostArkMultiTool.Core.ToolContext;
 import LostArkMultiTool.Models.Character;
 import LostArkMultiTool.Models.CharacterArmory;
-import LostArkMultiTool.Models.CombatState;
+import LostArkMultiTool.Models.CombatExtraState;   // 완갑 재련 단계 (m_extra.m_vambraceLevel)
 import LostArkMultiTool.Models.RateLimitState;
 import LostArkMultiTool.Models.RefineData;
 import LostArkMultiTool.Models.ItemData;
@@ -30,76 +29,82 @@ namespace LostArkMultiTool::Views
 
     namespace
     {
-        using Models::RefineData::EquipmentState;
-        using Models::RefineData::EquipmentTier;
-        using Models::RefineData::RefineMaterial;
+        namespace RefineData = Models::RefineData;   // 재련 표 별칭
+        using RefineData::RefineMaterial;
 
         // ===== 캐릭터 조회 =====
         constexpr std::wstring_view EMPTY_NAME_TEXT{ L"캐릭터 이름을 입력해 주세요." };   // 이름 입력 요청 안내
         constexpr std::wstring_view HOLDINGS_LOADED_FORMAT{ L"귀속재료 계산기에서 {}의 보유량을 불러왔어요." };   // 보유량 불러오기 완료 안내
-
-        // 귀속재료 계산기 재료 키(MAT_KEYS) → 재련 시뮬레이터 재료 (상위 행 · 하위 행, 둘이 같으면 합산)
-        struct RosterMaterialLink
-        {
-            std::string_view m_key;      // 귀속재료 계산기 재료 키
-            RefineMaterial m_top;        // 상위 행 수량이 들어갈 재료 (결정 · 위대한 · 상급)
-            RefineMaterial m_bottom;     // 하위 행 수량이 들어갈 재료
-        };
-        constexpr std::size_t ROSTER_LINK_COUNT{ 7 };   // 귀속재료 계산기 재료 열 수 (운파 ~ 빙숨)
-        constexpr std::array<RosterMaterialLink, ROSTER_LINK_COUNT> ROSTER_MATERIAL_LINKS
-        { {
-            { "Shard", RefineMaterial::MATERIAL_DESTINY_SHARD, RefineMaterial::MATERIAL_DESTINY_SHARD },                               // 운명의 파편 (상 · 하위 합산)
-            { "Dest", RefineMaterial::MATERIAL_DESTRUCTION_CRYSTAL, RefineMaterial::MATERIAL_DESTINY_DESTRUCTION_STONE },              // 파괴석 결정 / 운명의 파괴석
-            { "Guard", RefineMaterial::MATERIAL_GUARDIAN_CRYSTAL, RefineMaterial::MATERIAL_DESTINY_GUARDIAN_STONE },                   // 수호석 결정 / 운명의 수호석
-            { "Leap", RefineMaterial::MATERIAL_GREAT_DESTINY_LEAPSTONE, RefineMaterial::MATERIAL_DESTINY_LEAPSTONE },                  // 위대한 돌파석 / 운명의 돌파석
-            { "Fusion", RefineMaterial::MATERIAL_SUPERIOR_ABIDOS_FUSION, RefineMaterial::MATERIAL_ABIDOS_FUSION },                     // 상급 아비도스 / 아비도스
-            { "Yong", RefineMaterial::MATERIAL_LAVA_BREATH, RefineMaterial::MATERIAL_LAVA_BREATH },                                    // 용암의 숨결 (상 · 하위 합산)
-            { "Bing", RefineMaterial::MATERIAL_GLACIER_BREATH, RefineMaterial::MATERIAL_GLACIER_BREATH }                               // 빙하의 숨결 (상 · 하위 합산)
-        } };
         constexpr std::wstring_view LOOKUP_RATE_SHORTAGE_FORMAT{ L"남은 호출이 부족해서 이번 조회는 건너뛰었어요.\n{} 이후 다시 시도해 주세요." };   // 호출 한도 부족 안내
-        constexpr std::wstring_view LOOKUP_DONE_FORMAT{ L"'{}' 장비를 불러왔어요 (아이템 레벨 {})" };   // 성공 상태 줄
-        constexpr std::wstring_view LOOKUP_SKIPPED_FORMAT{ L"{} · 건너뛴 부위: {}" };   // 일부 부위를 건너뛴 상태 줄
-        constexpr std::wstring_view LOOKUP_NONE_FORMAT{ L"'{}' 장비를 반영하지 못했어요 (아이템 레벨 {}) · 건너뛴 부위: {}" };   // 한 부위도 반영하지 못한 상태 줄
+        constexpr std::wstring_view LOOKUP_DONE_FORMAT{ L"'{}' 슬롯 재련 단계를 불러왔어요 (아이템 레벨 {})" };   // 성공 상태 줄
+        constexpr std::wstring_view LOOKUP_SKIPPED_FORMAT{ L"{} · 직접 입력: {}" };   // 일부 슬롯을 건너뛴 상태 줄
+        constexpr std::wstring_view LOOKUP_NONE_FORMAT{ L"'{}' 슬롯 재련 단계를 반영하지 못했어요 (아이템 레벨 {}) · 직접 입력: {}" };   // 한 슬롯도 반영하지 못한 상태 줄
         constexpr std::wstring_view SKIPPED_PART_FORMAT{ L"{}({})" };   // "무기(이유)" 형식
-        constexpr std::wstring_view SKIP_SEPARATOR{ L", " };   // 건너뛴 부위 사이 구분 글자
+        constexpr std::wstring_view SKIP_SEPARATOR{ L", " };   // 건너뛴 슬롯 사이 구분 글자
         constexpr std::wstring_view SKIP_NO_GEAR_TEXT{ L"장비가 없어요" };   // 건너뛴 이유: 장비 없음
-        constexpr std::wstring_view SKIP_ESTHER_TEXT{ L"에스더 무기는 재련할 수 없어요" };   // 건너뛴 이유: 에스더 무기
-        constexpr std::wstring_view SKIP_UNSUPPORTED_TEXT{ L"에기르 · 세르카 장비가 아니에요" };   // 건너뛴 이유: 지원하지 않는 장비
+        constexpr std::wstring_view SKIP_ESTHER_TEXT{ L"에스더 무기" };      // 건너뛴 이유: 에스더 무기 (연마 단계로 슬롯 단계가 정해져 API 값과 다를 수 있음)
+        constexpr std::wstring_view SKIP_NO_FIELD_TEXT{ L"무기고 응답에 칸이 없어요" };   // 건너뛴 이유: 무기고 모델에 허리띠 칸 없음
         constexpr std::string_view GRADE_ESTHER{ "에스더" };   // API 등급 이름 중 에스더
-        constexpr std::string_view SET_SERCA{ "전율" };        // 세르카 = 운명의 전율 (전투력 시뮬레이터 분류 키 앞부분과 같음)
-        constexpr std::string_view SET_AEGIR_FATE{ "결단" };   // 에기르 = 운명의 결단
-        constexpr std::string_view SET_AEGIR_HELLFIRE{ "업화" };   // 에기르 = 운명의 업화
 
-        // 재련 부위(투구 · 어깨 · 상의 · 하의 · 장갑 · 무기) → 무기고 장비 부위
-        constexpr std::array<Models::GearPart, Models::REFINE_SLOT_COUNT> SLOT_GEAR_PARTS{
-            Models::GearPart::PART_HELMET, Models::GearPart::PART_SHOULDER, Models::GearPart::PART_CHEST,
-            Models::GearPart::PART_PANTS, Models::GearPart::PART_GLOVES, Models::GearPart::PART_WEAPON };
+        // 귀속재료 계산기 2부 재료 키 → 재련 시뮬레이터 재료 (계산기가 상위 · 하위 구분을 없애서 Top + Bottom 합계를 그대로 읽음)
+        // 키는 RefineData::MaterialInfo::m_rosterKey에 있음 (LifeDest · LifeGuard · LifeFusion · Ember · Needle), 마력핵(AccCore · RelicCore)은 재련에 쓰지 않아 무시
 
-        // 무기고 장비 하나를 재련 상태로 읽은 결과 (읽을 수 없으면 m_state가 비고 이유가 채워짐)
-        struct GearReadResult
+        // 슬롯별 무기고 읽는 방법
+        enum class ArmorySource
         {
-            std::optional<EquipmentState> m_state;   // 읽은 시작 상태
-            std::wstring_view m_skipReason;          // 건너뛴 이유 (읽었으면 빈 글자)
+            SOURCE_GEAR,       // 장비 부위 (EnhanceLevel = 슬롯 재련 단계)
+            SOURCE_VAMBRACE,   // 완갑 (m_extra.m_vambraceLevel)
+            SOURCE_NONE        // 읽을 칸 없음 (허리띠 → 직접 입력)
         };
 
-        // 장비 이름 · 등급 → 단계(전투력 시뮬레이터와 같은 분류 규칙) + 강화 · 상급 단계 (표 범위로 맞춤)
-        [[nodiscard]] GearReadResult ReadGearState(Models::GearPart part, const Models::GearItem& item)
+        // 슬롯 하나의 무기고 연결
+        struct SlotArmoryLink
         {
-            if (item.m_grade == GRADE_ESTHER) return GearReadResult{ std::nullopt, SKIP_ESTHER_TEXT };   // 에스더 등급은 재련표에 없음
-            const std::string key{ Models::CombatGear::DetectTableKey(part, item.m_name, item.m_grade) };   // "업화_머리" · "전율_무기" ...
-            if (key.empty()) return GearReadResult{ std::nullopt, SKIP_UNSUPPORTED_TEXT };   // 분류할 수 없는 장비
-            if (Models::CombatGear::IsEsther(key)) return GearReadResult{ std::nullopt, SKIP_ESTHER_TEXT };   // 에스더 무기 (이름으로 판별)
+            ArmorySource m_source{};                                 // 읽는 방법
+            Models::GearPart m_part{ Models::GearPart::PART_WEAPON }; // 장비 부위 (SOURCE_GEAR일 때만)
+        };
 
-            EquipmentState state;   // 읽어서 채울 상태
-            if (key.starts_with(SET_SERCA)) state.m_tier = EquipmentTier::TIER_SERCA;   // 전율 = 세르카
-            else if (key.starts_with(SET_AEGIR_FATE) || key.starts_with(SET_AEGIR_HELLFIRE)) state.m_tier = EquipmentTier::TIER_AEGIR;   // 결단 · 업화 = 에기르
-            else return GearReadResult{ std::nullopt, SKIP_UNSUPPORTED_TEXT };   // 그 밖의 세트는 재련 시뮬레이터 대상이 아님
+        // 재련 슬롯(무기 · 완갑 · 투구 · 견갑 · 상의 · 장갑 · 하의 · 허리띠) → 무기고
+        constexpr std::array<SlotArmoryLink, Models::REFINE_SLOT_COUNT> SLOT_ARMORY_LINKS{
+            SlotArmoryLink{ ArmorySource::SOURCE_GEAR, Models::GearPart::PART_WEAPON },     // 무기
+            SlotArmoryLink{ ArmorySource::SOURCE_VAMBRACE, Models::GearPart::PART_WEAPON }, // 완갑
+            SlotArmoryLink{ ArmorySource::SOURCE_GEAR, Models::GearPart::PART_HELMET },     // 투구
+            SlotArmoryLink{ ArmorySource::SOURCE_GEAR, Models::GearPart::PART_SHOULDER },   // 견갑
+            SlotArmoryLink{ ArmorySource::SOURCE_GEAR, Models::GearPart::PART_CHEST },      // 상의
+            SlotArmoryLink{ ArmorySource::SOURCE_GEAR, Models::GearPart::PART_GLOVES },     // 장갑
+            SlotArmoryLink{ ArmorySource::SOURCE_GEAR, Models::GearPart::PART_PANTS },      // 하의
+            SlotArmoryLink{ ArmorySource::SOURCE_NONE, Models::GearPart::PART_WEAPON }      // 허리띠 (무기고 모델에 칸 없음)
+        };
 
-            const bool isSerca{ state.m_tier == EquipmentTier::TIER_SERCA };   // 세르카 여부
-            const int minLevel{ isSerca ? Models::RefineData::MIN_SERCA_ENHANCEMENT : Models::RefineData::MIN_AEGIR_ENHANCEMENT };   // 단계별 일반 재련 최소
-            state.m_enhancement = std::clamp(item.m_enhancement, minLevel, Models::RefineData::MAX_ENHANCEMENT);   // 표 칸을 고칠 때와 같은 범위 맞춤
-            state.m_advancedEnhancement = isSerca ? 0 : std::clamp(item.m_advancedEnhancement, 0, Models::RefineData::MAX_ADVANCED_ENHANCEMENT);   // 상급 재련은 에기르만
-            return GearReadResult{ state, std::wstring_view{} };   // 읽기 성공
+        // 무기고에서 슬롯 하나를 읽은 결과 (읽을 수 없으면 m_stage가 비고 이유가 채워짐)
+        struct SlotReadResult
+        {
+            std::optional<int> m_stage;        // 슬롯 재련 단계
+            std::wstring_view m_skipReason;    // 건너뛴 이유 (읽었으면 빈 글자)
+        };
+
+        // 슬롯 하나 읽기 (단계는 0 ~ 25로 맞춤)
+        [[nodiscard]] SlotReadResult ReadSlotStage(const Models::CharacterArmory& armory, const SlotArmoryLink& link)
+        {
+            switch (link.m_source)
+            {
+            case ArmorySource::SOURCE_GEAR:
+            {
+                const std::optional<Models::GearItem>& gear{ armory.m_gears.at(Models::ToGearIndex(link.m_part)) };   // 이 부위의 장비 (경계 검사)
+                if (!gear.has_value()) return SlotReadResult{ std::nullopt, SKIP_NO_GEAR_TEXT };   // 장비 없음
+                if (gear->m_grade == GRADE_ESTHER) return SlotReadResult{ std::nullopt, SKIP_ESTHER_TEXT };   // 에스더 무기는 직접 입력
+                return SlotReadResult{ std::clamp(gear->m_enhancement, RefineData::MIN_STAGE, RefineData::MAX_STAGE), std::wstring_view{} };   // V11 EnhanceLevel
+            }
+            case ArmorySource::SOURCE_VAMBRACE:
+            {
+                const std::optional<int>& level{ armory.m_extra.m_vambraceLevel };   // 완갑 재련 단계
+                if (!level.has_value()) return SlotReadResult{ std::nullopt, SKIP_NO_GEAR_TEXT };   // 완갑 없음
+                return SlotReadResult{ std::clamp(*level, RefineData::MIN_STAGE, RefineData::MAX_STAGE), std::wstring_view{} };   // 범위 맞춤
+            }
+            case ArmorySource::SOURCE_NONE:
+                break;
+            }
+            return SlotReadResult{ std::nullopt, SKIP_NO_FIELD_TEXT };   // 읽을 칸 없음
         }
     }
 
@@ -187,21 +192,15 @@ namespace LostArkMultiTool::Views
             const Models::Character* character{ repository.GetData().FindCharacter(Core::TextEncoding::WideToUTF8(characterName)) };   // 이름은 UTF-8 키
             if (character == nullptr) return false;   // 계산기에 없는 캐릭터
 
-            Models::MaterialAmounts holdings{ m_service->GetHoldings() };   // 지금 보유 수량 (연결되지 않은 재료는 그대로 유지)
-            for (const RosterMaterialLink& link : ROSTER_MATERIAL_LINKS)   // 연결된 재료를 먼저 0으로 (같은 재료에 상 · 하위를 합산하므로)
+            const auto& materials{ character->GetMaterials() };   // 계산기 재료 칸 전체 (키가 없을 수도 있어 find로 읽음)
+            for (std::size_t index{}; index < RefineData::MATERIAL_COUNT; ++index)   // 재련 재료마다
             {
-                holdings[Models::RefineData::ToIndex(link.m_top)] = 0.0;
-                holdings[Models::RefineData::ToIndex(link.m_bottom)] = 0.0;
-            }
-            for (const RosterMaterialLink& link : ROSTER_MATERIAL_LINKS)   // 상위 · 하위 수량 더하기
-            {
-                const Models::ItemData& item{ character->GetMaterial(link.m_key) };   // 계산기의 재료 칸
-                holdings[Models::RefineData::ToIndex(link.m_top)] += item.GetTopQty();         // 상위 행
-                holdings[Models::RefineData::ToIndex(link.m_bottom)] += item.GetBottomQty();   // 하위 행
-            }
-            for (std::size_t index{}; index < Models::RefineData::MATERIAL_COUNT; ++index)   // 서비스에 반영
-            {
-                m_service->SetHolding(static_cast<RefineMaterial>(index), holdings[index]);
+                const RefineMaterial material{ static_cast<RefineMaterial>(index) };   // 재료
+                const std::string_view key{ RefineData::GetMaterialInfo(material).m_rosterKey };   // 계산기 키
+                if (key.empty()) continue;   // 골드는 불러오지 않음
+                const auto found{ materials.find(std::string{ key }) };   // 계산기 칸
+                if (found == materials.end()) continue;   // 칸이 없으면 지금 값 유지
+                m_service->SetHolding(material, found->second.GetTopQty() + found->second.GetBottomQty());   // 상위 · 하위 합계 (계산기는 Top에 합쳐 두고 Bottom = 0)
             }
             return true;
         }
@@ -211,25 +210,24 @@ namespace LostArkMultiTool::Views
         }
     }
 
-    // 무기고의 여섯 부위를 시작 상태로 반영 (읽을 수 없는 부위는 지금 값 유지 + 이유를 상태 줄에 안내)
+    // 무기고의 8슬롯 재련 단계를 현재 단계로 반영 (읽을 수 없는 슬롯은 지금 값 유지 + 이유를 상태 줄에 안내)
     void RefineSimulatorManager::ApplyArmory(const Models::CharacterArmory& armory)
     {
-        std::wstring skippedText;   // "무기(이유), ..." 건너뛴 부위 안내
-        std::size_t appliedCount{};   // 반영한 부위 수
+        std::wstring skippedText;     // "허리띠(이유), ..." 건너뛴 슬롯 안내
+        std::size_t appliedCount{};   // 반영한 슬롯 수
 
-        for (std::size_t slot{}; slot < Models::REFINE_SLOT_COUNT; ++slot)   // 여섯 부위를 차례로
+        for (std::size_t slot{}; slot < Models::REFINE_SLOT_COUNT; ++slot)   // 8슬롯을 차례로
         {
-            const std::optional<Models::GearItem>& gear{ armory.m_gears.at(Models::ToGearIndex(SLOT_GEAR_PARTS[slot])) };   // 이 부위의 장비 (경계 검사)
-            const GearReadResult read{ gear.has_value() ? ReadGearState(SLOT_GEAR_PARTS[slot], *gear) : GearReadResult{ std::nullopt, SKIP_NO_GEAR_TEXT } };   // 장비 → 재련 상태
-            if (read.m_state.has_value())   // 읽었으면
+            const SlotReadResult read{ ReadSlotStage(armory, SLOT_ARMORY_LINKS[slot]) };   // 무기고 → 단계
+            if (read.m_stage.has_value())   // 읽었으면
             {
-                m_service->SetStart(static_cast<Models::RefineSlot>(slot), *read.m_state);   // 표를 고칠 때와 같은 경로로 시작 상태 반영
+                m_service->SetStartStage(static_cast<Models::RefineSlot>(slot), *read.m_stage);   // 표를 고칠 때와 같은 경로로 현재 단계 반영
                 ++appliedCount;   // 반영 수 증가
-                continue;   // 다음 부위
+                continue;   // 다음 슬롯
             }
 
-            if (!skippedText.empty()) skippedText += SKIP_SEPARATOR;   // 앞에 건너뛴 부위가 있으면 구분
-            skippedText += std::format(SKIPPED_PART_FORMAT, GetSlotName(static_cast<Models::RefineSlot>(slot)), read.m_skipReason);   // "부위(이유)" 추가
+            if (!skippedText.empty()) skippedText += SKIP_SEPARATOR;   // 앞에 건너뛴 슬롯이 있으면 구분
+            skippedText += std::format(SKIPPED_PART_FORMAT, GetSlotName(static_cast<Models::RefineSlot>(slot)), read.m_skipReason);   // "슬롯(이유)" 추가
         }
 
         const std::wstring level{ FormatLevel(armory.m_itemAvgLevel) };   // 아이템 레벨 글자
@@ -237,6 +235,6 @@ namespace LostArkMultiTool::Views
         else if (skippedText.empty()) m_lookupMessage = std::format(LOOKUP_DONE_FORMAT, m_lookupName, level);   // 모두 반영
         else m_lookupMessage = std::format(LOOKUP_SKIPPED_FORMAT, std::format(LOOKUP_DONE_FORMAT, m_lookupName, level), skippedText);   // 일부만 반영
 
-        if (appliedCount > 0) MarkChanged(false);   // 저장 + 다시 계산 + 표 · 프리셋 갱신 (프리셋과 다르면 "직접" 상태)
+        if (appliedCount > 0) MarkChanged(false);   // 저장 + 다시 계산 + 표 갱신
     }
 }

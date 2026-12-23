@@ -17,10 +17,8 @@ import LostArkMultiTool.Models.Season;  // 낙원력 이번 주차 계산
 import LostArkMultiTool.Models.WeeklyRecord;  // 낙원력 손 입력 기록
 import LostArkMultiTool.Models.RefineData;
 import LostArkMultiTool.Models.CharacterArmory;
-import LostArkMultiTool.Models.TransferData;
 import LostArkMultiTool.Services.ArmoryParser;
 import LostArkMultiTool.Services.JSONValue;
-import LostArkMultiTool.Services.TransferCalculator;
 import LostArkMultiTool.Core.TextEncoding;
 import LostArkMultiTool.Vision.BossHealthDetector;
 import LostArkMultiTool.Vision.BuffDetector;  // 버프 타이머 인식기
@@ -63,7 +61,6 @@ import LostArkMultiTool.Views.CalculatorManager;  // 탭 매니저 헤드리스 
 import LostArkMultiTool.Views.TrackerManager;  // 탭 매니저 헤드리스 생성 검사
 import LostArkMultiTool.Views.CombatSimulatorManager;  // 탭 매니저 헤드리스 생성 검사
 import LostArkMultiTool.Views.RefineSimulatorManager;  // 탭 매니저 헤드리스 생성 검사
-import LostArkMultiTool.Views.TransferManager;  // 탭 매니저 헤드리스 생성 검사
 import LostArkMultiTool.Views.VisionManager;  // 주입 순서 검사
 import LostArkMultiTool.Views.OverlayManager;  // 주입 순서 검사
 import LostArkMultiTool.Views.OverlaySetupManager;  // 주입 순서 검사
@@ -90,6 +87,9 @@ import LostArkMultiTool.Models.PriceAlarm;  // 보석 알림
 import LostArkMultiTool.Core.GemDataRepository;  // 메모리 보석 저장소
 import LostArkMultiTool.Services.AuctionGemPriceService;  // 보석 감시 대상 검사
 import LostArkMultiTool.Services.EnchantScrollSearchService;  // 주문서 시세 검사
+import LostArkMultiTool.Models.RefinePlan;  // 재련 입력 · 결과 형식
+import LostArkMultiTool.Services.RefineCalculator;  // 재련 계산
+import LostArkMultiTool.Services.MarketRefineSimulationService;  // 재련 시세 갱신 검사
 
 namespace LostArkMultiTool::Core::SelfTest
 {
@@ -199,61 +199,6 @@ namespace LostArkMultiTool::Core::SelfTest
             reporter.Check(!Coefficients::GetCoefficientMeasuredAt().empty(), "계수 측정 날짜 기록");
         }
 
-        // ===== 재련 표 =====
-        // 일반 재련 한 단계가 상식 범위인지 (확률 0 초과 1 이하 · 재료 수량 0 이상 · 보조 재료 확률 0 ~ 1)
-        [[nodiscard]] bool IsValidNormalStep(const Refine::NormalStep& step) noexcept
-        {
-            if (!(step.m_baseProbability > MIN_PROBABILITY && step.m_baseProbability <= MAX_PROBABILITY)) return false;   // 기본 확률
-            const bool isAmountValid{ std::ranges::all_of(step.m_materials,
-                [](const Refine::MaterialAmount& amount) { return IsFiniteValue(amount.m_amount) && amount.m_amount >= 0.0; }) };   // 재료 수량
-            const auto isSupportValid{ [](const std::optional<Refine::SupportMaterial>& support)
-            {
-                return !support.has_value() || (support->m_probability >= MIN_PROBABILITY && support->m_probability <= MAX_PROBABILITY && support->m_maxCount >= 0);   // 숨결 · 책
-            } };
-            return isAmountValid && isSupportValid(step.m_breath) && isSupportValid(step.m_book);   // 모두 통과
-        }
-
-        void CheckRefineTables(Reporter& reporter)
-        {
-            constexpr std::array TIERS{ Refine::EquipmentTier::TIER_AEGIR, Refine::EquipmentTier::TIER_SERCA };   // 에기르 · 세르카
-            constexpr std::array KINDS{ Refine::EquipmentKind::KIND_ARMOR, Refine::EquipmentKind::KIND_WEAPON };   // 방어구 · 무기
-
-            int stepCount{};          // 확인한 단계 수
-            int invalidCount{};       // 이상한 단계 수
-            for (const Refine::EquipmentTier tier : TIERS)
-            {
-                const int firstLevel{ tier == Refine::EquipmentTier::TIER_AEGIR ? Refine::MIN_AEGIR_ENHANCEMENT : Refine::MIN_SERCA_ENHANCEMENT };   // 표 시작
-                for (const Refine::EquipmentKind kind : KINDS)
-                {
-                    for (int level{ firstLevel }; level < Refine::MAX_ENHANCEMENT; ++level)
-                    {
-                        const std::optional<Refine::NormalStep> step{ Refine::FindNormalStep(tier, kind, level) };   // level → level + 1
-                        if (!step.has_value()) continue;                                                            // 표에 없는 단계
-                        ++stepCount;                                                                                // 확인 수
-                        if (!IsValidNormalStep(*step)) ++invalidCount;                                              // 이상한 값
-                    }
-                }
-            }
-            reporter.Check(stepCount > 0 && invalidCount == 0, "일반 재련 단계 (확률 · 재료 수량)", std::format("{}단계 중 이상 {}개", stepCount, invalidCount));
-
-            int blockCount{};         // 확인한 상급 재련 묶음 수
-            int invalidBlockCount{};  // 이상한 묶음 수
-            for (const Refine::EquipmentKind kind : KINDS)
-            {
-                for (int blockIndex{}; blockIndex < Refine::ADVANCED_BLOCK_COUNT; ++blockIndex)
-                {
-                    const std::optional<Refine::AdvancedBlock> block{ Refine::FindAdvancedBlock(kind, blockIndex) };   // 10단계 묶음
-                    if (!block.has_value()) continue;                                                                // 표에 없음
-                    ++blockCount;                                                                                    // 확인 수
-                    const bool isTryValid{ !block->m_tryRows.empty() && std::ranges::all_of(block->m_tryRows, [](const Refine::AdvancedTryRow& row)
-                    {
-                        return row.m_paidNormalTry >= 0.0 && row.m_freeNormalTry >= 0.0 && row.m_bonusTry >= 0.0 && row.m_enhancedBonusTry >= 0.0;   // 기대 시도 수 0 이상
-                    }) };
-                    if (!isTryValid) ++invalidBlockCount;                                                            // 이상한 묶음
-                }
-            }
-            reporter.Check(blockCount > 0 && invalidBlockCount == 0, "상급 재련 묶음 (기대 시도 수)", std::format("{}묶음 중 이상 {}개", blockCount, invalidBlockCount));
-        }
         // 실행 파일 버전 정보(App_Version.rc)의 제품 버전이 APP_VERSION과 같은지 (버전을 올릴 때 rc를 빠뜨리면 실패)
         void CheckVersionResource(Reporter& reporter)
         {
@@ -278,135 +223,6 @@ namespace LostArkMultiTool::Core::SelfTest
                 std::format("rc {} / APP_VERSION {}", hasVersion ? resourceText : std::string{ "없음" }, APPConstants::APP_VERSION));   // 비교 결과
         }
 
-
-        // ===== 2부 이관 규칙 검사용 방송 예시 =====
-        constexpr int TRANSFER_EXAMPLE_LEVEL{ 1720 };          // 방송 예시 장비 레벨 (→ 희귀 4연마 1720)
-        constexpr int TRANSFER_EXAMPLE_POLISH{ 4 };            // 방송 예시 연마 단계
-        constexpr std::string_view TRANSFER_EXAMPLE_GRADE{ "희귀" };   // 방송 예시 등급
-        constexpr int TRANSFER_TOP_SOURCE_LEVEL{ 1800 };       // 25강 무기 레벨
-        constexpr int TRANSFER_TOP_TARGET_LEVEL{ 1815 };       // 25강 무기 이관 레벨
-        constexpr int ESTHER_EXAMPLE_LEVEL{ 1830 };            // 10단계 엘라3 에스더 무기 레벨
-        constexpr int ESTHER_EXAMPLE_STAGE{ 4 };               // 이관 엘라 단계
-        constexpr int ESTHER_EXAMPLE_POLISH{ 5 };              // 이관 연마 단계
-        constexpr int ESTHER_EXAMPLE_TARGET_LEVEL{ 1865 };     // 이관 레벨
-        constexpr int ESTHER_REFINE_EVOLUTION{ 8 };            // 공지 예시: 8진화
-        constexpr int ESTHER_REFINE_ELA{ 2 };                  // 공지 예시: 엘라 2단계
-        constexpr int ESTHER_REFINE_LEVEL{ 1715 };             // 8진화 엘라2 레벨
-        constexpr int ESTHER_REFINE_STAGE{ 18 };               // → 무기 슬롯 재련 18단계
-        constexpr int ESTHER_REFINE_ENERGY{ 50 };              // → 환급 에스더의 기운 50
-        constexpr int ESTHER_REFINE_KIT{ 17000 };              // → 환급 로맨틱 재료 키트 17,000
-        constexpr int STONE_EXAMPLE_HIGH{ 3 };                 // 9/7돌 높은 쪽 활성화 포인트
-        constexpr int STONE_EXAMPLE_LOW{ 2 };                  // 9/7돌 낮은 쪽 활성화 포인트
-        constexpr int STONE_FULL_POINT{ 4 };                   // 4+4 활성화 포인트
-
-        // ===== 2부 이관 규칙 (방송 슬라이드 예시와 같은 답이 나오는지) =====
-        void CheckTransferRules(Reporter& reporter)
-        {
-            namespace Transfer = Models::TransferData;   // 이관 표
-            using Calculator = Services::TransferCalculator;   // 이관 계산기
-
-            const std::span<const Transfer::GearTransferRow> gearTable{ Transfer::GetGearTable() };   // 장비 이관 표
-            const bool isGearSorted{ std::ranges::is_sorted(gearTable, {}, &Transfer::GearTransferRow::m_maxLevel) };   // 레벨 오름차순
-            const std::optional<Transfer::GearTransferRow> example{ Calculator::FindGearRow(TRANSFER_EXAMPLE_LEVEL) };   // 방송 예시: 1720 → 희귀 4연마 1720
-            const std::optional<Transfer::GearTransferRow> top{ Calculator::FindGearRow(TRANSFER_TOP_SOURCE_LEVEL) };       // 25강 무기: 1800 → 고대 3연마 1815
-            const bool isExample{ example.has_value() && example->m_grade == TRANSFER_EXAMPLE_GRADE && example->m_polish == TRANSFER_EXAMPLE_POLISH && example->m_level == TRANSFER_EXAMPLE_LEVEL };   // 예시 일치
-            const bool isTop{ top.has_value() && top->m_level == TRANSFER_TOP_TARGET_LEVEL };   // 최고 구간 일치
-            reporter.Check(isGearSorted && isExample && isTop && !Calculator::FindGearRow(Transfer::GEAR_MIN_EXCLUSIVE_LEVEL).has_value(),
-                "2부 장비 이관 표 (1720 → 희귀 4연마 · 1800 → 1815 · 1600 이하 없음)", std::format("{}줄", gearTable.size()));
-
-            const std::optional<Transfer::EstherTransferRow> esther{ Calculator::FindEstherRow(ESTHER_EXAMPLE_LEVEL) };   // 10단계 엘라3
-            reporter.Check(esther.has_value() && esther->m_elaStage == ESTHER_EXAMPLE_STAGE && esther->m_polish == ESTHER_EXAMPLE_POLISH && esther->m_level == ESTHER_EXAMPLE_TARGET_LEVEL, "2부 에스더 이관 (1830 → 엘라 4단계 5연마 1865)");
-
-            const std::optional<Transfer::EstherTransferRow> estherRefine{ Calculator::FindEstherRow(ESTHER_REFINE_EVOLUTION, ESTHER_REFINE_ELA, ESTHER_REFINE_LEVEL) };   // 8진화 엘라2
-            reporter.Check(estherRefine.has_value() && estherRefine->m_slotRefine == ESTHER_REFINE_STAGE && estherRefine->m_refundEnergy == ESTHER_REFINE_ENERGY && estherRefine->m_refundKit == ESTHER_REFINE_KIT,
-                "2부 에스더 재련 · 환급 (8진화 엘라2 → 재련 18 · 기운 50 · 키트 17,000)");
-
-            const auto supporterRules{ Transfer::GetSupporterAccessoryRules() };   // 서포터 장신구 규칙
-            const bool isSupporterFiller{ std::ranges::all_of(supporterRules, [](const Transfer::AccessoryRule& rule)
-            {
-                return rule.m_partType == Transfer::SUPPORTER_EARRING_TYPE || (std::ranges::contains(rule.m_fillers, std::string_view{ "최대생명력" }) && !std::ranges::contains(rule.m_fillers, std::string_view{ "공격력+" }));   // 목걸이 · 반지 = 무공+ · 최생
-            }) };
-            reporter.Check(isSupporterFiller && Transfer::IsDealerEngraving("각성") && Transfer::IsSupporterEngraving("각성") && !Transfer::IsSupporterEngraving("원한") && Transfer::IsSupporterClass("바드"),
-                "2부 서포터 3옵션 · 유효 각인 · 서포터 직업 (11/25 공지)");
-
-            std::string key;   // 연마 표 키
-            const bool isHigh{ Calculator::RankPolishLine("적에게 주는 피해 +2.00%", key) == Transfer::PolishRank::RANK_HIGH && key == "적에게주는피해" };   // 상
-            const bool isMiddle{ Calculator::RankPolishLine("공격력 +195", key) == Transfer::PolishRank::RANK_MIDDLE && key == "공격력+" };                 // 중 (고정값)
-            const bool isLow{ Calculator::RankPolishLine("무기 공격력 +0.80%", key) == Transfer::PolishRank::RANK_LOW && key == "무기공격력%" };          // 하 (퍼센트)
-            reporter.Check(isHigh && isMiddle && isLow, "2부 장신구 연마 상 · 중 · 하 판정");
-
-            reporter.Check(Calculator::FindStoneResult(STONE_EXAMPLE_HIGH, STONE_EXAMPLE_LOW) == "슬롯 2개 7단계" && Calculator::FindStoneResult(STONE_FULL_POINT, STONE_FULL_POINT) == "슬롯 5개 7단계 +@", "2부 스톤 이관 표 (9/7돌 → 슬롯 2개 7단계)");
-
-            using namespace std::chrono;   // year · month · day 리터럴
-            constexpr year TEST_YEAR{ 2026 };   // 검사 기준 연도
-            const auto dayOf = [&](unsigned month, unsigned day) { return year_month_day{ TEST_YEAR, std::chrono::month{ month }, std::chrono::day{ day } }; };   // 2026년 월일 만들기
-            const year_month_day beforeDay{ dayOf(12, 2) };    // 업데이트 21일 전
-            const year_month_day eveDay{ dayOf(12, 22) };      // 업데이트 전날
-            const year_month_day updateDay{ dayOf(12, 23) };   // 업데이트 당일
-            const year_month_day afterDay{ dayOf(12, 30) };    // 업데이트 7일 뒤
-            const year_month_day invalidDay{ dayOf(2, 30) };   // 없는 날짜
-            constexpr int DAYS_BEFORE{ 21 };   // 12/02 → 21
-            constexpr int DAYS_EVE{ 1 };       // 12/22 → 1
-            constexpr int DAYS_AFTER{ -7 };    // 12/30 → -7
-            const bool isDays{ Transfer::GetUpdateDate() == dayOf(12, 23) && Transfer::GetDaysUntilUpdate(beforeDay) == DAYS_BEFORE && Transfer::GetDaysUntilUpdate(eveDay) == DAYS_EVE
-                && Transfer::GetDaysUntilUpdate(updateDay) == 0 && Transfer::GetDaysUntilUpdate(afterDay) == DAYS_AFTER && Transfer::GetDaysUntilUpdate(invalidDay) == 0 };   // 남은 일수
-            const bool isApplied{ !Transfer::IsUpdateApplied(beforeDay) && !Transfer::IsUpdateApplied(eveDay) && Transfer::IsUpdateApplied(updateDay) && Transfer::IsUpdateApplied(afterDay) };   // 적용 여부
-            const bool isNotice{ Transfer::MakeUpdateNotice(beforeDay) == "12/23 2부 업데이트 적용 · D-21" && Transfer::MakeUpdateNotice(eveDay) == "12/23 2부 업데이트 적용 · D-1"
-                && Transfer::MakeUpdateNotice(updateDay).contains("D-DAY") && Transfer::MakeUpdateNotice(afterDay) == "2부 업데이트가 적용됐어요 · 실제 이관 결과는 게임에서 확인해 주세요" };   // 안내 문구
-            reporter.Check(isDays && isApplied && isNotice, "2부 업데이트 D-day (12/23 · D-21 · D-1 · D-DAY · 적용 후 · 없는 날짜)");
-        }
-
-        // ===== 2부 이관 계산 (저장된 무기고 응답 전부, 개발 PC에만 있음) =====
-        void CheckTransferArmories(Reporter& reporter, const std::filesystem::path& reportPath)
-        {
-            const std::optional<std::filesystem::path> dataDirectory{ CombatRegression::FindDataDirectory(reportPath.parent_path()) };   // Verify/lopec_results
-            const std::filesystem::path armoryDirectory{ dataDirectory.value_or(std::filesystem::path{}) / "regression" / "armory" };   // 무기고 폴더
-            if (!dataDirectory.has_value() || !std::filesystem::is_directory(armoryDirectory))
-            {
-                reporter.Check(true, "2부 이관 계산 (건너뜀)", "저장된 무기고 응답 없음");   // 데이터 없는 PC
-                return;
-            }
-
-            const Services::TransferCalculator calculator;   // 이관 계산기
-            std::size_t characterCount{};   // 계산한 캐릭터 수
-            std::size_t missingSlotCount{}; // 1600 초과인데 이관 장비를 못 찾은 슬롯 수
-            std::size_t estherCount{};      // 에스더 무기 캐릭터 수
-            std::size_t scrollCount{};      // 주문서 대상 장신구 수
-            std::size_t stoneCount{};       // 스톤 표 안에 든 캐릭터 수
-            std::set<std::string> unknownBracelet;   // 티어를 못 정한 팔찌 옵션 (체력 · 제압 등 점수 없는 옵션)
-            std::map<int, std::size_t> gradeCounts;  // 주문서 등급별 장신구 수
-            for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator{ armoryDirectory })   // 무기고 파일마다
-            {
-                if (entry.path().extension() != ".json") continue;   // JSON만
-                std::ifstream file{ entry.path(), std::ios::binary };   // 파일
-                const std::string text{ std::istreambuf_iterator<char>{ file }, std::istreambuf_iterator<char>{} };   // 내용
-                const Models::CharacterArmory armory{ Services::ParseArmory(Services::ParseJSONText(text)) };   // 실제 앱 해석기
-                const Services::TransferResult result{ calculator.Calculate(armory) };   // 이관 계산
-                ++characterCount;   // 캐릭터 수
-                for (const Services::TransferSlotResult& slot : result.m_armorSlots)   // 장비 쪽 슬롯
-                {
-                    if (slot.m_sourceLevel > Models::TransferData::GEAR_MIN_EXCLUSIVE_LEVEL && slot.GetTargetLevel() <= 0) ++missingSlotCount;   // 표가 비었음
-                }
-                if (result.m_isEsther) ++estherCount;   // 에스더
-                for (const Services::ScrollResult& scroll : result.m_scrolls)   // 장신구마다
-                {
-                    if (!scroll.m_scrollGrade.has_value()) continue;   // 대상 아님
-                    ++scrollCount;                                     // 주문서 대상
-                    ++gradeCounts[*scroll.m_scrollGrade];              // 등급별 개수
-                }
-                if (!result.m_stone.m_result.empty()) ++stoneCount;   // 스톤 표 안
-                for (const Services::BraceletLineResult& line : result.m_braceletLines)   // 팔찌 줄
-                {
-                    if (line.m_label.empty()) unknownBracelet.insert(line.m_text);   // 분류 못 한 옵션
-                }
-            }
-            std::string gradeText;   // "1등급 12 · 2등급 30 ..."
-            for (const auto& [grade, count] : gradeCounts) gradeText += std::format("{}{}등급 {}", gradeText.empty() ? "" : " · ", grade, count);   // 등급 분포
-            reporter.Note(std::format("2부 장신구 주문서 등급 분포 : {}", gradeText));   // 안내
-            reporter.Check(characterCount > 0 && missingSlotCount == 0, "2부 이관 계산 · 저장된 무기고",
-                std::format("{}명 · 에스더 {}명 · 주문서 대상 장신구 {}개 · 스톤 표 안 {}명 · 빈 슬롯 {}개 · 분류 못 한 팔찌 옵션 {}종",
-                    characterCount, estherCount, scrollCount, stoneCount, missingSlotCount, unknownBracelet.size()));   // 요약
-        }
 
         // ===== 무기고 해석 두 경로 비교 (글자 직접 해석 vs JSONValue 경유) + 오류 경로 =====
         void CheckArmoryParsePaths(Reporter& reporter, const std::filesystem::path& reportPath)
@@ -1371,62 +1187,6 @@ namespace LostArkMultiTool::Core::SelfTest
                 std::format("{}주 · {} · {} · {} · {} · {} · {}", live.GetPeriodWeekCount(), eve, first, tuesday, wednesday, last, after));
         }
 
-        // 2부 이관 (12/23): 스톤 4+0 · 마력핵 표 · 성휘 라벨 · 출처
-        void CheckTransferSecondUpdate(Reporter& reporter)
-        {
-            namespace Transfer = Models::TransferData;   // 이관 표
-            using Calculator = Services::TransferCalculator;   // 이관 계산기
-            constexpr std::string_view SLOT_ONE_RESULT{ "슬롯 1개 3단계" };   // 합계 4 결과
-            constexpr int POINT_FOUR{ 4 };     // 활성화 포인트 4
-            constexpr int POINT_THREE{ 3 };    // 활성화 포인트 3
-            constexpr int POINT_TWO{ 2 };      // 활성화 포인트 2
-            constexpr int POINT_ONE{ 1 };      // 활성화 포인트 1
-            constexpr int POINT_NONE{ 0 };     // 활성화 포인트 0
-            constexpr std::string_view DEALER_ENGRAVING{ "원한" };   // 딜러 유효 각인
-
-            // 4+0 판정 (표)
-            reporter.Check(Calculator::FindStoneResult(POINT_FOUR, POINT_NONE) == SLOT_ONE_RESULT && Calculator::FindStoneResult(POINT_TWO, POINT_TWO) == SLOT_ONE_RESULT
-                && Calculator::FindStoneResult(POINT_THREE, POINT_NONE).empty(), "2부 스톤 4+0 표 (4+0 · 2+2 = 슬롯 1개 3단계 · 3+0 빈 값)");
-
-            // 4+0 판정 (계산기): 유효 각인 4 + 아무 각인 0 → 유효, 두 줄 다 0 → 무효
-            Models::CharacterArmory armory;   // 메모리 안 무기고 (딜러)
-            armory.m_extra.m_stone[0] = Models::StoneLine{ std::string{ DEALER_ENGRAVING }, POINT_FOUR };   // 유효 각인 4
-            armory.m_extra.m_stone[1] = Models::StoneLine{ "아무각인", POINT_NONE };                        // 아무 각인 0
-            const Services::TransferCalculator calculator;   // 이관 계산기
-            const Services::TransferResult fourZero{ calculator.Calculate(armory) };   // 4+0
-            armory.m_extra.m_stone[0].m_level = POINT_NONE;   // 두 줄 다 0
-            const Services::TransferResult zeroZero{ calculator.Calculate(armory) };   // 0+0
-            reporter.Check(fourZero.m_stone.m_result == SLOT_ONE_RESULT && fourZero.m_stone.m_isValid[0] && zeroZero.m_stone.m_result.empty() && !zeroZero.m_stone.m_isValid[0],
-                "2부 스톤 4+0 계산기 ({유효 각인 4, 아무 각인 0} → 슬롯 1개 3단계 · 두 줄 0 → 빈 값)",
-                std::format("{} · {}", fourZero.m_stone.m_result, zeroZero.m_stone.m_result));
-
-            // 마력핵 표
-            constexpr int CORE_TEN{ 10 };      // 합계 5
-            constexpr int CORE_TWENTY{ 20 };   // 4+2
-            constexpr int CORE_THIRTY{ 30 };   // 3+3
-            constexpr int CORE_FIFTY{ 50 };    // 4+3
-            const bool isCoreTable{ Transfer::FindStoneCoreCount(POINT_FOUR, POINT_ONE) == CORE_TEN && Transfer::FindStoneCoreCount(POINT_THREE, POINT_TWO) == CORE_TEN
-                && Transfer::FindStoneCoreCount(POINT_TWO, POINT_THREE) == CORE_TEN && Transfer::FindStoneCoreCount(POINT_FOUR, POINT_TWO) == CORE_TWENTY
-                && Transfer::FindStoneCoreCount(POINT_THREE, POINT_THREE) == CORE_THIRTY && Transfer::FindStoneCoreCount(POINT_FOUR, POINT_THREE) == CORE_FIFTY
-                && Transfer::FindStoneCoreCount(POINT_FOUR, POINT_FOUR) == 0 && Transfer::FindStoneCoreCount(POINT_TWO, POINT_TWO) == 0 };   // 공지 표
-            reporter.Check(isCoreTable, "2부 마력핵 표 ((4,1) · (3,2) · (2,3) = 10 · (4,2) = 20 · (3,3) = 30 · (4,3) = 50 · (4,4) · (2,2) = 0)");
-
-            // 성휘 라벨 상수 + 10레벨 8개 → 12Lv 1 · 11Lv 0 · 남는 10Lv 2
-            constexpr int STAR_FIRST_LABEL{ 11 };     // 성휘 첫 레벨 라벨
-            constexpr int STAR_TOP_LABEL{ 12 };       // 성휘 최고 레벨 라벨
-            constexpr std::size_t TEN_GEM_COUNT{ 8 };   // 10레벨 보석 수
-            Models::CharacterArmory gemArmory;   // 보석만 있는 무기고
-            gemArmory.m_gemLevels.assign(TEN_GEM_COUNT, Transfer::MAX_GEM_LEVEL);   // 10레벨 8개
-            const Services::TransferResult gemResult{ calculator.Calculate(gemArmory) };   // 이관 계산
-            reporter.Check(Transfer::STAR_FIRST_LEVEL == STAR_FIRST_LABEL && Transfer::STAR_TOP_LEVEL == STAR_TOP_LABEL
-                && gemResult.m_gems.m_starTwoCount == 1 && gemResult.m_gems.m_starOneCount == 0 && gemResult.m_gems.m_leftTenCount == 2,
-                "2부 성휘 라벨 11 · 12 + 10레벨 8개 → 12Lv 1 · 11Lv 0 · 남는 10Lv 2",
-                std::format("{} · {} · {}", gemResult.m_gems.m_starTwoCount, gemResult.m_gems.m_starOneCount, gemResult.m_gems.m_leftTenCount));
-
-            // 출처 문구
-            reporter.Check(Transfer::GetSourceText() == "12/23 2부 업데이트 공지 기준", "2부 이관 표 출처 (12/23 2부 업데이트 공지 기준)", std::string{ Transfer::GetSourceText() });
-        }
-
         // 메모리에만 있는 저장소 (파일을 읽거나 쓰지 않음)
         class MemoryRepository final : public Core::DataRepository
         {
@@ -2093,7 +1853,6 @@ namespace LostArkMultiTool::Core::SelfTest
             CheckHeadlessTab<Views::TrackerManager>(reporter, "낙원력 트래커");
             CheckHeadlessTab<Views::CombatSimulatorManager>(reporter, "전투력 시뮬레이터");
             CheckHeadlessTab<Views::RefineSimulatorManager>(reporter, "재련 시뮬레이터");
-            CheckHeadlessTab<Views::TransferManager>(reporter, "초월 계산기");
 
             // 주입: 계산기 · 트래커 → 화면 인식 → 오버레이 → 오버레이 설정
             try
@@ -2181,7 +1940,7 @@ namespace LostArkMultiTool::Core::SelfTest
                 m_priceCalls.push_back(PriceCall{ std::string{ itemName }, isShard, isBundle });   // 호출 기록
                 if (itemName == m_runtimeFailName) throw std::runtime_error{ "시세를 찾을 수 없습니다" };   // 매물 없음 흉내
                 if (itemName == m_requestFailName) throw Core::APIRequestException{ REQUEST_FAIL_STATUS, "요청 실패" };   // 요청 오류 흉내
-                return DEFAULT_PRICE;   // 일정한 가격
+                return m_price;   // 일정한 가격
             }
             [[nodiscard]] std::vector<Models::CharacterInfo> GetRoster(std::string_view) override { return {}; }   // 쓰지 않음
             [[nodiscard]] Models::CharacterArmory GetArmory(std::string_view) override { return {}; }               // 쓰지 않음
@@ -2196,12 +1955,12 @@ namespace LostArkMultiTool::Core::SelfTest
             [[nodiscard]] Models::RateLimitState GetRateLimit() const override { return {}; }                          // 쓰지 않음
 
             static constexpr int REQUEST_FAIL_STATUS{ 400 };    // 요청 오류 상태 코드
-            static constexpr double DEFAULT_PRICE{ 100.0 };     // 가짜 단가
             std::vector<PriceCall> m_priceCalls;                // GetPrice 호출 기록
             std::string m_runtimeFailName;                      // 이 이름이면 runtime_error
             std::string m_requestFailName;                      // 이 이름이면 APIRequestException
             std::vector<Models::MarketItem> m_items;            // SearchMarketItems 응답
             int m_lastCategory{};                               // 마지막 요청 카테고리
+            double m_price{ 100.0 };                            // 가짜 단가 (모든 재료 같은 값)
         };
 
         // 메모리에만 있는 보석 저장소 (파일에 쓰지 않음)
@@ -2530,6 +2289,260 @@ namespace LostArkMultiTool::Core::SelfTest
             const bool isFiltered{ filtered.size() == FILTERED_COUNT && filtered[0].m_item.m_name == "줄5" && filtered[1].m_item.m_name == "줄11" && filtered[2].m_item.m_name == "줄17" };   // 순서대로
             reporter.Check(isFiltered, "2부 주문서 · Filter (반지 · 6등급은 그 줄만 순서대로)", std::format("{}줄", filtered.size()));   // 결과
         }
+
+        // ===== 재련 시뮬레이터 2부 슬롯 재련 (확률표 · 장인의 기운 · 몬테카를로 · 시세 5종) =====
+        void CheckRefineTables(Reporter& reporter)
+        {
+            // 확률 구간 7개 (시작 단계 범위 → 만분율)
+            struct RateBand
+            {
+                int m_first;   // 구간 첫 시작 단계
+                int m_last;    // 구간 마지막 시작 단계
+                int m_rate;    // 기대 성공 확률 (만분율)
+            };
+            constexpr std::size_t BAND_COUNT{ 7 };   // 구간 수
+            constexpr std::array<RateBand, BAND_COUNT> BANDS{ { { 0, 4, 3000 }, { 5, 10, 2000 }, { 11, 12, 1000 }, { 13, 15, 800 }, { 16, 18, 600 }, { 19, 21, 300 }, { 22, 24, 150 } } };   // 정재 제보 표
+            constexpr int LAST_FROM_STAGE{ 24 };      // 마지막 시작 단계 (24 → 25)
+            constexpr int OUT_OF_RANGE_HIGH{ 25 };    // 범위 밖 (시작 단계로는 불가)
+            constexpr int OUT_OF_RANGE_LOW{ -1 };     // 범위 밖
+            constexpr int SUPPORT_FACTOR{ 2 };        // 선택 재료 배수
+
+            int wrongRates{};      // 틀린 단계 수
+            int checkedStages{};   // 확인한 단계 수
+            for (const RateBand& band : BANDS)   // 구간마다
+            {
+                for (int stage{ band.m_first }; stage <= band.m_last; ++stage)   // 구간 안 단계마다
+                {
+                    ++checkedStages;                                               // 확인 수
+                    if (Refine::GetSuccessRate(stage, false) != band.m_rate) ++wrongRates;   // 확률이 다름
+                }
+            }
+            const bool isOutside{ Refine::GetSuccessRate(OUT_OF_RANGE_HIGH, false) == 0 && Refine::GetSuccessRate(OUT_OF_RANGE_LOW, false) == 0 };   // 범위 밖은 0
+            reporter.Check(checkedStages == LAST_FROM_STAGE + 1 && wrongRates == 0 && isOutside, "재련 확률표 (0 ~ 24단계 7구간 · 25 · -1은 0)", std::format("{}단계 · 틀림 {}", checkedStages, wrongRates));   // 결과
+
+            int wrongSupport{};   // 선택 재료가 2배가 아닌 단계 수
+            for (int stage{ OUT_OF_RANGE_LOW }; stage <= OUT_OF_RANGE_HIGH; ++stage)   // 범위 밖 포함 전부
+            {
+                if (Refine::GetSuccessRate(stage, true) != SUPPORT_FACTOR * Refine::GetSuccessRate(stage, false)) ++wrongSupport;   // 2배 확인
+            }
+            reporter.Check(wrongSupport == 0, "재련 선택 재료 확률 2배 (모든 단계)", std::format("틀림 {}", wrongSupport));   // 결과
+
+            // 장기백 · 기대 시도
+            struct TryCase
+            {
+                int m_rate;           // 성공 확률 (만분율)
+                int m_maxTries;       // 기대 장기백
+                double m_expected;    // 기대 시도 수
+                double m_tolerance;   // 허용 오차
+            };
+            constexpr std::size_t TRY_CASE_COUNT{ 7 };   // 확률 종류 수
+            constexpr double TIGHT_TOLERANCE{ 0.001 };   // 일반 허용 오차
+            constexpr double LOOSE_TOLERANCE{ 0.01 };    // 1.5% 허용 오차
+            constexpr std::array<TryCase, TRY_CASE_COUNT> TRY_CASES{ { { 3000, 5, 2.7731, TIGHT_TOLERANCE }, { 2000, 6, 3.6893, TIGHT_TOLERANCE }, { 1000, 11, 6.8619, TIGHT_TOLERANCE },
+                { 800, 14, 8.6099, TIGHT_TOLERANCE }, { 600, 18, 11.1947, TIGHT_TOLERANCE }, { 300, 35, 21.854, TIGHT_TOLERANCE }, { 150, 68, 42.81, LOOSE_TOLERANCE } } };   // 세라 B 계산값
+            std::string tryFailures;   // 틀린 것
+            for (const TryCase& testCase : TRY_CASES)   // 확률마다
+            {
+                const int maxTries{ Services::RefineCalculator::CalculateMaxTries(testCase.m_rate) };                    // 장기백
+                const double expected{ Services::RefineCalculator::CalculateExpectedTries(testCase.m_rate) };            // 기대 시도
+                if (maxTries != testCase.m_maxTries || std::abs(expected - testCase.m_expected) > testCase.m_tolerance)   // 다름
+                {
+                    tryFailures += std::format(" [{}: 장기백 {} (정답 {}) · 기대 {:.4f} (정답 {})]", testCase.m_rate, maxTries, testCase.m_maxTries, expected, testCase.m_expected);   // 기록
+                }
+            }
+            reporter.Check(tryFailures.empty(), "재련 장기백 · 기대 시도 (3000 ~ 150)", tryFailures);   // 결과
+
+            // 한 슬롯 0 → 25 · 선택 재료 없음 · 비용표 전부 0
+            constexpr double FULL_EXPECTED{ 303.1 };      // 0 → 25 기대 시도 합
+            constexpr double FULL_TOLERANCE{ 0.2 };       // 허용 오차
+            constexpr int FULL_MAX_TRIES{ 488 };          // 0 → 25 장기백 합
+            constexpr int FULL_MISSING_STAGES{ 25 };      // 비용 미입력 단계 수
+            Models::RefineRequest request;   // 입력 (나머지 슬롯은 0 → 0이라 계산 대상 아님)
+            Models::RefineSlotSetting& weapon{ request.m_slots[static_cast<std::size_t>(Models::RefineSlot::SLOT_WEAPON)] };   // 무기 슬롯
+            weapon.m_start = Refine::MIN_STAGE;    // 0단계부터
+            weapon.m_target = Refine::MAX_STAGE;   // 25단계까지
+            const Models::RefineCostTable emptyCosts{};          // 비용표 전부 0
+            const Models::RefinePrices noPrices{};               // 시세 없음
+            const Models::MaterialAmounts noHoldings{};          // 보유 없음
+            const Models::RefineResult full{ Services::RefineCalculator::Calculate(request, emptyCosts, noPrices, noHoldings) };   // 계산
+            const Models::RefineSlotResult& weaponResult{ full.m_slots[static_cast<std::size_t>(Models::RefineSlot::SLOT_WEAPON)] };   // 무기 결과
+            reporter.Check(full.m_failure == Models::RefineFailure::FAILURE_NONE && std::abs(weaponResult.m_expectedTries - FULL_EXPECTED) <= FULL_TOLERANCE && weaponResult.m_maxTries == FULL_MAX_TRIES,
+                "재련 한 슬롯 0 → 25 (기대 시도 ≈ 303.1 · 장기백 합 488)", std::format("기대 {:.3f} · 장기백 {}", weaponResult.m_expectedTries, weaponResult.m_maxTries));   // 결과
+            reporter.Check(!full.m_totalCost.has_value() && full.m_missingCostStages == FULL_MISSING_STAGES && full.m_distribution.m_meanTries > 0.0 && !full.m_distribution.m_meanCost.has_value(),
+                "재련 비용표 전부 0 (총 골드 없음 · 비용 미입력 25단계 · 시도 분포는 있음 · 평균 골드 없음)", std::format("미입력 {}", full.m_missingCostStages));   // 결과
+
+            // 비용 입력: 무기 구간 0에 1회 골드 100 → 0 → 1 기대 골드 = 100 × 2.7731
+            constexpr double ONE_STAGE_GOLD{ 100.0 };        // 1회 시도 골드
+            constexpr double ONE_STAGE_EXPECTED{ 277.31 };   // 기대 골드
+            constexpr double ONE_STAGE_TOLERANCE{ 0.05 };    // 허용 오차
+            constexpr double GOLD_UNIT_PRICE{ 1.0 };         // 골드 1은 1골드
+            Models::RefineCostTable costs{};                 // 비용표
+            costs[Refine::ToKindIndex(Refine::EquipmentKind::KIND_WEAPON)][0].m_amounts[static_cast<std::size_t>(Models::RefineCostField::FIELD_GOLD)] = ONE_STAGE_GOLD;   // 구간 0 골드
+            Models::RefinePrices goldPrices{};               // 골드 단가
+            goldPrices.m_prices[Refine::ToIndex(Refine::RefineMaterial::MATERIAL_GOLD)] = GOLD_UNIT_PRICE;   // 골드 = 1
+            Models::RefineRequest oneStage;                  // 0 → 1 입력
+            oneStage.m_slots[static_cast<std::size_t>(Models::RefineSlot::SLOT_WEAPON)].m_target = 1;   // 목표 1단계
+            const Models::RefineResult oneResult{ Services::RefineCalculator::Calculate(oneStage, costs, goldPrices, noHoldings) };   // 계산
+            reporter.Check(oneResult.m_totalCost.has_value() && std::abs(*oneResult.m_totalCost - ONE_STAGE_EXPECTED) <= ONE_STAGE_TOLERANCE,
+                "재련 비용 입력 (무기 구간 0 골드 100 → 0 → 1 기대 골드 ≈ 277.31)", oneResult.m_totalCost.has_value() ? std::format("{:.3f}", *oneResult.m_totalCost) : std::string{ "없음" });   // 결과
+
+            // 실패 이유
+            Models::RefineRequest regression;   // 목표 < 현재
+            Models::RefineSlotSetting& regressionSlot{ regression.m_slots[static_cast<std::size_t>(Models::RefineSlot::SLOT_WEAPON)] };   // 무기 슬롯
+            regressionSlot.m_start = 5;    // 현재 5
+            regressionSlot.m_target = 3;   // 목표 3
+            Models::RefineRequest noSlot;       // 선택한 슬롯 없음
+            for (Models::RefineSlotSetting& slot : noSlot.m_slots) { slot.m_isSelected = false; slot.m_target = 1; }   // 전부 선택 해제
+            const Models::RefineRequest sameStage;   // 모두 목표 = 현재 (0 = 0)
+            const bool isFailureOk{ Services::RefineCalculator::Calculate(regression, emptyCosts, noPrices, noHoldings).m_failure == Models::RefineFailure::FAILURE_REGRESSION
+                && Services::RefineCalculator::Calculate(noSlot, emptyCosts, noPrices, noHoldings).m_failure == Models::RefineFailure::FAILURE_NO_SLOT
+                && Services::RefineCalculator::Calculate(sameStage, emptyCosts, noPrices, noHoldings).m_failure == Models::RefineFailure::FAILURE_NO_SLOT };   // 세 경우
+            reporter.Check(isFailureOk, "재련 계산 실패 이유 (목표 < 현재 = 되돌림 · 포함 슬롯 없음 · 목표 = 현재 = 슬롯 없음)");   // 결과
+
+            // 고정 시드: 같은 입력은 같은 분포 · 10% ≤ 중앙 ≤ 90% ≤ 장기백 합
+            const Models::RefineResult again{ Services::RefineCalculator::Calculate(request, emptyCosts, noPrices, noHoldings) };   // 같은 입력 다시
+            const Models::RefineDistribution& first{ full.m_distribution };   // 첫 결과
+            const Models::RefineDistribution& second{ again.m_distribution }; // 두 번째 결과
+            const bool isSame{ first.m_meanTries == second.m_meanTries && first.m_luckyTries == second.m_luckyTries && first.m_medianTries == second.m_medianTries && first.m_unluckyTries == second.m_unluckyTries };   // 같은 분포
+            const bool isOrdered{ first.m_luckyTries <= first.m_medianTries && first.m_medianTries <= first.m_unluckyTries && first.m_unluckyTries <= full.m_maxTries };   // 순서
+            reporter.Check(isSame && isOrdered, "재련 몬테카를로 (같은 입력 = 같은 분포 · 10% ≤ 중앙 ≤ 90% ≤ 장기백 합)",
+                std::format("{} · {} · {} · 장기백 {}", first.m_luckyTries, first.m_medianTries, first.m_unluckyTries, full.m_maxTries));   // 결과
+
+            // 시세 갱신 1회 = GetPrice 5번 (골드 제외, 가짜 API)
+            constexpr std::size_t EXPECTED_PRICE_CALLS{ 5 };   // 재료 5종
+            const Services::MarketRefineSimulationService service;   // 재련 시뮬레이터 모델 (읽기만, 저장 안 함)
+            FakeMarketAPI api;                                        // 가짜 API
+            const auto quotes{ service.FetchPrices(api) };            // 시세 갱신
+            reporter.Check(api.m_priceCalls.size() == EXPECTED_PRICE_CALLS && quotes.size() == EXPECTED_PRICE_CALLS, "재련 시세 갱신 1회 = GetPrice 5번 (골드 제외)", std::format("{}번 · 시세 {}건", api.m_priceCalls.size(), quotes.size()));   // 결과
+        }
+
+        // 귀속재료 계산기: 재료 가치 = (상위 + 하위) × 단가 (불러올 때 합치는 함수는 파일 안 전용이라 직접 못 부름)
+        void CheckMaterialValue(Reporter& reporter)
+        {
+            constexpr double TOP_AMOUNT{ 3.0 };          // 상위 수량
+            constexpr double BOTTOM_AMOUNT{ 2.0 };       // 하위 수량
+            constexpr double UNIT_PRICE{ 10.0 };         // 단가
+            constexpr double EXPECTED_VALUE{ 50.0 };     // (3 + 2) × 10
+            constexpr double HALF_TOP{ 1.0 };            // 소수 단가 확인용 상위 수량
+            constexpr double HALF_BOTTOM{ 1.0 };         // 소수 단가 확인용 하위 수량
+            constexpr double HALF_PRICE{ 10.5 };         // 소수 단가
+            constexpr double HALF_EXPECTED{ 21.0 };      // floor((1 + 1) × 10.5), 따로 내림하면 20
+            const std::string_view characterName{ "테스트" };   // 캐릭터 이름
+            const auto valueOf{ [&characterName](double top, double bottom, double price)
+            {
+                MemoryRepository repository;                                      // 메모리 저장소
+                Models::Character character;                                      // 캐릭터
+                character.GetMaterial("LifeDest").SetTopQty(top);                 // 상위 수량
+                character.GetMaterial("LifeDest").SetBottomQty(bottom);           // 하위 수량
+                std::unordered_map<std::string, Models::Character> characters;    // 캐릭터 목록
+                characters.emplace(std::string{ characterName }, std::move(character));   // 추가
+                repository.GetData().SetCharacters(std::move(characters));        // 저장소에 넣음
+                Services::AssetCalculationService service{ repository };          // 자산 서비스
+                FakeMarketAPI api;                                                // 가짜 API
+                api.m_price = price;                                              // 모든 재료 같은 단가
+                service.FetchMarketPrices(api);                                   // 단가 갱신
+                service.CalculateCharacterAssets(characterName);                  // 재료 가치 계산
+                const Models::ItemData& item{ repository.GetData().FindCharacter(characterName)->GetMaterial("LifeDest") };   // 결과 재료
+                return item.GetCalculatedTopValue() + item.GetCalculatedBotValue();   // 가치 합
+            } };
+            const double plainValue{ valueOf(TOP_AMOUNT, BOTTOM_AMOUNT, UNIT_PRICE) };         // 3 · 2 · 10
+            const double halfValue{ valueOf(HALF_TOP, HALF_BOTTOM, HALF_PRICE) };              // 1 · 1 · 10.5
+            reporter.Check(plainValue == EXPECTED_VALUE && halfValue == HALF_EXPECTED, "귀속재료 재료 가치 = (상위 + 하위) × 단가 (3 · 2 · 10 = 50 · 1 · 1 · 10.5 = 21)", std::format("{} · {}", plainValue, halfValue));   // 결과
+        }
+
+        // 버프 2줄 배치 (2부): 줄 나누기 · 위치 · 남은 시간 글자 · 1부 한 줄
+        void CheckBuffRows(Reporter& reporter, const std::filesystem::path& reportPath)
+        {
+            const auto folder{ FindSampleFolder(reportPath.parent_path()) };   // Verify/screens
+            if (!folder.has_value()) { reporter.Check(true, "버프 2줄 배치 (건너뜀)", "Verify/screens 없음"); return; }   // 데이터 없는 PC
+            const std::filesystem::path verifyFolder{ folder->parent_path() };                          // Verify
+            const std::filesystem::path layoutFile{ verifyFolder / L"vision" / L"2026-12-23" / L"buff_layout_2bu.webp" };   // 2줄 배치 샘플
+            const std::filesystem::path boxlessFile{ verifyFolder / L"buffs" / L"part2_rows_boxless.webp" };               // 상자 없는 샘플
+            constexpr int POSITION_TOLERANCE{ 2 };   // 위치 허용 오차 (픽셀)
+            constexpr std::size_t EXPECTED_ICONS{ 8 };   // 샘플 아이콘 수
+
+            struct IconCase
+            {
+                int m_x;                     // 왼쪽 X
+                int m_y;                     // 위쪽 Y
+                Vision::BuffRow m_row;       // 기대 줄
+            };
+            constexpr std::array<IconCase, EXPECTED_ICONS> ICON_CASES{ { { 717, 880, Vision::BuffRow::ROW_OTHERS }, { 746, 880, Vision::BuffRow::ROW_OTHERS }, { 775, 880, Vision::BuffRow::ROW_OTHERS }, { 804, 880, Vision::BuffRow::ROW_OTHERS },
+                { 747, 939, Vision::BuffRow::ROW_SELF }, { 775, 939, Vision::BuffRow::ROW_SELF }, { 804, 939, Vision::BuffRow::ROW_SELF }, { 833, 939, Vision::BuffRow::ROW_SELF } } };   // 기대 위치 · 줄
+            if (const auto layoutFrame{ Vision::ImageFile::Load(layoutFile) }; layoutFrame.has_value())
+            {
+                const Vision::PixelRect area{ Vision::BuffDetector::GetBuffArea(layoutFrame->GetWidth(), layoutFrame->GetHeight()) };   // 버프 영역
+                const std::vector<Vision::PixelRect> icons{ Vision::BuffDetector::FindIcons(*layoutFrame, area, false) };                // 아이콘들
+                const std::vector<Vision::BuffRow> rows{ Vision::BuffDetector::ClassifyRows(icons, layoutFrame->GetHeight()) };          // 줄 나누기
+                std::size_t matched{};   // 기대 위치에 맞은 수
+                for (const IconCase& testCase : ICON_CASES)   // 기대 아이콘마다
+                {
+                    for (std::size_t index{}; index < icons.size() && index < rows.size(); ++index)   // 찾은 아이콘 중에서
+                    {
+                        if (std::abs(icons[index].m_x - testCase.m_x) <= POSITION_TOLERANCE && std::abs(icons[index].m_y - testCase.m_y) <= POSITION_TOLERANCE && rows[index] == testCase.m_row)
+                        {
+                            ++matched;   // 위치 · 줄 일치
+                            break;       // 다음 기대 아이콘
+                        }
+                    }
+                }
+                reporter.Check(icons.size() == EXPECTED_ICONS && rows.size() == icons.size() && matched == EXPECTED_ICONS, "버프 2줄 배치 · 아이콘 8개 · 윗줄 남 버프 4 · 아랫줄 내 버프 4 (위치 ±2px)", std::format("아이콘 {}개 · 일치 {}", icons.size(), matched));   // 결과
+                const Vision::BuffReading reading{ Vision::BuffDetector::Detect(*layoutFrame) };   // 같은 화면 읽기
+                reporter.Check(reading.m_icons.empty(), "버프 2줄 배치 · 같은 화면 Detect 결과 없음 (모르는 아이콘만)", std::format("{}개", reading.m_icons.size()));   // 결과
+            }
+            else
+            {
+                reporter.Check(true, "버프 2줄 배치 (건너뜀)", "buff_layout_2bu.webp 없음");   // 샘플 없음
+            }
+
+            // 상자 없는 샘플의 남은 시간 글자
+            struct TextCase
+            {
+                int m_x;                     // 아이콘 왼쪽 X
+                int m_y;                     // 아이콘 위쪽 Y
+                std::string_view m_text;     // 기대 글자
+            };
+            constexpr std::size_t TEXT_CASE_COUNT{ 7 };   // 글자 검사 수
+            constexpr std::array<TextCase, TEXT_CASE_COUNT> TEXT_CASES{ { { 717, 880, "7s" }, { 746, 880, "5s" }, { 775, 880, "31s" }, { 804, 880, "35s" }, { 747, 939, "24s" }, { 775, 939, "17s" }, { 804, 939, "1s" } } };   // 기대 글자
+            if (const auto boxlessFrame{ Vision::ImageFile::Load(boxlessFile) }; boxlessFrame.has_value())
+            {
+                const Vision::PixelRect area{ Vision::BuffDetector::GetBuffArea(boxlessFrame->GetWidth(), boxlessFrame->GetHeight()) };   // 버프 영역
+                const std::vector<Vision::PixelRect> icons{ Vision::BuffDetector::FindIcons(*boxlessFrame, area, false) };                // 아이콘들
+                std::string failures;   // 틀린 것
+                std::size_t passed{};   // 맞은 수
+                for (const TextCase& testCase : TEXT_CASES)   // 기대 글자마다
+                {
+                    const auto nearest{ std::ranges::min_element(icons, {}, [&testCase](const Vision::PixelRect& icon) { return std::abs(icon.m_x - testCase.m_x) + std::abs(icon.m_y - testCase.m_y); }) };   // 가장 가까운 아이콘
+                    const std::optional<std::string> text{ nearest != icons.end() ? Vision::BuffDetector::ReadText(*boxlessFrame, *nearest, false) : std::nullopt };   // 글자
+                    if (text.has_value() && *text == testCase.m_text) ++passed;   // 맞음
+                    else failures += std::format(" [({}, {}): {} (정답 {})]", testCase.m_x, testCase.m_y, text.value_or("없음"), testCase.m_text);   // 틀림
+                }
+                reporter.Check(passed == TEXT_CASE_COUNT, "버프 2줄 배치 · 상자 없는 샘플 남은 시간 글자 7개", std::format("{}/{}{}", passed, TEXT_CASE_COUNT, failures));   // 결과
+            }
+            else
+            {
+                reporter.Check(true, "버프 상자 없는 샘플 글자 (건너뜀)", "part2_rows_boxless.webp 없음");   // 샘플 없음
+            }
+
+            // 1부 샘플(한 줄)은 전부 ROW_SELF
+            constexpr std::size_t PART1_FILE_COUNT{ 3 };   // 1부 샘플 수
+            const std::array<std::filesystem::path, PART1_FILE_COUNT> part1Files{ folder.value() / L"boss_hp_half.webp", verifyFolder / L"buffs" / L"combat_grenade_4.webp", verifyFolder / L"buffs" / L"training_65.webp" };   // 한 줄 샘플
+            bool isSingleRow{ true };   // 전부 내 버프 줄
+            std::size_t iconTotal{};    // 확인한 아이콘 수
+            for (const std::filesystem::path& file : part1Files)   // 샘플마다
+            {
+                const auto frame{ Vision::ImageFile::Load(file) };   // 이미지
+                if (!frame.has_value()) continue;                    // 없으면 건너뜀
+                const Vision::PixelRect area{ Vision::BuffDetector::GetBuffArea(frame->GetWidth(), frame->GetHeight()) };   // 버프 영역
+                const std::vector<Vision::PixelRect> icons{ Vision::BuffDetector::FindIcons(*frame, area, false) };         // 아이콘들
+                for (const Vision::BuffRow row : Vision::BuffDetector::ClassifyRows(icons, frame->GetHeight()))   // 줄마다
+                {
+                    ++iconTotal;                                          // 아이콘 수
+                    isSingleRow = isSingleRow && row == Vision::BuffRow::ROW_SELF;   // 내 버프 줄이어야 함
+                }
+            }
+            reporter.Check(isSingleRow, "버프 한 줄 샘플은 모두 ROW_SELF", std::format("{}개", iconTotal));   // 결과
+        }
     }
 
     bool IsRequested(std::wstring_view commandLine) noexcept
@@ -2545,8 +2558,6 @@ namespace LostArkMultiTool::Core::SelfTest
             CheckCombatCoefficients(reporter);                   // 전투력 계수
             CheckRefineTables(reporter);                         // 재련 표
             CheckVersionResource(reporter);                      // 실행 파일 버전 정보
-            CheckTransferRules(reporter);                        // 2부 이관 표 규칙
-            CheckTransferArmories(reporter, reportPath);         // 2부 이관 계산 (저장된 무기고)
             CheckArmoryParsePaths(reporter, reportPath);         // 무기고 해석 두 경로 · 오류 경로
             CheckLopecRegression(reporter, reportPath);          // lopec 회귀
             CheckVision(reporter);                               // 화면 인식 기반
@@ -2562,7 +2573,6 @@ namespace LostArkMultiTool::Core::SelfTest
             CheckBossTimer(reporter, reportPath);                // 광폭화 · 토벌 남은 시간
             CheckParadiseWeek(reporter);                         // 낙원력 이번 주차
             CheckParadiseSeasonFive(reporter);                   // 낙원 시즌 5 경계
-            CheckTransferSecondUpdate(reporter);                 // 2부 이관 12/23 (4+0 · 마력핵 · 성휘 · 출처)
             CheckMaterialsSecondUpdate(reporter);                // 2부 귀속재료 키 · 옛 키 보존 · 요청 수
             CheckAuctionRetired(reporter);                       // 2부 경매장 막음 (요청 없이 예외)
             CheckArmoryV11(reporter, reportPath);                // 2부 무기고 V11 통합 응답 (축소본)
@@ -2571,6 +2581,8 @@ namespace LostArkMultiTool::Core::SelfTest
             CheckGemLegacyKeep(reporter);                        // 2부 겁화 · 작열 기록 보존
             CheckScrollNames(reporter, reportPath);              // 2부 주문서 이름 해석 · 카테고리
             CheckScrollQuotes(reporter);                         // 2부 주문서 거래 횟수 구분 · 페이지
+            CheckMaterialValue(reporter);                        // 귀속재료 재료 가치 = (상위 + 하위) × 단가
+            CheckBuffRows(reporter, reportPath);                 // 버프 2줄 배치
             CheckRefineBookSecondUpdate(reporter);               // 2부 강화책 정렬
             CheckParadiseManualInput(reporter);                  // 낙원력 손 입력
             CheckPanelUserBounds(reporter);                      // 오버레이 패널 사용자 위치

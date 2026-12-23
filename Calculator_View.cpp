@@ -20,16 +20,13 @@ namespace LostArkMultiTool::Views
 {
     namespace
     {
-        // ===== 표 행 · 열 (원본 Form1과 같은 순서) =====
-        constexpr std::size_t ROW_TOP_PRICE{ 0 };
-        constexpr std::size_t ROW_BOT_PRICE{ 1 };
-        constexpr std::size_t ROW_TOP_VALUE{ 2 };
-        constexpr std::size_t ROW_BOT_VALUE{ 3 };
-        constexpr std::size_t ROW_TOP_QTY{ 4 };
-        constexpr std::size_t ROW_BOT_QTY{ 5 };
-        constexpr std::size_t ROW_CHAR_TOTAL{ 6 };
-        constexpr std::size_t ROW_ROSTER_TOTAL{ 7 };     // 표 맨 아래: 원정대 전체 자산
-        constexpr std::size_t ROW_COUNT{ 8 };
+        // ===== 표 행 · 열 (2부: 상위 · 하위 구분 없이 재료마다 한 줄씩) =====
+        constexpr std::size_t ROW_PRICE{ 0 };            // 단가
+        constexpr std::size_t ROW_VALUE{ 1 };            // 재료값 (보유수량 × 단가)
+        constexpr std::size_t ROW_QTY{ 2 };              // 보유수량 (편집 칸)
+        constexpr std::size_t ROW_CHAR_TOTAL{ 3 };       // ★ 캐릭터 자산 ★
+        constexpr std::size_t ROW_ROSTER_TOTAL{ 4 };     // 표 맨 아래: 원정대 전체 자산
+        constexpr std::size_t ROW_COUNT{ 5 };            // 행 수
 
         constexpr std::size_t COL_CATEGORY{ 0 };
         constexpr std::size_t COL_FIRST_MAT{ 1 };
@@ -44,13 +41,12 @@ namespace LostArkMultiTool::Views
 
         // ===== 글자 =====
         constexpr std::array<std::wstring_view, ROW_COUNT> ROW_LABELS{
-            L"상위단가", L"하위단가", L"상위재료값", L"하위재료값", L"보유수량(상위)", L"보유수량(하위)", L"★ 캐릭터 자산 ★", L"★ 원정대 자산 ★"
+            L"단가", L"재료값", L"보유수량", L"★ 캐릭터 자산 ★", L"★ 원정대 자산 ★"   // 행 이름 (ROW_* 순서)
         };
         constexpr std::array<std::wstring_view, COL_TOTAL + 1> COLUMN_HEADERS{
-            L"구분", L"생명 파괴석", L"생명 수호석", L"융화(2부)", L"위대한 불씨", L"위대한 바늘", L"장신구 마력핵", L"보구 마력핵", L"합계(골드)"   // 2부 재료 (MAT_KEYS 순서, 12/23 공지 · 운파는 거래소에서 사라져 뺌)
+            L"구분", L"생명 파괴석", L"생명 수호석", L"루멘테르 융화", L"위대한 불씨", L"위대한 바늘", L"장신구 마력핵", L"보구 마력핵", L"합계(골드)"   // 2부 재료 (MAT_KEYS 순서, 12/23 공지 · 운파는 거래소에서 사라져 뺌 · 루멘테르 융화 = 루멘테르 융화 재료, 열 폭에 맞춰 줄임)
         };
         constexpr std::wstring_view ZERO_TEXT{ L"0" };
-        constexpr std::wstring_view ROSTER_QUANTITY_FORMAT{ L"{} / {}" };   // 원정대 자산 행: "상위 / 하위" 보유수량
         constexpr std::wstring_view UP_MARK{ L"▲" };
         constexpr std::wstring_view DOWN_MARK{ L"▼" };
 
@@ -111,27 +107,6 @@ namespace LostArkMultiTool::Views
         [[nodiscard]] bool IsMaterialColumn(std::size_t column) noexcept
         {
             return column >= COL_FIRST_MAT && column <= COL_LAST_MAT;
-        }
-
-        [[nodiscard]] std::size_t GetPriceRow(MaterialTier tier) noexcept
-        {
-            return tier == MaterialTier::TIER_TOP ? ROW_TOP_PRICE : ROW_BOT_PRICE;
-        }
-
-        [[nodiscard]] std::size_t GetValueRow(MaterialTier tier) noexcept
-        {
-            return tier == MaterialTier::TIER_TOP ? ROW_TOP_VALUE : ROW_BOT_VALUE;
-        }
-
-        // 등급 → 배열 번호 (상위 0, 하위 1 — enum 기본 타입이 int라 size_t로 명시 변환)
-        [[nodiscard]] std::size_t GetTierIndex(MaterialTier tier) noexcept
-        {
-            return static_cast<std::size_t>(std::to_underlying(tier));
-        }
-
-        [[nodiscard]] std::size_t GetQuantityRow(MaterialTier tier) noexcept
-        {
-            return tier == MaterialTier::TIER_TOP ? ROW_TOP_QTY : ROW_BOT_QTY;
         }
 
         // 재료 번호가 표의 재료 열 범위 밖이면 예외 (경계 검사)
@@ -225,7 +200,7 @@ namespace LostArkMultiTool::Views
         m_onResetInput = std::move(onResetInput);
     }
 
-    void CalculatorView::SetOnQuantityEdited(std::function<void(MaterialTier tier, std::size_t materialIndex, double quantity)> onQuantityEdited)
+    void CalculatorView::SetOnQuantityEdited(std::function<void(std::size_t materialIndex, double quantity)> onQuantityEdited)
     {
         m_onQuantityEdited = std::move(onQuantityEdited);
     }
@@ -242,7 +217,7 @@ namespace LostArkMultiTool::Views
     }
 
     // 단가: 상승 빨강 ▲ / 하락 파랑 ▼ / 변동 없음 기본색 (원본 FormatPriceCell)
-    void CalculatorView::ShowPrice(MaterialTier tier, std::size_t materialIndex, double current, double diff)
+    void CalculatorView::ShowPrice(std::size_t materialIndex, double current, double diff)
     {
         CheckMaterialIndex(materialIndex);
 
@@ -260,13 +235,12 @@ namespace LostArkMultiTool::Views
             textColor = Theme::DOWN_TEXT_COLOR;
         }
 
-        const std::size_t row{ GetPriceRow(tier) };
-        m_grid.SetCellText(row, materialIndex, std::move(text));
-        m_grid.SetCellStyle(row, materialIndex, UI::GridCellStyle{ Theme::READONLY_BACK_COLOR, textColor });
+        m_grid.SetCellText(ROW_PRICE, materialIndex, std::move(text));                                             // 단가 칸 글자
+        m_grid.SetCellStyle(ROW_PRICE, materialIndex, UI::GridCellStyle{ Theme::READONLY_BACK_COLOR, textColor });   // 등락 색
     }
 
     // 수량 + 지난 입력 대비 증감 "1,120 (▲120)" — 편집을 시작하면 입력칸에는 수량 "1,120"만 채움
-    void CalculatorView::ShowQuantity(MaterialTier tier, std::size_t materialIndex, double quantity, double change)
+    void CalculatorView::ShowQuantity(std::size_t materialIndex, double quantity, double change)
     {
         CheckMaterialIndex(materialIndex);
 
@@ -277,53 +251,35 @@ namespace LostArkMultiTool::Views
         if (roundedChange > 0.0) text += std::format(L" ({}{})", UP_MARK, Core::NumberFormat::FormatNumber(roundedChange, AMOUNT_DECIMALS));
         else if (roundedChange < 0.0) text += std::format(L" ({}{})", DOWN_MARK, Core::NumberFormat::FormatNumber(std::abs(roundedChange), AMOUNT_DECIMALS));
 
-        const std::size_t row{ GetQuantityRow(tier) };
-        m_grid.SetCellText(row, materialIndex, std::move(text));
-        if (roundedChange != 0.0) m_grid.SetCellEditText(row, materialIndex, quantityText);
+        m_grid.SetCellText(ROW_QTY, materialIndex, std::move(text));                                   // 수량 + 증감
+        if (roundedChange != 0.0) m_grid.SetCellEditText(ROW_QTY, materialIndex, quantityText);         // 편집 입력칸에는 수량만
 
-        m_quantityChanges.at(GetTierIndex(tier)).at(materialIndex) = roundedChange;
-        ApplyQuantityStyle(tier, materialIndex);
+        m_quantityChanges.at(materialIndex) = roundedChange;   // 칸 색 계산용 증감
+        ApplyQuantityStyle(materialIndex);                     // 증감 색 반영
     }
 
-    void CalculatorView::ShowMaterialValue(MaterialTier tier, std::size_t materialIndex, double value)
+    void CalculatorView::ShowMaterialValue(std::size_t materialIndex, double value)
     {
-        CheckMaterialIndex(materialIndex);
-        m_grid.SetCellText(GetValueRow(tier), materialIndex, Core::NumberFormat::FormatNumber(value, AMOUNT_DECIMALS));
+        CheckMaterialIndex(materialIndex);                                                                           // 경계 검사
+        m_grid.SetCellText(ROW_VALUE, materialIndex, Core::NumberFormat::FormatNumber(value, AMOUNT_DECIMALS));     // 재료값
     }
 
-    void CalculatorView::ShowValueTotals(double topTotal, double bottomTotal)
+    void CalculatorView::ShowValueTotals(double total)
     {
-        m_grid.SetCellText(ROW_TOP_VALUE, COL_TOTAL, Core::NumberFormat::FormatNumber(topTotal, AMOUNT_DECIMALS));
-        m_grid.SetCellText(ROW_BOT_VALUE, COL_TOTAL, Core::NumberFormat::FormatNumber(bottomTotal, AMOUNT_DECIMALS));
-        m_grid.SetCellText(ROW_CHAR_TOTAL, COL_TOTAL, Core::NumberFormat::FormatNumber(topTotal + bottomTotal, AMOUNT_DECIMALS));
+        m_grid.SetCellText(ROW_VALUE, COL_TOTAL, Core::NumberFormat::FormatNumber(total, AMOUNT_DECIMALS));        // 재료값 합계
+        m_grid.SetCellText(ROW_CHAR_TOTAL, COL_TOTAL, Core::NumberFormat::FormatNumber(total, AMOUNT_DECIMALS));   // ★ 캐릭터 자산 ★
     }
 
-    // 잠긴 수량 행은 어둡게 (원본 SetQtyRowEditable, 구분 · 합계 칸 색은 그대로)
-    void CalculatorView::SetQuantityEditable(MaterialTier tier, bool isEditable)
+    // 수량 칸 색: 증가 빨강 · 감소 파랑 · 그대로면 기본 글자색 (단가 등락 색과 같은 규칙, 잠금 없음)
+    void CalculatorView::ApplyQuantityStyle(std::size_t materialIndex)
     {
-        const std::size_t row{ GetQuantityRow(tier) };
-        m_isQuantityEditable.at(GetTierIndex(tier)) = isEditable;
+        const double change{ m_quantityChanges.at(materialIndex) };   // 지난 입력 대비 증감
 
-        for (std::size_t column{ COL_FIRST_MAT }; column <= COL_LAST_MAT; ++column)
-        {
-            m_grid.SetCellEditable(row, column, isEditable);
-            ApplyQuantityStyle(tier, column);
-        }
-    }
+        Core::Color textColor{ Theme::TEXT_COLOR };                   // 기본 글자색
+        if (change > 0.0) textColor = Theme::UP_TEXT_COLOR;           // 증가
+        else if (change < 0.0) textColor = Theme::DOWN_TEXT_COLOR;    // 감소
 
-    // 잠긴 칸: 흐린 글자 / 편집 칸: 증가 빨강 · 감소 파랑 · 그대로면 기본 글자색 (단가 등락 색과 같은 규칙)
-    void CalculatorView::ApplyQuantityStyle(MaterialTier tier, std::size_t materialIndex)
-    {
-        const std::size_t tierIndex{ GetTierIndex(tier) };
-        const bool isEditable{ m_isQuantityEditable.at(tierIndex) };
-        const double change{ m_quantityChanges.at(tierIndex).at(materialIndex) };
-
-        Core::Color textColor{ isEditable ? Theme::TEXT_COLOR : Theme::MUTED_TEXT_COLOR };
-        if (isEditable && change > 0.0) textColor = Theme::UP_TEXT_COLOR;
-        else if (isEditable && change < 0.0) textColor = Theme::DOWN_TEXT_COLOR;
-
-        m_grid.SetCellStyle(GetQuantityRow(tier), materialIndex,
-            UI::GridCellStyle{ isEditable ? Theme::CELL_BACK_COLOR : Theme::READONLY_BACK_COLOR, textColor });
+        m_grid.SetCellStyle(ROW_QTY, materialIndex, UI::GridCellStyle{ Theme::CELL_BACK_COLOR, textColor });   // 편집 칸 바탕 + 증감 색
     }
 
     void CalculatorView::ShowRosterTotal(double rosterTotal)
@@ -331,18 +287,11 @@ namespace LostArkMultiTool::Views
         m_grid.SetCellText(ROW_ROSTER_TOTAL, COL_TOTAL, Core::NumberFormat::FormatNumber(rosterTotal, AMOUNT_DECIMALS));
     }
 
-    // 상위 · 하위는 다른 아이템이라 더하지 않고, 둘 다 있을 때만 나란히 표시 (한쪽만 있으면 그 수량, 둘 다 없으면 0)
-    void CalculatorView::ShowRosterQuantity(std::size_t materialIndex, double topQuantity, double bottomQuantity)
+    // 원정대 전체 보유수량 (재료마다 숫자 하나)
+    void CalculatorView::ShowRosterQuantity(std::size_t materialIndex, double quantity)
     {
-        CheckMaterialIndex(materialIndex);
-
-        const std::wstring topText{ Core::NumberFormat::FormatNumber(topQuantity, AMOUNT_DECIMALS) };
-        const std::wstring bottomText{ Core::NumberFormat::FormatNumber(bottomQuantity, AMOUNT_DECIMALS) };
-        std::wstring text{ topText };
-        if (topQuantity > 0.0 && bottomQuantity > 0.0) text = std::format(ROSTER_QUANTITY_FORMAT, topText, bottomText);
-        else if (bottomQuantity > 0.0) text = bottomText;
-
-        m_grid.SetCellText(ROW_ROSTER_TOTAL, materialIndex, std::move(text));
+        CheckMaterialIndex(materialIndex);                                                                                    // 경계 검사
+        m_grid.SetCellText(ROW_ROSTER_TOTAL, materialIndex, Core::NumberFormat::FormatNumber(quantity, AMOUNT_DECIMALS));    // 수량
     }
 
     void CalculatorView::CommitEdit()
@@ -453,16 +402,19 @@ namespace LostArkMultiTool::Views
             }
 
             // 합계 열: 가치 행 · ★ 행만 숫자
-            const bool hasTotal{ row == ROW_TOP_VALUE || row == ROW_BOT_VALUE || isAssetRow };
+            const bool hasTotal{ row == ROW_VALUE || isAssetRow };   // 재료값 행 · ★ 행
             m_grid.SetCellText(row, COL_TOTAL, hasTotal ? std::wstring{ ZERO_TEXT } : std::wstring{});
             m_grid.SetCellStyle(row, COL_TOTAL, isAssetRow
                 ? UI::GridCellStyle{ Theme::HIGHLIGHT_BACK_COLOR, Theme::HIGHLIGHT_TEXT_COLOR, Core::FontWeight::BOLD }
             : UI::GridCellStyle{ Theme::TOTAL_BACK_COLOR, Theme::TOTAL_TEXT_COLOR });
         }
 
-        // 수량 행: 처음엔 둘 다 편집 가능 (캐릭터를 고르면 레벨에 따라 잠금)
-        SetQuantityEditable(MaterialTier::TIER_TOP, true);
-        SetQuantityEditable(MaterialTier::TIER_BOTTOM, true);
+        // 수량 행: 언제나 편집 가능 (2부부터 레벨에 따른 상위 · 하위 잠금 없음)
+        for (std::size_t column{ COL_FIRST_MAT }; column <= COL_LAST_MAT; ++column)
+        {
+            m_grid.SetCellEditable(ROW_QTY, column, true);   // 편집 허용
+            ApplyQuantityStyle(column);                      // 편집 칸 색
+        }
 
         m_grid.SetEditInput(false, IsQuantityCharacter);   // 숫자 칸: IME 끔 (한/영 상태와 상관없이 숫자 입력)
         m_grid.SetOnCellEdited([this](std::size_t row, std::size_t column, const std::wstring& text) { HandleCellEdited(row, column, text); });
@@ -532,12 +484,11 @@ namespace LostArkMultiTool::Views
     // 수량 칸 편집 확정 → 숫자로 바꿔 보기 좋게 다시 쓰고 알림 (원본 CellValueChanged)
     void CalculatorView::HandleCellEdited(std::size_t row, std::size_t column, const std::wstring& text)
     {
-        if ((row != ROW_TOP_QTY && row != ROW_BOT_QTY) || !IsMaterialColumn(column)) return;
+        if (row != ROW_QTY || !IsMaterialColumn(column)) return;   // 보유수량 칸만
 
         const double quantity{ Core::NumberFormat::ParseNumber(text) };
         m_grid.SetCellText(row, column, Core::NumberFormat::FormatNumber(quantity, AMOUNT_DECIMALS));
 
-        const MaterialTier tier{ row == ROW_TOP_QTY ? MaterialTier::TIER_TOP : MaterialTier::TIER_BOTTOM };
-        if (const auto onQuantityEdited{ m_onQuantityEdited }) onQuantityEdited(tier, column, quantity);
+        if (const auto onQuantityEdited{ m_onQuantityEdited }) onQuantityEdited(column, quantity);   // 매니저에 알림
     }
 }

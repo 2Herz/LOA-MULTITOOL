@@ -14,10 +14,10 @@ import LostArkMultiTool.Views.RefineSimulatorView;
 
 export namespace LostArkMultiTool::Views
 {
-    // 재련 시뮬레이터 최상위 매니저 (로아업 통합 재련 형식: 일반 재련 + 상급 재련 + 계승을 한 번에)
+    // 재련 시뮬레이터 최상위 매니저 (2부 <신들의 전쟁> 슬롯 재련: 8슬롯 · 0 → 25단계 · 선택 재료 · 장인의 기운)
     // ToolManager(탭으로 동작) 상속 (Application이 하나만 만들어 소유)
-    // 화면구성 · 렌더링 = RefineSimulatorView, 모델 = RefineSimulationService(시작 · 목표 · 재료 가격 · 귀속, 저장),
-    // 계산 = RefineCalculator (백그라운드 스레드, 비용표는 가격이 바뀔 때만 다시 만듦)
+    // 화면구성 · 렌더링 = RefineSimulatorView, 모델 = RefineSimulationService(슬롯 입력 · 1회 비용 · 재료 가격 · 귀속 · 보유, 저장),
+    // 계산 = RefineCalculator (백그라운드 스레드, 기대값 + 몬테카를로)
     class RefineSimulatorManager final : public Core::ToolManager
     {
     public:
@@ -44,13 +44,11 @@ export namespace LostArkMultiTool::Views
         void OnAPIKeyChanged() override;
 
     private:
-        // 백그라운드 계산 결과 (요청 · 비용표를 함께 돌려받아 화면 스레드에서 캐시)
+        // 백그라운드 계산 결과 (요청을 함께 돌려받아 화면이 결과와 입력이 맞는지 확인)
         struct CalculationOutput
         {
-            std::shared_ptr<const Models::RefineCostCatalog> m_catalog;
-            std::uint64_t m_priceRevision{};
-            Models::RefineRequest m_request;
-            Models::RefineRouteResult m_result;
+            Models::RefineRequest m_request;   // 계산에 쓴 슬롯 입력
+            Models::RefineResult m_result;     // 결과
         };
 
         // ===== 시세 조회 · 자동 갱신 =====
@@ -67,24 +65,24 @@ export namespace LostArkMultiTool::Views
         void MarkChanged(bool isPriceChanged);   // 입력이 바뀜 → 저장 + 다시 계산 + 화면 갱신
 
         // ===== 사용자 입력 =====
-        void OnStartPresetSelected(std::size_t presetIndex);
         void RequestLookup(const std::wstring& characterName);   // 캐릭터 이름으로 무기고 조회 시작 (백그라운드)
         void FinishLookup();                                      // 조회가 끝났을 때 (화면 스레드에서)
-        void ApplyArmory(const Models::CharacterArmory& armory);  // 무기고 장비 → 시작 상태 (표를 직접 고친 것과 같은 경로)
+        void ApplyArmory(const Models::CharacterArmory& armory);  // 무기고 장비 → 슬롯 현재 단계 (표를 직접 고친 것과 같은 경로)
         [[nodiscard]] bool LoadRosterHoldings(const std::wstring& characterName);   // 귀속재료 계산기에 같은 캐릭터가 있으면 보유량 불러오기 (없으면 false)
-        void OnTargetModeSelected(std::size_t modeIndex);
-        void OnTargetItemLevelChanged(const std::wstring& text);
+        void OnBulkTarget(const std::wstring& text);   // 포함 슬롯 목표 일괄 적용
         void OnSlotCellClicked(std::size_t row, RefineSlotColumn column);
         void OnSlotCellEdited(std::size_t row, RefineSlotColumn column, const std::wstring& text);
         void OnMaterialCellClicked(std::size_t row, RefineMaterialColumn column);
         void OnMaterialCellEdited(std::size_t row, RefineMaterialColumn column, const std::wstring& text);
+        void OnCostCellEdited(std::size_t row, RefineCostColumn column, const std::wstring& text);   // 1회 시도 비용 입력
 
         // ===== 화면 갱신 =====
         void RefreshAll();
         void RefreshSetup();
         void RefreshSlots();
         void RefreshMaterials();
-        void RefreshRoute();
+        void RefreshCosts();    // 1회 시도 비용 표
+        void RefreshStages();   // 단계별 상세 표 (m_focusSlot)
         void RefreshStatus();
         void SaveData();
 
@@ -101,13 +99,12 @@ export namespace LostArkMultiTool::Views
         std::optional<std::wstring> m_lookupMessage;                  // 조회 결과 · 오류 안내 (상태 줄에 표시)
         Core::IntervalTimer m_autoTimer;                 // 자동 갱신 주기 (5분)
 
-        std::shared_ptr<const Models::RefineCostCatalog> m_catalog;   // 마지막 비용표 (가격이 그대로면 다시 씀)
-        std::uint64_t m_catalogRevision{};
-        std::optional<Models::RefineRouteResult> m_result;            // 마지막 계산 결과
+        std::optional<Models::RefineResult> m_result;                 // 마지막 계산 결과
         Models::RefineRequest m_resultRequest;                        // 그 결과의 입력 (계산 중 입력이 바뀌어도 화면은 결과와 맞게)
         std::optional<std::wstring> m_calculationError;
         bool m_isCalculationDirty{ true };
         bool m_isManualCalculation{};                                 // [계산] 버튼으로 시작한 계산이 끝나기를 기다리는 중 (끝나면 토스트)
+        std::size_t m_focusSlot{};                                    // 단계별 상세에 보이는 슬롯 번호 (RefineSlot 순서, 기본 = 무기)
 
         bool m_isRunningAuto{};
         bool m_isAutoRefreshWanted{};

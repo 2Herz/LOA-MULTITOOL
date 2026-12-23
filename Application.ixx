@@ -32,7 +32,6 @@ import LostArkMultiTool.Views.OverlaySetupManager;       // 오버레이 · 인�
 import LostArkMultiTool.Views.RefineBookFinderManager;   // 강화책 검색기 탭 (소유)
 import LostArkMultiTool.Views.RefineSimulatorManager;    // 재련 시뮬레이터 탭 (소유)
 import LostArkMultiTool.Views.TrackerManager;            // 낙원력 트래커 탭 (소유, 오버레이에 낙원력 요약 제공)
-import LostArkMultiTool.Views.TransferManager;           // 2부 이관 탭 (소유)
 import LostArkMultiTool.Views.VisionManager;             // 화면 인식 (소유)
 
 export namespace LostArkMultiTool::Views
@@ -60,7 +59,7 @@ export namespace LostArkMultiTool::Views
         void OnHiddenToTray() override;
 
     private:
-        static constexpr std::size_t TOOL_COUNT{ 11 };   // 귀속재료 계산기 · 보석 최저가 검색기 · 낙원력 트래커 · 유각 시세 검색기 · 악세 검색기 · 강화책 검색기 · 젬 시세 검색기 · 전투력 시뮬레이터 · 재련 시뮬레이터 · 2부 이관 · 오버레이 · 인식 설정
+        static constexpr std::size_t TOOL_COUNT{ 10 };   // 귀속재료 계산기 · 보석 최저가 검색기 · 낙원력 트래커 · 유각 시세 검색기 · 악세 검색기 · 강화책 검색기 · 젬 시세 검색기 · 전투력 시뮬레이터 · 재련 시뮬레이터 · 오버레이 · 인식 설정
         static constexpr std::size_t OVERLAY_TOOL_COUNT{ TOOL_COUNT - 1 };   // 오버레이 미니 탭으로 띄울 수 있는 탭 수 (마지막 설정 탭은 빼고)
 
         // 마우스를 누른 곳 (뗄 때까지 같은 곳으로 입력을 보냄 → 탭 화면에서 끌다가 탭 막대로 넘어가도 끊기지 않음)
@@ -137,7 +136,6 @@ export namespace LostArkMultiTool::Views
         std::unique_ptr<ArkGemFinderManager> m_arkGemFinderManager;          // 젬 시세 검색기
         std::unique_ptr<CombatSimulatorManager> m_combatSimulatorManager;    // 전투력 시뮬레이터
         std::unique_ptr<RefineSimulatorManager> m_refineSimulatorManager;    // 재련 시뮬레이터
-        std::unique_ptr<TransferManager> m_transferManager;                  // 2부 이관
         std::unique_ptr<VisionManager> m_visionManager;                      // 화면 인식 (계산기 원정대를 빌려 씀)
         std::unique_ptr<OverlayManager> m_overlayManager;                    // 인게임 오버레이 (화면 인식 · 트래커 요약을 읽음)
         std::unique_ptr<OverlaySetupManager> m_overlaySetupManager;          // 오버레이 · 인식 설정 탭 (화면 인식 · 오버레이를 씀)

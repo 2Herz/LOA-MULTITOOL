@@ -40,7 +40,7 @@ namespace LostArkMultiTool::Services
 
         constexpr std::string_view ACC_CORE_NAME{ "장신구 마력핵" };     // 장신구 마력핵의 거래소 이름 (12/23 API 확인, 66420001)
         constexpr std::string_view RELIC_CORE_NAME{ "보구 마력핵" };     // 보구 마력핵의 거래소 이름 (12/23 API 확인, 66420003)
-        constexpr std::string_view LUMENTER_FUSION_NAME{ "루멘테르 융화 재료" };   // 2부 융화 재료의 거래소 이름 (12/23 API 확인, 예전 임시 표기 "2부 융화 재료")
+        constexpr std::string_view LUMENTER_FUSION_NAME{ "루멘테르 융화 재료" };   // 2부 융화 재료의 거래소 이름 (12/23 API 확인)
 
         // 재료 1개 조회에 드는 최대 요청 수 (처음 한 번은 검색 + 상세, 이후엔 기억한 번호로 상세만)
         constexpr int REQUESTS_PER_MATERIAL{ 2 };    // 검색 1 + 오늘 통계 1
@@ -49,7 +49,7 @@ namespace LostArkMultiTool::Services
         // ===== 2부 <신들의 전쟁> 귀속 재료 (12/23 오픈 API V11.0.0 실제 응답으로 확정) =====
         //   - 거래소 '성장 재료'(50000, 1부 이름 '강화 재료') 카테고리에 있음 → WinHTTP_Market_API.cpp의 MARKET_CATEGORY_CODE 그대로 씀
         //   - 2부 재료는 모두 BundleCount 1 (1부 파괴석은 10개 묶음이었음) → 오늘 평균가 = 1개 단가 (m_isBundle = false)
-        //   - 거래소에 상위 · 하위(결정 등) 아이템이 따로 없음 (재료마다 한 종류) → 하위 단가 = 상위 단가
+        //   - 거래소에 상위 · 하위(결정 등) 아이템이 따로 없음 (재료마다 한 종류) → 계산기도 재료당 수량 · 단가 하나
         //   - 운명의 파편 주머니(소 · 중 · 대)는 거래소에서 사라짐 → 계산기 표에서 운파 열을 뺌 (저장 수량은 LEGACY_MAT_KEYS로 보존, 자산 계산에 안 들어감)
         //   - 아이템 ID: 생명의 파괴석 66420011 · 생명의 수호석 66420012 · 위대한 불씨 66420013 · 위대한 바늘 66420014 · 루멘테르 융화 재료 66420015
         //                장신구 마력핵 66420001 · 보구 마력핵 66420003 (둘 다 희귀 · 묶음 1)
@@ -80,17 +80,19 @@ namespace LostArkMultiTool::Services
         }
 
         // 캐릭터 한 명의 재료 가치 계산 → 합계 반환
-        double ApplyMaterialValues(Models::Character& charData, const PriceTable& topPrices, const PriceTable& botPrices)
+        // 2부: 재료 가치 = 수량 × 단가 (수량 = 저장 구조의 상위 + 하위 합, 하위 칸은 불러올 때 상위로 합쳐져 보통 0)
+        double ApplyMaterialValues(Models::Character& charData, const PriceTable& prices)
         {
-            double total{};
+            double total{};   // 캐릭터 재료 가치 합계
             for (const std::string_view key : Core::APPConstants::MAT_KEYS)
             {
-                if (key.empty()) continue;
+                if (key.empty()) continue;   // 구분 열
 
-                Models::ItemData& item{ charData.GetMaterial(key) };
-                item.SetCalculatedTopValue(std::floor(item.GetTopQty() * GetCurrentPrice(topPrices, key)));
-                item.SetCalculatedBotValue(std::floor(item.GetBottomQty() * GetCurrentPrice(botPrices, key)));
-                total += item.GetCalculatedTopValue() + item.GetCalculatedBotValue();
+                Models::ItemData& item{ charData.GetMaterial(key) };                                   // 재료
+                const double quantity{ item.GetTopQty() + item.GetBottomQty() };                       // 재료 하나의 수량
+                item.SetCalculatedTopValue(std::floor(quantity * GetCurrentPrice(prices, key)));       // 재료 가치 (수량 × 단가)
+                item.SetCalculatedBotValue(ZERO_PRICE);                                                // 하위 가치는 없음 (옛 구조 호환용 칸)
+                total += item.GetCalculatedTopValue();                                                 // 합계에 더함
             }
             return total;
         }
@@ -112,16 +114,10 @@ namespace LostArkMultiTool::Services
         return m_topPrices;   // 복사본 반환 → 호출 쪽은 잠금 없이 안전하게 읽음
     }
 
-    std::unordered_map<std::string, Models::PriceData> AssetCalculationService::GetBotPrices() const
-    {
-        std::scoped_lock lock{ m_pricesMutex };
-        return m_botPrices;
-    }
-
     bool AssetCalculationService::HasPrices() const
     {
         std::scoped_lock lock{ m_pricesMutex };
-        return !m_topPrices.empty() && !m_botPrices.empty();
+        return !m_topPrices.empty();   // 단가가 하나라도 있으면 계산 가능
     }
 
     // 갱신 한 번에 드는 최대 거래소 요청 수 (재료마다 검색 + 통계, 파편 주머니 재료가 다시 생기면 주머니 3종)
@@ -140,8 +136,7 @@ namespace LostArkMultiTool::Services
     {
         // 네트워크 호출은 잠금 밖에서 수행 (화면 읽기를 오래 막지 않도록)
         // 임시 맵에 전부 모은 뒤, 모두 성공했을 때만 반영 (부분 갱신 방지)
-        std::unordered_map<std::string, double> newTop;
-        std::unordered_map<std::string, double> newBot;
+        std::unordered_map<std::string, double> newTop;   // 이번 회차에 받은 재료 단가
 
         for (const MaterialQuery& material : MATERIALS)   // 2부 재료마다
         {
@@ -160,14 +155,12 @@ namespace LostArkMultiTool::Services
             {
                 continue;   // 이 재료만 '시세 없음' (이전 단가 유지, 나머지 재료는 계속 갱신)
             }
-            newTop.insert_or_assign(key, price);   // 상위 단가
-            newBot.insert_or_assign(key, price);   // 하위 단가 (거래소에 상위 · 하위 아이템이 따로 없어서 같은 값)
+            newTop.insert_or_assign(key, price);   // 재료 단가 (재료당 하나)
         }
 
         // 여기서만 잠금: 맵 반영 구간
         std::scoped_lock lock{ m_pricesMutex };
         for (const auto& [key, price] : newTop) UpdatePriceDict(m_topPrices, key, price);
-        for (const auto& [key, price] : newBot) UpdatePriceDict(m_botPrices, key, price);
     }
 
     void AssetCalculationService::CalculateCharacterAssets(std::string_view charName)
@@ -177,7 +170,7 @@ namespace LostArkMultiTool::Services
 
         {
             std::scoped_lock lock{ m_pricesMutex };
-            ApplyMaterialValues(*charData, m_topPrices, m_botPrices);
+            ApplyMaterialValues(*charData, m_topPrices);   // 재료 가치 계산
         }
         NotifyAssetCalculated();   // 리스너는 잠금을 푼 뒤 호출 (데드락 방지)
     }
@@ -223,7 +216,7 @@ namespace LostArkMultiTool::Services
         {
             if (Models::Character* charData{ data.FindCharacter(entry.first) }; charData != nullptr)
             {
-                totalRosterAsset += ApplyMaterialValues(*charData, m_topPrices, m_botPrices);
+                totalRosterAsset += ApplyMaterialValues(*charData, m_topPrices);   // 캐릭터 가치를 원정대 합계에
             }
         }
         return totalRosterAsset;

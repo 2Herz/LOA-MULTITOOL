@@ -48,9 +48,9 @@
     "semantic_hash": ""
   },
   "Application.cpp": {
-    "mtime": 1797354095.8742578,
-    "seen": 1797402270.2782505,
-    "ast_hash": "332e4ec1cc27db9b9822212c2a9b76d6",
+    "mtime": 1798030895.055965,
+    "seen": 1798032932.6591744,
+    "ast_hash": "2fc0ed97a99105c2cd85fcf0123b76e2",
     "semantic_hash": ""
   },
   "Ark_Gem_Finder_Manager.cpp": {
@@ -78,9 +78,9 @@
     "semantic_hash": "196a5515daa24b15a4b34bde691e5439"
   },
   "Asset_Calculator_Service.cpp": {
-    "mtime": 1798022267.5843596,
-    "seen": 1798023203.3468273,
-    "ast_hash": "a5dcc18d23580696d8142bcf5b8a6864",
+    "mtime": 1798031197.258581,
+    "seen": 1798032932.6593058,
+    "ast_hash": "279f51623e9e503f68d3e13af99f99f6",
     "semantic_hash": ""
   },
   "Auction_Accessory_Search_Service.cpp": {
@@ -120,15 +120,15 @@
     "semantic_hash": ""
   },
   "Calculator_Manager.cpp": {
-    "mtime": 1798022267.5954423,
-    "seen": 1798023203.347873,
-    "ast_hash": "38311f83736590542a5d2b0b4354978b",
+    "mtime": 1798031163.4554994,
+    "seen": 1798032932.6605947,
+    "ast_hash": "c259aaf8eb782438eb52174c458d9026",
     "semantic_hash": ""
   },
   "Calculator_View.cpp": {
-    "mtime": 1798022267.590928,
-    "seen": 1798023203.347889,
-    "ast_hash": "28d6beadb2f5b2922dad2cb78e2fa0ff",
+    "mtime": 1798031113.5485203,
+    "seen": 1798032932.660608,
+    "ast_hash": "57ffbac58d58b6b506cadc50deb5d6ea",
     "semantic_hash": ""
   },
   "Character.cpp": {
@@ -318,9 +318,9 @@
     "semantic_hash": ""
   },
   "JSON_Data_Repository.cpp": {
-    "mtime": 1798020668.4172645,
-    "seen": 1798021666.7870584,
-    "ast_hash": "c9563ad606fbfe8c4267e610bf57bc37",
+    "mtime": 1798031217.3017368,
+    "seen": 1798032932.6614547,
+    "ast_hash": "d7aa06b4e77eddafa83c21b9609c195e",
     "semantic_hash": ""
   },
   "JSON_File_Store.cpp": {
@@ -396,9 +396,9 @@
     "semantic_hash": ""
   },
   "Market_Refine_Simulation_Service.cpp": {
-    "mtime": 1795360503.4164,
-    "seen": 1795360831.315411,
-    "ast_hash": "7ae110189f137864bf865168dc91fb9d",
+    "mtime": 1798031273.1817136,
+    "seen": 1798032932.6617718,
+    "ast_hash": "b8fde84db3706fc047ad1801ca051f97",
     "semantic_hash": ""
   },
   "Message_Dialog.cpp": {
@@ -480,33 +480,33 @@
     "semantic_hash": ""
   },
   "Refine_Calculator.cpp": {
-    "mtime": 1795088856.7841349,
-    "seen": 1795089212.7527246,
-    "ast_hash": "b41ea77882b6006d3e740dce8ef73c2c",
+    "mtime": 1798031148.840231,
+    "seen": 1798032932.6621058,
+    "ast_hash": "9be92ffaadd37da31081e742d2092c5d",
     "semantic_hash": ""
   },
   "Refine_Data.cpp": {
-    "mtime": 1795360372.1706243,
-    "seen": 1795360831.3157117,
-    "ast_hash": "e6c6179a03ad23c927c16bb9839ea22c",
+    "mtime": 1798031054.358914,
+    "seen": 1798032932.6621192,
+    "ast_hash": "c510d5075a0d79247c775ab517c192a1",
     "semantic_hash": ""
   },
   "Refine_Simulation_Service.cpp": {
-    "mtime": 1793973687.638229,
-    "seen": 1794002445.6221745,
-    "ast_hash": "975ea209b70d62be53ef6e860d57970a",
-    "semantic_hash": "975ea209b70d62be53ef6e860d57970a"
+    "mtime": 1798031167.6867416,
+    "seen": 1798032932.6621385,
+    "ast_hash": "5cccfa8abf79f633c851dfcd17b5bdb7",
+    "semantic_hash": ""
   },
   "Refine_Simulator_Manager.cpp": {
-    "mtime": 1797353909.65062,
-    "seen": 1797402270.2794037,
-    "ast_hash": "0f8899f69ccf644cc887fa58ac8239e2",
+    "mtime": 1798031545.168006,
+    "seen": 1798032932.6621637,
+    "ast_hash": "7f039e037dd362a0c66d53cf0adf2da3",
     "semantic_hash": ""
   },
   "Refine_Simulator_View.cpp": {
-    "mtime": 1795086930.1839209,
-    "seen": 1795087200.83046,
-    "ast_hash": "7695ce5f285759a81222010b5310661a",
+    "mtime": 1798031473.5894961,
+    "seen": 1798032932.6622634,
+    "ast_hash": "1bd66f83c9d2636241296e00125b4232",
     "semantic_hash": ""
   },
   "Refresh_Scheduler.cpp": {
@@ -654,21 +654,21 @@
     "semantic_hash": "3f0ef05426f8012213355e7bc02dfe98"
   },
   "README.md": {
-    "mtime": 1798021696.5373902,
-    "seen": 1798023203.3545272,
-    "ast_hash": "ecf9d74390353b0dc5a0845cc4fc13c0",
+    "mtime": 1798023224.4921875,
+    "seen": 1798032932.6630147,
+    "ast_hash": "ab5420492d10d0d9639d523c01b1f478",
     "semantic_hash": ""
   },
   "Visual.html": {
-    "mtime": 1798021697.1497948,
-    "seen": 1798023203.354535,
-    "ast_hash": "14ee9475c80ca9f7898a9272b681429c",
+    "mtime": 1798023225.076134,
+    "seen": 1798032932.6630206,
+    "ast_hash": "b07d2b41ad16bde1f88beefc9ec52b7e",
     "semantic_hash": ""
   },
   "\ud328\uce58\ub178\ud2b8.md": {
-    "mtime": 1798021696.5352838,
-    "seen": 1798023203.3545508,
-    "ast_hash": "5d71d8f9d00d6e50efea4e97bb316d6c",
+    "mtime": 1798023224.49043,
+    "seen": 1798032932.6630332,
+    "ast_hash": "9db0a7aedb4f5aa89176daef9f058cfe",
     "semantic_hash": ""
   },
   "API_Key_Dialog.ixx": {
@@ -686,9 +686,9 @@
     "language": "language=.cpp"
   },
   "APP_Constants.ixx": {
-    "mtime": 1798022267.5828426,
-    "seen": 1798023203.3465476,
-    "ast_hash": "65fe081a844701cfa094f9171a3b5262",
+    "mtime": 1798031232.6014526,
+    "seen": 1798032932.6590743,
+    "ast_hash": "655278e19a5c3d73cc45ce6ec6abc51f",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -735,9 +735,9 @@
     "language": "language=.cpp"
   },
   "Application.ixx": {
-    "mtime": 1797354066.7947469,
-    "seen": 1797402270.2782545,
-    "ast_hash": "241b5aa7320d888bba5cff1dd76e3d3c",
+    "mtime": 1798030895.057481,
+    "seen": 1798032932.6591847,
+    "ast_hash": "7f212a7da395e0a6e72724b9f8a01737",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -770,17 +770,17 @@
     "language": "language=.cpp"
   },
   "Asset_Calculator.ixx": {
-    "mtime": 1793916533.9775124,
-    "seen": 1794003452.2825098,
-    "ast_hash": "dea31701d2f9e0b64b98b5b030ecceb9",
-    "semantic_hash": "dea31701d2f9e0b64b98b5b030ecceb9",
+    "mtime": 1798031197.2570682,
+    "seen": 1798032932.659299,
+    "ast_hash": "5175bb26e149f74feb4659f48d146b15",
+    "semantic_hash": "",
     "language": "language=.cpp"
   },
   "Asset_Calculator_Service.ixx": {
-    "mtime": 1793916534.277789,
-    "seen": 1794003452.2826438,
-    "ast_hash": "964d9bd542e0f1a83e98300853bca2fb",
-    "semantic_hash": "964d9bd542e0f1a83e98300853bca2fb",
+    "mtime": 1798031197.257573,
+    "seen": 1798032932.6593134,
+    "ast_hash": "81dc474775a800e7dd8f974cc04d4520",
+    "semantic_hash": "",
     "language": "language=.cpp"
   },
   "Auction_Accessory_Search_Service.ixx": {
@@ -840,16 +840,16 @@
     "language": "language=.cpp"
   },
   "Calculator_Manager.ixx": {
-    "mtime": 1797353793.5510905,
-    "seen": 1797402270.2784457,
-    "ast_hash": "8ad35a5d60d8ffc5a55c7a255762e5da",
+    "mtime": 1798031163.454499,
+    "seen": 1798032932.660601,
+    "ast_hash": "0ab0cfee356b1426a99a7a5a5b50d148",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
   "Calculator_View.ixx": {
-    "mtime": 1798022267.5919309,
-    "seen": 1798023203.347896,
-    "ast_hash": "ae673c1c13cc8876f86854c1c84ae3ca",
+    "mtime": 1798031067.7648735,
+    "seen": 1798032932.6606145,
+    "ast_hash": "a4d46407708acd8e4e6d69a37827e8b1",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -1176,9 +1176,9 @@
     "language": "language=.cpp"
   },
   "Market_Refine_Simulation_Service.ixx": {
-    "mtime": 1795086893.2365432,
-    "seen": 1795087200.8302515,
-    "ast_hash": "4471be2cec52896ae8d96f90c91dc9da",
+    "mtime": 1798031196.2033722,
+    "seen": 1798032932.6617787,
+    "ast_hash": "21346d4c44f89d99a6df47c09e369326",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -1281,44 +1281,44 @@
     "language": "language=.cpp"
   },
   "Refine_Calculator.ixx": {
-    "mtime": 1795088856.559386,
-    "seen": 1795089212.7527285,
-    "ast_hash": "448c08d6e3f316bb0e0474601e371fc9",
+    "mtime": 1798031148.5684896,
+    "seen": 1798032932.6621125,
+    "ast_hash": "037e2d2bcf8735dfd2ddd5d46957208d",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
   "Refine_Data.ixx": {
-    "mtime": 1795360379.7220454,
-    "seen": 1795360831.3157191,
-    "ast_hash": "9fee9f3575e88be6cce0e3620e1409d6",
+    "mtime": 1798031054.3569045,
+    "seen": 1798032932.662126,
+    "ast_hash": "78f635011ba4c2d8e376cf67ebdc6aa5",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
   "Refine_Plan.ixx": {
-    "mtime": 1795088856.2722712,
-    "seen": 1795089212.7527409,
-    "ast_hash": "1908bac673f319fd13973e40ad9d960c",
+    "mtime": 1798031082.035644,
+    "seen": 1798032932.6621318,
+    "ast_hash": "0520d2e266215a9262ad9a1879bae2db",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
   "Refine_Simulation_Service.ixx": {
-    "mtime": 1795086892.6279721,
-    "seen": 1795087200.8304484,
-    "ast_hash": "6c760e665d7029bad5bf09942d1fc477",
+    "mtime": 1798031167.5141065,
+    "seen": 1798032932.6621454,
+    "ast_hash": "897be197a3a7a4e08c3953b55b9252f3",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
   "Refine_Simulator_Manager.ixx": {
-    "mtime": 1797353878.9673414,
-    "seen": 1797402270.279408,
-    "ast_hash": "f51b48314b84dcaa209f70b8a83ecb3f",
+    "mtime": 1798031510.1477222,
+    "seen": 1798032932.6621702,
+    "ast_hash": "e5e2ec4d65a9ada0fbd218a363fdd5c7",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
   "Refine_Simulator_View.ixx": {
-    "mtime": 1795086929.5037646,
-    "seen": 1795087200.8304653,
-    "ast_hash": "37dc2cf2782c96a30b352066a7541da2",
+    "mtime": 1798031353.5454273,
+    "seen": 1798032932.6622732,
+    "ast_hash": "0b9265c1a71070bcfbb9969813401c11",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -1742,9 +1742,9 @@
     "language": "language=.cpp"
   },
   "Self_Test.cpp": {
-    "mtime": 1798022342.2630994,
-    "seen": 1798023203.3539157,
-    "ast_hash": "7f661baf0eebac47945475ee54c8089d",
+    "mtime": 1798032348.3520842,
+    "seen": 1798032932.6624422,
+    "ast_hash": "48d7ca83b38cf1cb19f15646fc1d5c48",
     "semantic_hash": ""
   },
   "Self_Test.ixx": {
@@ -1893,58 +1893,6 @@
     "mtime": 1795249833.0017872,
     "seen": 1795249852.0179877,
     "ast_hash": "a57f81ae5f73fe5523cc3bad70a57b71",
-    "semantic_hash": "",
-    "language": "language=.cpp"
-  },
-  "Transfer_Calculator.cpp": {
-    "mtime": 1797993216.4350436,
-    "seen": 1797994428.7499683,
-    "ast_hash": "a8ea8fd787eaad5c2529e27d307c9381",
-    "semantic_hash": ""
-  },
-  "Transfer_Calculator.ixx": {
-    "mtime": 1795583890.5832577,
-    "seen": 1795584223.2711184,
-    "ast_hash": "840d31fb0cc199fe9e4b8bf1ee965db3",
-    "semantic_hash": "",
-    "language": "language=.cpp"
-  },
-  "Transfer_Data.cpp": {
-    "mtime": 1797993197.4626067,
-    "seen": 1797994428.7499764,
-    "ast_hash": "6d30384f847290733fa146d97ab9d82c",
-    "semantic_hash": ""
-  },
-  "Transfer_Data.ixx": {
-    "mtime": 1797993169.423975,
-    "seen": 1797994428.74998,
-    "ast_hash": "84aef973ba5c736d2fcb1ff38abead58",
-    "semantic_hash": "",
-    "language": "language=.cpp"
-  },
-  "Transfer_Manager.cpp": {
-    "mtime": 1797993258.6582322,
-    "seen": 1797994428.7499838,
-    "ast_hash": "a7c5c619fb2c039343bab3b05595b864",
-    "semantic_hash": ""
-  },
-  "Transfer_Manager.ixx": {
-    "mtime": 1797353878.9831972,
-    "seen": 1797402270.2796683,
-    "ast_hash": "bb974afa20ea3409bcc42f84808d8c51",
-    "semantic_hash": "",
-    "language": "language=.cpp"
-  },
-  "Transfer_View.cpp": {
-    "mtime": 1797993264.1988952,
-    "seen": 1797994428.7499912,
-    "ast_hash": "9ae85db52b1032c925d2bc2f5552771a",
-    "semantic_hash": ""
-  },
-  "Transfer_View.ixx": {
-    "mtime": 1796187931.3311493,
-    "seen": 1796188557.9337926,
-    "ast_hash": "fa14bd3a8ac55c9bbf7f800e4bba3acb",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -2350,15 +2298,15 @@
     "semantic_hash": ""
   },
   "Buff_Detector.cpp": {
-    "mtime": 1795837526.3679616,
-    "seen": 1795837836.2088454,
-    "ast_hash": "23c0125c3e6ca1b36b0f9cc3415651ea",
+    "mtime": 1798031196.2048938,
+    "seen": 1798032932.6604972,
+    "ast_hash": "a33582e46286c6757fb68987d76d04cf",
     "semantic_hash": ""
   },
   "Buff_Detector.ixx": {
-    "mtime": 1795837526.3356807,
-    "seen": 1795837836.208876,
-    "ast_hash": "66a123fcf4d5e1f3f4bc19190390c788",
+    "mtime": 1798031115.811864,
+    "seen": 1798032932.660537,
+    "ast_hash": "be277ec59c5d2f037a04b1187703a06b",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -2389,9 +2337,9 @@
     "language": "language=.cpp"
   },
   "tools/Make-BuffTemplates.py": {
-    "mtime": 1795828520.9640353,
-    "seen": 1795831247.1128156,
-    "ast_hash": "1ce4b9daee902ee812ce8bb48cb79b6a",
+    "mtime": 1798031300.0256197,
+    "seen": 1798032932.6629324,
+    "ast_hash": "3881532af6de8e259c4af61e79026143",
     "semantic_hash": ""
   },
   "Boss_Timer_Detector.cpp": {
@@ -2475,9 +2423,9 @@
     "semantic_hash": ""
   },
   "Application_Shell_Render.cpp": {
-    "mtime": 1798017489.6107738,
-    "seen": 1798018949.591496,
-    "ast_hash": "78770ecdf180ed3cf0c3fa0653e5adad",
+    "mtime": 1798030895.0614884,
+    "seen": 1798032932.6592078,
+    "ast_hash": "22f0f42143251b32700e2114a5b92600",
     "semantic_hash": ""
   },
   "Application_Tool_Navigation.cpp": {
@@ -2558,28 +2506,28 @@
     "semantic_hash": ""
   },
   "Refine_Simulator_Common.ixx": {
-    "mtime": 1797348889.922364,
-    "seen": 1797350773.1371262,
-    "ast_hash": "6ca6a9a28ef6f9d7796723a441e2b9ae",
+    "mtime": 1798031634.6534226,
+    "seen": 1798032932.6621573,
+    "ast_hash": "6d1d5d45e91099e42680e22774641242",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
   "Refine_Simulator_Manager_Display.cpp": {
-    "mtime": 1797349227.8039477,
-    "seen": 1797350773.1371467,
-    "ast_hash": "de403ab68ee8c58b6725dcad3d8c752c",
+    "mtime": 1798031730.5705385,
+    "seen": 1798032932.662177,
+    "ast_hash": "336c97f00198c0aea41cf242e389530f",
     "semantic_hash": ""
   },
   "Refine_Simulator_Manager_Input.cpp": {
-    "mtime": 1797349227.7843547,
-    "seen": 1797350773.1371524,
-    "ast_hash": "2d03da40203cab519fa59f57b4f16e0b",
+    "mtime": 1798031634.651784,
+    "seen": 1798032932.6622226,
+    "ast_hash": "dc882ca34d202a2b4ae4f0f5f5789bf3",
     "semantic_hash": ""
   },
   "Refine_Simulator_Manager_Lookup.cpp": {
-    "mtime": 1797349227.7787817,
-    "seen": 1797350773.1371582,
-    "ast_hash": "eeea5e3454acf8c942e5a1987a9c5ed0",
+    "mtime": 1798031593.7223818,
+    "seen": 1798032932.662253,
+    "ast_hash": "62bad72073aed55a87c2dc9939d1227f",
     "semantic_hash": ""
   },
   "Finder_Format.cpp": {

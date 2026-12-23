@@ -196,7 +196,8 @@ def zone_of(img, is_debuff):
     h, w, _ = img.shape
     if is_debuff:
         return (int(w * 0.35), int(h * 0.14), int(w * 0.65), int(h * 0.32))
-    return (int(w * 0.25), int(h * 0.76), int(w * 0.75), int(h * 0.885))
+    # 2부(12/23) 버프 2줄 배치: 가로 = 화면 가운데 - 높이 × (0.45 ~ 0.05), 세로 0.76 ~ 0.885 (Buff_Detector LAYOUT_PART2와 같은 기준)
+    return (int(w / 2 - h * 0.45), int(h * 0.76), int(w / 2 - h * 0.05), int(h * 0.885))
 
 
 def normalize(img, rect):

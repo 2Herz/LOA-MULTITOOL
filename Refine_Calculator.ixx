@@ -3,20 +3,19 @@ export module LostArkMultiTool.Services.RefineCalculator;
 import std;
 import LostArkMultiTool.Models.RefinePlan;
 
-// 재련 시뮬레이터 계산 (데이터를 바꾸지 않는 순수 계산 → 백그라운드 스레드에서 호출해도 안전)
-// 1) 비용표: 일반 재련 1단계마다 숨결 · 책을 시도마다 최적으로 고르는 기대 비용 (장인의 기운 포함)
-//            상급 재련 10단계 묶음마다 턴 종류별 숨결 · 책 조합 중 가장 싼 기대 비용
-// 2) 경로: 부위마다 가능한 목표 상태(일반 · 상급 · 계승)를 모두 놓고, 목표 평균 아이템 레벨을 가장 싸게 채우는 조합을 찾음
+// 재련 시뮬레이터 계산 (2부 슬롯 재련, 데이터를 바꾸지 않는 순수 계산 → 백그라운드 스레드에서 호출해도 안전)
+// 1) 단계별: 성공 확률(선택 재료 2배) · 장인의 기운(실패 시 그 시도 확률만큼 누적, 100%면 확정 성공) → 기대 시도 수 · 장기백
+// 2) 비용: 사용자가 입력한 구간별 1회 시도 비용 + 선택 재료 × 거래소 단가 → 골드 환산 (입력이 없는 구간은 "비용 미입력")
+// 3) 분포: 고정 시드 몬테카를로로 슬롯별 · 전체 시도 수와 골드의 평균 · 10% · 50% · 90% 백분위
 export namespace LostArkMultiTool::Services::RefineCalculator
 {
-    // 재료 가격 → 비용표 (가격 · 귀속 설정이 바뀔 때만 다시 계산)
-    [[nodiscard]] Models::RefineCostCatalog BuildCostCatalog(const Models::RefinePrices& prices);
+    // 장기백: 실패할 때마다 gain이 쌓여 ARTISAN_ENERGY_FULL에 닿으면 다음 시도가 확정 성공 → 최대 시도 번호 (rate ≤ 0이면 0)
+    [[nodiscard]] int CalculateMaxTries(int successRate) noexcept;
 
-    // 시작 · 목표 → 비용 최소 경로
-    [[nodiscard]] Models::RefineRouteResult CalculateRoute(const Models::RefineRequest& request, const Models::RefineCostCatalog& catalog);
+    // 장인의 기운을 반영한 기대 시도 수 = Σ(i = 0 … 장기백 − 1) (1 − p)^i (rate ≤ 0이면 0)
+    [[nodiscard]] double CalculateExpectedTries(int successRate) noexcept;
 
-    // 보유 재료 반영: 경로 순서대로 걸음마다 필요한 재료를 보유분에서 먼저 쓰고, 쓴 만큼 걸음 · 부위 · 총 골드에서 뺌
-    // (골드 · 귀속 재료는 원래 비용이 0이거나 골드 자체라 제외, 경로 선택은 바꾸지 않음)
-    void ApplyHoldings(Models::RefineRouteResult& result, const Models::RefineCostCatalog& catalog,
+    // 입력 전체 → 결과 (holdings = 재료별 보유 수량, 기대 소모에서 먼저 씀)
+    [[nodiscard]] Models::RefineResult Calculate(const Models::RefineRequest& request, const Models::RefineCostTable& costTable,
         const Models::RefinePrices& prices, const Models::MaterialAmounts& holdings);
 }

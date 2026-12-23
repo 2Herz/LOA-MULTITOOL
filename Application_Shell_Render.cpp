@@ -93,7 +93,7 @@ namespace LostArkMultiTool::Views
         constexpr std::wstring_view TOP_API_MISSING_TEXT{ L"● API 키 미등록" };          // 위 막대 오른쪽 상태 (키 없음)
         constexpr float TOP_STATUS_WIDTH{ 240.0f };                                       // 위 막대 오른쪽 상태 · 버전 칸 너비
 
-        constexpr std::size_t TAB_TEXT_COUNT{ 11 };   // 탭별 아이콘 · 머리말 문구 수 (Application::TOOL_COUNT와 같은지 RenderPageHeader에서 검사)
+        constexpr std::size_t TAB_TEXT_COUNT{ 10 };   // 탭별 아이콘 · 머리말 문구 수 (Application::TOOL_COUNT와 같은지 RenderPageHeader에서 검사)
 
         // 탭별 메뉴 아이콘 (탭 순서 = m_tools 순서, 이미지 없이 유니코드 기호 → DirectWrite가 기호 글꼴로 대체해서 그림)
         constexpr std::array<std::wstring_view, TAB_TEXT_COUNT> TAB_ICONS{
@@ -106,7 +106,6 @@ namespace LostArkMultiTool::Views
             L"◈",   // 젬 시세 검색기
             L"⚔",   // 전투력 시뮬레이터
             L"⚒",   // 재련 시뮬레이터
-            L"⇄",   // 2부 이관
             L"⚙"    // 오버레이 · 인식 설정
         };
 
@@ -121,7 +120,6 @@ namespace LostArkMultiTool::Views
             L"ARK PASSIVE GEM",     // 젬 시세 검색기
             L"COMBAT LAB",          // 전투력 시뮬레이터
             L"HONING SIMULATOR",    // 재련 시뮬레이터
-            L"SEASON 2 TRANSFER",   // 2부 이관
             L"OVERLAY · VISION"     // 오버레이 · 인식 설정
         };
 
@@ -136,7 +134,6 @@ namespace LostArkMultiTool::Views
             L"질서 · 혼돈 젬 시세를 확인하고, 원정대 귀속 젬 가치를 계산해요.",                    // 젬 시세 검색기
             L"장비 · 보석 · 각인 · 아크패시브를 바꿨을 때의 예상 전투력을 비교해요.",              // 전투력 시뮬레이터
             L"시작 → 목표 단계까지 필요한 재료 · 골드와 재련 경로를 계산해요.",                    // 재련 시뮬레이터
-            L"2부 업데이트 때 지금 장비 · 장신구 · 팔찌 · 보석 · 스톤이 무엇으로 이관되는지 미리 보여줘요.",   // 2부 이관
             L"현재 캐릭터 인식 · 인게임 오버레이 배치 · 투명도 · 화면 인식 상태를 한곳에서 확인하고 바꿔요."      // 오버레이 · 인식 설정
         };
 

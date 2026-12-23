@@ -37,10 +37,29 @@ namespace LostArkMultiTool::Views
         constexpr std::size_t FIRST_MATERIAL_INDEX{ 1 };     // MAT_KEYS 0번은 구분 열
         constexpr int AMOUNT_DECIMALS{ 0 };
 
-        // ★ 원정대 자산 ★ 행에서 상위 · 하위를 나누지 않고 총합만 보여 줄 재료 (위대한 불씨 · 위대한 바늘 · 장신구 마력핵 · 보구 마력핵 = 1부 숨결처럼 상위 · 하위가 같은 아이템, 운파는 표에서 빠짐)
-        // 12/23 오픈 API 확인: 2부 파괴석 · 수호석 · 루멘테르 융화 재료도 거래소에 한 종류씩만 있음 (상위 · 하위 단가 같음) → 표시 방식은 예전처럼 나눠 둠
-        constexpr std::size_t SUM_ONLY_MATERIAL_COUNT{ 4 };   // 총합만 표시할 재료 수
-        constexpr std::array<std::string_view, SUM_ONLY_MATERIAL_COUNT> SUM_ONLY_MATERIAL_KEYS{ "Ember", "Needle", "AccCore", "RelicCore" };   // 2부 MAT_KEYS 이름
+        constexpr double EMPTY_QUANTITY{ 0.0 };              // 비운 수량 (하위 칸 · 초기화)
+
+        // 2부 재료는 상위 · 하위 구분이 없음 → 재료 하나의 수량 = 저장 구조(TopQty · BottomQty)의 합
+        // 저장소가 불러올 때 하위를 상위로 합쳐 두지만, 혹시 남은 하위 값도 잃지 않도록 항상 더해서 읽음
+        [[nodiscard]] double GetQuantity(const Models::ItemData& item) noexcept
+        {
+            return item.GetTopQty() + item.GetBottomQty();   // 현재 수량
+        }
+
+        // 직전 수량 (지난 입력 대비 증감 계산용)
+        [[nodiscard]] double GetPreviousQuantity(const Models::ItemData& item) noexcept
+        {
+            return item.GetPreviousTopQty() + item.GetPreviousBottomQty();   // 직전 수량
+        }
+
+        // 새 수량 기록: 지금 수량을 직전 수량으로 남기고, 합계는 상위 칸 · 하위 칸은 0 (옛 저장 형식과 호환)
+        void SetQuantity(Models::ItemData& item, double quantity) noexcept
+        {
+            item.SetPreviousTopQty(GetQuantity(item));   // 직전 수량 = 바뀌기 전 수량
+            item.SetPreviousBottomQty(EMPTY_QUANTITY);   // 하위 직전 칸은 비움
+            item.SetTopQty(quantity);                    // 수량은 상위 칸에
+            item.SetBottomQty(EMPTY_QUANTITY);           // 하위 칸은 비움
+        }
 
         // ===== 문구 =====
         constexpr std::wstring_view CHART_TITLE_TEXT{ L"날짜별 원정대 총 자산 (골드)" };   // 총자산 숫자는 카드 머리말 오른쪽에 따로 표시
@@ -48,7 +67,7 @@ namespace LostArkMultiTool::Views
         constexpr std::wstring_view SYNC_DONE_FORMAT{ L"마지막 동기화 {}" };                 // 동기화 성공 시각
         constexpr std::wstring_view SYNC_FAILED_TEXT{ L"동기화 실패" };                      // 동기화 실패 상태
         constexpr std::wstring_view RESET_TITLE{ L"입력 초기화" };
-        constexpr std::wstring_view RESET_QUESTION_FORMAT{ L"{}의 보유 수량(상위 · 하위)을 모두 0으로 되돌릴까요?\n입력한 수량이 지워져요." };
+        constexpr std::wstring_view RESET_QUESTION_FORMAT{ L"{}의 보유 수량을 모두 0으로 되돌릴까요?\n입력한 수량이 지워져요." };
         constexpr std::wstring_view RESET_DONE_TEXT{ L"입력한 수량을 초기화했어요." };
         constexpr std::wstring_view RESET_NO_CHARACTER_TEXT{ L"먼저 캐릭터를 골라 주세요." };
         constexpr std::wstring_view CHART_EMPTY_TEXT{ L"아직 자산 기록이 없어요 · [시세 갱신] 후 기록돼요" };
@@ -140,7 +159,7 @@ namespace LostArkMultiTool::Views
         m_view->SetOnAutoRefreshChanged([this](bool isEnabled) { SetAutoRefresh(isEnabled); });
         m_view->SetOnCharacterSelected([this] { SelectCharacter(); });
         m_view->SetOnResetInput([this] { ResetInput(); });
-        m_view->SetOnQuantityEdited([this](MaterialTier tier, std::size_t materialIndex, double quantity) { EditQuantity(tier, materialIndex, quantity); });
+        m_view->SetOnQuantityEdited([this](std::size_t materialIndex, double quantity) { EditQuantity(materialIndex, quantity); });   // 보유수량 수정
 
         // 저장 파일이 손상돼 복구했으면 알림 (원본 Form1_Load)
         if (const std::optional<std::string>& warning{ m_repository->GetLoadWarning() }; warning.has_value())
@@ -302,7 +321,7 @@ namespace LostArkMultiTool::Views
         StartRefresh(true);
     }
 
-    // 고른 캐릭터의 수량 표시 · 잠금 → 계산 (원본 ComboBox1_SelectedIndexChanged)
+    // 고른 캐릭터의 수량 표시 → 계산 (원본 ComboBox1_SelectedIndexChanged, 2부부터 레벨 잠금 없음)
     void CalculatorManager::SelectCharacter()
     {
         const std::vector<const Models::Character*> characters{ GetDisplayedCharacters() };
@@ -313,16 +332,14 @@ namespace LostArkMultiTool::Views
         {
             const std::string_view key{ Core::APPConstants::MAT_KEYS[index] };
             const Models::ItemData& item{ character.GetMaterial(key) };
-            m_view->ShowQuantity(MaterialTier::TIER_TOP, index, item.GetTopQty(), item.GetTopQtyChange());
-            m_view->ShowQuantity(MaterialTier::TIER_BOTTOM, index, item.GetBottomQty(), item.GetBottomQtyChange());
+            m_view->ShowQuantity(index, GetQuantity(item), GetQuantity(item) - GetPreviousQuantity(item));   // 수량 + 지난 입력 대비 증감
         }
 
-        ApplyQuantityLock(character);
         if (const std::optional<std::string> name{ GetSelectedCharacterName() }; name.has_value()) m_calculator->CalculateCharacterAssets(*name);
     }
 
     // 보유수량 칸 하나 수정 → 저장 → 다시 계산 (원본 DataGridView1_CellValueChanged)
-    void CalculatorManager::EditQuantity(MaterialTier tier, std::size_t materialIndex, double quantity)
+    void CalculatorManager::EditQuantity(std::size_t materialIndex, double quantity)
     {
         if (materialIndex < FIRST_MATERIAL_INDEX || materialIndex >= Core::APPConstants::MAT_KEYS.size()) return;
 
@@ -333,28 +350,18 @@ namespace LostArkMultiTool::Views
         if (character == nullptr) return;
 
         Models::ItemData& item{ character->GetMaterial(Core::APPConstants::MAT_KEYS[materialIndex]) };
-        const bool isTop{ tier == MaterialTier::TIER_TOP };
-        const double previousQuantity{ isTop ? item.GetTopQty() : item.GetBottomQty() };
+        const double previousQuantity{ GetQuantity(item) };   // 바뀌기 전 수량
 
         // 같은 수량을 다시 입력함 ("1000" → "1,000") → 지난 증감 표시를 그대로 되돌려 놓고 끝
         if (quantity == previousQuantity)
         {
-            m_view->ShowQuantity(tier, materialIndex, quantity, isTop ? item.GetTopQtyChange() : item.GetBottomQtyChange());
+            m_view->ShowQuantity(materialIndex, quantity, quantity - GetPreviousQuantity(item));   // 지난 증감 그대로
             return;
         }
 
         // 바뀌기 전 수량을 직전 수량으로 남겨서 "지난 입력 대비 증감"을 보여 줌 (저장되어 다시 실행해도 유지)
-        if (isTop)
-        {
-            item.SetPreviousTopQty(previousQuantity);
-            item.SetTopQty(quantity);
-        }
-        else
-        {
-            item.SetPreviousBottomQty(previousQuantity);
-            item.SetBottomQty(quantity);
-        }
-        m_view->ShowQuantity(tier, materialIndex, quantity, quantity - previousQuantity);
+        SetQuantity(item, quantity);                                                  // 새 수량 기록
+        m_view->ShowQuantity(materialIndex, quantity, quantity - previousQuantity);   // 수량 + 증감
 
         TrySave();
         m_calculator->CalculateCharacterAssets(*name);
@@ -502,40 +509,31 @@ namespace LostArkMultiTool::Views
     {
         if (!m_view) return;
 
-        const auto topPrices{ m_calculator->GetTopPrices() };
-        const auto bottomPrices{ m_calculator->GetBotPrices() };
+        const auto prices{ m_calculator->GetTopPrices() };   // 재료 단가 (재료당 하나)
         const std::vector<const Models::Character*> characters{ GetDisplayedCharacters() };
 
-        double topTotal{};
-        double bottomTotal{};
+        double total{};   // 고른 캐릭터의 재료값 합계
         for (std::size_t index{ FIRST_MATERIAL_INDEX }; index < Core::APPConstants::MAT_KEYS.size(); ++index)
         {
-            const std::string key{ Core::APPConstants::MAT_KEYS[index] };
-            if (const auto top{ topPrices.find(key) }; top != topPrices.end())
+            const std::string key{ Core::APPConstants::MAT_KEYS[index] };   // 재료 키
+            if (const auto price{ prices.find(key) }; price != prices.end())
             {
-                m_view->ShowPrice(MaterialTier::TIER_TOP, index, top->second.GetCurrent(), top->second.GetDiff());
-            }
-            if (const auto bottom{ bottomPrices.find(key) }; bottom != bottomPrices.end())
-            {
-                m_view->ShowPrice(MaterialTier::TIER_BOTTOM, index, bottom->second.GetCurrent(), bottom->second.GetDiff());
+                m_view->ShowPrice(index, price->second.GetCurrent(), price->second.GetDiff());   // 단가 + 등락
             }
 
             // 고른 캐릭터의 재료값 (캐릭터가 없으면 건너뜀)
             if (characters.empty()) continue;
 
-            double topValue{};
-            double bottomValue{};
+            double value{};   // 재료값 (수량 × 단가)
             for (const Models::Character* character : characters)
             {
-                topValue += character->GetMaterial(key).GetCalculatedTopValue();
-                bottomValue += character->GetMaterial(key).GetCalculatedBotValue();
+                const Models::ItemData& item{ character->GetMaterial(key) };              // 재료
+                value += item.GetCalculatedTopValue() + item.GetCalculatedBotValue();     // 하위 계산값은 언제나 0 (옛 구조 호환)
             }
-            m_view->ShowMaterialValue(MaterialTier::TIER_TOP, index, topValue);
-            m_view->ShowMaterialValue(MaterialTier::TIER_BOTTOM, index, bottomValue);
-            topTotal += topValue;
-            bottomTotal += bottomValue;
+            m_view->ShowMaterialValue(index, value);   // 재료값 표시
+            total += value;                            // 합계에 더함
         }
-        if (!characters.empty()) m_view->ShowValueTotals(topTotal, bottomTotal);
+        if (!characters.empty()) m_view->ShowValueTotals(total);   // 재료값 합계 + ★ 캐릭터 자산 ★
         m_view->ShowRosterTotal(CalculateRosterTotal());   // 어떤 캐릭터를 골라도 표 맨 아래는 원정대 전체
         ShowRosterQuantities();
 
@@ -560,7 +558,7 @@ namespace LostArkMultiTool::Views
         return currentTotal;
     }
 
-    // 고른 캐릭터의 보유 수량(상위 · 하위)을 모두 0으로 (지워지므로 먼저 확인 → 예: 저장 · 다시 계산, 원본에 없는 새 기능)
+    // 고른 캐릭터의 보유 수량을 모두 0으로 (지워지므로 먼저 확인 → 예: 저장 · 다시 계산, 원본에 없는 새 기능)
     void CalculatorManager::ResetInput()
     {
         m_view->CommitEdit();   // 입력 중이던 칸은 확정한 뒤 지움
@@ -583,27 +581,14 @@ namespace LostArkMultiTool::Views
             // 재료마다 직전 수량을 남기고 0으로 (지난 입력 대비 증감 표시와 같은 규칙)
             for (std::size_t index{ FIRST_MATERIAL_INDEX }; index < Core::APPConstants::MAT_KEYS.size(); ++index)
             {
-                Models::ItemData& item{ character->GetMaterial(Core::APPConstants::MAT_KEYS[index]) };
-                item.SetPreviousTopQty(item.GetTopQty());
-                item.SetTopQty(0.0);
-                item.SetPreviousBottomQty(item.GetBottomQty());
-                item.SetBottomQty(0.0);
+                Models::ItemData& item{ character->GetMaterial(Core::APPConstants::MAT_KEYS[index]) };   // 재료
+                SetQuantity(item, EMPTY_QUANTITY);                                                        // 직전 수량 남기고 0으로
             }
 
             TrySave();
             SelectCharacter();   // 표 수량 다시 표시 + 재계산 (총자산 즉시 반영)
             m_context->m_notifier.ShowToast(std::wstring{ RESET_DONE_TEXT }, Core::NoticeKind::NOTICE_SUCCESS);
         });
-    }
-
-    // 레벨에 따라 보유수량 행 하나를 잠금 (1730 이상 = 상위만, 미만 = 하위만, 레벨 모름 = 둘 다) (원본 ApplyQtyRowLock)
-    void CalculatorManager::ApplyQuantityLock(const Models::Character& character)
-    {
-        const bool isLevelKnown{ character.GetItemLevel() > 0.0 };
-        const bool isTopTier{ character.GetItemLevel() >= Core::APPConstants::TOP_MATERIAL_MIN_LEVEL };
-
-        m_view->SetQuantityEditable(MaterialTier::TIER_TOP, !isLevelKnown || isTopTier);
-        m_view->SetQuantityEditable(MaterialTier::TIER_BOTTOM, !isLevelKnown || !isTopTier);
     }
 
     // 화면에 표시할 캐릭터 (고른 캐릭터 하나, 없으면 빈 목록) — 포인터는 저장소 데이터를 가리키기만 함
@@ -619,7 +604,7 @@ namespace LostArkMultiTool::Views
         return characters;
     }
 
-    // 모든 캐릭터의 상위 + 하위 재료값 합계 (시세 갱신 때 모든 캐릭터가 함께 계산되므로 저장된 계산값을 더하기만 함)
+    // 모든 캐릭터의 재료값 합계 (시세 갱신 때 모든 캐릭터가 함께 계산되므로 저장된 계산값을 더하기만 함)
     double CalculatorManager::CalculateRosterTotal() const
     {
         double rosterTotal{};
@@ -639,22 +624,12 @@ namespace LostArkMultiTool::Views
     {
         for (std::size_t index{ FIRST_MATERIAL_INDEX }; index < Core::APPConstants::MAT_KEYS.size(); ++index)
         {
-            double topQuantity{};
-            double bottomQuantity{};
+            double quantity{};   // 원정대 전체 보유수량
             for (const auto& entry : m_repository->GetData().GetCharacters())
             {
-                const Models::ItemData& item{ entry.second.GetMaterial(Core::APPConstants::MAT_KEYS[index]) };
-                topQuantity += item.GetTopQty();
-                bottomQuantity += item.GetBottomQty();
+                quantity += GetQuantity(entry.second.GetMaterial(Core::APPConstants::MAT_KEYS[index]));   // 캐릭터마다 더함
             }
-
-            // 불씨 · 바늘 · 마력핵 2종은 상위 · 하위 구분 없이 총합 하나로 표시 (하위를 0으로 넘기면 View가 숫자 하나만 씀)
-            if (std::ranges::contains(SUM_ONLY_MATERIAL_KEYS, Core::APPConstants::MAT_KEYS[index]))
-            {
-                topQuantity += bottomQuantity;   // 상위 + 하위 합계
-                bottomQuantity = 0.0;            // 하위 칸은 비움
-            }
-            m_view->ShowRosterQuantity(index, topQuantity, bottomQuantity);
+            m_view->ShowRosterQuantity(index, quantity);   // 숫자 하나로 표시
         }
     }
 

@@ -2,162 +2,104 @@ export module LostArkMultiTool.Models.RefineData;
 
 import std;
 
-// 재련 시뮬레이터의 게임 데이터 (재련 확률 · 재료 소모량 · 상급 재련 기대 시도 수 · 아이템 레벨 공식 · 계승 규칙)
+// 재련 시뮬레이터의 게임 데이터 (2부 <신들의 전쟁> 슬롯 재련: 단계별 성공 확률 · 선택 재료 · 장인의 기운 · 재료 이름)
 // 숫자 표는 Refine_Data.cpp에 있고, 여기에는 표를 읽는 형식과 함수만 둠
-// 출처: 로아업 통합 재련 계산기가 쓰는 표 (게임 안 재련 정보와 같은 값)
+// 출처: 확률표는 정재 제보(2026-12-23, 공식 미공개), 재료 이름 · 묶음은 오픈 API 거래소 실측(Verify/patch/2026-12-23/API_정보_정리.md 8-2)
+// 단계별 재료 수량 · 골드는 공식 미공개 → 표에 넣지 않고 사용자가 구간별 1회 비용을 입력함
 export namespace LostArkMultiTool::Models::RefineData
 {
-    // 장비 단계 (에기르 = 운명의 업화 · 결단, 세르카 = 운명의 전율)
-    enum class EquipmentTier
+    // 슬롯 종류 (재료 · 선택 재료가 다름)
+    enum class EquipmentKind : std::size_t
     {
-        TIER_AEGIR,
-        TIER_SERCA
+        KIND_ARMOR,    // 방어구 슬롯 (투구 · 견갑 · 상의 · 장갑 · 하의 · 허리띠) = 생명의 수호석 · 위대한 바늘
+        KIND_WEAPON,   // 무기 슬롯 (무기 · 완갑) = 생명의 파괴석 · 위대한 불씨
+        KIND_COUNT     // 종류 수 (배열 크기용 끝 표식)
     };
 
-    // 장비 종류 (재료 · 확률표가 다름)
-    enum class EquipmentKind
-    {
-        KIND_ARMOR,    // 방어구 (투구 · 어깨 · 상의 · 하의 · 장갑)
-        KIND_WEAPON    // 무기
-    };
+    inline constexpr std::size_t KIND_COUNT{ static_cast<std::size_t>(EquipmentKind::KIND_COUNT) };   // 슬롯 종류 수
 
-    // 재련 재료 (재료 가격 표 순서 = 로아업 재료 목록 순서)
+    // 종류 → 배열 번호
+    [[nodiscard]] constexpr std::size_t ToKindIndex(EquipmentKind kind) noexcept
+    {
+        return static_cast<std::size_t>(kind);   // 열거 값 그대로
+    }
+
+    // 재련 재료 (재료 가격 표 순서)
     enum class RefineMaterial : std::size_t
     {
-        MATERIAL_GOLD,
-        MATERIAL_ABIDOS_FUSION,
-        MATERIAL_SUPERIOR_ABIDOS_FUSION,
-        MATERIAL_DESTINY_SHARD,
-        MATERIAL_DESTINY_LEAPSTONE,
-        MATERIAL_GREAT_DESTINY_LEAPSTONE,
-        MATERIAL_DESTINY_GUARDIAN_STONE,
-        MATERIAL_DESTINY_DESTRUCTION_STONE,
-        MATERIAL_GUARDIAN_CRYSTAL,
-        MATERIAL_DESTRUCTION_CRYSTAL,
-        MATERIAL_GLACIER_BREATH,
-        MATERIAL_LAVA_BREATH,
-        MATERIAL_TAILORING_HELLFIRE_11_14,
-        MATERIAL_TAILORING_HELLFIRE_15_18,
-        MATERIAL_TAILORING_HELLFIRE_19_20,
-        MATERIAL_METALLURGY_HELLFIRE_11_14,
-        MATERIAL_METALLURGY_HELLFIRE_15_18,
-        MATERIAL_METALLURGY_HELLFIRE_19_20,
-        MATERIAL_TAILORING_TREMOR_12_15,
-        MATERIAL_TAILORING_TREMOR_16_19,
-        MATERIAL_METALLURGY_TREMOR_12_15,
-        MATERIAL_METALLURGY_TREMOR_16_19,
-        MATERIAL_MASTER_TAILORING_1,
-        MATERIAL_MASTER_TAILORING_2,
-        MATERIAL_MASTER_TAILORING_3,
-        MATERIAL_MASTER_TAILORING_4,
-        MATERIAL_MASTER_METALLURGY_1,
-        MATERIAL_MASTER_METALLURGY_2,
-        MATERIAL_MASTER_METALLURGY_3,
-        MATERIAL_MASTER_METALLURGY_4,
-        MATERIAL_COUNT
+        MATERIAL_GOLD,               // 골드 (1회 시도 비용의 골드)
+        MATERIAL_LIFE_DESTRUCTION,   // 생명의 파괴석 (무기 슬롯)
+        MATERIAL_LIFE_GUARDIAN,      // 생명의 수호석 (방어구 슬롯)
+        MATERIAL_LUMENTER_FUSION,    // 루멘테르 융화 재료 (공통)
+        MATERIAL_GREAT_EMBER,        // 위대한 불씨 (무기 선택 재료)
+        MATERIAL_GREAT_NEEDLE,       // 위대한 바늘 (방어구 선택 재료)
+        MATERIAL_COUNT               // 재료 수 (배열 크기용 끝 표식)
     };
 
-    inline constexpr std::size_t MATERIAL_COUNT{ static_cast<std::size_t>(RefineMaterial::MATERIAL_COUNT) };
+    inline constexpr std::size_t MATERIAL_COUNT{ static_cast<std::size_t>(RefineMaterial::MATERIAL_COUNT) };   // 재료 수
 
     // 재료 → 배열 번호
     [[nodiscard]] constexpr std::size_t ToIndex(RefineMaterial material) noexcept
     {
-        return static_cast<std::size_t>(material);
+        return static_cast<std::size_t>(material);   // 열거 값 그대로
     }
 
-    // 재료 하나의 이름 · 거래소 조회 방법
+    // 재료 하나의 이름 · 거래소 조회 방법 · 귀속재료 계산기 키
     struct MaterialInfo
     {
-        std::string_view m_name;        // 화면 · 저장 이름 (UTF-8)
-        std::string_view m_marketName;  // 거래소 검색 이름 (빈 문자열 = 조회하지 않음, 골드)
-        bool m_isShard{};               // 파편 주머니 시세 (소 1000 · 중 2000 · 대 3000개 중 파편 1개가 가장 싼 값)
+        std::string_view m_name;         // 화면 · 저장 이름 (UTF-8)
+        std::string_view m_marketName;   // 거래소 검색 이름 (빈 문자열 = 조회하지 않음, 골드)
+        std::string_view m_rosterKey;    // 귀속재료 계산기 재료 키 (빈 문자열 = 불러오지 않음, 골드)
     };
 
-    // ===== 강화 단계 · 상급 재련 범위 =====
-    inline constexpr int MAX_ENHANCEMENT{ 25 };              // 일반 재련 최대 단계
-    inline constexpr int MIN_AEGIR_ENHANCEMENT{ 10 };        // 에기르 재련표 시작 (+10 → +11부터 있음)
-    inline constexpr int MIN_SERCA_ENHANCEMENT{ 11 };        // 세르카 재련표 시작 (+11 → +12부터 있음, 계승하면 +11 이상)
-    inline constexpr int MAX_ADVANCED_ENHANCEMENT{ 40 };     // 상급 재련 최대 단계 (에기르만)
-    inline constexpr int ADVANCED_BLOCK_SIZE{ 10 };          // 상급 재련은 10단계씩 같은 표 (1~10, 11~20, 21~30, 31~40)
-    inline constexpr int ADVANCED_BLOCK_COUNT{ MAX_ADVANCED_ENHANCEMENT / ADVANCED_BLOCK_SIZE };
-    inline constexpr int INHERIT_ENHANCEMENT{ 20 };          // 계승할 수 있는 에기르 강화 단계 (+20 이상)
-    inline constexpr int INHERIT_ADVANCED_ENHANCEMENT{ 40 }; // 계승할 수 있는 에기르 상급 재련 단계
+    // ===== 단계 범위 =====
+    inline constexpr int MIN_STAGE{ 0 };    // 슬롯 재련 최저 단계
+    inline constexpr int MAX_STAGE{ 25 };   // 슬롯 재련 최고 단계 (슬롯별 0 → 25)
 
-    // 장비 한 부위의 상태
-    struct EquipmentState
+    // ===== 확률 단위 =====
+    inline constexpr int RATE_SCALE{ 10'000 };   // 확률을 만분율 정수로 다룸 (30% = 3000, 1.5% = 150 → 장인의 기운 누적을 오차 없이 계산)
+
+    // ===== 선택 재료 (정재 제보) =====
+    inline constexpr int SUPPORT_EMBER_COUNT{ 25 };    // 무기 슬롯 1회 시도에 넣는 위대한 불씨 수 (전량 = 확률 2배)
+    inline constexpr int SUPPORT_NEEDLE_COUNT{ 20 };   // 방어구 슬롯 1회 시도에 넣는 위대한 바늘 수 (전량 = 확률 2배)
+    inline constexpr int SUPPORT_RATE_MULTIPLIER{ 2 }; // 선택 재료 전량 사용 시 성공 확률 배수 (덜 넣을 때 비례 여부는 미확인 → 넣음 · 안 넣음만 지원)
+
+    // ===== 장인의 기운 =====
+    inline constexpr int ARTISAN_ENERGY_FULL{ RATE_SCALE };   // 장인의 기운 최대치 100% (가정: 공식 미공개, 최대가 되면 다음 시도 100% 성공)
+    inline constexpr int ARTISAN_ENERGY_GAIN_NUMERATOR{ 1 };     // 실패 1회당 그 시도 성공 확률 × 1/1 만큼 누적 (제보: "실패 시 그 단계 확률만큼")
+    inline constexpr int ARTISAN_ENERGY_GAIN_DENOMINATOR{ 1 };   // 위 누적 비율의 분모 (1부처럼 비율이 다르게 확인되면 여기만 고침)
+
+    // 확률 구간 하나 (m_firstFrom → m_firstFrom + 1 ~ m_lastFrom → m_lastFrom + 1 이 같은 기본 확률)
+    struct ProbabilityBand
     {
-        EquipmentTier m_tier{ EquipmentTier::TIER_AEGIR };
-        int m_enhancement{};          // 일반 재련 단계 (+n)
-        int m_advancedEnhancement{};  // 상급 재련 단계 (세르카는 항상 0)
-
-        [[nodiscard]] bool operator==(const EquipmentState& other) const noexcept = default;
+        int m_firstFrom{};   // 구간 첫 시작 단계
+        int m_lastFrom{};    // 구간 마지막 시작 단계
+        int m_baseRate{};    // 기본 성공 확률 (만분율)
     };
 
-    // 재료와 수량
-    struct MaterialAmount
-    {
-        RefineMaterial m_material{ RefineMaterial::MATERIAL_GOLD };
-        double m_amount{};
-    };
-
-    // 성공 확률을 올려 주는 보조 재료 (숨결 = 최대 m_maxCount개까지 1개당 확률, 책 = 1개)
-    struct SupportMaterial
-    {
-        RefineMaterial m_material{ RefineMaterial::MATERIAL_GOLD };
-        int m_maxCount{};
-        double m_probability{};   // 1개당 추가 확률
-    };
-
-    // 일반 재련 한 단계 (m_targetLevel - 1 → m_targetLevel)
-    struct NormalStep
-    {
-        int m_targetLevel{};
-        double m_baseProbability{};                // 기본 성공 확률
-        std::vector<MaterialAmount> m_materials;   // 1회 시도에 드는 재료 (골드 포함)
-        std::optional<SupportMaterial> m_breath;   // 숨결
-        std::optional<SupportMaterial> m_book;     // 강화책 (없는 단계는 nullopt)
-    };
-
-    // 상급 재련 기대 시도 수 표 한 줄 (K = 숨결 사용 + 2 × 책 사용, 턴 종류별)
-    struct AdvancedTryRow
-    {
-        int m_normalK{};
-        int m_bonusK{};
-        int m_enhancedBonusK{};
-        double m_freeNormalTry{};       // 무료 일반 턴 (재료 없이 보조 재료만)
-        double m_paidNormalTry{};       // 유료 일반 턴
-        double m_bonusTry{};            // 선조 턴
-        double m_enhancedBonusTry{};    // 강화 선조 턴
-    };
-
-    // 상급 재련 10단계 묶음 하나
-    struct AdvancedBlock
-    {
-        std::vector<MaterialAmount> m_materials;    // 1회 시도에 드는 재료 (골드 포함)
-        MaterialAmount m_breath;                    // 한 턴에 넣는 숨결 (넣으면 이 수량 전부)
-        RefineMaterial m_book{};                    // 장인의 야금술 · 재봉술
-        bool m_hasEnhancedBonus{};                  // 강화 선조 턴이 있는 묶음 (21~40)
-        std::span<const AdvancedTryRow> m_tryRows;  // 기대 시도 수 표 (정적 데이터)
-    };
+    inline constexpr std::size_t BAND_COUNT{ 7 };   // 확률 구간 수 (30 · 20 · 10 · 8 · 6 · 3 · 1.5%, 1회 비용도 이 구간별로 입력)
 
     // 재료 정보 (범위를 벗어나면 std::out_of_range)
     [[nodiscard]] const MaterialInfo& GetMaterialInfo(RefineMaterial material);
 
-    // 일반 재련 fromLevel → fromLevel + 1 (표에 없는 단계면 nullopt)
-    [[nodiscard]] std::optional<NormalStep> FindNormalStep(EquipmentTier tier, EquipmentKind kind, int fromLevel);
+    // 확률 구간 수 · 구간 하나 (범위를 벗어나면 std::out_of_range)
+    [[nodiscard]] std::size_t GetBandCount() noexcept;
+    [[nodiscard]] const ProbabilityBand& GetBand(std::size_t bandIndex);
 
-    // 상급 재련 묶음 (blockIndex 0 = 1~10단계 ... 3 = 31~40단계, 범위를 벗어나면 nullopt)
-    [[nodiscard]] std::optional<AdvancedBlock> FindAdvancedBlock(EquipmentKind kind, int blockIndex);
+    // 시작 단계 → 그 단계가 속한 구간 번호 (0 ~ 24 밖이면 nullopt)
+    [[nodiscard]] std::optional<std::size_t> FindBandIndex(int fromStage) noexcept;
 
-    // 부위 하나의 아이템 레벨 (에기르: 1730 + (강화 − 20) × 5 + (상급 − 40), 세르카: 1725 + (강화 − 10) × 5)
-    [[nodiscard]] int CalculateItemLevel(const EquipmentState& state) noexcept;
+    // fromStage → fromStage + 1 의 성공 확률 (만분율, 선택 재료면 2배 · 최대 100%, 범위 밖이면 0)
+    [[nodiscard]] int GetSuccessRate(int fromStage, bool useSupport) noexcept;
 
-    // 계승 후 세르카 시작 단계 (에기르 +20 → +11, +21 → +12, +22 → +13, +23 → +14, +24 → +16, +25 → +18)
-    [[nodiscard]] int GetInheritStartLevel(int aegirEnhancement) noexcept;
+    // 실패 1회에 쌓이는 장인의 기운 (만분율, 성공 확률 기준)
+    [[nodiscard]] int GetArtisanGain(int successRate) noexcept;
 
-    // 계승 준비가 끝난 부위인지 (세르카이거나 에기르 +20 · 상급 40 이상)
-    [[nodiscard]] bool IsInheritPrepared(const EquipmentState& state) noexcept;
+    // 종류별 재료 (무기 = 파괴석 · 불씨, 방어구 = 수호석 · 바늘)
+    [[nodiscard]] RefineMaterial GetStoneMaterial(EquipmentKind kind) noexcept;
+    [[nodiscard]] RefineMaterial GetSupportMaterial(EquipmentKind kind) noexcept;
+    [[nodiscard]] int GetSupportCount(EquipmentKind kind) noexcept;   // 1회 시도에 넣는 선택 재료 수 (불씨 25 · 바늘 20)
 
-    // 상태가 표 범위 안인지 (에기르 +10~+25 · 상급 0~40, 세르카 +11~+25)
-    [[nodiscard]] bool IsValidState(const EquipmentState& state) noexcept;
+    // 단계가 범위(0 ~ 25) 안인지
+    [[nodiscard]] bool IsValidStage(int stage) noexcept;
 }
