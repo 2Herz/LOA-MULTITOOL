@@ -2543,6 +2543,71 @@ namespace LostArkMultiTool::Core::SelfTest
             }
             reporter.Check(isSingleRow, "버프 한 줄 샘플은 모두 ROW_SELF", std::format("{}개", iconTotal));   // 결과
         }
+
+        // 박스 없는 원본 샘플 2장 (SplitText 붙은 숫자 자르기 회귀): 아이콘 수 · 줄 · 위치 · 남은 시간 글자
+        void CheckBuffRawSamples(Reporter& reporter, const std::filesystem::path& reportPath)
+        {
+            const auto folder{ FindSampleFolder(reportPath.parent_path()) };   // Verify/screens
+            if (!folder.has_value()) { reporter.Check(true, "버프 박스 없는 원본 (건너뜀)", "Verify/screens 없음"); return; }   // 데이터 없는 PC
+            const std::filesystem::path rawFolder{ folder->parent_path() / L"vision" / L"2026-12-24" };   // 원본 샘플 폴더
+            constexpr int POSITION_TOLERANCE{ 2 };   // 위치 허용 오차 (픽셀)
+
+            // 기대 아이콘 하나 (글자가 비어 있으면 글자는 검사하지 않음)
+            struct RawIcon
+            {
+                int m_x;                  // 왼쪽 X
+                int m_y;                  // 위쪽 Y
+                Vision::BuffRow m_row;    // 기대 줄
+                std::string_view m_text;  // 기대 글자 (빈 글자 = 검사 안 함)
+            };
+            struct RawSample
+            {
+                std::wstring_view m_file;             // 파일 이름
+                std::vector<RawIcon> m_icons;         // 기대 아이콘들
+            };
+            using Row = Vision::BuffRow;   // 줄 이름 줄임
+            const std::array<RawSample, 2> samples{ {
+                { L"buff_raw_serka_1.webp", { { 715, 883, Row::ROW_OTHERS, "" }, { 743, 883, Row::ROW_OTHERS, "" }, { 773, 883, Row::ROW_OTHERS, "33s" },
+                    { 801, 883, Row::ROW_OTHERS, "5s" }, { 830, 883, Row::ROW_OTHERS, "" }, { 830, 942, Row::ROW_SELF, "17s" } } },
+                { L"buff_raw_serka_2.webp", { { 743, 880, Row::ROW_OTHERS, "6s" }, { 772, 880, Row::ROW_OTHERS, "25s" }, { 801, 880, Row::ROW_OTHERS, "34s" },
+                    { 830, 880, Row::ROW_OTHERS, "34s" }, { 831, 939, Row::ROW_SELF, "6s" } } } } };   // 정재 원본 기대값
+            for (const RawSample& sample : samples)   // 샘플마다
+            {
+                const std::string name{ Core::TextEncoding::WideToUTF8(std::wstring{ sample.m_file }) };   // 보고용 이름
+                const auto frame{ Vision::ImageFile::Load(rawFolder / sample.m_file) };   // 이미지
+                if (!frame.has_value()) { reporter.Check(true, std::format("버프 박스 없는 원본 {} (건너뜀)", name), "파일 없음"); continue; }   // 없으면 건너뜀
+                const Vision::PixelRect area{ Vision::BuffDetector::GetBuffArea(frame->GetWidth(), frame->GetHeight()) };   // 버프 영역
+                const std::vector<Vision::PixelRect> icons{ Vision::BuffDetector::FindIcons(*frame, area, false) };          // 아이콘들
+                const std::vector<Vision::BuffRow> rows{ Vision::BuffDetector::ClassifyRows(icons, frame->GetHeight()) };    // 줄 나누기
+                std::size_t matched{};     // 위치 · 줄이 맞은 수
+                std::size_t textChecked{}; // 글자 검사 수
+                std::size_t textPassed{};  // 글자가 맞은 수
+                std::string failures;      // 틀린 것
+                for (const RawIcon& expected : sample.m_icons)   // 기대 아이콘마다
+                {
+                    bool isFound{};   // 찾았는지
+                    for (std::size_t index{}; index < icons.size() && index < rows.size(); ++index)   // 찾은 아이콘 중에서
+                    {
+                        if (std::abs(icons[index].m_x - expected.m_x) > POSITION_TOLERANCE || std::abs(icons[index].m_y - expected.m_y) > POSITION_TOLERANCE || rows[index] != expected.m_row) continue;   // 다른 아이콘
+                        isFound = true;   // 위치 · 줄 일치
+                        ++matched;        // 맞은 수
+                        if (!expected.m_text.empty())   // 글자도 검사
+                        {
+                            ++textChecked;   // 글자 검사 수
+                            const std::optional<std::string> text{ Vision::BuffDetector::ReadText(*frame, icons[index], false) };   // 남은 시간 글자
+                            if (text.has_value() && *text == expected.m_text) ++textPassed;   // 맞음
+                            else failures += std::format(" [({}, {}): {} (정답 {})]", expected.m_x, expected.m_y, text.value_or("없음"), expected.m_text);   // 틀림
+                        }
+                        break;   // 다음 기대 아이콘
+                    }
+                    if (!isFound) failures += std::format(" [({}, {}) 아이콘 없음]", expected.m_x, expected.m_y);   // 못 찾음
+                }
+                const bool isDetectEmpty{ Vision::BuffDetector::Detect(*frame).m_icons.empty() };   // 모르는 아이콘만 있어야 함
+                reporter.Check(icons.size() == sample.m_icons.size() && matched == sample.m_icons.size() && textPassed == textChecked && isDetectEmpty,
+                    std::format("버프 박스 없는 원본 {} (아이콘 {}개 · 줄 · 위치 ±2px · 남은 시간 글자 · Detect 결과 없음)", name, sample.m_icons.size()),
+                    std::format("아이콘 {}개 · 위치 {} · 글자 {}/{} · Detect 없음 {}{}", icons.size(), matched, textPassed, textChecked, isDetectEmpty, failures));   // 결과
+            }
+        }
     }
 
     bool IsRequested(std::wstring_view commandLine) noexcept
@@ -2583,6 +2648,7 @@ namespace LostArkMultiTool::Core::SelfTest
             CheckScrollQuotes(reporter);                         // 2부 주문서 거래 횟수 구분 · 페이지
             CheckMaterialValue(reporter);                        // 귀속재료 재료 가치 = (상위 + 하위) × 단가
             CheckBuffRows(reporter, reportPath);                 // 버프 2줄 배치
+            CheckBuffRawSamples(reporter, reportPath);           // 버프 박스 없는 원본 (붙은 숫자 자르기)
             CheckRefineBookSecondUpdate(reporter);               // 2부 강화책 정렬
             CheckParadiseManualInput(reporter);                  // 낙원력 손 입력
             CheckPanelUserBounds(reporter);                      // 오버레이 패널 사용자 위치

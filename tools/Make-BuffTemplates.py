@@ -379,7 +379,7 @@ def split_text(bits, center):
         if r - l > DIGIT_MAX_WIDTH:                 # 숫자 두 개가 붙음
             cut = cut_column(bits, l + 3, r - 3, (l + r) // 2)
             if bits[:, l:cut].sum() >= DIGIT_MIN_INK and bits[:, cut:r].sum() >= DIGIT_MIN_INK:   # 양쪽 다 글자일 때만 나눔
-                queue = [[l, cut], [cut + (0 if bits[:, cut].any() else 1), r]] + queue
+                queue = [[l, cut], [cut + 1, r]] + queue   # 오른쪽 조각은 자른 열 다음부터 (Buff_Detector SplitText와 같은 규칙, 12/24)
                 continue
         if r <= l or not bits[:, l:r].any():
             continue

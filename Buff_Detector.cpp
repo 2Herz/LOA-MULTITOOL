@@ -443,7 +443,7 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
                     const int cut = FindCutColumn(bits, left + DIGIT_SPLIT_MARGIN, right - DIGIT_SPLIT_MARGIN, (left + right) / 2);
                     if (bits.Ink(left, cut) >= DIGIT_MIN_INK && bits.Ink(cut, right) >= DIGIT_MIN_INK)   // 양쪽 다 글자일 때만
                     {
-                        queue.push_front({ cut + (bits.ColumnInk(cut) > 0 ? 0 : 1), right });
+                        queue.push_front({ cut + 1, right });                                      // 오른쪽 숫자 (자른 열은 두 숫자를 잇는 다리라 뺌: 넣으면 "34"가 3 · 1 · 4로 또 잘림, serka_2)
                         queue.push_front({ left, cut });
                         continue;
                     }
