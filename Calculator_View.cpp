@@ -33,8 +33,8 @@ namespace LostArkMultiTool::Views
 
         constexpr std::size_t COL_CATEGORY{ 0 };
         constexpr std::size_t COL_FIRST_MAT{ 1 };
-        constexpr std::size_t COL_LAST_MAT{ 7 };
-        constexpr std::size_t COL_TOTAL{ 8 };
+        constexpr std::size_t COL_LAST_MAT{ Core::APPConstants::MAT_COLUMN_COUNT - 1 };   // 마지막 재료 열 (2부 재료 6종 → 6)
+        constexpr std::size_t COL_TOTAL{ Core::APPConstants::MAT_COLUMN_COUNT };          // 합계 열 (재료 열 바로 뒤)
 
         constexpr float LABEL_COLUMN_WEIGHT{ 1.3f };     // 구분 · 합계 열은 재료 열보다 조금 넓게
         constexpr float MATERIAL_COLUMN_WEIGHT{ 1.0f };
@@ -49,7 +49,7 @@ namespace LostArkMultiTool::Views
             L"상위단가", L"하위단가", L"상위재료값", L"하위재료값", L"보유수량(상위)", L"보유수량(하위)", L"★ 캐릭터 자산 ★", L"★ 원정대 자산 ★"
         };
         constexpr std::array<std::wstring_view, COL_TOTAL + 1> COLUMN_HEADERS{
-            L"구분", L"운파", L"파괴석", L"수호석", L"돌파석", L"아비도스", L"용숨", L"빙숨", L"합계(골드)"
+            L"구분", L"운파", L"생명 파괴석", L"생명 수호석", L"융화(2부)", L"위대한 불씨", L"위대한 바늘", L"합계(골드)"   // 2부 재료 (MAT_KEYS 순서, 12/23 공지)
         };
         constexpr std::wstring_view ZERO_TEXT{ L"0" };
         constexpr std::wstring_view ROSTER_QUANTITY_FORMAT{ L"{} / {}" };   // 원정대 자산 행: "상위 / 하위" 보유수량

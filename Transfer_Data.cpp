@@ -168,8 +168,8 @@ namespace LostArkMultiTool::Models::TransferData  // 2부 이관 표 네임스�
             { "지능", "5티어", "4티어" },     // 주스탯
         } };
 
-        // ===== 스톤 활성화 포인트 → 각인 업그레이드 =====
-        constexpr std::array<StoneTransferRow, 8> STONE_TABLE{ {
+        // ===== 스톤 활성화 포인트 → 각인 업그레이드 (12/23 공지: 합계 4는 2+2 · 4+0 모두 슬롯 1개 3단계) =====
+        constexpr std::array<StoneTransferRow, 9> STONE_TABLE{ {
             { 4, 4, "슬롯 5개 7단계 +@" },   // 8 (4+4)
             { 4, 3, "슬롯 5개 7단계" },      // 7 (4+3)
             { 3, 3, "슬롯 4개 7단계" },      // 6 (3+3)
@@ -178,9 +178,24 @@ namespace LostArkMultiTool::Models::TransferData  // 2부 이관 표 네임스�
             { 3, 2, "슬롯 2개 7단계" },      // 5 (3+2, 예: 9/7돌)
             { 3, 1, "슬롯 1개 5단계" },      // 4 (3+1)
             { 2, 2, "슬롯 1개 3단계" },      // 4 (2+2)
+            { 4, 0, "슬롯 1개 3단계" },      // 4 (4+0, 12/23 공지에서 추가 · 2+2와 같은 결과)
         } };
 
-        constexpr std::string_view SOURCE_TEXT{ "2026-11-25 공식 공지 「2부 업데이트에 따른 주요 개편 사항 사전 안내」 기준" };   // 표 출처
+        // ===== 반영 안 된 스톤 (합계 5 이상) → 장신구 마력핵 (12/23 공지, 합계 8은 공지에 없음) =====
+        constexpr int CORE_SUM_FIVE_COUNT{ 10 };    // 합계 5 (4+1 · 3+2) → 마력핵 10개
+        constexpr int CORE_FOUR_TWO_COUNT{ 20 };    // 4+2 → 마력핵 20개
+        constexpr int CORE_THREE_THREE_COUNT{ 30 }; // 3+3 → 마력핵 30개
+        constexpr int CORE_SUM_SEVEN_COUNT{ 50 };   // 합계 7 (4+3) → 마력핵 50개
+        constexpr int CORE_NONE_COUNT{ 0 };         // 표 밖 (마력핵 없음)
+        constexpr std::array<StoneCoreRow, 5> STONE_CORE_TABLE{ {
+            { 4, 3, CORE_SUM_SEVEN_COUNT },     // 7 (4+3)
+            { 3, 3, CORE_THREE_THREE_COUNT },   // 6 (3+3)
+            { 4, 2, CORE_FOUR_TWO_COUNT },      // 6 (4+2)
+            { 4, 1, CORE_SUM_FIVE_COUNT },      // 5 (4+1)
+            { 3, 2, CORE_SUM_FIVE_COUNT },      // 5 (3+2)
+        } };
+
+        constexpr std::string_view SOURCE_TEXT{ "12/23 2부 업데이트 공지 기준" };   // 표 출처 (11/25 사전 안내 표 + 12/23 공지 정정)
 
         // ===== 2부 업데이트 안내 글자 =====
         constexpr std::string_view UPDATE_BEFORE_FORMAT{ "{}/{} 2부 업데이트 적용 · D-{}" };   // 업데이트 전 ("12/23 2부 업데이트 적용 · D-21")
@@ -199,6 +214,19 @@ namespace LostArkMultiTool::Models::TransferData  // 2부 이관 표 네임스�
     std::span<const BraceletRule> GetBraceletRules() noexcept { return BRACELET_RULES; }            // 팔찌 옵션 티어
     std::span<const BraceletStatRule> GetBraceletStatRules() noexcept { return BRACELET_STAT_RULES; }   // 팔찌 스탯 티어
     std::span<const StoneTransferRow> GetStoneTable() noexcept { return STONE_TABLE; }              // 스톤 표
+    std::span<const StoneCoreRow> GetStoneCoreTable() noexcept { return STONE_CORE_TABLE; }         // 마력핵 표
+
+    // 활성화 포인트 → 장신구 마력핵 수 (표 밖이면 0)
+    int FindStoneCoreCount(int high, int low) noexcept
+    {
+        const int sortedHigh{ std::max(high, low) };   // 높은 쪽 (순서가 바뀌어 들어와도 같게)
+        const int sortedLow{ std::min(high, low) };    // 낮은 쪽
+        for (const StoneCoreRow& row : STONE_CORE_TABLE)   // 표의 행마다
+        {
+            if (row.m_high == sortedHigh && row.m_low == sortedLow) return row.m_count;   // 같은 조합
+        }
+        return CORE_NONE_COUNT;   // 표 밖
+    }
     std::string_view GetSourceText() noexcept { return SOURCE_TEXT; }                               // 표 출처
     bool IsSupporterClass(std::string_view className) noexcept { return std::ranges::contains(SUPPORTER_CLASSES, className); }   // 서포터 직업인지
     bool IsDealerEngraving(std::string_view name) noexcept { return std::ranges::contains(DEALER_ENGRAVINGS, name); }            // 딜러 유효 각인인지

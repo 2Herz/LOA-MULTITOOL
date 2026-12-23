@@ -30,15 +30,15 @@
     "semantic_hash": ""
   },
   "Accessory_Finder_Manager.cpp": {
-    "mtime": 1797353908.4166765,
-    "seen": 1797402270.2782059,
-    "ast_hash": "b5c9f8a7a177b7eb8732b1c86afea5cc",
+    "mtime": 1798017489.6087675,
+    "seen": 1798018949.5914032,
+    "ast_hash": "ec3eb7e645620ba7b4f57a1dd7c884d7",
     "semantic_hash": ""
   },
   "Accessory_Finder_View.cpp": {
-    "mtime": 1797351652.5826814,
-    "seen": 1797353410.7110608,
-    "ast_hash": "8c1dbcbd0694f3ff1fac6617786cb0f9",
+    "mtime": 1798017506.2045527,
+    "seen": 1798018949.5914164,
+    "ast_hash": "ffebf88af3ae0b4d7cae1964054c0f6b",
     "semantic_hash": ""
   },
   "Accessory_Search_Service.cpp": {
@@ -78,9 +78,9 @@
     "semantic_hash": "196a5515daa24b15a4b34bde691e5439"
   },
   "Asset_Calculator_Service.cpp": {
-    "mtime": 1795360503.4179056,
-    "seen": 1795360831.3142085,
-    "ast_hash": "f275c3b36f51cfe9a9a8f2cae7b92e26",
+    "mtime": 1798016555.1981926,
+    "seen": 1798018949.5915825,
+    "ast_hash": "6dc041f1cc7b162969273677e819a7fb",
     "semantic_hash": ""
   },
   "Auction_Accessory_Search_Service.cpp": {
@@ -120,22 +120,22 @@
     "semantic_hash": ""
   },
   "Calculator_Manager.cpp": {
-    "mtime": 1797353794.1411595,
-    "seen": 1797402270.2784414,
-    "ast_hash": "c8e9dedba8f50b3608cfca217628a282",
+    "mtime": 1798016730.6043384,
+    "seen": 1798018949.591769,
+    "ast_hash": "de29a8069b9c866b04fbf0b90561a21a",
     "semantic_hash": ""
   },
   "Calculator_View.cpp": {
-    "mtime": 1795959022.2996697,
-    "seen": 1795959378.1536155,
-    "ast_hash": "cb6a24d381a971838e5234a7b49f7844",
+    "mtime": 1797993537.5760584,
+    "seen": 1797994428.7487962,
+    "ast_hash": "11c32fa96f551511f1f14f430ea5aa8b",
     "semantic_hash": ""
   },
   "Character.cpp": {
-    "mtime": 1793804546.9083574,
-    "seen": 1794002445.6221063,
-    "ast_hash": "44a91a7cff859a7d6bde767db083e154",
-    "semantic_hash": "44a91a7cff859a7d6bde767db083e154"
+    "mtime": 1797993481.530885,
+    "seen": 1797994428.748804,
+    "ast_hash": "29072f3e5e44e8e4cf1eb29e29b07ba8",
+    "semantic_hash": ""
   },
   "Character_Info.cpp": {
     "mtime": 1793916511.8590357,
@@ -222,16 +222,16 @@
     "semantic_hash": ""
   },
   "Gem_Catalog.cpp": {
-    "mtime": 1793883682.5361757,
-    "seen": 1794002445.6221225,
-    "ast_hash": "a9a51a19ecc215195fbf8b01f6026bbc",
-    "semantic_hash": "a9a51a19ecc215195fbf8b01f6026bbc"
+    "mtime": 1798016956.7847562,
+    "seen": 1798018949.5923882,
+    "ast_hash": "03961cdcfce3ce002518eabaeb98cebf",
+    "semantic_hash": ""
   },
   "Gem_Data.cpp": {
-    "mtime": 1793882373.1371498,
-    "seen": 1794002445.6221235,
-    "ast_hash": "456a2a83d0c40c5b7619c32ad09e5c5f",
-    "semantic_hash": "456a2a83d0c40c5b7619c32ad09e5c5f"
+    "mtime": 1798016956.7852619,
+    "seen": 1798018949.5924027,
+    "ast_hash": "b988e806f6f0c86e80207f4edf9fe70f",
+    "semantic_hash": ""
   },
   "Gem_Data_Repository.cpp": {
     "mtime": 1793880772.218283,
@@ -246,9 +246,9 @@
     "semantic_hash": ""
   },
   "Gem_Finder_View.cpp": {
-    "mtime": 1797351588.1487033,
-    "seen": 1797353410.7120914,
-    "ast_hash": "0263a099e70facab87ebcc83a6e8d1a7",
+    "mtime": 1798016956.787607,
+    "seen": 1798018949.5924444,
+    "ast_hash": "a0fb454ac2c393c5a84c8112d1f9c104",
     "semantic_hash": ""
   },
   "Gem_Price_Service.cpp": {
@@ -318,9 +318,9 @@
     "semantic_hash": ""
   },
   "JSON_Data_Repository.cpp": {
-    "mtime": 1796529256.50811,
-    "seen": 1796530505.878924,
-    "ast_hash": "d6db8850e35b34418106ed609b6fe2f1",
+    "mtime": 1797993492.2270472,
+    "seen": 1797994428.749267,
+    "ast_hash": "11a8e0b69292d09829e5130eb8884bd4",
     "semantic_hash": ""
   },
   "JSON_File_Store.cpp": {
@@ -390,9 +390,9 @@
     "semantic_hash": ""
   },
   "Market_Refine_Book_Price_Service.cpp": {
-    "mtime": 1794144620.5585718,
-    "seen": 1794146512.2755053,
-    "ast_hash": "dd03a81f54b7aab742049f61d85411eb",
+    "mtime": 1798016730.6007438,
+    "seen": 1798018949.592932,
+    "ast_hash": "3f3ba9164ec8e28a4d16831659592d65",
     "semantic_hash": ""
   },
   "Market_Refine_Simulation_Service.cpp": {
@@ -462,15 +462,15 @@
     "semantic_hash": "21903c8009ea506566bd051ab99cd1ad"
   },
   "Refine_Book_Finder_Manager.cpp": {
-    "mtime": 1797351692.298782,
-    "seen": 1797353410.7130113,
-    "ast_hash": "2c7cb0437448ccacf0e490bc287be7e9",
+    "mtime": 1797993648.175535,
+    "seen": 1797994428.749672,
+    "ast_hash": "8192ae661cf4b4097b319b8e4a69ef4b",
     "semantic_hash": ""
   },
   "Refine_Book_Finder_View.cpp": {
-    "mtime": 1797351353.3980498,
-    "seen": 1797353410.7130253,
-    "ast_hash": "3662f9aa61671f53b4ecf82a62a8b6bc",
+    "mtime": 1797993648.016045,
+    "seen": 1797994428.74968,
+    "ast_hash": "1d148829eee2799c0cafe3d9c5a5b31d",
     "semantic_hash": ""
   },
   "Refine_Book_Price_Service.cpp": {
@@ -588,9 +588,9 @@
     "semantic_hash": ""
   },
   "Tracker_Manager.cpp": {
-    "mtime": 1797353818.8123286,
-    "seen": 1797402270.2796319,
-    "ast_hash": "b81241b004e61f0bb9a9758d39639f6c",
+    "mtime": 1797993676.8086715,
+    "seen": 1797994428.7499528,
+    "ast_hash": "1b9419b7519739cf12edc07bd52ce647",
     "semantic_hash": ""
   },
   "Tracker_View.cpp": {
@@ -618,9 +618,9 @@
     "semantic_hash": "3f61dc7752024d48a6d12f6e3bedd4f4"
   },
   "WinHTTP_Market_API.cpp": {
-    "mtime": 1797515172.8929248,
-    "seen": 1797516109.3247085,
-    "ast_hash": "5b5dafe890717f51f9d4895988f99f52",
+    "mtime": 1798017165.036885,
+    "seen": 1798018949.5972562,
+    "ast_hash": "8e5b4fe1f1ee574ace475257919ecf19",
     "semantic_hash": ""
   },
   "main.cpp": {
@@ -660,15 +660,15 @@
     "semantic_hash": ""
   },
   "Visual.html": {
-    "mtime": 1797513395.9813926,
-    "seen": 1797515127.5849078,
-    "ast_hash": "1748fe3adafe830f2535272c80b4b610",
+    "mtime": 1797680047.263494,
+    "seen": 1797993049.0189836,
+    "ast_hash": "89281a2d1252795fbb71209d83d1d9b6",
     "semantic_hash": ""
   },
   "\ud328\uce58\ub178\ud2b8.md": {
-    "mtime": 1797513395.4303975,
-    "seen": 1797515127.5849173,
-    "ast_hash": "6515e2d48faf969176fc7d81d5323205",
+    "mtime": 1797518354.4258654,
+    "seen": 1797993049.018993,
+    "ast_hash": "cea84798de645a7e4942987f5b5cdeec",
     "semantic_hash": ""
   },
   "API_Key_Dialog.ixx": {
@@ -686,9 +686,9 @@
     "language": "language=.cpp"
   },
   "APP_Constants.ixx": {
-    "mtime": 1797513395.4183624,
-    "seen": 1797515127.5815578,
-    "ast_hash": "4a72bd357d1de8670e4be96c1d4705c3",
+    "mtime": 1798017165.0394104,
+    "seen": 1798018949.59138,
+    "ast_hash": "be7c2743a13543e2c5d3a1acf8bb3d97",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -700,16 +700,16 @@
     "language": "language=.cpp"
   },
   "Accessory_Finder_Manager.ixx": {
-    "mtime": 1797353862.3019247,
-    "seen": 1797402270.2782109,
-    "ast_hash": "e1e137f802f66f42e1d53cd06bacb29d",
+    "mtime": 1798017429.7001653,
+    "seen": 1798018949.5914094,
+    "ast_hash": "eca4c580397f5026aa426db319d1f07a",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
   "Accessory_Finder_View.ixx": {
-    "mtime": 1797351652.580675,
-    "seen": 1797353410.711067,
-    "ast_hash": "74d00ec77ac4a651c6331e5f494bbf6d",
+    "mtime": 1798017322.8973246,
+    "seen": 1798018949.5914228,
+    "ast_hash": "85bebe4b9f2b452dc6a9cd1a076a1c32",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -959,10 +959,10 @@
     "language": "language=.cpp"
   },
   "Gem_Catalog.ixx": {
-    "mtime": 1793881691.6197162,
-    "seen": 1794003452.2871394,
-    "ast_hash": "9e9544064e822691fb1899a96f830184",
-    "semantic_hash": "9e9544064e822691fb1899a96f830184",
+    "mtime": 1798016956.7827547,
+    "seen": 1798018949.5923963,
+    "ast_hash": "86585eb7fd20ffead0094e610b7cc31f",
+    "semantic_hash": "",
     "language": "language=.cpp"
   },
   "Gem_Data.ixx": {
@@ -1141,10 +1141,10 @@
     "language": "language=.cpp"
   },
   "Market_API.ixx": {
-    "mtime": 1794065133.8714247,
-    "seen": 1794065944.082506,
-    "ast_hash": "a83abff0f2c81f3795b53a624737a1b0",
-    "semantic_hash": "a83abff0f2c81f3795b53a624737a1b0",
+    "mtime": 1798017002.9033363,
+    "seen": 1798018949.5928633,
+    "ast_hash": "eedd90cb446f325f5da28696deb34967",
+    "semantic_hash": "",
     "language": "language=.cpp"
   },
   "Market_Ark_Gem_Price_Service.ixx": {
@@ -1162,9 +1162,9 @@
     "language": "language=.cpp"
   },
   "Market_Item.ixx": {
-    "mtime": 1794144620.553913,
-    "seen": 1794146512.2754972,
-    "ast_hash": "5167f36cbf702994118802bb5230e4ba",
+    "mtime": 1798017165.0348005,
+    "seen": 1798018949.592926,
+    "ast_hash": "cbefb393136afbea6b7fcad7a528da60",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -1274,9 +1274,9 @@
     "language": "language=.cpp"
   },
   "Refine_Book_Quote.ixx": {
-    "mtime": 1794144620.5924911,
-    "seen": 1794146512.2757773,
-    "ast_hash": "6275a5361b842e607a843e7341ecdb37",
+    "mtime": 1797993658.5480802,
+    "seen": 1797994428.7496958,
+    "ast_hash": "aff6f5fdae98919034a9a64a2039a8bc",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -1470,9 +1470,9 @@
     "language": "language=.cpp"
   },
   "WinHTTP_Market_API.ixx": {
-    "mtime": 1795360503.4143999,
-    "seen": 1795360831.316943,
-    "ast_hash": "5fc1303a9554ae136247715d547e8318",
+    "mtime": 1798017002.9092014,
+    "seen": 1798018949.5972638,
+    "ast_hash": "b1e2a21f82a323627430ff95d0586f2d",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -1483,28 +1483,28 @@
     "semantic_hash": "fe6b008775e0ca1e8efb1c4e4d76097a"
   },
   "Armory_Parser.cpp": {
-    "mtime": 1797348894.8853076,
-    "seen": 1797350773.1342676,
-    "ast_hash": "30a6b6c36f93aba9162f0ff2fc4c63d1",
+    "mtime": 1798016981.6341364,
+    "seen": 1798018949.591558,
+    "ast_hash": "3c2eab139705682e3eea4353bec2694e",
     "semantic_hash": ""
   },
   "Armory_Parser.ixx": {
-    "mtime": 1797348752.302497,
-    "seen": 1797350773.134273,
-    "ast_hash": "8b953e833a99dfbfe172d7d4654fc17c",
+    "mtime": 1798017002.911273,
+    "seen": 1798018949.5915635,
+    "ast_hash": "a5a95a8a9d54acf7aa62a4e7c22529e7",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
   "Character_Armory.cpp": {
-    "mtime": 1794144585.345513,
-    "seen": 1794146512.274706,
-    "ast_hash": "babe7f11d8ee04fea2277c96480b9506",
+    "mtime": 1798016667.3914635,
+    "seen": 1798018949.5918093,
+    "ast_hash": "8aded97ce85bc519d25a427123e734ae",
     "semantic_hash": ""
   },
   "Character_Armory.ixx": {
-    "mtime": 1795290607.034037,
-    "seen": 1795292013.9906504,
-    "ast_hash": "90ecea71aaf23a3f699512d2eb27ce19",
+    "mtime": 1798016981.6317496,
+    "seen": 1798018949.5918155,
+    "ast_hash": "89da10553e54ee7aeeb526eed86370ea",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -1742,9 +1742,9 @@
     "language": "language=.cpp"
   },
   "Self_Test.cpp": {
-    "mtime": 1797516192.3164785,
-    "seen": 1797517121.8518677,
-    "ast_hash": "7f1632a4686d42c9caa875bb76f3c1d8",
+    "mtime": 1798018070.7284966,
+    "seen": 1798018949.5968893,
+    "ast_hash": "a03874f996728f482af34c0b59bbd026",
     "semantic_hash": ""
   },
   "Self_Test.ixx": {
@@ -1897,9 +1897,9 @@
     "language": "language=.cpp"
   },
   "Transfer_Calculator.cpp": {
-    "mtime": 1795583890.0786388,
-    "seen": 1795584223.2711115,
-    "ast_hash": "3f00c904decbda733539cfeb3d766bd9",
+    "mtime": 1797993216.4350436,
+    "seen": 1797994428.7499683,
+    "ast_hash": "a8ea8fd787eaad5c2529e27d307c9381",
     "semantic_hash": ""
   },
   "Transfer_Calculator.ixx": {
@@ -1910,22 +1910,22 @@
     "language": "language=.cpp"
   },
   "Transfer_Data.cpp": {
-    "mtime": 1796187922.3949497,
-    "seen": 1796188557.9337618,
-    "ast_hash": "26ac0f9becb739432fabc405821071bc",
+    "mtime": 1797993197.4626067,
+    "seen": 1797994428.7499764,
+    "ast_hash": "6d30384f847290733fa146d97ab9d82c",
     "semantic_hash": ""
   },
   "Transfer_Data.ixx": {
-    "mtime": 1796187912.6179583,
-    "seen": 1796188557.9337685,
-    "ast_hash": "99f570e7cc7cd113af7159d729d1843c",
+    "mtime": 1797993169.423975,
+    "seen": 1797994428.74998,
+    "ast_hash": "84aef973ba5c736d2fcb1ff38abead58",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
   "Transfer_Manager.cpp": {
-    "mtime": 1797353919.8055303,
-    "seen": 1797402270.279664,
-    "ast_hash": "8a88586620664366117f9bf94481b1bb",
+    "mtime": 1797993258.6582322,
+    "seen": 1797994428.7499838,
+    "ast_hash": "a7c5c619fb2c039343bab3b05595b864",
     "semantic_hash": ""
   },
   "Transfer_Manager.ixx": {
@@ -1936,9 +1936,9 @@
     "language": "language=.cpp"
   },
   "Transfer_View.cpp": {
-    "mtime": 1796187955.1847801,
-    "seen": 1796188557.9337866,
-    "ast_hash": "4c2735e807225fe4d0d9c21e3e077dfe",
+    "mtime": 1797993264.1988952,
+    "seen": 1797994428.7499912,
+    "ast_hash": "9ae85db52b1032c925d2bc2f5552771a",
     "semantic_hash": ""
   },
   "Transfer_View.ixx": {
@@ -2475,9 +2475,9 @@
     "semantic_hash": ""
   },
   "Application_Shell_Render.cpp": {
-    "mtime": 1797348889.9155667,
-    "seen": 1797350773.134205,
-    "ast_hash": "c4d1dc0e17523a5b79892031b9c2bbc4",
+    "mtime": 1798017489.6107738,
+    "seen": 1798018949.591496,
+    "ast_hash": "78770ecdf180ed3cf0c3fa0653e5adad",
     "semantic_hash": ""
   },
   "Application_Tool_Navigation.cpp": {
@@ -2670,6 +2670,19 @@
     "mtime": 1797354167.3631713,
     "seen": 1797402270.2794733,
     "ast_hash": "d0bf3c8ac84abe80039063dfdc2e42f5",
+    "semantic_hash": "",
+    "language": "language=.cpp"
+  },
+  "Enchant_Scroll_Search_Service.cpp": {
+    "mtime": 1798017220.5283754,
+    "seen": 1798018949.5922513,
+    "ast_hash": "85f57d487cded6c24ae95e1e22bb22ba",
+    "semantic_hash": ""
+  },
+  "Enchant_Scroll_Search_Service.ixx": {
+    "mtime": 1798017220.526789,
+    "seen": 1798018949.5922592,
+    "ast_hash": "13f21727e612085991337602b77ddd8f",
     "semantic_hash": "",
     "language": "language=.cpp"
   }

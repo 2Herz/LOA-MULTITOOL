@@ -1084,6 +1084,12 @@
     <ClCompile Include="Accessory_Search_Service.cpp">
       <Filter>1. 코어\8. 악세</Filter>
     </ClCompile>
+    <ClCompile Include="Enchant_Scroll_Search_Service.ixx">
+      <Filter>3. 서비스\11. 악세</Filter>
+    </ClCompile>
+    <ClCompile Include="Enchant_Scroll_Search_Service.cpp">
+      <Filter>3. 서비스\11. 악세</Filter>
+    </ClCompile>
     <ClCompile Include="Auction_Accessory_Search_Service.ixx">
       <Filter>3. 서비스\11. 악세</Filter>
     </ClCompile>

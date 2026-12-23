@@ -44,11 +44,11 @@ namespace LostArkMultiTool::Views
         constexpr std::wstring_view SEARCH_PLACEHOLDER{ L"강화책 이름 검색" };
         constexpr std::wstring_view CLEAR_TEXT{ L"✕" };
         constexpr std::wstring_view ALL_KIND_TEXT{ L"전체 분류" };
-        constexpr std::wstring_view METALLURGY_KIND_TEXT{ L"야금술" };
-        constexpr std::wstring_view TAILORING_KIND_TEXT{ L"재봉술" };
+        constexpr std::wstring_view METALLURGY_KIND_TEXT{ L"위대한 불씨" };   // 무기 쪽 칸 (2부: 1부 야금술 대신 위대한 불씨)
+        constexpr std::wstring_view TAILORING_KIND_TEXT{ L"위대한 바늘" };    // 방어구 쪽 칸 (2부: 1부 재봉술 대신 위대한 바늘)
         constexpr std::wstring_view EMPTY_TEXT{ L"-" };
         constexpr std::wstring_view MARKET_EYEBROW{ L"LIVE MARKET" };
-        constexpr std::wstring_view MARKET_TITLE{ L"야금술 · 재봉술 최저가" };
+        constexpr std::wstring_view MARKET_TITLE{ L"위대한 불씨 · 바늘 최저가" };   // 2부 선택 재료 (12/23 공지)
         constexpr std::wstring_view FOOTER_COUNT_FORMAT{ L"총 {}개의 검색 결과" };
         constexpr std::wstring_view EMPTY_NO_DATA_TITLE{ L"아직 불러온 시세가 없어요" };
         constexpr std::wstring_view EMPTY_NO_DATA_HINT{ L"[시세 갱신]을 눌러 거래소 시세를 불러와 보세요." };
@@ -68,7 +68,7 @@ namespace LostArkMultiTool::Views
         constexpr std::size_t STAT_CARD_COUNT{ 4 };
         constexpr std::wstring_view STAT_COUNT_LABEL{ L"조회 종류" };
         constexpr std::wstring_view STAT_COUNT_VALUE_FORMAT{ L"{}종" };
-        constexpr std::wstring_view STAT_COUNT_SUB_FORMAT{ L"야금술 {} · 재봉술 {}" };
+        constexpr std::wstring_view STAT_COUNT_SUB_FORMAT{ L"불씨 {} · 바늘 {}" };   // 종류별 수 (위대한 불씨 · 위대한 바늘)
         constexpr std::wstring_view STAT_AVERAGE_LABEL{ L"평균 전일 대비" };
         constexpr std::wstring_view STAT_AVERAGE_SUB{ L"전일 평균가 기준" };
         constexpr std::wstring_view STAT_TOP_LABEL{ L"최고가 강화책" };

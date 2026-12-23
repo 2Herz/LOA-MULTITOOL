@@ -75,15 +75,27 @@ namespace LostArkMultiTool::Services
         constexpr std::string_view INVALID_OPTIONS_RESPONSE_MESSAGE{ "경매장 옵션 API 응답 형식이 올바르지 않습니다." };
         constexpr std::string_view INVALID_ARMORY_RESPONSE_MESSAGE{ "무기고 API 응답 형식이 올바르지 않습니다." };
 
+        // ===== 2부(12/23, 오픈 API V11.0.0)에서 없어진 API =====
+        // 삭제된 경로(경매장 · 캘린더 · 무기고 gems/cards)는 404가 아니라 HTTP 200 + 개발자 포털 HTML(<!DOCTYPE html>)을 돌려줌
+        // → 상태 코드만으로는 알 수 없어서, 성공 응답의 본문이 '<'로 시작하면 "제공되지 않는 API"로 봄
+        constexpr std::string_view RETIRED_API_MESSAGE_FORMAT{ "{} API는 2부(12/23) 업데이트부터 제공되지 않아요.\n(서버가 JSON 대신 안내 페이지를 돌려줬어요)" };   // HTML 응답 안내 ("{}" = API 이름)
+        constexpr std::string_view AUCTION_RETIRED_MESSAGE{ "2부(12/23)부터 경매장 API가 종료되어 악세 검색을 쓸 수 없어요." };   // 악세 검색 · 옵션 호출 막음 안내
+        constexpr int RETIRED_API_STATUS{ HTTP_STATUS_OK };                 // 막은 호출의 예외 상태 코드 (실제 서버도 200 + HTML을 돌려줌, 5xx가 아니라 재시도하지 않음)
+        constexpr bool IS_AUCTION_API_RETIRED{ true };                      // 경매장 API(GET /auctions/options · POST /auctions/items) 종료 → 요청을 보내지 않음 (다시 열리면 false)
+        constexpr std::string_view HTML_LEADING_SKIP{ " \t\r\n" };          // HTML 판별 전에 건너뛸 앞쪽 공백 (실제 응답은 "\r\r\n<!DOCTYPE html>")
+        constexpr std::string_view RESPONSE_UTF8_BOM{ "\xEF\xBB\xBF" };     // 본문 맨 앞 UTF-8 BOM (있으면 건너뛰고 판별)
+        constexpr char HTML_TAG_OPEN{ '<' };                                // HTML 문서의 첫 글자
+
         // ===== 시간 제한 · 시세 계산 =====
         constexpr int API_TIMEOUT_MS{ Core::APPConstants::API_TIMEOUT_SECONDS * Core::APPConstants::MS_PER_SECOND };
-        constexpr std::size_t MARKET_CATEGORY_CODE{ 50000 };   // 거래소 재료 카테고리
+        constexpr std::size_t MARKET_CATEGORY_CODE{ 50000 };   // 거래소 '성장 재료' 카테고리 (1부 이름 '강화 재료', 2부 재료도 여기, 12/23 API 확인)
         constexpr int FIRST_PAGE{ 1 };                         // 검색 첫 페이지 (거래소 · 경매장 공통)
         constexpr double PRICE_SCALE{ 100.0 };                 // 소수 둘째 자리까지 (10^2)
         constexpr double SHARD_PRICE_SCALE{ 10000.0 };         // 파편 1개 단가는 소수 넷째 자리까지 (10^4, 0.0571처럼 작은 값의 오차 줄이기)
         constexpr wchar_t PATH_SEPARATOR{ L'/' };              // 상세 조회 경로 구분자 ("/markets/items/{Id}")
 
         // 운명의 파편 주머니 3종 (이름 · 주머니 1개당 파편 수) → 파편 1개 단가가 가장 싼 주머니 기준
+        // 2부(12/23) 거래소 '성장 재료'(50000)에는 주머니 3종이 없음 (API 확인) → 조회하면 "시세를 찾을 수 없습니다"(runtime_error) → 부르는 쪽이 '시세 없음'으로 처리
         struct ShardPouch
         {
             std::string_view m_name;       // 거래소 아이템 이름
@@ -101,6 +113,7 @@ namespace LostArkMultiTool::Services
         constexpr std::string_view KEY_RECENT_PRICE{ "RecentPrice" };
         constexpr std::string_view KEY_CURRENT_MIN_PRICE{ "CurrentMinPrice" };
         constexpr std::string_view KEY_BUNDLE_COUNT{ "BundleCount" };
+        constexpr std::string_view KEY_TRADE_REMAIN_COUNT{ "TradeRemainCount" };   // 거래소 아이템의 남은 거래 가능 횟수 (null이면 횟수 구분 없음)
         constexpr std::string_view KEY_ID{ "Id" };                     // 거래소 아이템 번호 (상세 조회용)
         constexpr std::string_view KEY_STATS{ "Stats" };               // 상세 응답의 날짜별 통계 배열
         constexpr std::string_view KEY_AVG_PRICE{ "AvgPrice" };        // 그날 평균 거래가
@@ -331,10 +344,23 @@ namespace LostArkMultiTool::Services
             return detail + std::string{ ELLIPSIS };
         }
 
+        // 본문이 HTML 문서인지 (BOM · 앞쪽 공백을 건너뛴 첫 글자가 '<') → 2부에서 삭제된 API가 돌려주는 개발자 포털 페이지
+        bool IsHTMLBody(std::string_view body) noexcept
+        {
+            if (body.starts_with(RESPONSE_UTF8_BOM)) body.remove_prefix(RESPONSE_UTF8_BOM.size());   // BOM 건너뜀
+            const std::size_t first{ body.find_first_not_of(HTML_LEADING_SKIP) };                       // 공백이 아닌 첫 글자 위치
+            return first != std::string_view::npos && body[first] == HTML_TAG_OPEN;                     // '<'로 시작하면 HTML (JSON은 '{' · '[' · 'n'(null))
+        }
+
         // 실패 응답을 상황별 예외로 바꿈 (C# EnsureSuccess와 같음, 그 밖의 오류는 서버 설명을 덧붙임)
         void EnsureSuccess(const HTTPResponse& response, std::string_view apiName)
         {
-            if (WinHTTPClient::IsSuccessStatus(response.m_statusCode)) return;
+            if (WinHTTPClient::IsSuccessStatus(response.m_statusCode))   // 성공 상태 코드
+            {
+                // 2부(V11)에서 삭제된 API는 200 + HTML → JSON 해석 오류("형식이 올바르지 않습니다") 대신 분명한 안내로 바꿈
+                if (IsHTMLBody(response.m_body)) throw Core::APIRequestException{ response.m_statusCode, std::vformat(RETIRED_API_MESSAGE_FORMAT, std::make_format_args(apiName)) };
+                return;   // 정상 JSON 응답
+            }
             if (response.m_statusCode == HTTP_STATUS_UNAUTHORIZED)                                             // 키 거절 → 서버가 알려 준 이유를 같이 보여 줌 (원인 파악용, 키 값은 담지 않음)
             {
                 std::string serverDetail{ ExtractErrorDetail(response.m_body).value_or(std::string{}) };      // 본문의 Message (없으면 빈칸)
@@ -374,35 +400,35 @@ namespace LostArkMultiTool::Services
             return static_cast<int>(std::min<std::int64_t>(*value, std::numeric_limits<int>::max()));
         }
 
-        // 경매장 검색 요청 본문 (C# JObject와 같은 키 순서)
-        std::string BuildAuctionPayload(std::string_view itemName, int itemTier, int page)
+        // 거래소 보석 검색 요청 본문 (2부부터 보석은 경매장이 아니라 거래소 '보석' 카테고리 210000, 현재 최저가 낮은 순)
+        // 보석 티어는 거래소 티어 조건(2 · 3 · 4)과 맞는지 확인되지 않아 ItemTier는 넣지 않음 (이름으로만 검색)
+        std::string BuildGemMarketPayload(std::string_view itemName, int page)
         {
-            OrderedJSON body(OrderedJSON::object());                                                // 빈 객체
-            AddMember(body, BODY_KEY_CATEGORY_CODE, OrderedJSON(Core::APPConstants::GEM_CATEGORY_CODE));   // "CategoryCode":210000
-            AddMember(body, BODY_KEY_ITEM_TIER, OrderedJSON(itemTier));                            // "ItemTier":숫자
-            AddMember(body, BODY_KEY_ITEM_NAME, OrderedJSON(std::string{ itemName }));             // "ItemName":"이름"
-            AddMember(body, BODY_KEY_SORT, OrderedJSON(std::string{ SORT_BUY_PRICE }));            // "Sort":"BUY_PRICE"
-            AddMember(body, BODY_KEY_SORT_CONDITION, OrderedJSON(std::string{ SORT_ASCENDING }));  // "SortCondition":"ASC"
-            AddMember(body, BODY_KEY_PAGE_NO, OrderedJSON(page));                                  // "PageNo":숫자
-            return DumpPayload(body);                                                               // 한 줄 문자열
+            OrderedJSON body(OrderedJSON::object());                                                       // 빈 객체
+            AddMember(body, BODY_KEY_SORT, OrderedJSON(std::string{ SORT_CURRENT_MIN_PRICE }));           // "Sort":"CURRENT_MIN_PRICE"
+            AddMember(body, BODY_KEY_CATEGORY_CODE, OrderedJSON(Core::APPConstants::GEM_CATEGORY_CODE));  // "CategoryCode":210000 (거래소 보석)
+            AddMember(body, BODY_KEY_ITEM_NAME, OrderedJSON(std::string{ itemName }));                    // "ItemName":"10레벨 광휘의 보석"
+            AddMember(body, BODY_KEY_PAGE_NO, OrderedJSON(page));                                         // "PageNo":숫자
+            AddMember(body, BODY_KEY_SORT_CONDITION, OrderedJSON(std::string{ SORT_ASCENDING }));         // "SortCondition":"ASC"
+            return DumpPayload(body);                                                                      // 한 줄 문자열
         }
 
-        // 이 페이지에서 이름이 정확히 같은 매물의 즉시 구매가 최저값
-        // (부분 일치 검색이라 다른 레벨도 섞여 나오고, 즉시 구매가가 없는 입찰 전용 매물은 제외)
+        // 이 페이지에서 이름이 정확히 같은 보석의 거래소 현재 최저가 (CurrentMinPrice)
+        // (부분 일치 검색이라 다른 레벨도 섞여 나오고, 매물이 없어 최저가가 0 · null인 항목은 제외)
         std::optional<std::int64_t> FindLowestBuyPrice(const std::vector<JSONValue>& items, std::string_view itemName)
         {
-            std::optional<std::int64_t> lowest;
-            for (const JSONValue& item : items)
+            std::optional<std::int64_t> lowest;   // 지금까지 가장 싼 값
+            for (const JSONValue& item : items)   // 검색 결과마다
             {
-                if (std::string_view{ item.FindMember(KEY_NAME).GetString() } != itemName) continue;
+                if (std::string_view{ item.FindMember(KEY_NAME).GetString() } != itemName) continue;   // 이름이 정확히 같은 보석만
 
-                const JSONValue& buyPrice{ item.FindMember(KEY_AUCTION_INFO).FindMember(KEY_BUY_PRICE) };
-                if (buyPrice.GetType() != JSONType::NUMBER_VALUE || buyPrice.GetNumber() <= 0.0) continue;
+                const JSONValue& minPrice{ item.FindMember(KEY_CURRENT_MIN_PRICE) };                     // 거래소 현재 최저가
+                if (minPrice.GetType() != JSONType::NUMBER_VALUE || minPrice.GetNumber() <= 0.0) continue;   // 매물 없음
 
-                const std::int64_t price{ std::llround(buyPrice.GetNumber()) };
-                if (!lowest.has_value() || price < *lowest) lowest = price;
+                const std::int64_t price{ std::llround(minPrice.GetNumber()) };   // 골드 정수
+                if (!lowest.has_value() || price < *lowest) lowest = price;       // 더 싸면 갱신
             }
-            return lowest;
+            return lowest;   // 없으면 nullopt
         }
 
         // 재시도 전 잠깐 대기 (중간에 중단 요청이 오면 바로 깨어남)
@@ -652,12 +678,18 @@ namespace LostArkMultiTool::Services
             const std::vector<JSONValue>& pageItems{ root.FindMember(KEY_ITEMS).GetItems() };
             for (const JSONValue& item : pageItems)
             {
+                // 남은 거래 횟수 (숫자일 때만, null · 없음 = nullopt)
+                const JSONValue& tradeRemain{ item.FindMember(KEY_TRADE_REMAIN_COUNT) };   // TradeRemainCount 칸
+                const std::optional<int> tradeRemainCount{ tradeRemain.GetType() == JSONType::NUMBER_VALUE
+                    ? std::optional<int>{ static_cast<int>(tradeRemain.GetNumber()) } : std::nullopt };   // 횟수 또는 없음
+
                 items.push_back(Models::MarketItem{
                     std::string{ item.FindMember(KEY_NAME).GetString() },
                     ReadNumberOrZero(item, KEY_CURRENT_MIN_PRICE),
                     ReadNumberOrZero(item, KEY_YDAY_AVG_PRICE),
                     ReadNumberOrZero(item, KEY_RECENT_PRICE),
-                    std::string{ item.FindMember(KEY_GRADE).GetString() } });
+                    std::string{ item.FindMember(KEY_GRADE).GetString() },
+                    tradeRemainCount });   // 남은 거래 횟수
             }
 
             // 마지막 페이지 판정: 빈 페이지 · 한 페이지보다 적게 옴 · 전체 개수를 다 받음
@@ -670,6 +702,9 @@ namespace LostArkMultiTool::Services
 
     std::vector<Models::AuctionOption> WinHTTPMarketAPI::GetAuctionOptions()
     {
+        // 2부(12/23)부터 GET /auctions/options 삭제 (대체 API 없음) → 요청을 보내지 않고 바로 안내 (호출 한도도 쓰지 않음)
+        if (IS_AUCTION_API_RETIRED) throw Core::APIRequestException{ RETIRED_API_STATUS, std::string{ AUCTION_RETIRED_MESSAGE } };
+
         const HTTPResponse response{ SendRequest(VERB_GET, AUCTION_OPTIONS_PATH, std::string{}) };
         EnsureSuccess(response, "경매장 옵션");
         const JSONValue root{ ParseResponseBody(response, INVALID_OPTIONS_RESPONSE_MESSAGE) };
@@ -699,6 +734,9 @@ namespace LostArkMultiTool::Services
 
     Models::AccessorySearchPage WinHTTPMarketAPI::SearchAccessories(const Models::AccessorySearchQuery& query)
     {
+        // 2부(12/23)부터 POST /auctions/items 삭제 (대체 API 없음) → 요청을 보내지 않고 바로 안내
+        if (IS_AUCTION_API_RETIRED) throw Core::APIRequestException{ RETIRED_API_STATUS, std::string{ AUCTION_RETIRED_MESSAGE } };
+
         const HTTPResponse response{ SendRequest(VERB_POST, AUCTION_PATH, BuildAccessoryPayload(query)) };
         EnsureSuccess(response, "경매장");
         const JSONValue root{ ParseResponseBody(response, INVALID_AUCTION_RESPONSE_MESSAGE) };
@@ -739,6 +777,8 @@ namespace LostArkMultiTool::Services
         return page;
     }
 
+    // 보석 최저가 (2부부터 경매장 즉시 구매가 → 거래소 '보석'(210000) 현재 최저가, 함수 이름 · 인자는 .ixx 그대로)
+    // itemName = "N레벨 광휘의 보석"(1~10) · "N레벨 성휘의 보석"(11 · 12), itemTier는 거래소 검색에 쓰지 않음
     std::optional<std::int64_t> WinHTTPMarketAPI::GetLowestBuyPrice(std::string_view itemName, int itemTier, std::stop_token stopToken)
     {
         const int lastPage{ FIRST_PAGE + Core::APPConstants::MAX_SEARCH_PAGES - 1 };
@@ -818,19 +858,22 @@ namespace LostArkMultiTool::Services
         }
     }
 
-    JSONValue WinHTTPMarketAPI::SearchAuction(std::string_view itemName, int itemTier, int page)
+    // 보석 검색 한 페이지 (이름은 예전 경매장 시절 그대로(.ixx), 2부부터 POST /markets/items 거래소 '보석' 카테고리로 보냄)
+    JSONValue WinHTTPMarketAPI::SearchAuction(std::string_view itemName, [[maybe_unused]] int itemTier, int page)
     {
-        const HTTPResponse response{ SendRequest(VERB_POST, AUCTION_PATH, BuildAuctionPayload(itemName, itemTier, page)) };
-        EnsureSuccess(response, "경매장");
+        const HTTPResponse response{ SendRequest(VERB_POST, MARKET_PATH, BuildGemMarketPayload(itemName, page)) };   // 거래소 보석 검색 (티어 조건 없음)
+        EnsureSuccess(response, "거래소 보석");   // 실패 상태 · HTML 응답은 예외
 
-        try
+        try   // 본문 → JSON
         {
-            return ParseJSONText(response.m_body);
+            const JSONValue root{ ParseJSONText(response.m_body) };   // 응답 트리
+            CheckItemsArray(root, "거래소 보석 검색");                // Items 배열이 없으면 형식 변경 신고
+            return root;                                               // 검색 결과
         }
-        catch (const std::exception&)
+        catch (const std::exception&)   // JSON이 아닌 응답
         {
             // HTML 오류 페이지 등이 오면 알기 쉬운 예외로
-            throw Core::APIRequestException{ HTTP_STATUS_OK, std::string{ INVALID_AUCTION_RESPONSE_MESSAGE } };
+            throw Core::APIRequestException{ HTTP_STATUS_OK, std::string{ INVALID_MARKET_RESPONSE_MESSAGE } };
         }
     }
 }

@@ -68,6 +68,28 @@ import LostArkMultiTool.Views.VisionManager;  // 주입 순서 검사
 import LostArkMultiTool.Views.OverlayManager;  // 주입 순서 검사
 import LostArkMultiTool.Views.OverlaySetupManager;  // 주입 순서 검사
 import LostArkMultiTool.Views.APIKeyDialog;  // API 키 정리 · 형식 검사
+import LostArkMultiTool.Models.Character;  // 2부 재료 키 · 옛 재료 키 보존 검사
+import LostArkMultiTool.Models.ItemData;  // 재료 수량
+import LostArkMultiTool.Models.UserData;  // 메모리 저장소 검사용
+import LostArkMultiTool.Models.CombatExtraState;  // 스톤 각인 줄
+import LostArkMultiTool.Models.MarketItem;  // 강화책 시세 검사용
+import LostArkMultiTool.Models.RefineBookQuote;  // 강화책 정렬 결과
+import LostArkMultiTool.Core.DataRepository;  // 메모리 저장소 (파일에 쓰지 않음)
+import LostArkMultiTool.Services.AssetCalculationService;  // 재료 시세 요청 수 검사
+import LostArkMultiTool.Services.MarketRefineBookPriceService;  // 강화책 정렬 검사
+import LostArkMultiTool.Core.MarketAPI;  // 가짜 시세 API
+import LostArkMultiTool.Services.WinHTTPMarketAPI;  // 경매장 막음 검사
+import LostArkMultiTool.Models.AccessoryListing;  // 가짜 API 반환 형식
+import LostArkMultiTool.Models.AccessorySearchQuery;  // 악세 검색 조건
+import LostArkMultiTool.Models.AuctionOption;  // 경매장 옵션 형식
+import LostArkMultiTool.Models.CharacterInfo;  // 원정대 목록 형식
+import LostArkMultiTool.Models.RateLimitState;  // 호출 한도 형식
+import LostArkMultiTool.Models.GemCatalog;  // 보석 조회 대상 검사
+import LostArkMultiTool.Models.GemData;  // 보석 기록 보존 검사
+import LostArkMultiTool.Models.PriceAlarm;  // 보석 알림
+import LostArkMultiTool.Core.GemDataRepository;  // 메모리 보석 저장소
+import LostArkMultiTool.Services.AuctionGemPriceService;  // 보석 감시 대상 검사
+import LostArkMultiTool.Services.EnchantScrollSearchService;  // 주문서 시세 검사
 
 namespace LostArkMultiTool::Core::SelfTest
 {
@@ -1308,11 +1330,11 @@ namespace LostArkMultiTool::Core::SelfTest
                 std::format("{}/{} ({:.1f}%) · 단계 평균 합 {:.1f}ms · {}{}", correct, total, accuracy * PERCENT, sumMs, summary, missText.empty() ? "" : " · 틀림:" + missText));
         }
 
-        // 낙원력 이번 주차 (v1.10.7): 지금 게임 시즌 기간(2026.9.9 수 ~ 12.16)으로 계산, 수요일 06시(게임 날짜)에 다음 주차
+        // 낙원력 이번 주차 (v1.10.7): 지난 시즌 4 기간(2026.9.9 수 ~ 12.16)으로 계산, 수요일 06시(게임 날짜)에 다음 주차
         void CheckParadiseWeek(Reporter& reporter)
         {
-            Models::Season live;                                                       // 계산용 시즌
-            live.SetPeriod(Core::APPConstants::LIVE_SEASON_START, Core::APPConstants::LIVE_SEASON_END);
+            Models::Season live;                                                       // 계산용 시즌 (지난 시즌 4)
+            live.SetPeriod(Core::APPConstants::PREVIOUS_SEASON_START, Core::APPConstants::PREVIOUS_SEASON_END);
             const auto weekOf = [&live](int year, unsigned month, unsigned day)        // 그날의 주차 번호 (1부터, 없으면 0)
                 {
                     const auto index = live.FindWeekIndex(std::chrono::year_month_day{ std::chrono::year{ year }, std::chrono::month{ month }, std::chrono::day{ day } });
@@ -1324,6 +1346,187 @@ namespace LostArkMultiTool::Core::SelfTest
             const int wednesday = weekOf(2026, 12, 2);                                 // 다음 주 수요일 (13주차)
             reporter.Check(first == 1 && now == 12 && tuesday == 12 && wednesday == 13, "낙원력 이번 주차 (9/9 → 1주차 · 11/28 → 12주차 · 12/2 수요일 → 13주차)",
                 std::format("{} · {} · {} · {}", first, now, tuesday, wednesday));
+        }
+
+        // 낙원 시즌 5 (12/23 공지): 12주 · 12/23 1주차 · 12/30 2주차 · 3/16 12주차 · 3/17 없음
+        void CheckParadiseSeasonFive(Reporter& reporter)
+        {
+            constexpr std::size_t SEASON_FIVE_WEEKS{ 12 };                             // 시즌 5 주차 수
+            Models::Season live;                                                       // 계산용 시즌 (시즌 5)
+            live.SetPeriod(Core::APPConstants::LIVE_SEASON_START, Core::APPConstants::LIVE_SEASON_END);
+            const auto weekOf = [&live](int year, unsigned month, unsigned day)        // 그날의 주차 번호 (1부터, 없으면 0)
+                {
+                    const auto index = live.FindWeekIndex(std::chrono::year_month_day{ std::chrono::year{ year }, std::chrono::month{ month }, std::chrono::day{ day } });
+                    return index ? static_cast<int>(*index) + 1 : 0;
+                };
+            const int eve = weekOf(2026, 12, 22);                                      // 시즌 전날 (없음)
+            const int first = weekOf(2026, 12, 23);                                    // 시즌 첫날
+            const int tuesday = weekOf(2026, 12, 29);                                  // 첫 화요일 (아직 1주차)
+            const int wednesday = weekOf(2026, 12, 30);                                // 다음 수요일 (2주차)
+            const int last = weekOf(2027, 3, 16);                                      // 마지막 날
+            const int after = weekOf(2027, 3, 17);                                     // 점검일 (없음)
+            reporter.Check(live.GetPeriodWeekCount() == SEASON_FIVE_WEEKS && Core::APPConstants::LIVE_SEASON_NUMBER == 5 && Core::APPConstants::PREVIOUS_SEASON_NUMBER == 4
+                && eve == 0 && first == 1 && tuesday == 1 && wednesday == 2 && last == static_cast<int>(SEASON_FIVE_WEEKS) && after == 0,
+                "낙원 시즌 5 경계 (12주 · 12/22 없음 · 12/23 1주차 · 12/29 1주차 · 12/30 2주차 · 3/16 12주차 · 3/17 없음)",
+                std::format("{}주 · {} · {} · {} · {} · {} · {}", live.GetPeriodWeekCount(), eve, first, tuesday, wednesday, last, after));
+        }
+
+        // 2부 이관 (12/23): 스톤 4+0 · 마력핵 표 · 성휘 라벨 · 출처
+        void CheckTransferSecondUpdate(Reporter& reporter)
+        {
+            namespace Transfer = Models::TransferData;   // 이관 표
+            using Calculator = Services::TransferCalculator;   // 이관 계산기
+            constexpr std::string_view SLOT_ONE_RESULT{ "슬롯 1개 3단계" };   // 합계 4 결과
+            constexpr int POINT_FOUR{ 4 };     // 활성화 포인트 4
+            constexpr int POINT_THREE{ 3 };    // 활성화 포인트 3
+            constexpr int POINT_TWO{ 2 };      // 활성화 포인트 2
+            constexpr int POINT_ONE{ 1 };      // 활성화 포인트 1
+            constexpr int POINT_NONE{ 0 };     // 활성화 포인트 0
+            constexpr std::string_view DEALER_ENGRAVING{ "원한" };   // 딜러 유효 각인
+
+            // 4+0 판정 (표)
+            reporter.Check(Calculator::FindStoneResult(POINT_FOUR, POINT_NONE) == SLOT_ONE_RESULT && Calculator::FindStoneResult(POINT_TWO, POINT_TWO) == SLOT_ONE_RESULT
+                && Calculator::FindStoneResult(POINT_THREE, POINT_NONE).empty(), "2부 스톤 4+0 표 (4+0 · 2+2 = 슬롯 1개 3단계 · 3+0 빈 값)");
+
+            // 4+0 판정 (계산기): 유효 각인 4 + 아무 각인 0 → 유효, 두 줄 다 0 → 무효
+            Models::CharacterArmory armory;   // 메모리 안 무기고 (딜러)
+            armory.m_extra.m_stone[0] = Models::StoneLine{ std::string{ DEALER_ENGRAVING }, POINT_FOUR };   // 유효 각인 4
+            armory.m_extra.m_stone[1] = Models::StoneLine{ "아무각인", POINT_NONE };                        // 아무 각인 0
+            const Services::TransferCalculator calculator;   // 이관 계산기
+            const Services::TransferResult fourZero{ calculator.Calculate(armory) };   // 4+0
+            armory.m_extra.m_stone[0].m_level = POINT_NONE;   // 두 줄 다 0
+            const Services::TransferResult zeroZero{ calculator.Calculate(armory) };   // 0+0
+            reporter.Check(fourZero.m_stone.m_result == SLOT_ONE_RESULT && fourZero.m_stone.m_isValid[0] && zeroZero.m_stone.m_result.empty() && !zeroZero.m_stone.m_isValid[0],
+                "2부 스톤 4+0 계산기 ({유효 각인 4, 아무 각인 0} → 슬롯 1개 3단계 · 두 줄 0 → 빈 값)",
+                std::format("{} · {}", fourZero.m_stone.m_result, zeroZero.m_stone.m_result));
+
+            // 마력핵 표
+            constexpr int CORE_TEN{ 10 };      // 합계 5
+            constexpr int CORE_TWENTY{ 20 };   // 4+2
+            constexpr int CORE_THIRTY{ 30 };   // 3+3
+            constexpr int CORE_FIFTY{ 50 };    // 4+3
+            const bool isCoreTable{ Transfer::FindStoneCoreCount(POINT_FOUR, POINT_ONE) == CORE_TEN && Transfer::FindStoneCoreCount(POINT_THREE, POINT_TWO) == CORE_TEN
+                && Transfer::FindStoneCoreCount(POINT_TWO, POINT_THREE) == CORE_TEN && Transfer::FindStoneCoreCount(POINT_FOUR, POINT_TWO) == CORE_TWENTY
+                && Transfer::FindStoneCoreCount(POINT_THREE, POINT_THREE) == CORE_THIRTY && Transfer::FindStoneCoreCount(POINT_FOUR, POINT_THREE) == CORE_FIFTY
+                && Transfer::FindStoneCoreCount(POINT_FOUR, POINT_FOUR) == 0 && Transfer::FindStoneCoreCount(POINT_TWO, POINT_TWO) == 0 };   // 공지 표
+            reporter.Check(isCoreTable, "2부 마력핵 표 ((4,1) · (3,2) · (2,3) = 10 · (4,2) = 20 · (3,3) = 30 · (4,3) = 50 · (4,4) · (2,2) = 0)");
+
+            // 성휘 라벨 상수 + 10레벨 8개 → 12Lv 1 · 11Lv 0 · 남는 10Lv 2
+            constexpr int STAR_FIRST_LABEL{ 11 };     // 성휘 첫 레벨 라벨
+            constexpr int STAR_TOP_LABEL{ 12 };       // 성휘 최고 레벨 라벨
+            constexpr std::size_t TEN_GEM_COUNT{ 8 };   // 10레벨 보석 수
+            Models::CharacterArmory gemArmory;   // 보석만 있는 무기고
+            gemArmory.m_gemLevels.assign(TEN_GEM_COUNT, Transfer::MAX_GEM_LEVEL);   // 10레벨 8개
+            const Services::TransferResult gemResult{ calculator.Calculate(gemArmory) };   // 이관 계산
+            reporter.Check(Transfer::STAR_FIRST_LEVEL == STAR_FIRST_LABEL && Transfer::STAR_TOP_LEVEL == STAR_TOP_LABEL
+                && gemResult.m_gems.m_starTwoCount == 1 && gemResult.m_gems.m_starOneCount == 0 && gemResult.m_gems.m_leftTenCount == 2,
+                "2부 성휘 라벨 11 · 12 + 10레벨 8개 → 12Lv 1 · 11Lv 0 · 남는 10Lv 2",
+                std::format("{} · {} · {}", gemResult.m_gems.m_starTwoCount, gemResult.m_gems.m_starOneCount, gemResult.m_gems.m_leftTenCount));
+
+            // 출처 문구
+            reporter.Check(Transfer::GetSourceText() == "12/23 2부 업데이트 공지 기준", "2부 이관 표 출처 (12/23 2부 업데이트 공지 기준)", std::string{ Transfer::GetSourceText() });
+        }
+
+        // 메모리에만 있는 저장소 (파일을 읽거나 쓰지 않음)
+        class MemoryRepository final : public Core::DataRepository
+        {
+        public:
+            [[nodiscard]] Models::UserData& GetData() override { return m_data; }                                   // 데이터
+            [[nodiscard]] const Models::UserData& GetData() const override { return m_data; }                       // 데이터 (읽기)
+            [[nodiscard]] const std::optional<std::string>& GetLoadWarning() const noexcept override { return m_warning; }   // 경고 없음
+            void Save() override {}                                                                                  // 저장하지 않음
+
+        private:
+            Models::UserData m_data;               // 메모리 데이터
+            std::optional<std::string> m_warning;  // 읽기 경고 (항상 없음)
+        };
+
+        // 2부 귀속재료 (12/23): 재료 키 표 · 옛 키 보존 · 시세 요청 수
+        void CheckMaterialsSecondUpdate(Reporter& reporter)
+        {
+            constexpr std::size_t EXPECTED_COLUMNS{ 7 };           // 구분 + 재료 6
+            constexpr double LEGACY_DEST_AMOUNT{ 100.0 };          // 옛 파일의 Dest 수량
+            constexpr double SHARD_AMOUNT{ 7.0 };                  // Shard 수량
+            constexpr int EXPECTED_REQUESTS{ 10 };                 // 확인된 재료 5종 × (검색 1 + 통계 1)
+            const bool isColumns{ Core::APPConstants::MAT_COLUMN_COUNT == EXPECTED_COLUMNS && Core::APPConstants::MAT_KEYS.size() == EXPECTED_COLUMNS
+                && Core::APPConstants::MAT_KEYS[1] == "Shard" && Core::APPConstants::MAT_KEYS[2] == "LifeDest" && Core::APPConstants::MAT_KEYS[6] == "Needle" };   // 열 7개
+            const bool isLegacyKeys{ Core::APPConstants::LEGACY_MAT_COUNT == Core::APPConstants::LEGACY_MAT_KEYS.size() && std::ranges::contains(Core::APPConstants::LEGACY_MAT_KEYS, std::string_view{ "Dest" })
+                && std::ranges::contains(Core::APPConstants::LEGACY_MAT_KEYS, std::string_view{ "Yong" }) };   // 1부 키 보존 목록
+            reporter.Check(isColumns && isLegacyKeys, "2부 재료 키 (열 7개 · Shard · LifeDest ... Needle · 1부 6키 보존 목록)");
+
+            // 옛 재료 키 JSON ("Yong": null 포함)은 읽힘
+            bool isParsed{};   // 해석 성공 여부
+            try
+            {
+                const Services::JSONValue root{ Services::ParseJSONText(R"({"Dest":{"TopQty":100},"Yong":null,"Shard":{"TopQty":7}})") };   // 옛 재료 묶음
+                isParsed = root.GetType() == Services::JSONType::OBJECT_VALUE && root.FindMember("Dest").FindMember("TopQty").GetNumber() == LEGACY_DEST_AMOUNT
+                    && root.FindMember("Yong").GetType() == Services::JSONType::NULL_VALUE;   // 값 확인
+            }
+            catch (const std::exception&)
+            {
+                isParsed = false;   // 해석 실패
+            }
+
+            // 옛 키 보존: Dest 100 · Shard 7을 넣어도 새 키(LifeDest 0)가 생기고 옛 키(Dest 100)가 남음
+            Models::Character character;   // 새 캐릭터
+            std::unordered_map<std::string, Models::ItemData> materials;   // 옛 파일에서 읽은 재료 (Yong 없음)
+            Models::ItemData destItem;     // Dest 100
+            destItem.SetTopQty(LEGACY_DEST_AMOUNT);
+            Models::ItemData shardItem;    // Shard 7
+            shardItem.SetTopQty(SHARD_AMOUNT);
+            materials.emplace("Dest", destItem);
+            materials.emplace("Shard", shardItem);
+            character.SetMaterials(std::move(materials));   // 빠진 키는 채워짐
+            const bool isKept{ character.GetMaterial("LifeDest").GetTopQty() == 0.0 && character.GetMaterial("Dest").GetTopQty() == LEGACY_DEST_AMOUNT
+                && character.GetMaterial("Yong").GetTopQty() == 0.0 && character.GetMaterial("Shard").GetTopQty() == SHARD_AMOUNT };   // 보존
+            reporter.Check(isParsed && isKept, "옛 재료 키 JSON 읽기 · 보존 (Dest 100 유지 · LifeDest 0 · Yong null 허용)", std::format("{} · {}", isParsed, isKept));
+
+            // MAT_KEYS · LEGACY_MAT_KEYS 전부 읽기 예외 없음 (새 캐릭터 · 옛 파일에서 읽은 캐릭터 둘 다)
+            bool isReadable{ true };   // 예외 없음
+            try
+            {
+                const Models::Character freshCharacter;   // 새 캐릭터
+                for (const std::string_view key : Core::APPConstants::MAT_KEYS)
+                {
+                    if (key.empty()) continue;   // 구분 열
+                    static_cast<void>(freshCharacter.GetMaterial(key));       // 새 캐릭터
+                    static_cast<void>(character.GetMaterial(key));            // 옛 파일 캐릭터
+                }
+                for (const std::string_view key : Core::APPConstants::LEGACY_MAT_KEYS)
+                {
+                    static_cast<void>(freshCharacter.GetMaterial(key));       // 새 캐릭터
+                    static_cast<void>(character.GetMaterial(key));            // 옛 파일 캐릭터
+                }
+            }
+            catch (const std::exception&)
+            {
+                isReadable = false;   // 키가 빠져 있음
+            }
+            reporter.Check(isReadable, "재료 키 전부 GetMaterial 읽기 예외 없음 (MAT_KEYS · LEGACY_MAT_KEYS)");
+
+            // 시세 요청 수: 이름이 확인된 재료만 조회
+            MemoryRepository repository;   // 메모리 저장소
+            const Services::AssetCalculationService service{ repository };   // 재료 자산 서비스
+            reporter.Check(service.GetRequestCount() == EXPECTED_REQUESTS, "재료 시세 요청 수 (확인된 재료 5종 = 10)", std::format("{}", service.GetRequestCount()));
+        }
+
+        // 강화책 (12/23): 위대한 불씨 · 바늘만 남기고 정확한 이름 먼저 정렬
+        void CheckRefineBookSecondUpdate(Reporter& reporter)
+        {
+            constexpr std::size_t EXPECTED_QUOTES{ 3 };   // 야금술 빼고 3개
+            Services::MarketRefineBookPriceService service;   // 강화책 시세 서비스
+            std::vector<Models::MarketItem> items;            // 거래소 응답 (메모리)
+            for (const std::string_view name : { "야금술 : 업화 [15-18]", "위대한 바늘", "위대한 불씨 (귀속)", "위대한 불씨" })
+            {
+                Models::MarketItem item;
+                item.m_name = std::string{ name };   // 이름
+                items.push_back(std::move(item));
+            }
+            service.ApplyQuotes(std::move(items));   // 정리
+            const auto& quotes{ service.GetQuotes() };   // 결과
+            const bool isSorted{ quotes.size() == EXPECTED_QUOTES && quotes[0].m_item.m_name == "위대한 불씨" && quotes[1].m_item.m_name == "위대한 불씨 (귀속)"
+                && quotes[2].m_item.m_name == "위대한 바늘" };   // 불씨 → 불씨(귀속) → 바늘
+            reporter.Check(isSorted, "강화책 정렬 (야금술 버림 · 불씨 → 불씨(귀속) → 바늘)", std::format("{}개", quotes.size()));
         }
 
         // 낙원력 손 입력 (화면 인식 제거 후): 주차 추가 · 점수 기록 · 0 이하는 미기록 (메모리에서만, 저장 파일은 건드리지 않음)
@@ -1925,6 +2128,405 @@ namespace LostArkMultiTool::Core::SelfTest
             // 등락: 오르면 ▲ · 내리면 ▼ · 0이면 빈 글자
             reporter.Check(Format::FormatDiffSuffix(123) == L" (\u25B2123)" && Format::FormatDiffSuffix(-45) == L" (\u25BC45)" && Format::FormatDiffSuffix(0).empty() && Format::FormatDiffSuffix(1234) == L" (\u25B21,234)", "검색기 형식 · 등락 ( (▲123) · (▼45) · 0은 빈 글자)");
         }
+
+        // ===== 2부 오픈 API (V11, 12/23) 검사 : 가짜 시세 API · 축소 무기고 · 보석 · 주문서 =====
+        namespace SecondUpdateFixture
+        {
+            constexpr std::wstring_view FIXTURE_FOLDER{ L"Verify/patch/2026-12-23/fixtures" };   // 축소본 폴더 (개발 PC에만 있음, 개인 값은 가짜로 바꾼 파일)
+            constexpr std::wstring_view ARMORY_FILE{ L"armory_v11_mini.json" };                  // V11 통합 무기고 축소본
+            constexpr std::wstring_view SCROLL_FILE{ L"scroll_names_cat250000.json" };           // 주문서 50건 이름 · 거래 횟수
+            constexpr int FIXTURE_MAX_PARENT_SEARCH{ 6 };                                         // 위로 올라가며 찾을 최대 단계
+
+            // 실행 파일 위쪽 폴더에서 축소본 파일 찾기 (없으면 nullopt)
+            [[nodiscard]] std::optional<std::filesystem::path> FindFixture(const std::filesystem::path& start, std::wstring_view fileName)
+            {
+                std::filesystem::path folder{ start };                                   // 지금 폴더
+                for (int step{}; step < FIXTURE_MAX_PARENT_SEARCH; ++step)               // 위로 올라가며
+                {
+                    std::error_code error;                                               // 예외 없는 검사용
+                    const std::filesystem::path candidate{ folder / FIXTURE_FOLDER / fileName };   // 후보 경로
+                    if (std::filesystem::is_regular_file(candidate, error)) return candidate;      // 찾음
+                    if (!folder.has_parent_path() || folder.parent_path() == folder) break;        // 맨 위
+                    folder = folder.parent_path();                                       // 한 단계 위
+                }
+                return std::nullopt;   // 없음
+            }
+
+            // 파일 전체 읽기
+            [[nodiscard]] std::string ReadText(const std::filesystem::path& path)
+            {
+                std::ifstream file{ path, std::ios::binary };   // 파일
+                return std::string{ std::istreambuf_iterator<char>{ file }, std::istreambuf_iterator<char>{} };   // 내용
+            }
+        }
+
+        // 네트워크 없이 호출 내용만 기록하는 가짜 시세 API
+        class FakeMarketAPI final : public Core::MarketAPI
+        {
+        public:
+            // GetPrice 호출 한 번의 기록
+            struct PriceCall
+            {
+                std::string m_name;    // 아이템 이름
+                bool m_isShard{};      // 파편 주머니 여부
+                bool m_isBundle{};     // 묶음 여부
+            };
+
+            void SetAPIKey(std::string) override {}   // 키 없음
+            [[nodiscard]] double GetPrice(std::string_view itemName, bool isShard, bool isBundle) override
+            {
+                m_priceCalls.push_back(PriceCall{ std::string{ itemName }, isShard, isBundle });   // 호출 기록
+                if (itemName == m_runtimeFailName) throw std::runtime_error{ "시세를 찾을 수 없습니다" };   // 매물 없음 흉내
+                if (itemName == m_requestFailName) throw Core::APIRequestException{ REQUEST_FAIL_STATUS, "요청 실패" };   // 요청 오류 흉내
+                return DEFAULT_PRICE;   // 일정한 가격
+            }
+            [[nodiscard]] std::vector<Models::CharacterInfo> GetRoster(std::string_view) override { return {}; }   // 쓰지 않음
+            [[nodiscard]] Models::CharacterArmory GetArmory(std::string_view) override { return {}; }               // 쓰지 않음
+            [[nodiscard]] std::vector<Models::MarketItem> SearchMarketItems(int categoryCode, std::string_view, std::string_view) override
+            {
+                m_lastCategory = categoryCode;   // 요청한 카테고리 기록
+                return m_items;                  // 준비한 응답
+            }
+            [[nodiscard]] std::vector<Models::AuctionOption> GetAuctionOptions() override { return {}; }              // 쓰지 않음
+            [[nodiscard]] Models::AccessorySearchPage SearchAccessories(const Models::AccessorySearchQuery&) override { return {}; }   // 쓰지 않음
+            [[nodiscard]] std::optional<std::int64_t> GetLowestBuyPrice(std::string_view, int, std::stop_token) override { return std::nullopt; }   // 쓰지 않음
+            [[nodiscard]] Models::RateLimitState GetRateLimit() const override { return {}; }                          // 쓰지 않음
+
+            static constexpr int REQUEST_FAIL_STATUS{ 400 };    // 요청 오류 상태 코드
+            static constexpr double DEFAULT_PRICE{ 100.0 };     // 가짜 단가
+            std::vector<PriceCall> m_priceCalls;                // GetPrice 호출 기록
+            std::string m_runtimeFailName;                      // 이 이름이면 runtime_error
+            std::string m_requestFailName;                      // 이 이름이면 APIRequestException
+            std::vector<Models::MarketItem> m_items;            // SearchMarketItems 응답
+            int m_lastCategory{};                               // 마지막 요청 카테고리
+        };
+
+        // 메모리에만 있는 보석 저장소 (파일에 쓰지 않음)
+        class MemoryGemRepository final : public Core::GemDataRepository
+        {
+        public:
+            [[nodiscard]] Models::GemData& GetData() override { return m_data; }                                          // 데이터
+            [[nodiscard]] const Models::GemData& GetData() const override { return m_data; }                              // 데이터 (읽기)
+            [[nodiscard]] const std::optional<std::string>& GetLoadWarning() const noexcept override { return m_warning; }   // 경고 없음
+            void Save() override {}                                                                                       // 저장하지 않음
+
+        private:
+            Models::GemData m_data;                // 메모리 데이터
+            std::optional<std::string> m_warning;  // 읽기 경고 (항상 없음)
+        };
+
+        // 1. 경매장 막음: 네트워크 없이 예외만 (요청을 보내지 않음)
+        void CheckAuctionRetired(Reporter& reporter)
+        {
+            constexpr int RETIRED_STATUS{ 200 };                           // 막은 호출의 상태 코드
+            constexpr std::string_view RETIRED_TEXT{ "경매장 API가 종료" };   // 안내 문구에 들어갈 글자
+            Services::WinHTTPMarketAPI api{ "dummy" };                     // 가짜 키 (요청 안 보냄)
+            bool isOptionsBlocked{};                                       // 옵션 호출이 막혔는지
+            bool isSearchBlocked{};                                        // 검색 호출이 막혔는지
+            try { (void)api.GetAuctionOptions(); }                         // 옵션 호출
+            catch (const APIRequestException& error) { isOptionsBlocked = error.GetStatusCode() == RETIRED_STATUS && std::string_view{ error.what() }.contains(RETIRED_TEXT); }   // 상태 · 문구 확인
+            try { (void)api.SearchAccessories(Models::AccessorySearchQuery{}); }   // 검색 호출
+            catch (const APIRequestException& error) { isSearchBlocked = error.GetStatusCode() == RETIRED_STATUS && std::string_view{ error.what() }.contains(RETIRED_TEXT); }   // 상태 · 문구 확인
+            reporter.Check(isOptionsBlocked && isSearchBlocked, "2부 경매장 막음 (옵션 · 악세 검색 → APIRequestException 200 · '경매장 API가 종료')", std::format("{} · {}", isOptionsBlocked, isSearchBlocked));   // 결과
+        }
+
+        // 2. 무기고 V11 통합 응답 (개인 값을 가짜로 바꾼 축소본) + 인장 · 성물 · 보주 툴팁
+        void CheckArmoryV11(Reporter& reporter, const std::filesystem::path& reportPath)
+        {
+            constexpr std::size_t EXPECTED_GEM_COUNT{ 11 };           // 장착 보석 수
+            constexpr int EXPECTED_GEM_LEVEL{ 8 };                    // 보석 레벨
+            constexpr double EXPECTED_GEM_RATE{ 0.088 };              // 0.8% × 11개
+            constexpr double RATE_TOLERANCE{ 1e-9 };                  // 비교 오차
+            constexpr int EXPECTED_ENHANCE{ 20 };                     // 재련 단계
+            constexpr int EXPECTED_ACCESSORY_TIER{ 4 };               // 장신구 티어
+            constexpr int ENGRAVING_GRUDGE_LEVEL{ 0 };                // 원한 Level
+            constexpr int ENGRAVING_ADRENALINE_LEVEL{ 3 };            // 아드레날린 Level
+            constexpr std::string_view KIND_DAMAGE{ "겁화" };          // 피해 칸 종류
+            constexpr std::string_view KIND_HASTE{ "작열" };           // 가속 칸 종류
+            const std::optional<std::filesystem::path> fixture{ SecondUpdateFixture::FindFixture(reportPath.parent_path(), SecondUpdateFixture::ARMORY_FILE) };   // 축소본
+            if (!fixture.has_value())
+            {
+                reporter.Check(true, "무기고 V11 해석 (건너뜀)", "축소본 없음");   // 데이터 없는 PC
+                return;
+            }
+            const std::string text{ SecondUpdateFixture::ReadText(*fixture) };   // 축소본 글자
+            const Models::CharacterArmory armory{ Services::ParseArmory(std::string_view{ text }) };   // 실제 앱 해석기
+            const Services::JSONValue root{ Services::ParseJSONText(text) };   // 기대값 계산용 트리
+
+            // 보석: 레벨 11개 모두 8 · 종류는 피해 칸 겁화 / 가속 칸 작열 · 기본 공격력 합
+            std::vector<std::string> expectedKinds;   // 스킬 순서대로 기대하는 종류
+            for (const Services::JSONValue& skill : root.FindMember("ArmorySkills").GetItems())   // 스킬마다
+            {
+                if (skill.FindMember("DamageGem").GetType() == Services::JSONType::OBJECT_VALUE) expectedKinds.emplace_back(KIND_DAMAGE);   // 피해 칸
+                if (skill.FindMember("HasteGem").GetType() == Services::JSONType::OBJECT_VALUE) expectedKinds.emplace_back(KIND_HASTE);     // 가속 칸
+            }
+            const bool isGemLevels{ armory.m_gemLevels.size() == EXPECTED_GEM_COUNT && std::ranges::all_of(armory.m_gemLevels, [](int level) { return level == EXPECTED_GEM_LEVEL; }) };   // 11개 모두 8
+            const bool isGemKinds{ armory.m_gemKinds == expectedKinds && std::ranges::count(armory.m_gemKinds, std::string{ KIND_DAMAGE }) > 0 && std::ranges::count(armory.m_gemKinds, std::string{ KIND_HASTE }) > 0 };   // 종류
+            const bool isGemRate{ std::abs(armory.m_gemBaseAttackRate - EXPECTED_GEM_RATE) < RATE_TOLERANCE };   // 0.088
+            reporter.Check(isGemLevels && isGemKinds && isGemRate, "무기고 V11 · 보석 (11개 모두 8레벨 · 피해 겁화 / 가속 작열 · 기본 공격력 0.088)",
+                std::format("{}개 · 종류 {} · 비율 {}", armory.m_gemLevels.size(), isGemKinds, armory.m_gemBaseAttackRate));   // 결과
+
+            // 장비 6부위 재련 20 · 완갑 20 · 연마 단계
+            bool isGears{ true };   // 6부위 재련 20
+            for (std::size_t index{}; index < Models::GEAR_PART_COUNT; ++index)   // 부위마다
+            {
+                isGears = isGears && armory.m_gears[index].has_value() && armory.m_gears[index]->m_enhancement == EXPECTED_ENHANCE;   // 재련 20
+            }
+            const bool isVambrace{ armory.m_extra.m_vambraceLevel.has_value() && *armory.m_extra.m_vambraceLevel == EXPECTED_ENHANCE };   // 완갑 20
+            reporter.Check(isGears && isVambrace, "무기고 V11 · 장비 6부위(견갑 포함) 재련 20 · 완갑 20", std::format("{} · {}", isGears, isVambrace));   // 결과
+
+            const auto polishOf{ [&armory](Models::GearPart part) { const auto& gear{ armory.m_gears[Models::ToGearIndex(part)] }; return gear.has_value() ? gear->m_polishStage : -1; } };   // 부위 연마 단계
+            constexpr int POLISH_WEAPON{ 2 };    // 무기 연마
+            constexpr int POLISH_ARMOR{ 3 };     // 투구 · 견갑 · 하의 연마
+            reporter.Check(polishOf(Models::GearPart::PART_WEAPON) == POLISH_WEAPON && polishOf(Models::GearPart::PART_HELMET) == POLISH_ARMOR
+                && polishOf(Models::GearPart::PART_SHOULDER) == POLISH_ARMOR && polishOf(Models::GearPart::PART_PANTS) == POLISH_ARMOR,
+                "무기고 V11 · 연마 (무기 2 · 투구 · 견갑 · 하의 3)",
+                std::format("{} · {} · {} · {}", polishOf(Models::GearPart::PART_WEAPON), polishOf(Models::GearPart::PART_HELMET), polishOf(Models::GearPart::PART_SHOULDER), polishOf(Models::GearPart::PART_PANTS)));   // 결과
+
+            // 장신구 티어 4 · 목걸이 위상 1 · 연마 2 / 팔찌 위상 1 · 연마 2
+            bool isAccessoryTier{ true };   // 장신구 5개 티어 4
+            for (const std::optional<Models::GearItem>& accessory : armory.m_accessoryItems)   // 장신구마다
+            {
+                isAccessoryTier = isAccessoryTier && accessory.has_value() && accessory->m_tier == EXPECTED_ACCESSORY_TIER;   // 티어 4
+            }
+            constexpr int PHASE_ONE{ 1 };        // 위상 1
+            constexpr int POLISH_ACCESSORY{ 2 }; // 장신구 연마
+            const bool isNecklace{ armory.m_accessoryItems[0].has_value() && armory.m_accessoryItems[0]->m_enchantLevel == PHASE_ONE && armory.m_accessoryItems[0]->m_polishStage == POLISH_ACCESSORY };   // 목걸이
+            const bool isBracelet{ armory.m_braceletItem.has_value() && armory.m_braceletItem->m_enchantLevel == PHASE_ONE && armory.m_braceletItem->m_polishStage == POLISH_ACCESSORY };   // 팔찌
+            reporter.Check(isAccessoryTier && isNecklace && isBracelet, "무기고 V11 · 장신구 티어 4 · 목걸이 · 팔찌 위상 1 · 연마 2", std::format("{} · {} · {}", isAccessoryTier, isNecklace, isBracelet));   // 결과
+
+            // 각인 (원한 Level 0 · 아드레날린 Level 3) · 역할 딜러
+            const auto findBook{ [&armory](std::string_view name) -> const Models::BookState* { for (const Models::BookState& book : armory.m_extra.m_books) { if (book.m_name == name) return &book; } return nullptr; } };   // 이름으로 각인 찾기
+            const Models::BookState* grudge{ findBook("원한") };            // 원한
+            const Models::BookState* adrenaline{ findBook("아드레날린") };   // 아드레날린
+            const bool isBooks{ grudge != nullptr && grudge->m_level == ENGRAVING_GRUDGE_LEVEL && adrenaline != nullptr && adrenaline->m_level == ENGRAVING_ADRENALINE_LEVEL };   // 각인 레벨
+            reporter.Check(isBooks && armory.m_extra.m_role == Models::CombatRole::ROLE_DEALER, "무기고 V11 · 각인 (원한 Level 0 · 아드레날린 Level 3) · 역할 딜러", std::format("{}", isBooks));   // 결과
+
+            // 툴팁 직접 해석: 인장 위상 4 · 연마 3 / 성물 1 · 2 / 보주 0 · 0
+            struct TooltipCase
+            {
+                std::string_view m_type;   // 장비 Type
+                int m_phase;               // 기대 위상
+                int m_polish;              // 기대 연마
+            };
+            constexpr std::size_t TOOLTIP_CASE_COUNT{ 3 };   // 검사할 장비 수
+            constexpr std::array<TooltipCase, TOOLTIP_CASE_COUNT> CASES{ { { "인장", 4, 3 }, { "성물", 1, 2 }, { "보주", 0, 0 } } };   // 인장 · 성물 · 보주
+            std::size_t matchedCount{};   // 맞은 장비 수
+            for (const TooltipCase& testCase : CASES)   // 장비마다
+            {
+                for (const Services::JSONValue& equipment : root.FindMember("ArmoryEquipment").GetItems())   // 장비 목록에서
+                {
+                    if (equipment.FindMember("Type").GetString() != testCase.m_type) continue;   // 다른 장비
+                    Models::GearItem item;                                  // 비어 있는 장비
+                    item.m_type = std::string{ testCase.m_type };            // Type
+                    Services::ParseGearTooltip(equipment.FindMember("Tooltip").GetString(), false, item);   // 툴팁만 해석
+                    if (item.m_enchantLevel == testCase.m_phase && item.m_polishStage == testCase.m_polish) ++matchedCount;   // 위상 · 연마 일치
+                    break;   // 첫 장비만
+                }
+            }
+            reporter.Check(matchedCount == TOOLTIP_CASE_COUNT, "무기고 V11 · 툴팁 해석 (인장 위상 4 · 연마 3 / 성물 1 · 2 / 보주 0 · 0)", std::format("{}/{}", matchedCount, TOOLTIP_CASE_COUNT));   // 결과
+        }
+
+        // 4. 자산 계산: 재료 5종만 · 묶음 아님 · 한 재료 실패는 나머지 반영 · API 오류는 위로
+        void CheckAssetFetch(Reporter& reporter)
+        {
+            constexpr int EXPECTED_REQUESTS{ 10 };               // 재료 5종 × 2
+            constexpr std::size_t EXPECTED_CALLS{ 5 };           // GetPrice 호출 수
+            constexpr std::size_t EXPECTED_KEYS_AFTER_FAIL{ 4 }; // 하나 실패 뒤 반영된 재료 수
+            constexpr std::string_view SHARD_NAME{ "운명의 파편 주머니" };   // 거래소에 없는 재료
+            const std::array<std::string_view, EXPECTED_CALLS> expectedNames{ "생명의 파괴석", "생명의 수호석", "루멘테르 융화 재료", "위대한 불씨", "위대한 바늘" };   // 조회해야 할 이름
+
+            MemoryRepository repository;                                       // 메모리 저장소
+            Services::AssetCalculationService service{ repository };           // 자산 서비스
+            FakeMarketAPI api;                                                 // 가짜 API
+            service.FetchMarketPrices(api);                                    // 시세 갱신
+            bool isNames{ api.m_priceCalls.size() == EXPECTED_CALLS };         // 호출 5번
+            bool isNoBundle{ true };                                           // 묶음 아님
+            bool isNoShard{ true };                                            // 파편 주머니 호출 없음
+            for (const FakeMarketAPI::PriceCall& call : api.m_priceCalls)      // 호출마다
+            {
+                isNames = isNames && std::ranges::contains(expectedNames, std::string_view{ call.m_name });   // 기대 이름 안
+                isNoBundle = isNoBundle && !call.m_isBundle;                   // 묶음 false
+                isNoShard = isNoShard && call.m_name != SHARD_NAME && !call.m_isShard;   // 파편 주머니 아님
+            }
+            reporter.Check(service.GetRequestCount() == EXPECTED_REQUESTS && isNames && isNoBundle && isNoShard, "2부 자산 계산 · 요청 수 10 · 재료 5종만 · 묶음 아님 · 파편 주머니 호출 없음",
+                std::format("요청 수 {} · 호출 {}번", service.GetRequestCount(), api.m_priceCalls.size()));   // 결과
+
+            // 한 재료가 runtime_error → 나머지 4개 반영
+            MemoryRepository failRepository;                                   // 메모리 저장소
+            Services::AssetCalculationService failService{ failRepository };   // 자산 서비스
+            FakeMarketAPI failApi;                                             // 가짜 API
+            failApi.m_runtimeFailName = "위대한 불씨";                          // 이 재료만 실패
+            failService.FetchMarketPrices(failApi);                            // 시세 갱신 (예외 없이 끝나야 함)
+            const auto topPrices{ failService.GetTopPrices() };                // 반영된 단가
+            reporter.Check(topPrices.size() == EXPECTED_KEYS_AFTER_FAIL && !topPrices.contains("Ember") && topPrices.contains("Needle"), "2부 자산 계산 · 한 재료 시세 없음이어도 나머지 4개 반영", std::format("{}개", topPrices.size()));   // 결과
+
+            // APIRequestException은 위로 전달
+            MemoryRepository throwRepository;                                  // 메모리 저장소
+            Services::AssetCalculationService throwService{ throwRepository }; // 자산 서비스
+            FakeMarketAPI throwApi;                                            // 가짜 API
+            throwApi.m_requestFailName = "생명의 수호석";                       // 이 재료에서 요청 오류
+            bool isPropagated{};                                               // 위로 전달됐는지
+            try { throwService.FetchMarketPrices(throwApi); }                  // 시세 갱신
+            catch (const APIRequestException&) { isPropagated = true; }        // 기대한 오류
+            reporter.Check(isPropagated && !throwService.HasPrices(), "2부 자산 계산 · APIRequestException은 위로 전달 (부분 반영 없음)", std::format("{}", isPropagated));   // 결과
+        }
+
+        // 5. 보석 목록 · 이름 · 조회 대상 키
+        void CheckGemCatalog(Reporter& reporter)
+        {
+            constexpr std::size_t EXPECTED_GEM_COUNT{ 6 };   // 광휘 4 + 성휘 2
+            const std::vector<Models::GemSelection> expected{ { "광휘", 10 }, { "광휘", 9 }, { "광휘", 8 }, { "광휘", 7 }, { "성휘", 12 }, { "성휘", 11 } };   // 기대 목록 (종류 순서 · 높은 레벨부터)
+            const std::vector<Models::GemSelection> all{ Models::GemCatalog::GetAllGems() };   // 실제 목록
+            reporter.Check(all.size() == EXPECTED_GEM_COUNT && all == expected, "2부 보석 · 조회 대상 (광휘 10 · 9 · 8 · 7 / 성휘 12 · 11)", std::format("{}개", all.size()));   // 결과
+
+            const Models::GemType* radiant{ Models::GemCatalog::FindType("광휘") };   // 광휘
+            const Models::GemType* stellar{ Models::GemCatalog::FindType("성휘") };   // 성휘
+            const bool isNames{ radiant != nullptr && stellar != nullptr
+                && Models::GemCatalog::MakeItemName(*radiant, 10) == "10레벨 광휘의 보석" && Models::GemCatalog::MakeItemName(*radiant, 7) == "7레벨 광휘의 보석"
+                && Models::GemCatalog::MakeItemName(*stellar, 11) == "11레벨 성휘의 보석" && Models::GemCatalog::MakeItemName(*stellar, 12) == "12레벨 성휘의 보석" };   // 거래소 이름
+            reporter.Check(isNames, "2부 보석 · 거래소 이름 (10 · 7레벨 광휘의 보석 / 11 · 12레벨 성휘의 보석)");   // 결과
+
+            constexpr std::size_t TRACKED_KEY_COUNT{ 4 };     // 조회 대상 키 수
+            constexpr std::size_t UNTRACKED_KEY_COUNT{ 6 };   // 조회 대상이 아닌 키 수
+            const std::array<std::string_view, TRACKED_KEY_COUNT> trackedKeys{ "광휘_7", "광휘_10", "성휘_11", "성휘_12" };                                // 조회 대상 키
+            const std::array<std::string_view, UNTRACKED_KEY_COUNT> untrackedKeys{ "광휘_6", "광휘_11", "성휘_10", "성휘_13", "겁화_10", "작열_9" };       // 조회 대상이 아닌 키
+            const bool isTracked{ std::ranges::all_of(trackedKeys, [](std::string_view key) { return Models::GemCatalog::IsTrackedKey(key); }) };       // 전부 true
+            const bool isUntracked{ std::ranges::none_of(untrackedKeys, [](std::string_view key) { return Models::GemCatalog::IsTrackedKey(key); }) };  // 전부 false
+            reporter.Check(isTracked && isUntracked, "2부 보석 · IsTrackedKey (광휘 7 · 10 · 성휘 11 · 12 true / 광휘 6 · 11 · 성휘 10 · 13 · 겁화 · 작열 false)", std::format("{} · {}", isTracked, isUntracked));   // 결과
+        }
+
+        // 6. 겁화 · 작열 기록 보존 (Prune) + 알림은 감시 대상에서 빠짐
+        void CheckGemLegacyKeep(Reporter& reporter)
+        {
+            constexpr std::string_view OLD_DAY{ "2020-01-01" };      // 아주 오래된 날짜
+            constexpr std::string_view KEPT_DAY{ "2099-01-01" };     // 남길 날짜
+            constexpr std::string_view OLDEST_KEPT{ "2026-01-01" };  // 남길 가장 오래된 날짜
+            constexpr std::int64_t SAMPLE_PRICE{ 1000 };             // 가짜 가격
+            constexpr std::int64_t SAMPLE_TARGET{ 5000 };            // 가짜 목표가
+            Models::GemData data;                                    // 보석 저장 데이터
+            data.GetHistory()["겁화_10"][std::string{ OLD_DAY }] = SAMPLE_PRICE;      // 1부 기록 (아주 오래됨)
+            data.GetHistory()["광휘_10"][std::string{ OLD_DAY }] = SAMPLE_PRICE;      // 2부 기록 (오래됨 → 삭제 대상)
+            data.GetHistory()["광휘_10"][std::string{ KEPT_DAY }] = SAMPLE_PRICE;     // 2부 기록 (남김)
+            data.GetLastPrices()["작열_9"] = SAMPLE_PRICE;                            // 1부 마지막 가격
+            data.GetAlarms().emplace_back(Models::GemSelection{ "겁화", 10 }, SAMPLE_TARGET);   // 1부 알림
+            const bool isChanged{ data.Prune(OLDEST_KEPT) };         // 정리
+            const bool isLegacyKept{ data.GetHistory().at("겁화_10").contains(std::string{ OLD_DAY }) && data.GetLastPrices().contains("작열_9") && data.GetAlarms().size() == 1 };   // 1부 데이터 보존
+            const auto& radiantDays{ data.GetHistory().at("광휘_10") };   // 광휘 기록
+            const bool isRadiantPruned{ isChanged && !radiantDays.contains(std::string{ OLD_DAY }) && radiantDays.contains(std::string{ KEPT_DAY }) };   // 오래된 날짜만 삭제
+            reporter.Check(isLegacyKept && isRadiantPruned, "2부 보석 · Prune (겁화 기록 · 작열 마지막 가격 · 겁화 알림 보존 / 광휘 오래된 날짜만 삭제)", std::format("{} · {}", isLegacyKept, isRadiantPruned));   // 결과
+
+            // 감시 대상: 겁화 알림은 빠지고 광휘 알림만
+            MemoryGemRepository repository;                                                                // 메모리 보석 저장소
+            repository.GetData().GetAlarms().emplace_back(Models::GemSelection{ "겁화", 10 }, SAMPLE_TARGET);   // 겁화 알림
+            repository.GetData().GetAlarms().emplace_back(Models::GemSelection{ "광휘", 10 }, SAMPLE_TARGET);   // 광휘 알림
+            const Services::AuctionGemPriceService service{ repository };                                  // 보석 시세 서비스
+            const std::vector<Models::GemSelection> watched{ service.GetWatchedTargets() };                // 감시 대상
+            reporter.Check(watched.size() == 1 && watched[0] == Models::GemSelection{ "광휘", 10 }, "2부 보석 · GetWatchedTargets (겁화 알림 제외 · 광휘 알림만)", std::format("{}개", watched.size()));   // 결과
+        }
+
+        // 7. 주문서 이름 해석 · 카테고리 코드 · 실제 50건 이름
+        void CheckScrollNames(Reporter& reporter, const std::filesystem::path& reportPath)
+        {
+            using Services::EnchantScrollSearchService;   // 주문서 검색 서비스
+            using Models::ScrollPart;                     // 부위
+            using Models::ScrollNameInfo;                 // 이름에서 읽은 값
+            const bool isParsed{ EnchantScrollSearchService::ParseScrollName("1등급 목걸이 마력 주입 주문서") == ScrollNameInfo{ ScrollPart::PART_NECKLACE, 1 }
+                && EnchantScrollSearchService::ParseScrollName("6등급 반지 마력 주입 주문서") == ScrollNameInfo{ ScrollPart::PART_RING, 6 }
+                && EnchantScrollSearchService::ParseScrollName("3등급 귀걸이 마력 주입 주문서") == ScrollNameInfo{ ScrollPart::PART_EARRING, 3 } };   // 해석되는 이름
+            reporter.Check(isParsed, "2부 주문서 · 이름 해석 (1등급 목걸이 · 6등급 반지 · 3등급 귀걸이)");   // 결과
+
+            constexpr std::size_t BAD_NAME_COUNT{ 7 };   // 거부할 이름 수
+            const std::array<std::string_view, BAD_NAME_COUNT> badNames{ "0등급 목걸이 마력 주입 주문서", "7등급 반지 마력 주입 주문서", "12등급 반지 마력 주입 주문서", "인장 마력 주입 주문서",
+                "1등급 인장 마력 주입 주문서", "1등급 목걸이", "" };   // 해석되면 안 되는 이름
+            const bool isRejected{ std::ranges::none_of(badNames, [](std::string_view name) { return EnchantScrollSearchService::ParseScrollName(name).has_value(); }) };   // 전부 nullopt
+            reporter.Check(isRejected, "2부 주문서 · 이름 거부 (0 · 7 · 12등급 · 인장 · 부위 없음 · 빈 글자 → nullopt)");   // 결과
+
+            const bool isCategory{ EnchantScrollSearchService::GetCategoryCode(std::nullopt) == Core::APPConstants::SCROLL_CATEGORY_CODE && EnchantScrollSearchService::GetCategoryCode(ScrollPart::PART_NECKLACE) == Core::APPConstants::NECKLACE_SCROLL_CATEGORY_CODE
+                && EnchantScrollSearchService::GetCategoryCode(ScrollPart::PART_EARRING) == Core::APPConstants::EARRING_SCROLL_CATEGORY_CODE && EnchantScrollSearchService::GetCategoryCode(ScrollPart::PART_RING) == Core::APPConstants::RING_SCROLL_CATEGORY_CODE };   // 상수
+            constexpr int ALL_CODE{ 250000 };        // 전체
+            constexpr int NECKLACE_CODE{ 250020 };   // 목걸이
+            constexpr int EARRING_CODE{ 250010 };    // 귀걸이
+            constexpr int RING_CODE{ 250030 };       // 반지
+            const bool isCodeValue{ EnchantScrollSearchService::GetCategoryCode(std::nullopt) == ALL_CODE && EnchantScrollSearchService::GetCategoryCode(ScrollPart::PART_NECKLACE) == NECKLACE_CODE
+                && EnchantScrollSearchService::GetCategoryCode(ScrollPart::PART_EARRING) == EARRING_CODE && EnchantScrollSearchService::GetCategoryCode(ScrollPart::PART_RING) == RING_CODE };   // 실제 값
+            reporter.Check(isCategory && isCodeValue, "2부 주문서 · 카테고리 코드 (전체 250000 · 목걸이 250020 · 귀걸이 250010 · 반지 250030)");   // 결과
+
+            // 실제 응답 50건의 이름이 전부 해석되는지 (이름 · 거래 횟수만 남긴 축소본)
+            const std::optional<std::filesystem::path> fixture{ SecondUpdateFixture::FindFixture(reportPath.parent_path(), SecondUpdateFixture::SCROLL_FILE) };   // 축소본
+            if (!fixture.has_value())
+            {
+                reporter.Check(true, "2부 주문서 · 실제 50건 이름 해석 (건너뜀)", "축소본 없음");   // 데이터 없는 PC
+                return;
+            }
+            constexpr std::size_t EXPECTED_ITEMS{ 50 };   // 250000 전체 건수
+            const Services::JSONValue root{ Services::ParseJSONText(SecondUpdateFixture::ReadText(*fixture)) };   // 축소본
+            std::size_t parsedCount{};   // 해석된 건수
+            for (const Services::JSONValue& item : root.FindMember("Items").GetItems())   // 항목마다
+            {
+                if (EnchantScrollSearchService::ParseScrollName(item.FindMember("Name").GetString()).has_value()) ++parsedCount;   // 해석 성공
+            }
+            reporter.Check(root.FindMember("Items").GetItems().size() == EXPECTED_ITEMS && parsedCount == EXPECTED_ITEMS, "2부 주문서 · 실제 응답 50건 이름이 전부 해석됨", std::format("{}/{}", parsedCount, EXPECTED_ITEMS));   // 결과
+        }
+
+        // 8. 거래 횟수 구분 + 9. 페이지 나누기 · 거르기
+        void CheckScrollQuotes(Reporter& reporter)
+        {
+            using Services::EnchantScrollSearchService;   // 주문서 검색 서비스
+            constexpr std::size_t EXPECTED_QUOTES{ 5 };   // 2등급 1줄 + 1등급 4줄 (이름 형식이 다른 항목은 버림)
+            const auto makeItem{ [](std::string name, std::optional<int> count) { Models::MarketItem item; item.m_name = std::move(name); item.m_tradeRemainCount = count; return item; } };   // 항목 만들기
+            FakeMarketAPI api;   // 가짜 API
+            api.m_items.push_back(makeItem("2등급 목걸이 마력 주입 주문서", 1));   // 2등급
+            api.m_items.push_back(makeItem("1등급 목걸이 마력 주입 주문서", 0));   // 1등급 · 횟수 0
+            api.m_items.push_back(makeItem("1등급 목걸이 마력 주입 주문서", 2));   // 1등급 · 횟수 2
+            api.m_items.push_back(makeItem("1등급 목걸이 마력 주입 주문서", std::nullopt));   // 1등급 · 횟수 null
+            api.m_items.push_back(makeItem("1등급 목걸이 마력 주입 주문서", 1));   // 1등급 · 횟수 1
+            api.m_items.push_back(makeItem("인장 마력 주입 주문서", 1));          // 형식이 다름 → 버림
+            const EnchantScrollSearchService service;   // 서비스
+            const std::vector<Models::EnchantScrollQuote> quotes{ service.FetchQuotes(api, Models::ScrollPart::PART_NECKLACE) };   // 시세 줄
+            constexpr std::size_t GRADE_ONE_LINES{ 4 };   // 1등급 줄 수
+            const std::array<std::optional<int>, GRADE_ONE_LINES> expectedCounts{ 2, 1, 0, std::nullopt };   // 1등급 줄의 기대 순서
+            bool isOrdered{ quotes.size() == EXPECTED_QUOTES };   // 줄 수
+            for (std::size_t index{}; isOrdered && index < expectedCounts.size(); ++index)   // 1등급 줄마다
+            {
+                isOrdered = quotes[index].m_info.m_grade == 1 && quotes[index].m_item.m_tradeRemainCount == expectedCounts[index];   // 1등급 · 횟수 순서
+            }
+            isOrdered = isOrdered && quotes[expectedCounts.size()].m_info.m_grade == 2;   // 2등급은 마지막
+            reporter.Check(isOrdered && api.m_lastCategory == Core::APPConstants::NECKLACE_SCROLL_CATEGORY_CODE, "2부 주문서 · 거래 횟수별 줄 유지 (2 → 1 → 0 → null · 1등급이 2등급보다 먼저 · 형식 다른 항목 버림)", std::format("{}줄", quotes.size()));   // 결과
+
+            // 페이지: 23줄 → 10 · 10 · 3
+            constexpr int LINE_COUNT{ 23 };      // 줄 수
+            constexpr int PART_KIND_COUNT{ 3 };  // 부위 종류 수 (줄마다 번갈아)
+            constexpr int GRADE_KIND_COUNT{ 6 }; // 등급 종류 수 (줄마다 번갈아)
+            constexpr std::size_t FILTERED_COUNT{ 3 };   // 반지 6등급 줄 수
+            constexpr int PAGE_LINES{ 10 };      // 한 페이지 줄 수
+            constexpr int LAST_PAGE_LINES{ 3 };  // 마지막 페이지 줄 수
+            constexpr int PAGE_COUNT{ 3 };       // 페이지 수
+            constexpr int FAR_PAGE{ 9 };         // 범위 밖 페이지
+            std::vector<Models::EnchantScrollQuote> lines;   // 23줄
+            for (int index{}; index < LINE_COUNT; ++index)   // 줄마다
+            {
+                Models::EnchantScrollQuote quote;   // 한 줄
+                quote.m_item.m_name = std::format("줄{}", index);   // 이름 (순서 확인용)
+                quote.m_info = Models::ScrollNameInfo{ static_cast<Models::ScrollPart>(index % PART_KIND_COUNT), (index % GRADE_KIND_COUNT) + 1 };   // 부위 · 등급 번갈아
+                lines.push_back(std::move(quote));   // 추가
+            }
+            const Models::EnchantScrollPage first{ EnchantScrollSearchService::MakePage(lines, 1) };           // 1쪽
+            const Models::EnchantScrollPage last{ EnchantScrollSearchService::MakePage(lines, PAGE_COUNT) };   // 3쪽
+            const Models::EnchantScrollPage below{ EnchantScrollSearchService::MakePage(lines, 0) };           // 0쪽 → 1쪽
+            const Models::EnchantScrollPage above{ EnchantScrollSearchService::MakePage(lines, FAR_PAGE) };    // 9쪽 → 3쪽
+            const Models::EnchantScrollPage empty{ EnchantScrollSearchService::MakePage({}, 1) };              // 빈 목록
+            const bool isPaging{ first.m_quotes.size() == PAGE_LINES && first.m_pageCount == PAGE_COUNT && first.m_totalCount == LINE_COUNT && first.m_page == 1
+                && last.m_quotes.size() == LAST_PAGE_LINES && last.m_page == PAGE_COUNT && below.m_page == 1 && above.m_page == PAGE_COUNT
+                && empty.m_page == 0 && empty.m_pageCount == 0 && empty.m_quotes.empty() };   // 페이지 계산
+            reporter.Check(isPaging, "2부 주문서 · 페이지 (23줄 → 10줄 · 3쪽 · 23개 / 3쪽 3줄 / 0 → 1쪽 / 9 → 3쪽 / 빈 목록 0쪽)",
+                std::format("{}줄 · {}쪽 · 마지막 {}줄", first.m_quotes.size(), first.m_pageCount, last.m_quotes.size()));   // 결과
+
+            // 거르기: 반지 6등급 = 줄5 · 줄11 · 줄17 (순서 유지)
+            const std::vector<Models::EnchantScrollQuote> filtered{ EnchantScrollSearchService::Filter(lines, Models::ScrollPart::PART_RING, 6) };   // 반지 6등급
+            const bool isFiltered{ filtered.size() == FILTERED_COUNT && filtered[0].m_item.m_name == "줄5" && filtered[1].m_item.m_name == "줄11" && filtered[2].m_item.m_name == "줄17" };   // 순서대로
+            reporter.Check(isFiltered, "2부 주문서 · Filter (반지 · 6등급은 그 줄만 순서대로)", std::format("{}줄", filtered.size()));   // 결과
+        }
     }
 
     bool IsRequested(std::wstring_view commandLine) noexcept
@@ -1956,6 +2558,17 @@ namespace LostArkMultiTool::Core::SelfTest
             CheckBuffTimer(reporter, reportPath);                // 버프 타이머
             CheckBossTimer(reporter, reportPath);                // 광폭화 · 토벌 남은 시간
             CheckParadiseWeek(reporter);                         // 낙원력 이번 주차
+            CheckParadiseSeasonFive(reporter);                   // 낙원 시즌 5 경계
+            CheckTransferSecondUpdate(reporter);                 // 2부 이관 12/23 (4+0 · 마력핵 · 성휘 · 출처)
+            CheckMaterialsSecondUpdate(reporter);                // 2부 귀속재료 키 · 옛 키 보존 · 요청 수
+            CheckAuctionRetired(reporter);                       // 2부 경매장 막음 (요청 없이 예외)
+            CheckArmoryV11(reporter, reportPath);                // 2부 무기고 V11 통합 응답 (축소본)
+            CheckAssetFetch(reporter);                           // 2부 자산 계산 (가짜 API)
+            CheckGemCatalog(reporter);                           // 2부 보석 목록 · 이름 · 조회 키
+            CheckGemLegacyKeep(reporter);                        // 2부 겁화 · 작열 기록 보존
+            CheckScrollNames(reporter, reportPath);              // 2부 주문서 이름 해석 · 카테고리
+            CheckScrollQuotes(reporter);                         // 2부 주문서 거래 횟수 구분 · 페이지
+            CheckRefineBookSecondUpdate(reporter);               // 2부 강화책 정렬
             CheckParadiseManualInput(reporter);                  // 낙원력 손 입력
             CheckPanelUserBounds(reporter);                      // 오버레이 패널 사용자 위치
             CheckAPIKeyNormalize(reporter);                      // API 키 정리 · 형식

@@ -88,7 +88,7 @@ namespace LostArkMultiTool::Views
 
         // ===== 카드 머리말 · 표 아래 줄 · 빈 안내 =====
         constexpr std::wstring_view PRICE_EYEBROW{ L"LIVE MARKET" };
-        constexpr std::wstring_view PRICE_TITLE{ L"겁화 · 작열 최저가" };
+        constexpr std::wstring_view PRICE_TITLE{ L"광휘 · 성휘 최저가" };   // 2부 보석 (7 ~ 10 광휘, 11 · 12 성휘)
         constexpr std::wstring_view PRICE_RIGHT_TEXT{ L"등락은 직전 전체 갱신 대비" };
         constexpr std::wstring_view ALARM_EYEBROW{ L"PRICE ALERT" };
         constexpr std::wstring_view ALARM_TITLE{ L"목표가 알림" };
@@ -189,7 +189,7 @@ namespace LostArkMultiTool::Views
             return index.has_value() && *index < Count ? options[*index] : fallback;
         }
 
-        // ===== 보석 레벨 → 게임 등급 (7 = 전설 · 8~9 = 유물 · 10 = 고대) =====
+        // ===== 보석 레벨 → 게임 등급 (7 = 전설 · 8~9 = 유물 · 10 ~ 12 = 고대, 2부 거래소 등급과 같음) =====
         constexpr int LEGENDARY_MAX_GEM_LEVEL{ 7 };    // 이 레벨까지 전설 등급
         constexpr int ANCIENT_MIN_GEM_LEVEL{ 10 };     // 이 레벨부터 고대 등급 (그 사이는 유물)
 

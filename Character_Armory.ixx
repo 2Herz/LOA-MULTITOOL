@@ -33,9 +33,11 @@ export namespace LostArkMultiTool::Models  // 모델 네임스페이스 내보�
         int m_itemLevel{};                  // 툴팁 "아이템 레벨 1745" (없으면 0, 2부 이관 표의 기준)
         int m_tier{};                       // 툴팁 "아이템 티어 4" (장신구 · 팔찌 · 스톤, 없으면 0)
         int m_elaStage{};                   // 에스더 무기 "엘라 부여 3 단계" (없으면 0)
+        int m_enchantLevel{};               // 마력 주입 위상 (2부 API EnchantLevel, 장신구 · 팔찌 · 인장 · 성물, 없으면 0)
+        int m_polishStage{};                // 연마 단계 (툴팁 "[연마] N단계", 없으면 0)
     };
 
-    // 캐릭터 무기고 (API /armories/characters/{이름} → profiles + equipment + gems)
+    // 캐릭터 무기고 (API /armories/characters/{이름} → 프로필 · 장비 · 스킬 보석 · 각인 · 아크 패시브 · 아크 그리드 등 통합 응답)
     struct CharacterArmory
     {
         std::string m_characterName;  // 캐릭터 이름

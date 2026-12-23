@@ -50,7 +50,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view LEVEL_DELTA_FORMAT{ L"{:.2f} ({:+.2f})" };   // 이관 뒤 평균 + 지금 대비 상승/하락 ("1785.00 (+105.00)")
         constexpr std::wstring_view SCROLL_SUMMARY_FORMAT{ L"{}등급" };   // 최고 주문서
         constexpr std::wstring_view NO_SCROLL_TEXT{ L"대상 없음" };       // 주문서 대상 없음
-        constexpr std::wstring_view GEM_SUMMARY_FORMAT{ L"성휘 2Lv {} · 1Lv {}" };   // 성휘 요약
+        constexpr std::wstring_view GEM_SUMMARY_FORMAT{ L"성휘 {}Lv {} · {}Lv {}" };   // 성휘 요약 ("성휘 12Lv 1 · 11Lv 0", 12/23 공지 표기)
         constexpr std::wstring_view EMPTY_TEXT{ L"-" };   // 빈 칸
 
         // ===== 카드 글자 =====
@@ -68,7 +68,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view BRACELET_HEADER_FORMAT{ L"팔찌 ({})" };   // 팔찌 구분 행
         constexpr std::wstring_view BRACELET_REASON_FORMAT{ L"팔찌 — {}" };   // 팔찌 대상 아님
         constexpr std::wstring_view BRACELET_TIER_COUNT_FORMAT{ L"1티어 옵션  딜러 {}개 · 서폿 {}개" };   // 1티어 개수
-        constexpr std::wstring_view BRACELET_PENDING_TEXT{ L"가장 좋은 팔찌 1개만 인장 주문서 1 ~ 21등급 (조합표는 공지에 없음)" };   // 등급 안내
+        constexpr std::wstring_view BRACELET_PENDING_TEXT{ L"가장 좋은 팔찌 1개만 인장 주문서 1 ~ 21등급 · 나머지 팔찌는 실링 (조합표는 공지에 없음)" };   // 등급 안내 (12/23 공지: 나머지 팔찌 → 실링)
         constexpr std::wstring_view FIRST_TIER_TEXT{ L"1티어" };   // 1티어 글자 (강조 · 개수 셈)
         constexpr std::wstring_view GEM_HEADER_TEXT{ L"보석 → 광휘 · 성휘" };   // 보석 구분 행
         constexpr std::wstring_view GEM_COUNT_LABEL{ L"보석 수" };   // 보석 수
@@ -81,7 +81,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view GEM_LEVEL_SEPARATOR{ L" · " };   // 구분
         constexpr std::wstring_view GEM_SAME_LEVEL_TEXT{ L"같은 레벨 광휘" };   // 레벨 유지
         constexpr std::wstring_view GEM_TEN_LABEL{ L"10레벨 → 성휘" };   // 성휘 행
-        constexpr std::wstring_view GEM_STAR_FORMAT{ L"2Lv {} · 1Lv {} · 남는 10Lv {}" };   // 성휘 결과
+        constexpr std::wstring_view GEM_STAR_FORMAT{ L"{}Lv {} · {}Lv {} · 남는 10Lv {}" };   // 성휘 결과 ("12Lv 1 · 11Lv 0 · 남는 10Lv 2")
         constexpr std::wstring_view STONE_HEADER_TEXT{ L"어빌리티 스톤 → 각인 업그레이드" };   // 스톤 구분 행
         constexpr std::wstring_view STONE_LINE_FORMAT{ L"각인 {}" };       // 스톤 줄 이름
         constexpr std::wstring_view STONE_ENGRAVING_FORMAT{ L"{} Lv.{}" }; // 스톤 각인
@@ -90,7 +90,14 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view STONE_POINT_LABEL{ L"활성화 포인트" }; // 포인트 행
         constexpr std::wstring_view STONE_POINT_FORMAT{ L"{}+{}" };        // "4+3"
         constexpr std::wstring_view STONE_NONE_TEXT{ L"스톤 없음" };       // 스톤 없음
-        constexpr std::wstring_view STONE_OUT_TEXT{ L"각인 반영 없음 → 초월의 가루" }; // 표 밖 (유효 조합 아님 · 합계 4 미만)
+        constexpr std::wstring_view STONE_OUT_TEXT{ L"각인 반영 없음 → 실링" }; // 표 밖 (유효 조합 아님 · 세공 안 함 · 합계 4 미만, 12/23 공지)
+        constexpr std::wstring_view STONE_CORE_LABEL{ L"반영 안 된 스톤" };   // 마력핵 안내 행 이름
+        constexpr std::wstring_view STONE_CORE_CURRENT_TEXT{ L"합계 5 이상" };   // 마력핵 대상
+        constexpr std::wstring_view STONE_CORE_PREFIX{ L"장신구 마력핵 " };   // 마력핵 안내 앞 글자
+        constexpr std::wstring_view STONE_CORE_ITEM_FORMAT{ L"{}+{} {}개" };   // "4+3 50개"
+        constexpr std::wstring_view STONE_SEAL_LABEL{ L"그 밖 스톤" };   // 실링 안내 행 이름
+        constexpr std::wstring_view STONE_SEAL_CURRENT_TEXT{ L"합계 4 미반영 · 미세공 · 무효 조합 · 비상의 돌 키트" };   // 실링 대상 (12/23 공지)
+        constexpr std::wstring_view SEAL_TEXT{ L"실링" };   // 실링
         constexpr std::wstring_view ESTHER_LABEL{ L"에스더 무기" };        // 에스더 행
         constexpr std::wstring_view ESTHER_CURRENT_FORMAT{ L"+{} 엘라 {} ({})" };   // 에스더 지금
         constexpr std::wstring_view ESTHER_TARGET_FORMAT{ L"{} ({}) · 환급 기운 {} · 키트 {}" };   // 에스더 이관 + 환급 (에스더의 기운 · 로맨틱 재료 키트)
@@ -107,15 +114,15 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             std::wstring_view m_target;    // 2부
         };
         constexpr std::array<FixedRow, 6> OTHER_FIXED_ROWS{ {
-            { L"품질 · 카르마", L"시스템 삭제", L"2부 성장 재료 교환용 토큰 (품질은 부위별 최고 품질 기준)" },
+            { L"품질 · 카르마", L"시스템 삭제", L"품질 → 2부 성장 재료 교환용 토큰 (부위별 최고 품질 기준) · 카르마 22레벨 이상 → 장신구 슬롯 성장 아이템" },   // 12/23 공지: 카르마 22레벨 이상은 토큰 대신 장신구 슬롯 성장 아이템
             { L"상급 재련", L"-", L"시스템 삭제 (특수 재련도 삭제)" },
             { L"아크 패시브", L"진화 · 깨달음 · 도약", L"깨달음 중심 (진화 · 도약 삭제)" },
             { L"특성", L"6종", L"치명 · 특화 · 신속 · 기량 4종" },
             { L"룬", L"장착 중", L"전부 삭제 (일부는 보석 추가 효과)" },
-            { L"파편 · 돌파석 · 특수 재료", L"보유", L"2부 성장 재료 교환용 토큰 (융화 · 파괴석 · 수호석 · 숨결은 2부 재료로)" },
+            { L"파편 · 돌파석 · 특수 재료", L"보유", L"2부 성장 재료 교환용 토큰 (돌파석 · 숨결 · 야금술 · 재봉술 포함, 융화 · 파괴석 · 수호석은 2부 재료로)" },   // 12/23 공지: 돌파석 · 숨결 · 야금술 · 재봉술은 2부에서 안 씀
         } };
 
-        constexpr std::wstring_view NOTE_TEXT{ L"※ {}. 16부위 평균은 1600 이하 부위를 0으로 계산해요. 팔찌 인장 1 ~ 21등급 조합표와 품질 · 카르마 토큰 양은 공지에 없어서 표시하지 않아요." };   // 맨 아래 안내
+        constexpr std::wstring_view NOTE_TEXT{ L"※ {}. 16부위 평균은 1600 이하 부위를 0으로 계산해요. 팔찌 인장 1 ~ 21등급 조합표와 품질 토큰 · 카르마 교환 아이템 양은 공지에 없어서 표시하지 않아요." };   // 맨 아래 안내
 
         // API 부위 이름 → 화면 이름 ("어깨" → "견갑")
         constexpr std::string_view API_SHOULDER{ "어깨" };   // API 견갑 이름
@@ -395,7 +402,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             const double levelDelta{ m_result->m_transferAverageLevel - m_result->m_currentAverageLevel };   // 지금 대비 증감 (양수 상승 · 음수 하락)
             summary.m_transferLevel = std::format(LEVEL_DELTA_FORMAT, m_result->m_transferAverageLevel, levelDelta);   // 이관 뒤 평균 (증감)
             summary.m_scroll = m_result->m_bestScrollGrade.has_value() ? std::format(SCROLL_SUMMARY_FORMAT, *m_result->m_bestScrollGrade) : std::wstring{ NO_SCROLL_TEXT };   // 최고 주문서
-            summary.m_gem = std::format(GEM_SUMMARY_FORMAT, m_result->m_gems.m_starTwoCount, m_result->m_gems.m_starOneCount);   // 성휘
+            summary.m_gem = std::format(GEM_SUMMARY_FORMAT, Data::STAR_TOP_LEVEL, m_result->m_gems.m_starTwoCount, Data::STAR_FIRST_LEVEL, m_result->m_gems.m_starOneCount);   // 성휘 (12Lv · 11Lv, 개수 계산은 그대로)
         }
         else   // 조회 전
         {
@@ -516,7 +523,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             rows.push_back(TransferRow{ Cell(std::wstring{ GEM_LEVELS_LABEL }, TransferTone::TONE_LABEL), Cell(currentLevels), Cell(targetLevels) });   // 레벨 구성
             rows.push_back(TransferRow{ Cell(std::wstring{ GEM_TEN_LABEL }, TransferTone::TONE_LABEL),
                 Cell(std::format(GEM_COUNT_FORMAT, gems.m_transferLevelCounts[static_cast<std::size_t>(Data::MAX_GEM_LEVEL)])),
-                Cell(std::format(GEM_STAR_FORMAT, gems.m_starTwoCount, gems.m_starOneCount, gems.m_leftTenCount), TransferTone::TONE_HIGHLIGHT) });   // 10레벨 → 성휘
+                Cell(std::format(GEM_STAR_FORMAT, Data::STAR_TOP_LEVEL, gems.m_starTwoCount, Data::STAR_FIRST_LEVEL, gems.m_starOneCount, gems.m_leftTenCount), TransferTone::TONE_HIGHLIGHT) });   // 10레벨 → 성휘 (12Lv · 11Lv)
 
             const Services::StoneResult& stone{ m_result->m_stone };   // 스톤 결과
             rows.push_back(HeaderRow(std::wstring{ STONE_HEADER_TEXT }, THREE_COLUMNS));   // 스톤 구분 행
@@ -537,6 +544,18 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
                 rows.push_back(TransferRow{ Cell(std::wstring{ STONE_POINT_LABEL }, TransferTone::TONE_LABEL), Cell(std::format(STONE_POINT_FORMAT, stone.m_high, stone.m_low)),
                     stone.m_result.empty() ? Cell(std::wstring{ STONE_OUT_TEXT }, TransferTone::TONE_MUTED) : Cell(ToWide(stone.m_result), TransferTone::TONE_HIGHLIGHT) });   // 포인트 → 결과
             }
+
+            // 반영 안 된 스톤 교체 아이템 안내 (12/23 공지, 스톤 유무와 관계없이 보임)
+            std::wstring coreText{ STONE_CORE_PREFIX };   // "장신구 마력핵 4+3 50개 · ..."
+            bool isFirstCore{ true };   // 첫 항목인지 (구분 글자 생략)
+            for (const Data::StoneCoreRow& core : Data::GetStoneCoreTable())   // 마력핵 표의 행마다
+            {
+                if (!isFirstCore) coreText += GEM_LEVEL_SEPARATOR;   // 구분
+                coreText += std::format(STONE_CORE_ITEM_FORMAT, core.m_high, core.m_low, core.m_count);   // "4+3 50개"
+                isFirstCore = false;   // 다음부터 구분 글자 붙임
+            }
+            rows.push_back(TransferRow{ Cell(std::wstring{ STONE_CORE_LABEL }, TransferTone::TONE_LABEL), Cell(std::wstring{ STONE_CORE_CURRENT_TEXT }), Cell(std::move(coreText), TransferTone::TONE_MUTED) });   // 합계 5 이상 → 마력핵
+            rows.push_back(TransferRow{ Cell(std::wstring{ STONE_SEAL_LABEL }, TransferTone::TONE_LABEL), Cell(std::wstring{ STONE_SEAL_CURRENT_TEXT }), Cell(std::wstring{ SEAL_TEXT }, TransferTone::TONE_MUTED) });   // 그 밖 → 실링
         }
         m_view->ShowCard(TransferCard::CARD_GEM_STONE, rows);   // 화면 반영
     }

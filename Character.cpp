@@ -56,5 +56,11 @@ namespace LostArkMultiTool::Models
             if (key.empty()) continue;   // 0번 열(구분)은 재료가 아님
             m_materials.try_emplace(std::string{ key });
         }
+
+        // 1부 재료 키도 항상 있게 함 (옛 저장 파일 수량 보존 · 재련 시뮬레이터가 GetMaterial("Dest") 등으로 읽어도 예외 없음)
+        for (const std::string_view key : Core::APPConstants::LEGACY_MAT_KEYS)   // 1부 재료 키마다
+        {
+            m_materials.try_emplace(std::string{ key });   // 없으면 빈 값으로 채움 (있으면 그대로)
+        }
     }
 }

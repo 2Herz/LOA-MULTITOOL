@@ -46,13 +46,16 @@ namespace LostArkMultiTool::Views
         constexpr std::wstring_view OVERLAY_WEEK_FORMAT{ L"{}주차" };   // 인게임 오버레이 낙원력 패널 주차 이름
 
         // 이번 주차 번호 (0부터): 기간 있는 시즌은 그 기간, 기간 없는 시즌은 지금 게임 시즌 기간(LIVE_SEASON_*)으로 계산 (수요일 06시에 바뀜)
+        // 기간 없이 기록한 시즌 4는 예전 시즌 4 기간(PREVIOUS_SEASON_*)으로 계산 → 시즌 5가 시작돼도 시즌 4 기록 · 주차가 1주차로 바뀌지 않음
         [[nodiscard]] std::optional<std::size_t> FindThisWeekIndex(const Models::Season& season)
         {
             const auto today = Core::LocalTime::GetGameToday();                            // 06시 기준 오늘
             if (season.HasPeriod()) return season.FindWeekIndex(today);                     // 시즌 기간
-            Models::Season live;                                                            // 지금 게임 시즌 (계산용)
-            live.SetPeriod(Core::APPConstants::LIVE_SEASON_START, Core::APPConstants::LIVE_SEASON_END);
-            return live.FindWeekIndex(today);                                               // 9/9부터 몇 번째 주
+            const bool isPreviousSeason{ season.GetSeasonNumber() == Core::APPConstants::PREVIOUS_SEASON_NUMBER };   // 시즌 4인지
+            Models::Season live;                                                            // 게임 시즌 기간 (계산용)
+            if (isPreviousSeason) live.SetPeriod(Core::APPConstants::PREVIOUS_SEASON_START, Core::APPConstants::PREVIOUS_SEASON_END);   // 시즌 4: 9/9 ~ 12/16
+            else live.SetPeriod(Core::APPConstants::LIVE_SEASON_START, Core::APPConstants::LIVE_SEASON_END);                          // 그 밖: 지금 시즌 (시즌 5: 12/23 ~ 3/16)
+            return live.FindWeekIndex(today);                                               // 시즌 시작일부터 몇 번째 주 (끝났으면 nullopt)
         }
         constexpr std::wstring_view CHART_TITLE_FORMAT{ L"{} · 주차별 평균 낙원력" };
 
@@ -450,9 +453,11 @@ namespace LostArkMultiTool::Views
         m_view->CommitEdit();
         const int newSeasonNumber{ m_repository->GetData().GetNextSeasonNumber() };
 
-        // 처음 값: 이번 주 수요일 ~ 8주 뒤 화요일
-        const std::chrono::year_month_day startDate{ GetThisWednesday(Core::LocalTime::GetGameToday()) };
-        const std::chrono::year_month_day endDate{ Core::LocalTime::AddDays(startDate, DEFAULT_SEASON_WEEKS * Models::Season::DAYS_PER_WEEK - LAST_DAY_OFFSET) };
+        // 처음 값: 새 시즌 번호가 지금 게임 시즌(시즌 5)이면 공지 기간(12/23 ~ 3/16), 아니면 이번 주 수요일 ~ 8주 뒤 화요일
+        const bool isLiveSeason{ newSeasonNumber == Core::APPConstants::LIVE_SEASON_NUMBER };   // 시즌 5를 추가하는지
+        const std::chrono::year_month_day startDate{ isLiveSeason ? Core::APPConstants::LIVE_SEASON_START : GetThisWednesday(Core::LocalTime::GetGameToday()) };   // 처음 시작일
+        const std::chrono::year_month_day endDate{ isLiveSeason ? Core::APPConstants::LIVE_SEASON_END
+            : Core::LocalTime::AddDays(startDate, DEFAULT_SEASON_WEEKS * Models::Season::DAYS_PER_WEEK - LAST_DAY_OFFSET) };   // 처음 종료일 (마지막 주 화요일)
 
         m_context->m_notifier.AskDateRange(std::format(ADD_SEASON_TITLE_FORMAT, newSeasonNumber), std::format(ADD_SEASON_FORMAT, newSeasonNumber),
             startDate, endDate, [this, newSeasonNumber](const std::chrono::year_month_day& start, const std::chrono::year_month_day& end) -> std::optional<std::wstring>

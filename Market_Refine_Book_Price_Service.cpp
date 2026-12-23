@@ -12,56 +12,46 @@ namespace LostArkMultiTool::Services
 {
     namespace
     {
-        // ===== 표에 보여 줄 책 · 순서 (게임 아이템 사전 [재련 추가 재료] 순서, 띄어쓰기를 뺀 이름, "{}" 자리에 야금술 · 재봉술) =====
-        // 장인의 1 · 2단계 → 업화 [11-14] · [15-18] · [19-20] → 강화 업화 [19-20] → 업화 [11-14] (귀속)
-        // → 장인의 3단계 → 전율 [12-15] · [16-19] → 장인의 4단계
-        // 이 목록에 없는 책(이전 티어 · 다른 재료)은 표에서 뺌
-        constexpr std::size_t BOOK_ORDER_COUNT{ 11 };
-        constexpr std::array<std::string_view, BOOK_ORDER_COUNT> BOOK_ORDER_FORMATS
-        {
-            "장인의{}:1단계", "장인의{}:2단계",
-            "{}:업화[11-14]", "{}:업화[15-18]", "{}:업화[19-20]", "강화{}:업화[19-20]", "{}:업화[11-14](귀속)",
-            "장인의{}:3단계",
-            "{}:전율[12-15]", "{}:전율[16-19]",
-            "장인의{}:4단계"
-        };
+        // ===== 표에 보여 줄 재료 · 순서 (2부 <신들의 전쟁>, 12/23 공지) =====
+        // 1부 야금술 · 재봉술은 2부에서 안 써서 목록에서 뺌 → 위대한 불씨 · 위대한 바늘만 조회
+        // 12/23 오픈 API 확인: 거래소 '성장 재료'(50000)에 "위대한 불씨"(66420013) · "위대한 바늘"(66420014) 한 종류씩, 영웅 · 묶음 1
+        // → 이름에 검색어가 들어간 매물은 모두 보여 주고 (나중에 단계 · 귀속 이름이 생겨도 따라가게),
+        //    이름이 검색어와 똑같은 매물을 맨 위, 나머지는 이름순
+        constexpr std::size_t EXACT_NAME_ORDER{ 0 };   // 이름이 검색어와 똑같은 매물 ("위대한 불씨")
+        constexpr std::size_t OTHER_NAME_ORDER{ 1 };   // 검색어가 들어간 다른 이름 (단계 · 귀속 표시 등)
 
         constexpr std::string_view IGNORED_CHARACTERS{ " \t" };   // 이름을 비교할 때 무시하는 글자
 
-        // 띄어쓰기를 뺀 이름 ("야금술 : 업화 [15-18]" → "야금술:업화[15-18]")
+        // 띄어쓰기를 뺀 이름 ("위대한 불씨" → "위대한불씨")
         [[nodiscard]] std::string RemoveSpaces(std::string_view text)
         {
-            std::string compact;
-            compact.reserve(text.size());
-            for (const char character : text)
+            std::string compact;   // 결과
+            compact.reserve(text.size());   // 미리 확보
+            for (const char character : text)   // 글자마다
             {
-                if (!IGNORED_CHARACTERS.contains(character)) compact.push_back(character);
+                if (!IGNORED_CHARACTERS.contains(character)) compact.push_back(character);   // 공백 · 탭은 건너뜀
             }
-            return compact;
+            return compact;   // 띄어쓰기를 뺀 이름
         }
 
-        // 정해 둔 순서의 번호 (목록에 없는 이름 = BOOK_ORDER_FORMATS.size() → 표에서 뺌)
+        // 정렬 번호 (검색어와 같은 이름 = 0, 그 밖 = 1)
         [[nodiscard]] std::size_t GetOrderIndex(std::string_view name, std::string_view keyword)
         {
-            const std::string compactName{ RemoveSpaces(name) };
-            for (std::size_t index{}; index < BOOK_ORDER_FORMATS.size(); ++index)
-            {
-                if (std::vformat(BOOK_ORDER_FORMATS[index], std::make_format_args(keyword)) == compactName) return index;
-            }
-            return BOOK_ORDER_FORMATS.size();
+            return RemoveSpaces(name) == RemoveSpaces(keyword) ? EXACT_NAME_ORDER : OTHER_NAME_ORDER;   // 띄어쓰기는 무시하고 비교
         }
 
-        // 이름으로 종류 판정 (야금술 · 재봉술 둘 다 아니면 nullopt → 다른 재료는 버림)
+        // 이름으로 종류 판정 (위대한 불씨 = 무기 쪽 칸, 위대한 바늘 = 방어구 쪽 칸, 둘 다 아니면 nullopt → 다른 재료 · 1부 책은 버림)
+        // 열거형 이름(BOOK_METALLURGY · BOOK_TAILORING)은 저장 · 다른 화면과 맞추려고 그대로 두고, 뜻만 "무기 쪽 · 방어구 쪽"으로 씀
         [[nodiscard]] std::optional<Models::RefineBookKind> FindKind(std::string_view name) noexcept
         {
-            if (name.contains(Core::APPConstants::METALLURGY_KEYWORD)) return Models::RefineBookKind::BOOK_METALLURGY;
-            if (name.contains(Core::APPConstants::TAILORING_KEYWORD)) return Models::RefineBookKind::BOOK_TAILORING;
-            return std::nullopt;
+            if (name.contains(Core::APPConstants::GREAT_EMBER_KEYWORD)) return Models::RefineBookKind::BOOK_METALLURGY;    // 위대한 불씨
+            if (name.contains(Core::APPConstants::GREAT_NEEDLE_KEYWORD)) return Models::RefineBookKind::BOOK_TAILORING;    // 위대한 바늘
+            return std::nullopt;   // 표에 넣지 않음
         }
 
         [[nodiscard]] std::string_view GetKeyword(Models::RefineBookKind kind) noexcept
         {
-            return kind == Models::RefineBookKind::BOOK_METALLURGY ? Core::APPConstants::METALLURGY_KEYWORD : Core::APPConstants::TAILORING_KEYWORD;
+            return kind == Models::RefineBookKind::BOOK_METALLURGY ? Core::APPConstants::GREAT_EMBER_KEYWORD : Core::APPConstants::GREAT_NEEDLE_KEYWORD;   // 종류 → 검색어
         }
     }
 
@@ -77,13 +67,13 @@ namespace LostArkMultiTool::Services
         return m_lastUpdated;
     }
 
-    // 강화 재료 카테고리에서 "야금술" · "재봉술" 이름으로 각각 검색 (등급은 섞여 있으므로 조건 없이)
+    // 성장 재료 카테고리(50000)에서 "위대한 불씨" · "위대한 바늘" 이름으로 각각 검색 (등급 조건 없이, 카테고리 코드는 12/23 API로 확인)
     std::vector<Models::MarketItem> MarketRefineBookPriceService::FetchQuotes(Core::MarketAPI& api) const
     {
         std::vector<Models::MarketItem> items{ api.SearchMarketItems(Core::APPConstants::REFINE_MATERIAL_CATEGORY_CODE,
-            std::string_view{}, Core::APPConstants::METALLURGY_KEYWORD) };
+            std::string_view{}, Core::APPConstants::GREAT_EMBER_KEYWORD) };   // 위대한 불씨
         std::vector<Models::MarketItem> tailoringItems{ api.SearchMarketItems(Core::APPConstants::REFINE_MATERIAL_CATEGORY_CODE,
-            std::string_view{}, Core::APPConstants::TAILORING_KEYWORD) };
+            std::string_view{}, Core::APPConstants::GREAT_NEEDLE_KEYWORD) };  // 위대한 바늘
 
         items.insert(items.end(), std::make_move_iterator(tailoringItems.begin()), std::make_move_iterator(tailoringItems.end()));
         return items;
@@ -106,8 +96,7 @@ namespace LostArkMultiTool::Services
         for (Models::MarketItem& item : items)
         {
             const std::optional<Models::RefineBookKind> kind{ FindKind(item.m_name) };
-            if (!kind.has_value()) continue;
-            if (GetOrderIndex(item.m_name, GetKeyword(*kind)) >= BOOK_ORDER_FORMATS.size()) continue;   // 사전 목록에 없는 책은 제외
+            if (!kind.has_value()) continue;   // 위대한 불씨 · 바늘이 아닌 매물은 제외
             if (!seenNames.insert(item.m_name).second) continue;
 
             const auto previous{ previousPrices.find(item.m_name) };
@@ -115,11 +104,14 @@ namespace LostArkMultiTool::Services
                 previous != previousPrices.end() ? std::optional<double>{ previous->second } : std::nullopt });
         }
 
-        // 종류(야금술 → 재봉술) → 정해 둔 순서
+        // 종류(위대한 불씨 → 위대한 바늘) → 검색어와 같은 이름 먼저 → 이름순
         std::ranges::stable_sort(quotes, [](const Models::RefineBookQuote& left, const Models::RefineBookQuote& right)
         {
-            if (left.m_kind != right.m_kind) return left.m_kind < right.m_kind;
-            return GetOrderIndex(left.m_item.m_name, GetKeyword(left.m_kind)) < GetOrderIndex(right.m_item.m_name, GetKeyword(right.m_kind));
+            if (left.m_kind != right.m_kind) return left.m_kind < right.m_kind;   // 종류 순
+            const std::size_t leftOrder{ GetOrderIndex(left.m_item.m_name, GetKeyword(left.m_kind)) };     // 왼쪽 정렬 번호
+            const std::size_t rightOrder{ GetOrderIndex(right.m_item.m_name, GetKeyword(right.m_kind)) };  // 오른쪽 정렬 번호
+            if (leftOrder != rightOrder) return leftOrder < rightOrder;   // 같은 이름 먼저
+            return left.m_item.m_name < right.m_item.m_name;              // 이름순
         });
 
         m_quotes = std::move(quotes);

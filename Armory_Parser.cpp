@@ -42,6 +42,21 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
         constexpr std::string_view KEY_TOOLTIP{ "Tooltip" };  // 장비 툴팁 키
         constexpr std::string_view KEY_QUALITY_VALUE{ "qualityValue" };  // 툴팁 안 품질 키
 
+        // ===== 2부(12/23, 오픈 API V11.0.0) 무기고 키 =====
+        // 최상위 ArmoryGem · ArmoryCard 삭제 → 보석은 ArmorySkills[].DamageGem · HasteGem (없는 칸은 null)
+        // 장비 이름 앞 "+N"이 없어지고 EnhanceLevel(= 슬롯 재련 단계) · EnchantLevel(= 마력 주입 위상) · EnhanceTier(의미 미확인)가 생김
+        constexpr std::string_view KEY_ARMORY_SKILLS{ "ArmorySkills" };   // 응답의 스킬 목록 키 (V11 보석 위치)
+        constexpr std::string_view KEY_DAMAGE_GEM{ "DamageGem" };         // 스킬의 피해 슬롯 보석 키
+        constexpr std::string_view KEY_HASTE_GEM{ "HasteGem" };           // 스킬의 가속 슬롯 보석 키
+        constexpr std::string_view KEY_ENHANCE_LEVEL{ "EnhanceLevel" };   // 장비 슬롯 재련 단계 키 (V11, 장신구 · 팔찌 · 인장 · 성물은 0)
+        constexpr std::string_view KEY_ENCHANT_LEVEL{ "EnchantLevel" };   // 장비 마력 주입 위상 키 (V11, 장신구 · 팔찌 · 인장 · 성물)
+        constexpr std::string_view POLISH_STAGE_MARKER{ "[연마]" };        // 툴팁 "[연마] 2단계" (연마 단계는 툴팁에서만 읽힘, EnhanceTier는 연마가 아님)
+        constexpr std::string_view ENCHANT_MARKER{ "[마력 주입]" };        // 툴팁 "[마력 주입] 위상 1단계" (EnchantLevel 칸이 없을 때 대신 읽음)
+        constexpr std::string_view ENCHANT_PHASE_TEXT{ "위상" };           // 마력 주입 줄의 위상 글자
+        constexpr std::string_view GEM_SHARED_EFFECT_HEADER{ "슬롯 공용 효과" };   // 보석 툴팁의 공용 효과 상자 제목 ("기본 공격력 0.8% 증가")
+        constexpr std::string_view GEM_BASE_ATTACK_TEXT{ "기본 공격력" };          // 보석 공용 효과 줄의 글자
+        constexpr std::string_view ITEM_LEVEL_TIER_MARKER{ "(티어" };              // V11 장비 툴팁 "아이템 레벨 1785 (티어 4)"의 티어 표시 (예전 "아이템 티어 4"가 없을 때)
+
         // ===== 툴팁 글자 =====
         constexpr std::string_view ADVANCED_MARKER{ "[상급 재련]" };  // 상급 재련 표시 글자
         constexpr std::string_view ITEM_LEVEL_MARKER{ "아이템 레벨" };  // 장비 아이템 레벨 표시 글자 (툴팁 제목 줄)
@@ -567,7 +582,13 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
             item.m_advancedEnhancement = static_cast<int>(ReadNumberAfter(text, ADVANCED_MARKER, 0, text.size()).value_or(0));  // 상급 재련 단계 읽기
             item.m_itemLevel = static_cast<int>(ReadNumberAfter(text, ITEM_LEVEL_MARKER, 0, text.size()).value_or(0));  // 아이템 레벨 읽기 (제목 줄이 먼저 나옴)
             item.m_tier = static_cast<int>(ReadNumberAfter(text, ITEM_TIER_MARKER, 0, text.size()).value_or(0));  // 아이템 티어 읽기 (장비 부위는 없음)
+            if (item.m_tier <= 0) item.m_tier = static_cast<int>(ReadNumberAfter(text, ITEM_LEVEL_TIER_MARKER, 0, text.size()).value_or(0));  // V11: "아이템 레벨 1785 (티어 4)"에서 티어 읽기 (없으면 0)
             item.m_elaStage = static_cast<int>(ReadNumberAfter(text, ELA_STAGE_MARKER, 0, text.size()).value_or(0));  // 에스더 엘라 단계 읽기 (없으면 0)
+            item.m_polishStage = static_cast<int>(ReadNumberAfter(text, POLISH_STAGE_MARKER, 0, text.size()).value_or(0));  // 연마 단계 "[연마] 2단계" (없으면 0)
+            if (const std::size_t enchant{ text.find(ENCHANT_MARKER) }; enchant != std::string::npos)  // "[마력 주입]" 줄이 있으면 (API 칸이 없을 때 대신 쓸 값)
+            {
+                item.m_enchantLevel = static_cast<int>(ReadNumberAfter(text, ENCHANT_PHASE_TEXT, enchant, text.size()).value_or(0));  // "위상 1단계" → 1 (API EnchantLevel이 있으면 뒤에서 덮어씀)
+            }
 
             // 주스탯: 기본 효과 구간에서 힘 · 민첩 · 지능 중 처음 나오는 것
             if (const auto basic{ FindBasicEffect(text) }; basic.has_value())  // 기본 효과 구간을 찾으면
@@ -671,19 +692,26 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
             }
         }
 
-        // 각인서 5개: ArkPassiveEffects의 이름 · 등급 · 레벨(각인서 레벨)
+        // 각인서 5개: 이름 · 등급 · 레벨(각인서 레벨)
+        // V10: ArmoryEngraving.ArkPassiveEffects / V11(12/23): ArkPassiveEffects 삭제 → ArmoryEngraving.Effects (Name · Grade · Level 0~3 · EnhanceLevel 0~7)
+        // V11 EnhanceLevel은 담을 칸이 없어서 읽지 않음 (의미도 아직 화면과 맞춰 보지 않음)
         void ParseBooks(const OrderedJSON& engraving, Models::ExtraState& extra)
         {
+            const OrderedJSON& arkPassiveEffects{ FindMember(engraving, KEY_ARK_PASSIVE_EFFECTS) };  // V10 각인 목록
+            const bool isV11{ !arkPassiveEffects.is_array() };                                          // V10 목록이 없으면 V11 Effects를 읽음
+            const OrderedJSON& effects{ isV11 ? FindMember(engraving, KEY_EFFECTS) : arkPassiveEffects };   // 읽을 각인 목록
             std::size_t index{};  // 각인서 번호
-            for (const OrderedJSON& effect : GetItems(FindMember(engraving, KEY_ARK_PASSIVE_EFFECTS)))  // 아크 패시브 각인 효과를 순회
+            for (const OrderedJSON& effect : GetItems(effects))  // 각인 효과를 순회
             {
                 if (index >= Models::BOOK_COUNT) break;  // 칸이 가득 차면 중단
+                if (isV11 && !FindMember(effect, KEY_LEVEL).is_number()) continue;  // 숫자 레벨이 없는 항목(1부 각인 효과 "원한 Lv. 3" 형식)은 건너뜀
                 extra.m_books[index++] = Models::BookState{ GetString(FindMember(effect, KEY_NAME)), GetString(FindMember(effect, KEY_GRADE)) == AVATAR_LEGENDARY,  // 이름 · 전설 여부 · 레벨로 각인서 기록
                     static_cast<int>(GetNumber(FindMember(effect, KEY_LEVEL))) };
             }
         }
 
         // 아크 패시브: 진화 · 깨달음 · 도약의 "N랭크 M레벨" → 트리별 랭크 · 레벨 (설명이 비면 랭크 0 · 레벨 1, 표시 랭크는 세 트리 중 가장 낮은 값)
+        // V11(12/23): Points · Effects · IsArkPassive 삭제 (Title · Icon · Styles[] · Stats[]만) → 트리 랭크 · 레벨은 기본값 그대로 두고 칭호(서포터 판별)만 읽음
         void ParseArkPassive(const OrderedJSON& arkPassive, Models::ExtraState& extra)
         {
             std::optional<int> lowestRank;  // 가장 낮은 랭크
@@ -737,6 +765,72 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
 
     namespace  // 파일 내부 전용: nlohmann 트리 → 무기고 모델
     {
+        // ===== V11 스킬 보석 (ArmorySkills[].DamageGem · HasteGem) =====
+        // 2부 보석(광휘 · 성휘)은 피해 · 가속 구분이 없는 한 종류 → 어느 칸에 꼈는지로 예전 종류 이름을 붙임
+        // (V10 해석도 광휘를 효과 설명으로 겁화(피해) · 작열(재사용)로 나눴으므로 전투력 시뮬레이터 · 이관 계산이 같은 뜻으로 받음)
+        struct SkillGemSlot
+        {
+            std::string_view m_key;    // 스킬 안의 보석 키
+            std::string_view m_kind;   // 보석 종류 이름 (m_gemKinds에 넣는 값)
+        };
+        constexpr std::size_t SKILL_GEM_SLOT_COUNT{ 2 };   // 스킬 하나의 보석 칸 수 (피해 · 가속)
+        constexpr std::array<SkillGemSlot, SKILL_GEM_SLOT_COUNT> SKILL_GEM_SLOTS{ {
+            { KEY_DAMAGE_GEM, GEM_DAMAGE_KIND },     // 피해 슬롯 = 겁화 계열
+            { KEY_HASTE_GEM, GEM_COOLDOWN_KIND },    // 가속 슬롯 = 작열 계열
+        } };
+        constexpr int MIN_READ_GEM_LEVEL{ 1 };   // 읽은 보석 레벨이 이보다 낮으면 버림 (빈 칸 · 읽기 실패)
+
+        // 보석 레벨: Level이 숫자면 그대로, "Lv.8" 문자열이면 숫자만, 그래도 없으면 이름 앞 "8레벨" (읽지 못하면 nullopt)
+        [[nodiscard]] std::optional<int> ReadGemLevel(const OrderedJSON& gem)
+        {
+            const OrderedJSON& level{ FindMember(gem, KEY_LEVEL) };   // 레벨 칸
+            std::optional<long long> value;                           // 읽은 레벨
+            if (level.is_number()) value = static_cast<long long>(GetNumber(level));   // 숫자 형식 (V10)
+            else if (level.is_string())                                                 // 문자열 형식 (V11 "Lv.8")
+            {
+                std::string_view text{ GetString(level) };                              // 레벨 글자
+                if (text.starts_with(LEVEL_MARK)) text.remove_prefix(LEVEL_MARK.size());   // "Lv." 떼기
+                value = ReadNumberAt(text, 0);                                          // 숫자 읽기
+            }
+            if (!value.has_value()) value = ReadNumberAt(StripTags(GetString(FindMember(gem, KEY_NAME))), 0);   // 이름 "8레벨 광휘의 보석 (귀속)" 앞 숫자
+            if (!value.has_value() || *value < MIN_READ_GEM_LEVEL) return std::nullopt;   // 못 읽었거나 0 이하
+            return static_cast<int>(*value);   // 보석 레벨
+        }
+
+        // 보석 툴팁의 "슬롯 공용 효과 … 기본 공격력 0.8% 증가" → 0.8 (없으면 0, V10의 "기본 공격력 총합"이 없어져서 보석마다 더함)
+        [[nodiscard]] double ReadGemBaseAttackPercent(std::string_view tooltip)
+        {
+            const std::string text{ ReadTooltipTextFrom(tooltip) };                       // 태그를 지운 툴팁 글자
+            const std::size_t header{ text.find(GEM_SHARED_EFFECT_HEADER) };              // 공용 효과 상자 위치
+            const std::size_t label{ text.find(GEM_BASE_ATTACK_TEXT, header == std::string::npos ? 0 : header) };   // 기본 공격력 줄 위치 (상자를 못 찾으면 처음부터)
+            if (label == std::string::npos) return 0.0;                                    // 줄이 없으면 0
+            std::size_t begin{ label + GEM_BASE_ATTACK_TEXT.size() };                     // 수치 시작 후보
+            while (begin < text.size() && SKIPPED_BEFORE_NUMBER.contains(text[begin])) ++begin;   // 공백 · '+' 건너뜀
+            const std::size_t percent{ text.find(PERCENT_CHARACTER, begin) };             // 수치 뒤 퍼센트 기호
+            if (percent == std::string::npos) return 0.0;                                  // 퍼센트 수치가 아니면 0
+            return ParseDecimal(std::string_view{ text }.substr(begin, percent - begin)).value_or(0.0);   // "0.8" → 0.8 (읽지 못하면 0)
+        }
+
+        // V11 보석: 스킬마다 피해 · 가속 칸의 보석 레벨 · 종류 + 기본 공격력 합 (스킬 순서 → 피해 → 가속 순)
+        void ParseSkillGems(const OrderedJSON& root, Models::CharacterArmory& armory)
+        {
+            double baseAttackPercent{};   // 보석 기본 공격력 합 (퍼센트)
+            for (const OrderedJSON& skill : GetItems(FindMember(root, KEY_ARMORY_SKILLS)))   // 스킬마다
+            {
+                for (const SkillGemSlot& slot : SKILL_GEM_SLOTS)   // 피해 · 가속 칸마다
+                {
+                    const OrderedJSON& gem{ FindMember(skill, slot.m_key) };   // 칸의 보석
+                    if (!gem.is_object()) continue;                            // null = 빈 칸 (키가 없어도 같음)
+                    const std::optional<int> level{ ReadGemLevel(gem) };       // 보석 레벨
+                    if (!level.has_value()) continue;                          // 레벨을 못 읽은 보석은 건너뜀
+                    armory.m_gemLevels.push_back(*level);                      // 레벨 기록
+                    armory.m_gemKinds.emplace_back(slot.m_kind);               // 종류 기록 (같은 순서)
+                    baseAttackPercent += ReadGemBaseAttackPercent(GetString(FindMember(gem, KEY_TOOLTIP)));   // 기본 공격력 더함
+                }
+            }
+            armory.m_gemBaseAttackRate = baseAttackPercent / PERCENT_DIVISOR;   // 퍼센트 → 비율 (8.8% → 0.088)
+        }
+
         // 무기고 응답 트리 해석 (없는 캐릭터면 runtime_error, 두 공개 ParseArmory가 함께 씀)
         [[nodiscard]] Models::CharacterArmory ParseArmoryDocument(const OrderedJSON& root)  // 무기고 응답 해석
         {
@@ -768,12 +862,21 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
                 item.m_type = GetString(FindMember(entry, KEY_TYPE));  // 종류
                 item.m_name = GetString(FindMember(entry, KEY_NAME));  // 이름
                 item.m_grade = GetString(FindMember(entry, KEY_GRADE));  // 등급
-                item.m_enhancement = ReadEnhancement(item.m_name);  // 재련 단계
+                item.m_enhancement = ReadEnhancement(item.m_name);  // 재련 단계 (V10: 이름 앞 +N)
+                // V11(12/23): 이름 앞 "+N"이 없어짐 → EnhanceLevel(슬롯 재련 단계)로 채움 (이름에 +N이 있으면 예전 뜻(에스더 진화 단계 등) 그대로)
+                if (const OrderedJSON& enhanceLevel{ FindMember(entry, KEY_ENHANCE_LEVEL) }; !item.m_name.starts_with(PLUS_SIGN) && enhanceLevel.is_number())  // +N 없음 + 숫자 칸 있음
+                {
+                    item.m_enhancement = std::max(0, static_cast<int>(GetNumber(enhanceLevel)));   // 슬롯 재련 단계 (음수는 0)
+                }
 
                 const std::optional<Models::GearPart> part{ Models::FindGearPart(item.m_type) };  // 전투력 시뮬레이터 대상 부위
                 const std::string& tooltipText{ GetString(FindMember(entry, KEY_TOOLTIP)) };  // 장비 툴팁 글자 (JSON 문자열)
                 const TooltipTree tooltipTree{ ParseTooltip(tooltipText) };  // 툴팁은 장비마다 한 번만 해석 (실패 상태도 아래에서 함께 씀)
-                ReadGearTooltip(tooltipTree, tooltipText, part == Models::GearPart::PART_WEAPON, item);  // 툴팁에서 재련 · 품질 · 능력치 읽기
+                ReadGearTooltip(tooltipTree, tooltipText, part == Models::GearPart::PART_WEAPON, item);  // 툴팁에서 재련 · 품질 · 능력치 · 연마 읽기
+                if (const OrderedJSON& enchantLevel{ FindMember(entry, KEY_ENCHANT_LEVEL) }; enchantLevel.is_number())  // V11 마력 주입 위상 칸
+                {
+                    item.m_enchantLevel = std::max(0, static_cast<int>(GetNumber(enchantLevel)));   // API 값이 툴팁보다 우선 (음수는 0)
+                }
                 armory.m_totalMainStat += item.m_mainStat;  // 주스탯 합계에 더함
 
                 // 악세서리 · 팔찌 · 스톤 · 완갑은 따로 정리
@@ -825,6 +928,9 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
                 const std::size_t colon{ gemEffectText.find(':', marker) };  // 콜론 위치
                 if (colon != std::string::npos) armory.m_gemBaseAttackRate = ParseDecimal(std::string_view{ gemEffectText }.substr(colon + 1, gemEffectText.find('%', colon) - colon - 1)).value_or(0.0) / PERCENT_DIVISOR;  // 퍼센트 값을 비율로 변환해 기록
             }
+
+            // V11(12/23): 최상위 ArmoryGem이 없어짐 → 스킬별 DamageGem · HasteGem에서 보석 · 기본 공격력 합을 읽음 (V10 응답은 위 경로 그대로)
+            if (!FindMember(root, KEY_GEM).is_object()) ParseSkillGems(root, armory);  // V11 보석 해석
 
             // 아바타 · 각인서 · 아크 패시브 · 아크 그리드 (응답에 없으면 기본값 그대로)
             ParseAvatars(FindMember(root, KEY_AVATARS), armory.m_extra);  // 아바타 해석

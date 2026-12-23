@@ -14,7 +14,8 @@ import LostArkMultiTool.Services.WinHTTPClient;
 
 export namespace LostArkMultiTool::Services
 {
-    // 로스트아크 Open API 통신 (거래소 시세 · 거래소 목록 · 원정대 목록 · 경매장 보석 최저가)
+    // 로스트아크 Open API 통신 (거래소 시세 · 거래소 목록 · 원정대 목록 · 무기고 · 거래소 보석 최저가)
+    // 2부(12/23)부터 삭제된 API는 200 + HTML을 돌려줌 → 성공 응답 본문이 HTML이면 "제공되지 않아요" 예외
     // 모든 요청 메서드는 블로킹이므로 백그라운드 스레드에서 호출할 것 (여러 스레드에서 동시에 불러도 안전)
     class WinHTTPMarketAPI final : public Core::MarketAPI
     {
@@ -43,10 +44,11 @@ export namespace LostArkMultiTool::Services
         [[nodiscard]] HTTPResponse SendRequest(std::wstring_view verb, std::wstring_view path, std::string body);
         void UpdateRateLimit(const HTTPResponse& response);
 
-        // 남은 호출이 안전 여유분 이하인지 (경매장 페이지를 더 넘기기 전에 확인)
+        // 남은 호출이 안전 여유분 이하인지 (검색 페이지를 더 넘기기 전에 확인)
         [[nodiscard]] bool IsRateLimitExhausted() const;
 
-        // 경매장 검색 (일시적 오류는 잠깐 기다렸다가 한 번 더 시도, 401 · 429 · 503처럼 다시 해도 같은 오류는 바로 전달)
+        // 보석 검색 (이름은 예전 경매장 시절 그대로, 2부부터 거래소 '보석' 카테고리 검색)
+        // 일시적 오류는 잠깐 기다렸다가 한 번 더 시도, 401 · 429 · 503처럼 다시 해도 같은 오류는 바로 전달
         [[nodiscard]] JSONValue SearchAuctionWithRetry(std::string_view itemName, int itemTier, int page, std::stop_token stopToken);
         [[nodiscard]] JSONValue SearchAuction(std::string_view itemName, int itemTier, int page);
 

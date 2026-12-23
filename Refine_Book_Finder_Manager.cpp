@@ -27,7 +27,7 @@ namespace LostArkMultiTool::Views
         constexpr std::wstring_view STATUS_FORMAT{ L"마지막 갱신 {}" };
 
         // 공통 조회 흐름에 넘길 강화책 검색기 글자 (트레이 안내 · 조회 중 · 자동 갱신 실패 · 완료 토스트)
-        constexpr MarketFinderTexts FINDER_TEXTS{ L"강화책", L"야금술 · 재봉술 시세 조회 중...", L"강화책 시세 자동 갱신 실패", L"강화책 시세를 갱신했어요." };
+        constexpr MarketFinderTexts FINDER_TEXTS{ L"강화책", L"위대한 불씨 · 바늘 시세 조회 중...", L"강화책 시세 자동 갱신 실패", L"강화책 시세를 갱신했어요." };
 
         // 시세 하나 → 표 한 행 (등락 = 직전 갱신 대비, 변동률 = 전일 평균가 대비)
         [[nodiscard]] RefineBookRow MakeRow(const Models::RefineBookQuote& quote)
@@ -68,7 +68,7 @@ namespace LostArkMultiTool::Views
     {
         m_context = &context;
 
-        // 모델: 거래소 야금술 · 재봉술 시세 (실행 중에만 보관)
+        // 모델: 거래소 위대한 불씨 · 바늘 시세 (실행 중에만 보관, 2부에서 야금술 · 재봉술 대신)
         m_service = std::make_unique<Services::MarketRefineBookPriceService>();
 
         // 화면: 사용자 동작을 매니저 함수로 연결

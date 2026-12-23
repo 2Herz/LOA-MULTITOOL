@@ -8,6 +8,8 @@ import LostArkMultiTool.Core.Platform;
 import LostArkMultiTool.Core.Renderer;
 import LostArkMultiTool.Core.TextEncoding;
 import LostArkMultiTool.Models.AccessoryListing;
+import LostArkMultiTool.Models.MarketItem;   // 주문서 줄의 거래소 원본 (이름 · 가격 · 남은 거래 횟수)
+import LostArkMultiTool.Services.EnchantScrollSearchService;   // 주문서 부위 · 등급 · 한 페이지 · 카테고리 코드
 import LostArkMultiTool.Views.FinderViewBase;   // 프레임 전달 공통 바탕
 import LostArkMultiTool.Views.PageLayout;
 import LostArkMultiTool.Views.Theme;
@@ -22,14 +24,19 @@ namespace LostArkMultiTool::Views
 {
     namespace
     {
-        // ===== 검색 조건 선택지 =====
-        // 부위 (콤보 상자 항목 순서 = 카테고리 코드 순서)
-        constexpr std::size_t CATEGORY_COUNT{ 3 };
-        constexpr std::array<std::wstring_view, CATEGORY_COUNT> CATEGORY_ITEMS{ L"목걸이", L"귀걸이", L"반지" };
-        constexpr std::array<int, CATEGORY_COUNT> CATEGORY_CODES{ Core::APPConstants::NECKLACE_CATEGORY_CODE,
-            Core::APPConstants::EARRING_CATEGORY_CODE, Core::APPConstants::RING_CATEGORY_CODE };
+        // ===== 검색 조건 선택지 (2부: 마력 주입 주문서) =====
+        // 부위 (콤보 상자 0번 = 전체, 1번부터 ScrollPart 순서)
+        constexpr std::size_t SCROLL_PART_ITEM_COUNT{ 4 };   // 부위 항목 수 (전체 + 3부위)
+        constexpr std::array<std::wstring_view, SCROLL_PART_ITEM_COUNT> SCROLL_PART_ITEMS{ L"전체", L"목걸이", L"귀걸이", L"반지" };   // 부위 콤보 항목
+        constexpr std::array<Models::ScrollPart, SCROLL_PART_ITEM_COUNT - 1> SCROLL_PARTS{
+            Models::ScrollPart::PART_NECKLACE, Models::ScrollPart::PART_EARRING, Models::ScrollPart::PART_RING };   // 1번부터의 부위
+        constexpr std::size_t ALL_ITEM_INDEX{ 0 };   // 콤보 0번 = 조건 없음 (부위 · 등급 공통)
 
-        // 최소 품질 (0 = 전체)
+        // 등급 (콤보 상자 0번 = 전체 등급, 1번부터 1 ~ 6등급)
+        constexpr std::wstring_view ALL_GRADE_TEXT{ L"전체 등급" };   // 등급 조건 없음
+        constexpr std::wstring_view GRADE_ITEM_FORMAT{ L"{}등급" };   // "3등급"
+
+        // 예전 악세 검색의 최소 품질 (부품은 숨겨 두지만 GetMinQuality가 남아 있어 선택지도 둠)
         constexpr std::size_t QUALITY_COUNT{ 6 };
         constexpr std::array<int, QUALITY_COUNT> QUALITY_OPTIONS{ 0, 50, 70, 80, 90, 100 };
         constexpr int ANY_QUALITY{ 0 };
@@ -41,46 +48,29 @@ namespace LostArkMultiTool::Views
         constexpr std::wstring_view ANY_VALUE_TEXT{ L"값 전체" };
         constexpr std::size_t NONE_ITEM_COUNT{ 1 };   // 목록 앞에 붙는 "선택 안 함" · "값 전체" 항목 수
 
-        // ===== 결과 표 열 =====
-        constexpr std::size_t COL_NAME{ 0 };         // 아이템 (등급색 첫 글자 배지 + 이름)
-        constexpr std::size_t COL_CATEGORY{ 1 };     // 분류 칩 ("목걸이 · 품질 98")
-        constexpr std::size_t COL_OPTIONS{ 2 };
-        constexpr std::size_t COL_BUY_PRICE{ 3 };
-        constexpr std::size_t COL_BID_PRICE{ 4 };
-        constexpr std::size_t COL_TRADE_COUNT{ 5 };
-        constexpr std::size_t COL_END_DATE{ 6 };
-        constexpr std::size_t COLUMN_COUNT{ 7 };
-        constexpr std::array<std::wstring_view, COLUMN_COUNT> COLUMN_HEADERS{ L"아이템", L"분류", L"옵션", L"즉시 구매가", L"최소 입찰가", L"거래", L"마감" };
-        constexpr std::array<float, COLUMN_COUNT> COLUMN_WEIGHTS{ 1.4f, 1.15f, 3.2f, 0.9f, 0.9f, 0.5f, 0.75f };
-        constexpr std::wstring_view CHIP_FORMAT{ L"{} · 품질 {}" };   // 분류 칩 글자
+        // ===== 결과 표 열 (주문서) =====
+        constexpr std::size_t COL_NAME{ 0 };             // 주문서 (등급색 첫 글자 배지 + 이름)
+        constexpr std::size_t COL_GRADE{ 1 };            // 분류 칩 ("목걸이 · 1등급")
+        constexpr std::size_t COL_TRADE_COUNT{ 2 };      // 남은 거래 횟수
+        constexpr std::size_t COL_MIN_PRICE{ 3 };        // 현재 최저가
+        constexpr std::size_t COL_YESTERDAY_PRICE{ 4 };  // 전일 평균
+        constexpr std::size_t COL_RECENT_PRICE{ 5 };     // 최근 거래가
+        constexpr std::size_t COLUMN_COUNT{ 6 };         // 열 수
+        constexpr std::array<std::wstring_view, COLUMN_COUNT> COLUMN_HEADERS{ L"주문서", L"분류", L"남은 거래", L"현재 최저가", L"전일 평균", L"최근가" };   // 머리글
+        constexpr std::array<float, COLUMN_COUNT> COLUMN_WEIGHTS{ 2.2f, 1.2f, 1.0f, 1.0f, 1.0f, 1.0f };   // 열 너비 비율
+        constexpr std::wstring_view CHIP_FORMAT{ L"{} · {}등급" };   // 분류 칩 글자 "목걸이 · 1등급"
+        constexpr std::array<std::wstring_view, SCROLL_PART_ITEM_COUNT - 1> SCROLL_PART_NAMES{ L"목걸이", L"귀걸이", L"반지" };   // ScrollPart 순서의 부위 이름
 
         // ===== 표시 형식 =====
-        constexpr int AMOUNT_DECIMALS{ 0 };
-        constexpr int PERCENT_DECIMALS{ 2 };          // "0.60%"
-        constexpr int HIGH_QUALITY{ 90 };             // 이 이상이면 하늘색
-        constexpr int PERFECT_QUALITY{ 100 };         // 100이면 금색
-        constexpr std::wstring_view EMPTY_TEXT{ L"-" };
-        constexpr std::wstring_view OPTION_SEPARATOR{ L" / " };
-        constexpr std::wstring_view OPTION_FORMAT{ L"{} +{}{}" };
-        constexpr std::wstring_view PERCENT_SUFFIX{ L"%" };
-        constexpr std::string_view POLISH_OPTION_TYPE{ "ACCESSORY_UPGRADE" };   // 연마 효과 줄의 옵션 종류 (옵션 1 · 2 · 3)
-        constexpr std::size_t MAIN_STAT_COUNT{ 3 };                             // 주스탯 종류 수
-        constexpr std::array<std::string_view, MAIN_STAT_COUNT> MAIN_STAT_NAMES{ "힘", "민첩", "지능" };   // 매물에 같은 값으로 세 줄이 붙음 → 하나만 보여 줌
-        constexpr std::string_view VITALITY_STAT_NAME{ "체력" };                // 주스탯 다음에 보여 줄 스탯
-        constexpr std::string_view MAIN_STAT_DISPLAY_NAME{ "힘·민·지" };        // 주스탯 한 줄 이름 (UTF-8)
-        constexpr std::wstring_view TRADE_COUNT_FORMAT{ L"{}회" };
-
-        // 마감 "yyyy-MM-ddTHH:mm:ss…" → "MM/dd HH:mm"
-        constexpr std::size_t END_DATE_MIN_LENGTH{ 16 };
-        constexpr std::size_t END_MONTH_POSITION{ 5 };
-        constexpr std::size_t END_DAY_POSITION{ 8 };
-        constexpr std::size_t END_TIME_POSITION{ 11 };
-        constexpr std::size_t DATE_PART_LENGTH{ 2 };
-        constexpr std::size_t TIME_PART_LENGTH{ 5 };   // "HH:mm"
-        constexpr std::wstring_view END_DATE_FORMAT{ L"{}/{} {}" };
+        constexpr int AMOUNT_DECIMALS{ 0 };   // 골드는 정수
+        constexpr std::wstring_view EMPTY_TEXT{ L"-" };   // 값 없음
+        constexpr std::wstring_view TRADE_COUNT_FORMAT{ L"{}회" };   // "2회"
+        constexpr std::wstring_view NO_TRADE_LEFT_TEXT{ L"0회 · 거래 불가" };   // 남은 거래 0회
+        constexpr int NO_TRADE_LEFT{ 0 };     // 더 거래할 수 없는 횟수
 
         // ===== 글자 =====
-        constexpr std::wstring_view CATEGORY_LABEL_TEXT{ L"분류" };
+        constexpr std::wstring_view CATEGORY_LABEL_TEXT{ L"부위" };   // 주문서 부위 칸 이름
+        constexpr std::wstring_view GRADE_LABEL_TEXT{ L"등급" };      // 주문서 등급 칸 이름
         constexpr std::wstring_view ROLE_LABEL_TEXT{ L"역할" };   // 역할 칸 이름
         constexpr std::size_t ROLE_COUNT{ 2 };   // 역할 선택지 수
         constexpr std::array<std::wstring_view, ROLE_COUNT> ROLE_ITEMS{ L"딜러", L"서포터" };   // 역할 선택지 (첫 항목 = 기본)
@@ -97,14 +87,14 @@ namespace LostArkMultiTool::Views
         constexpr int NEXT_PAGE_STEP{ 1 };
         constexpr std::wstring_view PREVIOUS_TEXT{ L"◀ 이전" };
         constexpr std::wstring_view NEXT_TEXT{ L"다음 ▶" };
-        constexpr std::wstring_view INITIAL_STATUS_TEXT{ L"조건을 고르고 [검색]을 눌러 주세요." };
-        constexpr std::wstring_view PANEL_TITLE{ L"경매장 4티어 고대 악세 (딜러 유효옵션, 즉시 구매가 낮은 순)" };
+        constexpr std::wstring_view INITIAL_STATUS_TEXT{ L"부위를 고르고 [검색]을 눌러 주세요." };
+        constexpr std::wstring_view PANEL_TITLE{ L"거래소 마력 주입 주문서 (고대 · 남은 거래 횟수별, 1등급이 가장 비쌈 · 인장 주문서는 거래소에 없음)" };   // 표 아래 설명
         constexpr std::wstring_view CARD_EYEBROW{ L"LIVE MARKET" };       // 결과 카드 영문 소제목
-        constexpr std::wstring_view CARD_TITLE{ L"악세서리 매물" };        // 결과 카드 제목
+        constexpr std::wstring_view CARD_TITLE{ L"마력 주입 주문서 시세" };   // 결과 카드 제목
         constexpr std::wstring_view EMPTY_BEFORE_TITLE{ L"아직 검색하지 않았어요" };
-        constexpr std::wstring_view EMPTY_BEFORE_HINT{ L"분류와 연마 효과 조건을 고르고 [검색]을 눌러 주세요." };
-        constexpr std::wstring_view EMPTY_NONE_TITLE{ L"조건에 맞는 매물이 없어요" };
-        constexpr std::wstring_view EMPTY_NONE_HINT{ L"최소 품질을 낮추거나 연마 효과 조건을 줄여서 다시 검색해 보세요." };
+        constexpr std::wstring_view EMPTY_BEFORE_HINT{ L"부위 · 등급을 고르고 [검색]을 눌러 주세요. (2부부터 경매장 악세 검색 대신 주문서 시세를 보여 줘요)" };
+        constexpr std::wstring_view EMPTY_NONE_TITLE{ L"조건에 맞는 주문서가 없어요" };
+        constexpr std::wstring_view EMPTY_NONE_HINT{ L"등급을 '전체 등급'으로 바꾸거나, 부위를 바꿨다면 [검색]을 다시 눌러 주세요." };
 
         // ===== 통계 카드 글자 =====
         constexpr std::wstring_view STAT_COUNT_LABEL{ L"검색 결과 수" };
@@ -123,22 +113,15 @@ namespace LostArkMultiTool::Views
         // ===== 배치 (DIP) =====
         constexpr float PAGE_PADDING{ 16.0f };
         constexpr float SECTION_GAP{ 16.0f };
-        constexpr float ROW_GAP{ 8.0f };               // 검색 조건 두 줄 사이
         constexpr float GROUP_GAP{ 12.0f };
         constexpr float LABEL_GAP{ 4.0f };
         constexpr float SHORT_LABEL_WIDTH{ 30.0f };    // "부위" · "품질"
         constexpr float CATEGORY_BOX_WIDTH{ 90.0f };
-        constexpr float ROLE_BOX_WIDTH{ 80.0f };       // 역할 칸 너비
-        constexpr float QUALITY_BOX_WIDTH{ 100.0f };
         constexpr float SEARCH_BUTTON_WIDTH{ 90.0f };
-        constexpr float MAIN_STAT_LABEL_WIDTH{ 42.0f };   // "주스탯"
-        constexpr float MAIN_STAT_BOX_WIDTH{ 100.0f };    // 주스탯 최소 수치 입력칸
-        constexpr float OPTION_LABEL_WIDTH{ 60.0f };
-        constexpr float OPTION_BOX_WIDTH{ 160.0f };
-        constexpr float VALUE_BOX_WIDTH{ 100.0f };
         constexpr float PAGE_BUTTON_WIDTH{ 80.0f };
         constexpr float PAGE_LABEL_WIDTH{ 260.0f };
-        constexpr float FILTER_CARD_HEIGHT{ PageLayout::CARD_PADDING * 2.0f + Theme::CONTROL_HEIGHT * 2.0f + ROW_GAP };   // 검색 조건 카드 (두 줄)
+        constexpr float GRADE_BOX_WIDTH{ 100.0f };      // 등급 칸 너비
+        constexpr float FILTER_CARD_HEIGHT{ PageLayout::CARD_PADDING * 2.0f + Theme::CONTROL_HEIGHT };   // 검색 조건 카드 (한 줄: 부위 · 등급 · 검색)
         constexpr float FOOTER_HEIGHT{ 44.0f };         // 표 아래 줄 (페이지 이동 버튼이 들어감)
         constexpr float EMPTY_STATE_TOP_OFFSET{ 48.0f };   // 빈 상태 안내가 표 머리글 아래에서 시작하는 위치
         constexpr float HALF{ 0.5f };
@@ -190,68 +173,41 @@ namespace LostArkMultiTool::Views
 
         [[nodiscard]] std::vector<UI::GridColumn> MakeColumns()
         {
-            std::vector<UI::GridColumn> columns;
-            columns.reserve(COLUMN_COUNT);
-            for (std::size_t column{}; column < COLUMN_COUNT; ++column)
+            std::vector<UI::GridColumn> columns;   // 열 정의
+            columns.reserve(COLUMN_COUNT);         // 미리 확보
+            for (std::size_t column{}; column < COLUMN_COUNT; ++column)   // 열마다
             {
-                const bool isText{ column == COL_NAME || column == COL_OPTIONS };
+                const bool isText{ column == COL_NAME || column == COL_GRADE };   // 글자 열은 왼쪽 정렬
                 columns.push_back(UI::GridColumn{ std::wstring{ COLUMN_HEADERS[column] }, COLUMN_WEIGHTS[column],
-                    isText ? Core::TextAlign::LEADING : Core::TextAlign::TRAILING });
+                    isText ? Core::TextAlign::LEADING : Core::TextAlign::TRAILING });   // 숫자 열은 오른쪽 정렬
             }
-            return columns;
+            return columns;   // 열 정의
         }
 
-        // 옵션 한 줄을 "추가 피해 +0.60%"로 이어 붙임 (앞에 글자가 있으면 구분자부터)
-        void AppendOption(std::wstring& text, const Models::AccessoryOptionLine& option)
+        // 등급 콤보 항목 ("전체 등급" + 1 ~ 6등급)
+        [[nodiscard]] std::vector<std::wstring> MakeGradeItems()
         {
-            if (!text.empty()) text += OPTION_SEPARATOR;                                                                              // 앞 옵션과 구분
-            const std::wstring value{ Core::NumberFormat::FormatNumber(option.m_value, option.m_isPercentage ? PERCENT_DECIMALS : AMOUNT_DECIMALS) };   // 값 글자
-            text += std::format(OPTION_FORMAT, Core::TextEncoding::UTF8ToWide(option.m_name), value,
-                option.m_isPercentage ? PERCENT_SUFFIX : std::wstring_view{});                                                         // "이름 +값(%)"
-        }
-
-        // 옵션 칸 글자: 연마 효과(옵션 1 · 2 · 3) → 주스탯(힘·민·지 한 줄) → 체력 순서만 보여 줌 (깨달음 등은 칸이 잘려서 뺌)
-        [[nodiscard]] std::wstring FormatOptions(const std::vector<Models::AccessoryOptionLine>& options)
-        {
-            std::wstring text;                                                                          // 옵션 칸 글자
-            for (const Models::AccessoryOptionLine& option : options)                                   // 연마 효과를 매물 순서대로
+            std::vector<std::wstring> items{ std::wstring{ ALL_GRADE_TEXT } };   // 0번 = 전체
+            for (int grade{ Core::APPConstants::MIN_SCROLL_GRADE }; grade <= Core::APPConstants::MAX_SCROLL_GRADE; ++grade)   // 1 ~ 6등급
             {
-                if (option.m_type == POLISH_OPTION_TYPE && !option.m_name.empty()) AppendOption(text, option);
+                items.push_back(std::format(GRADE_ITEM_FORMAT, grade));   // "1등급"
             }
-            // 주스탯: 힘 · 민첩 · 지능 중 처음 찾은 줄 하나만 "힘·민·지 +값"으로
-            const auto mainStat{ std::ranges::find_if(options, [](const Models::AccessoryOptionLine& option)
-            {
-                return std::ranges::contains(MAIN_STAT_NAMES, std::string_view{ option.m_name });   // 주스탯 이름인지
-            }) };
-            if (mainStat != options.end())
-            {
-                Models::AccessoryOptionLine merged{ *mainStat };            // 값은 그대로
-                merged.m_name = std::string{ MAIN_STAT_DISPLAY_NAME };      // 이름만 합친 표시로
-                AppendOption(text, merged);
-            }
-
-            // 체력
-            const auto vitality{ std::ranges::find(options, VITALITY_STAT_NAME, &Models::AccessoryOptionLine::m_name) };   // 체력 줄
-            if (vitality != options.end()) AppendOption(text, *vitality);
-            return text.empty() ? std::wstring{ EMPTY_TEXT } : text;                                    // 보여 줄 옵션이 없으면 "-"
+            return items;   // 항목
         }
 
-        // 마감 시각 (형식이 다르면 그대로)
-        [[nodiscard]] std::wstring FormatEndDate(const std::string& endDate)
+        // 가격 칸 글자 (0 이하 = 매물 · 거래 없음 → "-")
+        [[nodiscard]] std::wstring FormatPrice(double price)
         {
-            const std::wstring wide{ Core::TextEncoding::UTF8ToWide(endDate) };
-            if (wide.size() < END_DATE_MIN_LENGTH) return wide.empty() ? std::wstring{ EMPTY_TEXT } : wide;
-
-            return std::format(END_DATE_FORMAT, wide.substr(END_MONTH_POSITION, DATE_PART_LENGTH),
-                wide.substr(END_DAY_POSITION, DATE_PART_LENGTH), wide.substr(END_TIME_POSITION, TIME_PART_LENGTH));
+            if (price <= 0.0) return std::wstring{ EMPTY_TEXT };                             // 없음
+            return Core::NumberFormat::FormatNumber(price, AMOUNT_DECIMALS);                // "1,234"
         }
 
-        // 품질 100 금색 / 90 이상 하늘색 / 나머지 기본색
-        [[nodiscard]] const Core::Color& GetQualityColor(int quality) noexcept
+        // 남은 거래 횟수 글자 (2회 · 1회 · 0회 거래 불가, 정보 없음 = "-")
+        [[nodiscard]] std::wstring FormatTradeCount(const std::optional<int>& count)
         {
-            if (quality >= PERFECT_QUALITY) return Theme::HIGHLIGHT_TEXT_COLOR;
-            if (quality >= HIGH_QUALITY) return Theme::TOTAL_TEXT_COLOR;
-            return Theme::TEXT_COLOR;
+            if (!count.has_value()) return std::wstring{ EMPTY_TEXT };             // 정보 없음
+            if (*count <= NO_TRADE_LEFT) return std::wstring{ NO_TRADE_LEFT_TEXT };   // 더 거래할 수 없음
+            return std::format(TRADE_COUNT_FORMAT, *count);                        // "2회"
         }
     }
 
@@ -260,6 +216,8 @@ namespace LostArkMultiTool::Views
         , m_roleBox{ m_host.Emplace<UI::ComboBox>() }   // 역할 선택 칸
         , m_categoryLabel{ m_host.Emplace<UI::Label>(std::wstring{ CATEGORY_LABEL_TEXT }, BAR_TEXT_STYLE, Theme::TEXT_COLOR) }
         , m_categoryBox{ m_host.Emplace<UI::ComboBox>() }
+        , m_gradeLabel{ m_host.Emplace<UI::Label>(std::wstring{ GRADE_LABEL_TEXT }, BAR_TEXT_STYLE, Theme::TEXT_COLOR) }   // 등급 이름
+        , m_gradeBox{ m_host.Emplace<UI::ComboBox>() }   // 등급 선택 칸
         , m_qualityLabel{ m_host.Emplace<UI::Label>(std::wstring{ QUALITY_LABEL_TEXT }, BAR_TEXT_STYLE, Theme::TEXT_COLOR) }
         , m_qualityBox{ m_host.Emplace<UI::ComboBox>() }
         , m_mainStatLabel{ m_host.Emplace<UI::Label>(std::wstring{ MAIN_STAT_LABEL_TEXT }, BAR_TEXT_STYLE, Theme::TEXT_COLOR) }
@@ -273,10 +231,16 @@ namespace LostArkMultiTool::Views
         , m_pageLabel{ m_host.Emplace<UI::Label>(std::wstring{}, PAGE_TEXT_STYLE, Theme::TEXT_COLOR) }
         , m_nextButton{ m_host.Emplace<UI::Button>(std::wstring{ NEXT_TEXT }, UI::ButtonStyle::BUTTON_SECONDARY, nullptr) }
     {
-        // 고정 선택지 (첫 항목이 기본: 목걸이 · 품질 전체, 등급은 고대 고정)
-        m_categoryBox.SetItems(ToItems(CATEGORY_ITEMS));
-        m_categoryBox.SetSelectedIndex(0);
-        m_categoryBox.SetOnSelectionChanged([this]
+        // 고정 선택지 (첫 항목이 기본: 부위 전체 · 등급 전체)
+        m_categoryBox.SetItems(ToItems(SCROLL_PART_ITEMS));   // 전체 · 목걸이 · 귀걸이 · 반지
+        m_categoryBox.SetSelectedIndex(ALL_ITEM_INDEX);        // 기본 전체
+        m_categoryBox.SetOnSelectionChanged([this]             // 부위를 바꾸면 매니저가 목록을 다시 거름
+        {
+            if (const auto onCategoryChanged{ m_onCategoryChanged }) onCategoryChanged();
+        });
+        m_gradeBox.SetItems(MakeGradeItems());                 // 전체 등급 · 1 ~ 6등급
+        m_gradeBox.SetSelectedIndex(ALL_ITEM_INDEX);           // 기본 전체 등급
+        m_gradeBox.SetOnSelectionChanged([this]                // 등급을 바꿔도 같은 알림 (다시 거름)
         {
             if (const auto onCategoryChanged{ m_onCategoryChanged }) onCategoryChanged();
         });
@@ -289,6 +253,18 @@ namespace LostArkMultiTool::Views
         m_qualityBox.SetItems(MakeQualityItems());
         m_qualityBox.SetSelectedIndex(0);
         SetOptionNames({});   // 옵션을 불러오기 전에는 "선택 안 함"만
+
+        // 2부부터 쓰지 않는 예전 악세 검색 부품은 숨김 (그리지 않고 Tab 이동 · 마우스도 받지 않음)
+        for (UI::Control* hidden : std::initializer_list<UI::Control*>{ &m_roleLabel, &m_roleBox, &m_qualityLabel, &m_qualityBox,
+            &m_mainStatLabel, &m_mainStatBox, &m_optionLabel })   // 역할 · 품질 · 주스탯 · 연마 효과 이름
+        {
+            hidden->SetVisible(false);   // 숨김
+        }
+        for (const OptionSlot& slot : m_optionSlots)   // 연마 효과 칸
+        {
+            slot.m_optionBox->SetVisible(false);   // 옵션 상자 숨김
+            slot.m_valueBox->SetVisible(false);    // 값 상자 숨김
+        }
 
         // 주스탯 칸: 숫자만 (영문 · 숫자 입력), Enter로 바로 검색
         m_mainStatBox.SetMaxLength(MAIN_STAT_MAX_LENGTH);
@@ -364,10 +340,25 @@ namespace LostArkMultiTool::Views
         return m_roleBox.GetSelectedIndex().value_or(0) == SUPPORTER_ROLE_INDEX;   // 서포터 선택지이면 참
     }
 
+    // 고른 부위의 거래소 주문서 카테고리 코드 (전체 = 250000)
     int AccessoryFinderView::GetCategoryCode() const noexcept
     {
-        const std::size_t index{ m_categoryBox.GetSelectedIndex().value_or(0) };
-        return CATEGORY_CODES[index < CATEGORY_COUNT ? index : 0];
+        return Services::EnchantScrollSearchService::GetCategoryCode(GetScrollPart());   // 부위 → 코드
+    }
+
+    std::optional<Models::ScrollPart> AccessoryFinderView::GetScrollPart() const noexcept
+    {
+        const std::size_t index{ m_categoryBox.GetSelectedIndex().value_or(ALL_ITEM_INDEX) };   // 콤보 번호
+        if (index == ALL_ITEM_INDEX || index > SCROLL_PARTS.size()) return std::nullopt;        // 전체 (범위 밖도 전체)
+        return SCROLL_PARTS[index - 1];                                                         // 1번부터 부위
+    }
+
+    std::optional<int> AccessoryFinderView::GetScrollGrade() const noexcept
+    {
+        const std::size_t index{ m_gradeBox.GetSelectedIndex().value_or(ALL_ITEM_INDEX) };   // 콤보 번호
+        const int grade{ static_cast<int>(index) };                                          // 1번 = 1등급
+        if (index == ALL_ITEM_INDEX || grade > Core::APPConstants::MAX_SCROLL_GRADE) return std::nullopt;   // 전체 (범위 밖도 전체)
+        return grade;                                                                        // 등급
     }
 
     std::optional<int> AccessoryFinderView::GetMinQuality() const noexcept
@@ -454,68 +445,75 @@ namespace LostArkMultiTool::Views
         UpdatePageButtons();
     }
 
-    // 결과 표 다시 채우기 (행 수가 바뀌면 표가 맞춰 줄고 늘어남) + 통계 카드 값 계산
-    void AccessoryFinderView::ShowListings(const std::vector<Models::AccessoryListing>& listings, int categoryCode, int totalCount, std::wstring searchedAtText)
+    // 예전 경매장 매물 표 (2부부터 경매장 API가 없어서 부르지 않음, 표 열이 주문서용이라 표만 비움)
+    void AccessoryFinderView::ShowListings([[maybe_unused]] const std::vector<Models::AccessoryListing>& listings, [[maybe_unused]] int categoryCode,
+        int totalCount, std::wstring searchedAtText)
     {
-        const UI::GridCellStyle normalStyle{ Theme::CELL_BACK_COLOR, Theme::TEXT_COLOR };   // 기본 칸
+        m_hasSearched = true;                            // 결과를 받은 것으로 표시
+        m_totalCount = totalCount;                       // 전체 수
+        m_searchedAtText = std::move(searchedAtText);    // 검색 시각
+        m_lowestPrice.reset();                           // 최저가 없음
+        m_averagePrice.reset();                          // 평균가 없음
+        m_listingGrid.SetRowCount(0);                    // 표 비움
+    }
+
+    // 주문서 표 다시 채우기 (행 수가 바뀌면 표가 맞춰 줄고 늘어남) + 통계 카드 값 계산
+    void AccessoryFinderView::ShowScrolls(const Models::EnchantScrollPage& page, std::wstring searchedAtText)
+    {
+        const UI::GridCellStyle normalStyle{ Theme::CELL_BACK_COLOR, Theme::TEXT_COLOR };        // 기본 칸
         const UI::GridCellStyle mutedStyle{ Theme::CELL_BACK_COLOR, Theme::MUTED_TEXT_COLOR };   // 흐린 칸
 
-        // 검색한 부위 이름 (알 수 없으면 빈 글자)
-        std::wstring_view categoryName{};
-        for (std::size_t index{}; index < CATEGORY_COUNT; ++index)
+        m_hasSearched = true;                            // 결과를 받음
+        m_totalCount = page.m_totalCount;                // 조건에 맞는 전체 줄 수
+        m_searchedAtText = std::move(searchedAtText);    // 검색 시각
+        std::int64_t priceSum{};                         // 현재 최저가 합
+        std::int64_t priceCount{};                       // 현재 최저가가 있는 줄 수
+        m_lowestPrice.reset();                           // 최저가 초기화
+        m_averagePrice.reset();                          // 평균가 초기화
+
+        m_listingGrid.SetRowCount(page.m_quotes.size());   // 이 페이지 줄 수
+        for (std::size_t row{}; row < page.m_quotes.size(); ++row)   // 줄마다
         {
-            if (CATEGORY_CODES[index] == categoryCode) categoryName = CATEGORY_ITEMS[index];
-        }
+            const Models::EnchantScrollQuote& quote{ page.m_quotes[row] };                    // 주문서 한 줄
+            const Models::MarketItem& item{ quote.m_item };                                   // 거래소 원본
+            const std::wstring name{ Core::TextEncoding::UTF8ToWide(item.m_name) };          // 이름
+            const Core::Color& gradeColor{ Theme::GetGradeColor(item.m_gradeName) };         // 등급색 (고대)
 
-        m_hasSearched = true;                                  // 결과를 받음
-        m_totalCount = totalCount;                             // 전체 매물 수
-        m_searchedAtText = std::move(searchedAtText);          // 검색 시각
-        std::int64_t priceSum{};                               // 즉시 구매가 합
-        std::int64_t priceCount{};                             // 즉시 구매가가 있는 매물 수
-        m_lowestPrice.reset();                                 // 최저가 초기화
-        m_averagePrice.reset();                                // 평균가 초기화
-
-        m_listingGrid.SetRowCount(listings.size());
-        for (std::size_t row{}; row < listings.size(); ++row)
-        {
-            const Models::AccessoryListing& listing{ listings[row] };
-            const std::wstring name{ Core::TextEncoding::UTF8ToWide(listing.m_name) };   // 아이템 이름
-            const Core::Color& gradeColor{ Theme::GetGradeColor(listing.m_gradeName) };   // 등급색
-
-            // 아이템: 등급색 첫 글자 배지 + 이름
+            // 주문서: 등급색 첫 글자 배지 + 이름
             m_listingGrid.SetCellText(row, COL_NAME, name);
             m_listingGrid.SetCellStyle(row, COL_NAME, UI::GridCellStyle{ Theme::CELL_BACK_COLOR, Theme::TEXT_COLOR, Core::FontWeight::BOLD,
                 UI::GridDecoration::DECORATION_BADGE, name.substr(0, BADGE_LENGTH), gradeColor });
 
-            // 분류 칩: "목걸이 · 품질 98" (품질 100 금색 / 90 이상 하늘색)
-            m_listingGrid.SetCellText(row, COL_CATEGORY, std::format(CHIP_FORMAT, categoryName, listing.m_quality));
-            m_listingGrid.SetCellStyle(row, COL_CATEGORY, UI::GridCellStyle{ Theme::CELL_BACK_COLOR, GetQualityColor(listing.m_quality), Core::FontWeight::NORMAL,
-                UI::GridDecoration::DECORATION_CHIP, {}, GetQualityColor(listing.m_quality) });
+            // 분류 칩: "목걸이 · 1등급"
+            const auto partIndex{ static_cast<std::size_t>(quote.m_info.m_part) };                                   // 부위 번호
+            const std::wstring_view partName{ partIndex < SCROLL_PART_NAMES.size() ? SCROLL_PART_NAMES[partIndex] : EMPTY_TEXT };   // 부위 이름
+            m_listingGrid.SetCellText(row, COL_GRADE, std::format(CHIP_FORMAT, partName, quote.m_info.m_grade));
+            m_listingGrid.SetCellStyle(row, COL_GRADE, UI::GridCellStyle{ Theme::CELL_BACK_COLOR, gradeColor, Core::FontWeight::NORMAL,
+                UI::GridDecoration::DECORATION_CHIP, {}, gradeColor });
 
-            m_listingGrid.SetCellText(row, COL_OPTIONS, FormatOptions(listing.m_options));
-            m_listingGrid.SetCellStyle(row, COL_OPTIONS, normalStyle);
+            // 남은 거래 횟수 (0회는 흐리게)
+            const bool hasTradeLeft{ item.m_tradeRemainCount.has_value() && *item.m_tradeRemainCount > NO_TRADE_LEFT };   // 더 거래 가능
+            m_listingGrid.SetCellText(row, COL_TRADE_COUNT, FormatTradeCount(item.m_tradeRemainCount));
+            m_listingGrid.SetCellStyle(row, COL_TRADE_COUNT, hasTradeLeft ? normalStyle : mutedStyle);
 
-            // 즉시 구매가는 굵게 (입찰 전용이면 "-")
-            m_listingGrid.SetCellText(row, COL_BUY_PRICE, listing.m_buyPrice.has_value() ? FormatAmount(*listing.m_buyPrice) : std::wstring{ EMPTY_TEXT });
-            m_listingGrid.SetCellStyle(row, COL_BUY_PRICE, listing.m_buyPrice.has_value()
+            // 현재 최저가는 굵게 (매물이 없으면 "-")
+            const bool hasMinPrice{ item.m_currentMinPrice > 0.0 };   // 매물 있음
+            m_listingGrid.SetCellText(row, COL_MIN_PRICE, FormatPrice(item.m_currentMinPrice));
+            m_listingGrid.SetCellStyle(row, COL_MIN_PRICE, hasMinPrice
                 ? UI::GridCellStyle{ Theme::CELL_BACK_COLOR, Theme::HIGHLIGHT_TEXT_COLOR, Core::FontWeight::BOLD } : mutedStyle);
 
-            m_listingGrid.SetCellText(row, COL_BID_PRICE, FormatAmount(listing.m_bidStartPrice));
-            m_listingGrid.SetCellStyle(row, COL_BID_PRICE, normalStyle);
+            m_listingGrid.SetCellText(row, COL_YESTERDAY_PRICE, FormatPrice(item.m_yesterdayAvgPrice));   // 전일 평균
+            m_listingGrid.SetCellStyle(row, COL_YESTERDAY_PRICE, normalStyle);
+            m_listingGrid.SetCellText(row, COL_RECENT_PRICE, FormatPrice(item.m_recentPrice));             // 최근가
+            m_listingGrid.SetCellStyle(row, COL_RECENT_PRICE, normalStyle);
 
-            m_listingGrid.SetCellText(row, COL_TRADE_COUNT, listing.m_tradeAllowCount.has_value()
-                ? std::format(TRADE_COUNT_FORMAT, *listing.m_tradeAllowCount) : std::wstring{ EMPTY_TEXT });
-            m_listingGrid.SetCellStyle(row, COL_TRADE_COUNT, normalStyle);
-
-            m_listingGrid.SetCellText(row, COL_END_DATE, FormatEndDate(listing.m_endDate));
-            m_listingGrid.SetCellStyle(row, COL_END_DATE, mutedStyle);
-
-            // 통계: 즉시 구매가가 있는 매물만
-            if (listing.m_buyPrice.has_value())
+            // 통계: 현재 최저가가 있는 줄만
+            if (hasMinPrice)
             {
-                priceSum += *listing.m_buyPrice;
-                ++priceCount;
-                m_lowestPrice = m_lowestPrice.has_value() ? std::min(*m_lowestPrice, *listing.m_buyPrice) : *listing.m_buyPrice;
+                const std::int64_t price{ std::llround(item.m_currentMinPrice) };   // 골드 정수
+                priceSum += price;                                                  // 합
+                ++priceCount;                                                       // 개수
+                m_lowestPrice = m_lowestPrice.has_value() ? std::min(*m_lowestPrice, price) : price;   // 최저
             }
         }
         if (priceCount > 0) m_averagePrice = priceSum / priceCount;   // 평균 (정수 골드)
@@ -553,34 +551,20 @@ namespace LostArkMultiTool::Views
         const float left{ m_filterBounds.m_left + PageLayout::CARD_PADDING };
         const float right{ m_filterBounds.m_right - PageLayout::CARD_PADDING };
         float x{ left };
-        float rowTop{ m_filterBounds.m_top + PageLayout::CARD_PADDING };
+        const float rowTop{ m_filterBounds.m_top + PageLayout::CARD_PADDING };   // 조건 줄 위쪽
         const auto place{ [&x, &rowTop](UI::Control& control, float width, float gapAfter)
         {
             control.SetBounds(Core::RectF{ x, rowTop, x + width, rowTop + Theme::CONTROL_HEIGHT });
             x += width + gapAfter;
         } };
 
-        // 첫 줄: 역할 [딜러] 분류 [목걸이] 품질 [전체] 주스탯 [최소 수치] [검색] 상태
-        place(m_roleLabel, SHORT_LABEL_WIDTH, LABEL_GAP);   // 역할
-        place(m_roleBox, ROLE_BOX_WIDTH, GROUP_GAP);        // [딜러]
-        place(m_categoryLabel, SHORT_LABEL_WIDTH, LABEL_GAP);
-        place(m_categoryBox, CATEGORY_BOX_WIDTH, GROUP_GAP);
-        place(m_qualityLabel, SHORT_LABEL_WIDTH, LABEL_GAP);
-        place(m_qualityBox, QUALITY_BOX_WIDTH, GROUP_GAP);
-        place(m_mainStatLabel, MAIN_STAT_LABEL_WIDTH, LABEL_GAP);   // 주스탯
-        place(m_mainStatBox, MAIN_STAT_BOX_WIDTH, SECTION_GAP);     // [최소 수치]
-        place(m_searchButton, SEARCH_BUTTON_WIDTH, SECTION_GAP);
-        m_statusLabel.SetBounds(Core::RectF{ x, rowTop, std::max(x, right), rowTop + Theme::CONTROL_HEIGHT });
-
-        // 둘째 줄: 연마 효과 [옵션][값] x 3
-        x = left;
-        rowTop += Theme::CONTROL_HEIGHT + ROW_GAP;
-        place(m_optionLabel, OPTION_LABEL_WIDTH, LABEL_GAP);
-        for (const OptionSlot& slot : m_optionSlots)
-        {
-            place(*slot.m_optionBox, OPTION_BOX_WIDTH, LABEL_GAP);
-            place(*slot.m_valueBox, VALUE_BOX_WIDTH, GROUP_GAP);
-        }
+        // 한 줄: 부위 [전체] 등급 [전체 등급] [검색] 상태 (예전 역할 · 품질 · 주스탯 · 연마 효과 부품은 숨겨서 배치하지 않음)
+        place(m_categoryLabel, SHORT_LABEL_WIDTH, LABEL_GAP);   // 부위
+        place(m_categoryBox, CATEGORY_BOX_WIDTH, GROUP_GAP);    // [전체]
+        place(m_gradeLabel, SHORT_LABEL_WIDTH, LABEL_GAP);      // 등급
+        place(m_gradeBox, GRADE_BOX_WIDTH, SECTION_GAP);        // [전체 등급]
+        place(m_searchButton, SEARCH_BUTTON_WIDTH, SECTION_GAP);   // [검색]
+        m_statusLabel.SetBounds(Core::RectF{ x, rowTop, std::max(x, right), rowTop + Theme::CONTROL_HEIGHT });   // 상태 글자
 
         // 결과 카드: 머리말 아래 표, 맨 아래 줄에 페이지 이동
         const float bodyTop{ m_resultBounds.m_top + PageLayout::CARD_HEADER_HEIGHT };

@@ -52,7 +52,8 @@ namespace LostArkMultiTool::Models::GemCatalog
         const auto [end, error] { std::from_chars(levelText.data(), levelText.data() + levelText.size(), level) };
         if (error != std::errc{} || end != levelText.data() + levelText.size()) return false;
 
-        return FindType(gemKey.substr(0, separator)) != nullptr && IsLevelInRange(level);
+        const GemType* type{ FindType(gemKey.substr(0, separator)) };   // 종류 찾기
+        return type != nullptr && level >= type->m_minLevel && level <= type->m_maxLevel;   // 그 종류의 레벨 범위 안 (광휘 7 ~ 10, 성휘 11 · 12)
     }
 
     std::vector<GemSelection> GetAllGems()
@@ -61,7 +62,7 @@ namespace LostArkMultiTool::Models::GemCatalog
         gems.reserve(TRACKED_GEM_COUNT);
         for (const GemType& type : GEM_TYPES)
         {
-            for (int level{ Core::APPConstants::MAX_GEM_LEVEL }; level >= Core::APPConstants::MIN_GEM_LEVEL; --level)
+            for (int level{ type.m_maxLevel }; level >= type.m_minLevel; --level)   // 그 종류의 범위만, 높은 레벨부터
             {
                 gems.push_back(GemSelection{ std::string{ type.m_shortName }, level });
             }

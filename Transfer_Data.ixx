@@ -2,7 +2,7 @@
 
 import std;  // 표준 라이브러리 모듈 가져오기
 
-// 2부(겨울 업데이트) 기존 성장 이관 표 (2026-11-25 공식 공지 "로스트아크 2부 업데이트에 따른 주요 개편 사항 사전 안내" 기준)
+// 2부(겨울 업데이트) 기존 성장 이관 표 (2026-11-25 사전 안내 표 + 2026-12-23 2부 업데이트 공지 정정 반영)
 // 표는 이 모듈에만 두고 계산 규칙(TransferCalculator)과 분리함
 export namespace LostArkMultiTool::Models::TransferData  // 2부 이관 표 네임스페이스 내보내기 시작
 {
@@ -14,8 +14,10 @@ export namespace LostArkMultiTool::Models::TransferData  // 2부 이관 표 네�
     inline constexpr int ACCESSORY_MIN_QUALITY{ 67 };          // 장신구 주문서 이관 대상 최소 품질
     inline constexpr std::size_t SLOT_COUNT_PER_SIDE{ 8 };     // 2부 장비 8칸 + 장신구 8칸
     inline constexpr std::size_t TRANSFER_SLOT_TOTAL{ SLOT_COUNT_PER_SIDE * 2 };   // 아이템 레벨 평균에 들어가는 16부위
-    inline constexpr int STAR_FIRST_COST{ 3 };                 // 10레벨 광휘 3개 → 1레벨 성휘 1개
-    inline constexpr int STAR_NEXT_COST{ 2 };                  // 성휘 2개 → 1레벨 상승 (이번 겨울은 2레벨까지)
+    inline constexpr int STAR_FIRST_COST{ 3 };                 // 10레벨 광휘 3개 → 11레벨 성휘 1개 (12/23 공지 표기: 성휘 11 · 12레벨)
+    inline constexpr int STAR_NEXT_COST{ 2 };                  // 성휘 2개 → 1레벨 상승 (이번 겨울은 12레벨까지)
+    inline constexpr int STAR_FIRST_LEVEL{ 11 };               // 성휘 첫 레벨 (광휘 10레벨 다음, 화면 라벨 "11Lv")
+    inline constexpr int STAR_TOP_LEVEL{ 12 };                 // 이번 겨울 성휘 최고 레벨 (화면 라벨 "12Lv")
     inline constexpr int MAX_GEM_LEVEL{ 10 };                  // 광휘 최고 레벨 (성휘 재료)
     inline constexpr int OLD_GEM_LEVEL_DROP{ 2 };              // 티어 3 멸화 · 홍염 보석은 2레벨 낮은 광휘로 (1 · 2레벨은 제거)
     inline constexpr std::array<std::string_view, 2> OLD_GEM_KINDS{ "멸화", "홍염" };   // 티어 3 보석 종류 (레벨이 내려가는 보석)
@@ -129,14 +131,24 @@ export namespace LostArkMultiTool::Models::TransferData  // 2부 이관 표 네�
         int m_low{};                      // 낮은 쪽 활성화 포인트 (유효 각인)
         std::string_view m_result;        // 이관 결과 ("슬롯 5개 7단계" 등)
     };
-    [[nodiscard]] std::span<const StoneTransferRow> GetStoneTable() noexcept;   // 표에 없는 조합은 각인 반영 없음 (초월의 가루)
+    [[nodiscard]] std::span<const StoneTransferRow> GetStoneTable() noexcept;   // 표에 없는 조합은 각인 반영 없음 (12/23 공지: 실링)
+
+    // 반영 안 된 스톤 (합계 5 이상) → 장신구 마력핵 (12/23 공지: 합계 5 = 10개, 4+2 = 20개, 3+3 = 30개, 7 = 50개)
+    struct StoneCoreRow
+    {
+        int m_high{};                     // 높은 쪽 활성화 포인트
+        int m_low{};                      // 낮은 쪽 활성화 포인트
+        int m_count{};                    // 받는 장신구 마력핵 수
+    };
+    [[nodiscard]] std::span<const StoneCoreRow> GetStoneCoreTable() noexcept;   // 마력핵 표 (공지에 나온 조합만)
+    [[nodiscard]] int FindStoneCoreCount(int high, int low) noexcept;          // 활성화 포인트 → 마력핵 수 (표 밖이면 0 → 실링 또는 공지에 없음)
 
     // 유효 각인 (스톤 두 줄이 모두 같은 목록에 있어야 유효, 각성은 양쪽 목록에 다 있음)
     [[nodiscard]] bool IsDealerEngraving(std::string_view name) noexcept;      // 딜러 유효 각인 22종
     [[nodiscard]] bool IsSupporterEngraving(std::string_view name) noexcept;   // 서포터 유효 각인 11종
 
     // ===== 안내 =====
-    [[nodiscard]] std::string_view GetSourceText() noexcept;   // 표 출처 ("2026-11-25 공식 공지 기준")
+    [[nodiscard]] std::string_view GetSourceText() noexcept;   // 표 출처 ("12/23 2부 업데이트 공지 기준")
 
     // ===== 2부 업데이트 날짜 안내 (순수 함수 — 오늘 날짜를 인자로 받아 자체 검사로 확인 가능) =====
     inline constexpr std::chrono::year UPDATE_YEAR{ 2026 };                                  // 2부 <신들의 전쟁> 업데이트 연도 (공식 발표)

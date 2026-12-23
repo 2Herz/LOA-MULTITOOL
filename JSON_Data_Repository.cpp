@@ -163,6 +163,18 @@ namespace LostArkMultiTool::Services
                 keys.emplace_back(key);                                       // 재료 키
                 values.push_back(BuildItem(character.GetMaterial(key)));      // 재료 값
             }
+
+            // 1부 재료 (2부 표에는 없음): 옛 파일에서 읽은 수량이 남아 있으면 지우지 않고 그대로 다시 저장
+            for (const std::string_view key : Core::APPConstants::LEGACY_MAT_KEYS)   // 1부 재료 키마다
+            {
+                const Models::ItemData& item{ character.GetMaterial(key) };   // EnsureMaterials가 항상 채워 둔 값
+                const bool hasValue{ item.GetTopQty() != 0.0 || item.GetBottomQty() != 0.0
+                    || item.GetPreviousTopQty() != 0.0 || item.GetPreviousBottomQty() != 0.0 };   // 기록된 수량이 있는지
+                if (!hasValue) continue;                                      // 빈 값은 새로 쓰지 않음 (새 파일에 1부 키가 생기지 않게)
+
+                keys.emplace_back(key);                                       // 재료 키
+                values.push_back(BuildItem(item));                            // 재료 값 (읽은 그대로)
+            }
             return JSONValue::CreateObject(std::move(keys), std::move(values));   // 재료 묶음 객체 (비면 "{}")
         }
 

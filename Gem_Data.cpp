@@ -63,14 +63,14 @@ namespace LostArkMultiTool::Models
     {
         bool isChanged{};
 
-        // 조회 대상이 아닌 보석의 기록은 통째로, 남은 보석은 보관 기간이 지난 날짜만 지움
-        isChanged |= std::erase_if(m_history, [](const auto& entry) { return !GemCatalog::IsTrackedKey(entry.first); }) > 0;
-        for (auto& entry : m_history)
+        // 조회 대상 보석만 보관 기간이 지난 날짜를 지움
+        // 조회 대상이 아닌 보석(1부 겁화 · 작열 등)의 기록 · 마지막 가격은 화면에 안 보일 뿐 지우지 않고 불러온 그대로 다시 저장
+        // (2부 전환 때 사용자 기록을 지우지 않기로 함 → 1부 재료 키를 남겨 둔 LEGACY_MAT_KEYS와 같은 방식)
+        for (auto& entry : m_history)   // 보석 키마다
         {
-            isChanged |= std::erase_if(entry.second, [oldestKeptKey](const auto& day) { return day.first < oldestKeptKey; }) > 0;
+            if (!GemCatalog::IsTrackedKey(entry.first)) continue;   // 조회 대상이 아닌 보석은 그대로 둠
+            isChanged |= std::erase_if(entry.second, [oldestKeptKey](const auto& day) { return day.first < oldestKeptKey; }) > 0;   // 오래된 날짜만 지움
         }
-
-        isChanged |= std::erase_if(m_lastPrices, [](const auto& entry) { return !GemCatalog::IsTrackedKey(entry.first); }) > 0;
-        return isChanged;
+        return isChanged;   // 바뀐 게 있으면 true
     }
 }

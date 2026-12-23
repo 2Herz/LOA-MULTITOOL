@@ -6,6 +6,7 @@ import LostArkMultiTool.Core.Input;
 import LostArkMultiTool.Core.Platform;
 import LostArkMultiTool.Core.Renderer;
 import LostArkMultiTool.Models.AccessoryListing;
+import LostArkMultiTool.Services.EnchantScrollSearchService;   // 마력 주입 주문서 모델 (부위 · 등급 · 한 페이지)
 import LostArkMultiTool.Views.FinderViewBase;   // 프레임 전달 공통 바탕
 import LostArkMultiTool.Views.UI.Button;
 import LostArkMultiTool.Views.UI.ComboBox;
@@ -16,8 +17,9 @@ import LostArkMultiTool.Views.UI.TextBox;
 
 export namespace LostArkMultiTool::Views
 {
-    // 악세 검색기 화면 구성
-    // 부품 배치 · 표시 형식만 알고, 옵션 불러오기 · 검색 · 페이지 이동은 AccessoryFinderManager가 맡음
+    // 악세 검색기 탭 화면 구성 (2부(12/23)부터 경매장 API 종료 → 거래소 마력 주입 주문서 시세 화면으로 바뀜)
+    // 부품 배치 · 표시 형식만 알고, 검색 · 거르기 · 페이지 이동은 AccessoryFinderManager가 맡음
+    // 예전 악세 검색 함수(역할 · 품질 · 주스탯 · 연마 효과 · ShowListings)는 남아 있지만 부품은 숨겨 두고 쓰지 않음
     // 프레임 갱신 · 입력 · 커서 · 포커스 전달은 FinderViewBase가 맡음 (자동 갱신이 없어 갱신 부품 바탕은 쓰지 않음)
     class AccessoryFinderView : public FinderViewBase
     {
@@ -29,10 +31,12 @@ export namespace LostArkMultiTool::Views
         void SetOnSearch(std::function<void()> onSearch);
         void SetOnPageMove(std::function<void(int pageStep)> onPageMove);                     // -1 = 이전, +1 = 다음
         void SetOnOptionChanged(std::function<void(std::size_t slotIndex)> onOptionChanged);   // 연마 효과 칸의 옵션을 바꿈
-        void SetOnCategoryChanged(std::function<void()> onCategoryChanged);                     // 부위를 바꿈 (유효옵션 목록이 달라짐)
+        void SetOnCategoryChanged(std::function<void()> onCategoryChanged);                     // 부위 · 등급을 바꿈 (주문서 목록을 다시 거름)
 
         // ===== 검색 조건 =====
-        [[nodiscard]] int GetCategoryCode() const noexcept;
+        [[nodiscard]] int GetCategoryCode() const noexcept;               // 고른 부위의 거래소 주문서 카테고리 코드 (전체 = 250000)
+        [[nodiscard]] std::optional<Models::ScrollPart> GetScrollPart() const noexcept;   // 고른 주문서 부위 (전체 = nullopt)
+        [[nodiscard]] std::optional<int> GetScrollGrade() const noexcept;                 // 고른 주문서 등급 1 ~ 6 (전체 = nullopt)
         [[nodiscard]] bool IsSupporter() const noexcept;                 // 역할 칸이 서포터인지 (유효옵션 목록이 달라짐)
         [[nodiscard]] std::optional<int> GetMinQuality() const noexcept;   // nullopt = 품질 전체
         [[nodiscard]] std::optional<int> GetMinMainStat() const;           // 주스탯(힘 · 민첩 · 지능) 최소 수치 (비었거나 0이면 nullopt)
@@ -52,7 +56,9 @@ export namespace LostArkMultiTool::Views
 
         // ===== 결과 표 =====
         // categoryCode = 이 결과를 검색한 부위, totalCount = 조건에 맞는 전체 매물 수, searchedAtText = 검색을 마친 시각
-        void ShowListings(const std::vector<Models::AccessoryListing>& listings, int categoryCode, int totalCount, std::wstring searchedAtText);
+        void ShowListings(const std::vector<Models::AccessoryListing>& listings, int categoryCode, int totalCount, std::wstring searchedAtText);   // 예전 경매장 매물 (2부부터 쓰지 않음, 표를 비움)
+        // 주문서 한 페이지 (이름 · 등급 · 남은 거래 횟수 · 현재 최저가 · 전일 평균 · 최근가) + 통계 카드, searchedAtText = 검색을 마친 시각
+        void ShowScrolls(const Models::EnchantScrollPage& page, std::wstring searchedAtText);
 
         // ===== 프레임 =====
         void Render(Core::Renderer& renderer, const Core::RectF& contentArea) override;
@@ -77,7 +83,9 @@ export namespace LostArkMultiTool::Views
         UI::Label& m_roleLabel;          // "역할"
         UI::ComboBox& m_roleBox;         // 딜러 · 서포터
         UI::Label& m_categoryLabel;
-        UI::ComboBox& m_categoryBox;
+        UI::ComboBox& m_categoryBox;     // 주문서 부위 (전체 · 목걸이 · 귀걸이 · 반지)
+        UI::Label& m_gradeLabel;         // "등급"
+        UI::ComboBox& m_gradeBox;        // 주문서 등급 (전체 · 1 ~ 6등급)
         UI::Label& m_qualityLabel;
         UI::ComboBox& m_qualityBox;
         UI::Label& m_mainStatLabel;      // "주스탯"
@@ -108,8 +116,8 @@ export namespace LostArkMultiTool::Views
         // 통계 카드에 보여 줄 실제 검색 결과 값
         bool m_hasSearched{};                    // 한 번이라도 결과를 받았는지
         int m_totalCount{};                      // 조건에 맞는 전체 매물 수
-        std::optional<std::int64_t> m_lowestPrice;    // 이 페이지 즉시 구매가 최저
-        std::optional<std::int64_t> m_averagePrice;   // 이 페이지 즉시 구매가 평균
+        std::optional<std::int64_t> m_lowestPrice;    // 이 페이지 현재 최저가 중 가장 싼 값
+        std::optional<std::int64_t> m_averagePrice;   // 이 페이지 현재 최저가 평균
         std::wstring m_searchedAtText;           // 마지막 검색 시각
 
         std::function<void()> m_onSearch;

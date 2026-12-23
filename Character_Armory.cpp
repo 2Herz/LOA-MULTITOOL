@@ -9,10 +9,14 @@ namespace LostArkMultiTool::Models  // 모델 네임스페이스 시작
         // 부위 순서(GearPart)와 같은 순서의 API Type 글자 · 계수 표 부위 이름
         constexpr std::array<std::string_view, GEAR_PART_COUNT> PART_TYPES{ "무기", "투구", "어깨", "상의", "하의", "장갑" };  // API Type 글자 표 (GearPart 순서와 동일)
         constexpr std::array<std::string_view, GEAR_PART_COUNT> TABLE_SUFFIXES{ "무기", "머리", "어깨", "상의", "하의", "장갑" };  // 계수 표 부위 이름 표 (투구는 "머리")
+
+        // 2부(12/23, 오픈 API V11) 무기고는 견갑 Type을 "어깨" 대신 "견갑"으로 보냄 → 같은 부위로 읽음 (저장 키 PART_TYPES는 "어깨" 그대로)
+        constexpr std::string_view SHOULDER_TYPE_V11{ "견갑" };  // V11 견갑 Type 글자
     }
 
     std::optional<GearPart> FindGearPart(std::string_view type) noexcept  // API Type 글자로 부위 찾기
     {
+        if (type == SHOULDER_TYPE_V11) return GearPart::PART_SHOULDER;  // V11 "견갑" = 어깨 부위
         const auto found{ std::ranges::find(PART_TYPES, type) };  // 표에서 글자와 같은 항목 검색
         if (found == PART_TYPES.end()) return std::nullopt;  // 못 찾으면 전투력 시뮬레이터 대상이 아니므로 빈 값 반환
         return static_cast<GearPart>(std::distance(PART_TYPES.begin(), found));  // 찾은 위치를 부위 열거형으로 변환

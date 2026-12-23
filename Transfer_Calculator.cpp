@@ -28,9 +28,9 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
         // 대상이 아닌 이유
         constexpr std::string_view REASON_EMPTY{ "장착 안 함" };                    // 장신구 · 팔찌가 없음
         constexpr std::string_view REASON_TIER{ "4티어만 이관" };                    // 3티어 이하
-        constexpr std::string_view REASON_QUALITY{ "품질 67 미만" };                // 품질 부족
-        constexpr std::string_view REASON_GRADE{ "고대 (서포터는 유물 상상도) 만 대상" };   // 등급 부족
-        constexpr std::string_view REASON_POLISH{ "유물은 서포터 상상만 대상" };    // 유물인데 서포터 상상이 아님
+        constexpr std::string_view REASON_QUALITY{ "품질 67 미만 → 실링" };                // 품질 부족 (12/23 공지: 조건 안 맞는 티어 4 장신구 → 실링)
+        constexpr std::string_view REASON_GRADE{ "고대 (서포터는 유물 상상도) 만 대상 → 실링" };   // 등급 부족 (티어 4 → 실링)
+        constexpr std::string_view REASON_POLISH{ "유물은 서포터 상상만 대상 → 실링" };    // 유물인데 서포터 상상이 아님 (티어 4 → 실링)
         constexpr std::string_view REASON_SUPPORT_ONLY_BRACELET{ "딜러 직업은 서포터 옵션만 있는 팔찌 제외" };   // 11/25 공지 팔찌 예외
 
         // 띄어쓰기를 뺀 글자에서 수치 읽기 ("1,234" · "2.60%" → 수치, 못 읽으면 nullopt)
@@ -428,13 +428,15 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
         result.m_gems.m_starOneCount = remainTen / Data::STAR_FIRST_COST;   // 성휘 1레벨 수
         result.m_gems.m_leftTenCount = remainTen % Data::STAR_FIRST_COST;   // 남는 10레벨 광휘
 
-        // ===== 스톤 → 각인 업그레이드 (11/25 공지: 두 줄 모두 유효 각인이어야 함) =====
+        // ===== 스톤 → 각인 업그레이드 (11/25 공지: 포인트가 있는 줄은 모두 유효 각인이어야 함, 12/23 공지: 4+0 추가) =====
         // 딜러 = 딜러 각인 2개 / 서포터 = 서포터 각인 2개 또는 딜러 각인 2개 (각성은 양쪽 목록에 모두 있음)
+        // 0포인트 줄은 판정에서 빼서 4+0 스톤(한 줄만 4포인트)도 유효 조합으로 봄 (두 줄 모두 0이면 무효)
         result.m_stone.m_hasStone = armory.m_stoneItem.has_value();   // 스톤 장착 여부
         result.m_stone.m_lines = armory.m_extra.m_stone;              // 스톤 두 줄
-        const auto allLinesIn{ [&armory](auto isEngraving)            // 두 줄이 모두 한 목록에 있는지
+        const bool hasPointLine{ std::ranges::any_of(armory.m_extra.m_stone, [](const Models::StoneLine& line) { return line.m_level > 0; }) };   // 포인트가 있는 줄이 하나라도 있는지
+        const auto allLinesIn{ [&armory, hasPointLine](auto isEngraving)   // 포인트가 있는 줄이 모두 한 목록에 있는지
         {
-            return std::ranges::all_of(armory.m_extra.m_stone, [&isEngraving](const Models::StoneLine& line) { return line.m_level > 0 && isEngraving(line.m_name); });   // 빈 줄 · 0포인트는 무효
+            return hasPointLine && std::ranges::all_of(armory.m_extra.m_stone, [&isEngraving](const Models::StoneLine& line) { return line.m_level <= 0 || isEngraving(line.m_name); });   // 0포인트 줄은 건너뜀
         } };
         const bool isDealerPair{ allLinesIn([](std::string_view name) { return Data::IsDealerEngraving(name); }) };         // 딜러 각인 2개
         const bool isSupporterPair{ allLinesIn([](std::string_view name) { return Data::IsSupporterEngraving(name); }) };   // 서포터 각인 2개

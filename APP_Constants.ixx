@@ -6,7 +6,7 @@ import std;
 export namespace LostArkMultiTool::Core::APPConstants
 {
 	//	프로그램 버전 (원격 설정의 LatestVersion과 비교 → 패치노트 버전을 올릴 때 같이 올릴 것)
-	inline constexpr std::string_view APP_VERSION{ "1.13.3" };
+	inline constexpr std::string_view APP_VERSION{ "1.14.0" };
 
 	//	툴별 저장 파일 이름 (툴마다 파일을 따로 씀, 전체 경로는 GetUserDataFilePath가 사용자 데이터 폴더 기준으로 계산)
 	//	예전 버전은 실행 파일 폴더에 저장했음 → 처음 실행할 때 한 번만 사용자 데이터 폴더로 가져옴 (예전 파일은 그대로 둠)
@@ -47,25 +47,46 @@ export namespace LostArkMultiTool::Core::APPConstants
 	//	로스트아크 하루가 바뀌는 시각 (일일 컨텐츠 초기화 오전 6시 → 그래프 · 일별 기록의 날짜 기준)
 	inline constexpr int DAILY_RESET_HOUR{ 6 };
 	//	지금 게임 시즌 기간 (수요일 시작, 낙원력 트래커에서 기간을 넣지 않은 시즌의 "이번 주차"를 이 날짜로 계산 → 오버레이)
-	inline constexpr std::chrono::year_month_day LIVE_SEASON_START{ std::chrono::year{ 2026 }, std::chrono::month{ 9 }, std::chrono::day{ 9 } };     // 2026.9.9 (수)
-	inline constexpr std::chrono::year_month_day LIVE_SEASON_END{ std::chrono::year{ 2026 }, std::chrono::month{ 12 }, std::chrono::day{ 16 } };    // 2026.12.16
+	//	낙원 시즌 5 (12/23 2부 업데이트 공지): 2026.12.23 (수) ~ 2027.3.17 (수) 점검 전 = 12주 → 마지막 게임 날짜는 3.16 (화, 06시 기준)
+	//	종료일은 [시즌 추가] 기본값과 같은 규칙(마지막 주 화요일)으로 적음 → GetPeriodWeekCount = 12
+	inline constexpr int LIVE_SEASON_NUMBER{ 5 };																										//	지금 시즌 번호 (낙원 시즌 5)
+	inline constexpr std::chrono::year_month_day LIVE_SEASON_START{ std::chrono::year{ 2026 }, std::chrono::month{ 12 }, std::chrono::day{ 23 } };   // 2026.12.23 (수)
+	inline constexpr std::chrono::year_month_day LIVE_SEASON_END{ std::chrono::year{ 2027 }, std::chrono::month{ 3 }, std::chrono::day{ 16 } };      // 2027.3.16 (화, 3.17 수요일 점검 전까지)
+	//	지난 시즌 4 기간 (기간 없이 기록한 시즌 4의 "이번 주차"는 예전처럼 이 날짜로 계산 → 기존 기록 · 주차 그대로)
+	inline constexpr int PREVIOUS_SEASON_NUMBER{ 4 };																									//	지난 시즌 번호 (시즌 4)
+	inline constexpr std::chrono::year_month_day PREVIOUS_SEASON_START{ std::chrono::year{ 2026 }, std::chrono::month{ 9 }, std::chrono::day{ 9 } };     // 2026.9.9 (수)
+	inline constexpr std::chrono::year_month_day PREVIOUS_SEASON_END{ std::chrono::year{ 2026 }, std::chrono::month{ 12 }, std::chrono::day{ 16 } };    // 2026.12.16
 
 	//	상위 재료(결정·위대한·상급) 사용 기준 아이템 레벨
 	inline constexpr double TOP_MATERIAL_MIN_LEVEL{ 1730.00 };
 
-	//	표와 열 번호(1~7)와 같은 순서의 재료 키 (0번은 구분 열이라 비워 둠)
-	inline constexpr std::size_t MAT_COLUMN_COUNT{ 8 };
+	//	표와 열 번호(1~6)와 같은 순서의 재료 키 (0번은 구분 열이라 비워 둠)
+	//	2부 <신들의 전쟁> 재료 (12/23): 운명의 파편 · 생명의 파괴석 · 생명의 수호석 · 루멘테르 융화 재료 · 위대한 불씨 · 위대한 바늘
+	//	⚠️ 키는 저장 파일(LostArkRosterData.json)의 재료 이름 → 한 번 정한 뒤 바꾸지 말 것
+	inline constexpr std::size_t MAT_COLUMN_COUNT{ 7 };
 	inline constexpr std::array<std::string_view, MAT_COLUMN_COUNT> MAT_KEYS
 	{
-		"", "Shard", "Dest", "Guard", "Leap", "Fusion", "Yong", "Bing"
+		"", "Shard", "LifeDest", "LifeGuard", "LifeFusion", "Ember", "Needle"   //	구분 · 운파 · 생명의 파괴석 · 생명의 수호석 · 루멘테르 융화 · 위대한 불씨 · 위대한 바늘
+	};
+
+	//	1부 재료 키 (운명의 파괴석 · 수호석 · 돌파석, 아비도스 융화, 용암 · 빙하의 숨결 → 2부에서 토큰으로 바뀜)
+	//	표에는 안 보이지만 저장 파일에 남은 수량은 지우지 않고 그대로 읽고 다시 저장함 (재련 시뮬레이터 보유량 불러오기도 이 키를 씀)
+	inline constexpr std::size_t LEGACY_MAT_COUNT{ 6 };
+	inline constexpr std::array<std::string_view, LEGACY_MAT_COUNT> LEGACY_MAT_KEYS
+	{
+		"Dest", "Guard", "Leap", "Fusion", "Yong", "Bing"   //	운명의 파괴석 · 수호석 · 돌파석 · 아비도스 융화 · 용암의 숨결 · 빙하의 숨결
 	};
 
 	//	===== 보석 최저가 검색기 =====
-	//	경매장 검색 조건 (겁화 · 작열은 4티어 보석, 7 ~ 10레벨만 조회 → 호출 수 절약)
-	inline constexpr int GEM_CATEGORY_CODE{ 210000 };		//	경매장 '보석' 카테고리
+	//	검색 조건 (광휘 7 ~ 10레벨 · 성휘 11 · 12레벨만 조회 → 호출 수 절약)
+	//	2부(12/23, 오픈 API V11): 경매장 API 삭제 → 보석은 거래소 '보석'(210000, 신설) POST /markets/items에서 현재 최저가로 조회
+	//	거래소 보석 이름 = "N레벨 광휘의 보석"(1~10) · "N레벨 성휘의 보석"(11 · 12), ID = 65043000 + 레벨 × 10, 피해 · 가속 구분 없음
+	inline constexpr int GEM_CATEGORY_CODE{ 210000 };		//	거래소 '보석' 카테고리 (1부에서는 경매장 같은 코드)
 	inline constexpr int GEM_TIER_4{ 4 };
-	inline constexpr int MIN_GEM_LEVEL{ 7 };
-	inline constexpr int MAX_GEM_LEVEL{ 10 };
+	inline constexpr int MIN_GEM_LEVEL{ 7 };				//	조회하는 가장 낮은 레벨 (광휘 7레벨)
+	inline constexpr int MAX_GEM_LEVEL{ 12 };				//	조회하는 가장 높은 레벨 (성휘 12레벨, 2부 전에는 10)
+	inline constexpr int RADIANT_GEM_MAX_LEVEL{ 10 };		//	광휘의 보석 최고 레벨 (1 ~ 10)
+	inline constexpr int STELLAR_GEM_MIN_LEVEL{ 11 };		//	성휘의 보석 최저 레벨 (11 · 12)
 	inline constexpr std::int64_t MAX_TARGET_PRICE{ 100'000'000 };	//	목표가 입력 최대값
 
 	//	경매장 통신
@@ -112,11 +133,25 @@ export namespace LostArkMultiTool::Core::APPConstants
 	inline constexpr int ACCESSORY_BASE_OPTION_GROUP{ 1 };				//	경매장 검색 옵션 '장신구 기본 효과' 묶음 (EtcOptions.Value)
 	inline constexpr int MAIN_STAT_OPTION_CODE{ 11 };					//	그 묶음의 '힘 / 민첩 / 지능' (EtcSubs.Value, 최소 수치로 검색)
 
+	//	===== 마력 주입 주문서 시세 (2부, 악세 검색기 탭 자리) =====
+	//	거래소 '주문서' 카테고리 (12/23 오픈 API 확인: 고대 · 묶음 1, 같은 ID가 남은 거래 횟수 0 · 1 · 2별로 따로 나옴, 인장 주문서는 거래소에 없음)
+	inline constexpr int SCROLL_CATEGORY_CODE{ 250000 };				//	거래소 '주문서' 전체
+	inline constexpr int EARRING_SCROLL_CATEGORY_CODE{ 250010 };		//	주문서 > 귀걸이 (ID 66112740 ~ 45)
+	inline constexpr int NECKLACE_SCROLL_CATEGORY_CODE{ 250020 };		//	주문서 > 목걸이 (ID 66112730 ~ 35)
+	inline constexpr int RING_SCROLL_CATEGORY_CODE{ 250030 };			//	주문서 > 반지 (ID 66112750 ~ 55)
+	inline constexpr int MIN_SCROLL_GRADE{ 1 };							//	주문서 최고 등급 (1등급이 가장 비쌈)
+	inline constexpr int MAX_SCROLL_GRADE{ 6 };							//	주문서 최저 등급
+	inline constexpr std::size_t SCROLL_PAGE_SIZE{ 10 };				//	주문서 목록 한 페이지 줄 수 (화면에서 나눔)
+
 	//	===== 강화책 검색기 =====
-	//	거래소 '강화 재료' 카테고리에서 이름으로 검색 (야금술 = 무기, 재봉술 = 방어구)
-	inline constexpr int REFINE_MATERIAL_CATEGORY_CODE{ 50000 };		//	거래소 '강화 재료' 카테고리
-	inline constexpr std::string_view METALLURGY_KEYWORD{ "야금술" };	    //	무기 강화책
-	inline constexpr std::string_view TAILORING_KEYWORD{ "재봉술" };		//	방어구 강화책
+	//	거래소 '성장 재료' 카테고리에서 이름으로 검색 (1부: 야금술 = 무기, 재봉술 = 방어구 / 2부: 위대한 불씨 · 위대한 바늘)
+	//	12/23 오픈 API 확인: 50000 이름이 '강화 재료' → '성장 재료'로 바뀜 (하위 50010 슬롯 성장 재료 · 51100 무기 진화 재료 · 230000 아크 그리드 재료), 코드는 그대로
+	inline constexpr int REFINE_MATERIAL_CATEGORY_CODE{ 50000 };		//	거래소 '성장 재료' 카테고리 (1부 이름 '강화 재료')
+	inline constexpr std::string_view METALLURGY_KEYWORD{ "야금술" };	    //	1부 무기 강화책 (2부에서 안 씀 → 강화책 검색기 목록에서 뺌)
+	inline constexpr std::string_view TAILORING_KEYWORD{ "재봉술" };		//	1부 방어구 강화책 (2부에서 안 씀 → 강화책 검색기 목록에서 뺌)
+	//	2부 <신들의 전쟁> 선택 재료 (12/23 오픈 API 확인: 거래소 이름 그대로, 위대한 불씨 66420013 · 위대한 바늘 66420014, 영웅 · 묶음 1, 무기/방어구 구분은 API에 없음)
+	inline constexpr std::string_view GREAT_EMBER_KEYWORD{ "위대한 불씨" };	//	2부 선택 재료 (무기 쪽 칸으로 표시, 1부 용암의 숨결 · 야금술 자리)
+	inline constexpr std::string_view GREAT_NEEDLE_KEYWORD{ "위대한 바늘" };	//	2부 선택 재료 (방어구 쪽 칸으로 표시, 1부 빙하의 숨결 · 재봉술 자리)
 
 	//	===== 젬 시세 검색기 =====
 	//	거래소 '강화 재료 > 아크 그리드 재료'의 영웅 등급 젬 (강화 재료 카테고리에서 이름으로 검색)

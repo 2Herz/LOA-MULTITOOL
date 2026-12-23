@@ -10,8 +10,8 @@ export namespace LostArkMultiTool::Models
     // 강화책 종류 (표를 나누는 기준)
     enum class RefineBookKind
     {
-        BOOK_METALLURGY,   // 야금술 (무기)
-        BOOK_TAILORING     // 재봉술 (방어구)
+        BOOK_METALLURGY,   // 무기 쪽 칸 (1부 야금술 → 2부 위대한 불씨, 이름은 그대로 둠)
+        BOOK_TAILORING     // 방어구 쪽 칸 (1부 재봉술 → 2부 위대한 바늘, 이름은 그대로 둠)
     };
 
     struct RefineBookQuote
