@@ -14,6 +14,7 @@ API 키
     python tools/Collect-Phase2Armory.py --limit 300            # 아직 안 받은 캐릭터를 최대 300명까지
     python tools/Collect-Phase2Armory.py --limit 300 --refresh  # 받은 캐릭터도 다시 받기 (바꾸기 전 / 후 쌍 만들 때)
     python tools/Collect-Phase2Armory.py --seed 이름1 이름2     # 시작 이름 더하기
+    python tools/Collect-Phase2Armory.py --recheck              # 받은 캐릭터 전부를 recheck/<오늘>/에 다시 받기 (원본은 그대로, 전투력 갱신 지연 걸러내기용)
 종료 코드: 0 = 성공, 1 = 일부 실패, 2 = 실행 오류 (키 없음 등)
 """
 import argparse          # 명령줄 인자
@@ -32,6 +33,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))              
 LOPEC_CSV = os.path.join(ROOT, 'Verify', 'lopec_results', 'lopec_all.csv')                  # 1부 lopec 측정 (시작 이름, gitignore)
 OUT_DIR = os.path.join(ROOT, 'Verify', 'combat_phase2', 'armory')                           # 저장 위치 (gitignore)
 NAMES_PATH = os.path.join(OUT_DIR, 'names.json')                                            # 이름 ↔ 해시 표 (gitignore)
+RECHECK_ROOT = os.path.join(ROOT, 'Verify', 'combat_phase2', 'recheck')                     # 다시 받기 저장 위치 (날짜 폴더, gitignore)
+PROGRESS_EVERY = 100                                                                        # 다시 받기 진행 표시 간격
 ARMORY_URL = 'https://developer-lostark.game.onstove.com/armories/characters/{}'            # 무기고 전체
 SIBLINGS_URL = 'https://developer-lostark.game.onstove.com/characters/{}/siblings'          # 원정대 목록
 TIMEOUT_SECONDS = 30                                                                        # 요청 제한 시간
@@ -94,11 +97,38 @@ def item_level(text) -> float:
         return 0.0                                                                          # 못 읽음
 
 
+def recheck(api_key: str, names_table: dict, limit: int) -> int:
+    """이미 받은 캐릭터를 recheck/<오늘 날짜>/<해시>.json에 다시 받기 (원본 armory/는 건드리지 않음, 받은 파일은 건너뜀)"""
+    out_dir = os.path.join(RECHECK_ROOT, time.strftime('%Y-%m-%d'))                         # 오늘 날짜 폴더
+    os.makedirs(out_dir, exist_ok=True)                                                     # 폴더 만들기
+    hashes = sorted(entry[:-len('.json')] for entry in os.listdir(OUT_DIR)                 # 원본이 있는 해시
+                    if entry.endswith('.json') and entry != os.path.basename(NAMES_PATH))
+    saved, failed = 0, 0                                                                    # 집계
+    for key in hashes:                                                                      # 해시마다
+        if saved >= limit: break                                                            # 한도
+        path = os.path.join(out_dir, f'{key}.json')                                         # 저장 경로
+        name = names_table.get(key)                                                         # 이름 (표에 없으면 못 받음)
+        if os.path.exists(path) or not name: continue                                       # 이미 받음 · 이름 모름
+        try:
+            armory = request_json(ARMORY_URL.format(urllib.parse.quote(name)), api_key) or {}   # 무기고 전체
+            time.sleep(REQUEST_INTERVAL_SECONDS)
+            armory['FetchedAt'] = time.strftime('%Y-%m-%d %H:%M:%S')                        # 받은 시각
+            json.dump(armory, open(path, 'w', encoding='utf-8'), ensure_ascii=False)       # 저장 (레벨 기준으로 거르지 않음: 원본과 짝 맞추기)
+            saved += 1
+            if saved % PROGRESS_EVERY == 0: print(f'[OK] {saved}명 다시 받음')              # 진행 표시 (이름 없음)
+        except Exception as error:                                                          # 이 캐릭터만 실패 처리
+            failed += 1
+            print(f'[FAIL] 무기고 {key}: {error}')
+    print(f'다시 받기 완료 · 저장 {saved}명 · 실패 {failed} · 위치 {out_dir}')
+    return EXIT_OK if failed == 0 else EXIT_PARTIAL
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description='2부 전투력 계수용 무기고 모으기')
     parser.add_argument('--limit', type=int, default=DEFAULT_LIMIT, help='이번에 받을 최대 캐릭터 수')
     parser.add_argument('--refresh', action='store_true', help='이미 받은 캐릭터도 다시 받기')
     parser.add_argument('--seed', nargs='*', default=[], help='시작 이름 더하기')
+    parser.add_argument('--recheck', action='store_true', help='받은 캐릭터 전부를 recheck/<오늘>/에 다시 받기')
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding='utf-8')                                                # 한글 출력
 
@@ -109,6 +139,7 @@ def main() -> int:
 
     os.makedirs(OUT_DIR, exist_ok=True)                                                     # 저장 폴더
     names_table = json.load(open(NAMES_PATH, encoding='utf-8')) if os.path.exists(NAMES_PATH) else {}   # 해시 → 이름
+    if args.recheck: return recheck(api_key, names_table, args.limit if args.limit != DEFAULT_LIMIT else len(names_table))   # 다시 받기 (한도 기본 = 전부)
     queue = seed_names(args.seed)                                                           # 처리할 이름 (앞에서부터)
     seen_rosters, queued = set(), set(queue)                                                # 이미 넓힌 원정대 · 줄에 넣은 이름
     saved, skipped, failed, index = 0, 0, 0, 0                                              # 집계

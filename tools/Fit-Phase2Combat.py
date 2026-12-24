@@ -29,6 +29,7 @@ DATA_DIR = os.path.join(ROOT, 'Verify', 'combat_phase2')                        
 ARMORY_DIR = os.path.join(DATA_DIR, 'armory')                                      # 무기고 원본 폴더
 NAMES_FILE_NAME = 'names.json'                                                     # 이름 ↔ 해시 표 (분석에 쓰지 않고 건너뜀)
 REPORT_PATH = os.path.join(DATA_DIR, 'fit_report.md')                              # 사람용 보고서
+RECHECK_ROOT = os.path.join(DATA_DIR, 'recheck')                                   # 다시 받은 무기고 (날짜 폴더, Collect-Phase2Armory.py --recheck)
 COEFFICIENTS_PATH = os.path.join(DATA_DIR, 'coefficients.json')                    # 앱 후보 계수
 EXIT_OK, EXIT_ERROR = 0, 2                                                         # 종료 코드 (성공 · 실행 오류)
 
@@ -64,6 +65,8 @@ HUBER_ITERATIONS = 30                                                           
 MAD_TO_SIGMA = 0.6745                                                              # 중앙 절대 편차 → 표준편차 환산
 EXTREME_RESIDUAL = 0.40                                                            # 극단 이상치 기준 (로그 잔차, 약 ±40%)
 ITEM_LEVEL_BANDS = ((1700.0, 1740.0), (1740.0, 1770.0), (1770.0, 1790.0), (1790.0, 9999.0))   # 아이템 레벨 구간 (이상치 조사용)
+STABLE_POWER_TOLERANCE = 0.005                                                     # 두 번 받은 전투력 차이가 이 비율 안이면 "같음" (0.5%)
+MIN_STABLE_SAMPLES = 200                                                           # 이만큼 모여야 "두 번 다 같은 캐릭터" 회귀를 판단 기준으로 씀
 SE_MULTIPLIER = 2.0                                                                # 고정 계수 검증: 표준오차 몇 배까지 "구분 안 됨"으로 볼지
 
 
@@ -227,6 +230,41 @@ def extract(armory: dict):
             node_multiplier *= 1.0 + float(value) / PERCENT                        # 곱해 쌓기
     feature['ark_node_damage_log'] = float(np.log(node_multiplier))                # 노드 피해 (로그)
     return {'numbers': recompute(feature), 'class': profile.get('CharacterClassName') or '', 'title': title or '', 'supporter': title in SUPPORTER_TITLES}   # 특징 · 직업 · 칭호 · 서포터 여부
+
+
+def snapshot_signature(armory: dict) -> tuple:
+    """전투력에 걸리는 부분의 지문 (장비 툴팁 · 스킬 보석 · 각인 · 아크 그리드 · 프로필 공격력)"""
+    equipment = sorted((item.get('Type') or '', item.get('Tooltip') or '') for item in armory.get('ArmoryEquipment') or [])   # 장비
+    gems = sorted((skill.get('Name') or '', json.dumps(skill.get('DamageGem'), sort_keys=True), json.dumps(skill.get('HasteGem'), sort_keys=True))   # 스킬 보석
+                  for skill in armory.get('ArmorySkills') or [] if skill.get('DamageGem') or skill.get('HasteGem'))
+    engravings = sorted(json.dumps(effect, sort_keys=True, ensure_ascii=False) for effect in (armory.get('ArmoryEngraving') or {}).get('Effects') or [])   # 각인
+    grid = json.dumps(armory.get('ArkGrid'), sort_keys=True, ensure_ascii=False)   # 아크 그리드
+    attack = next((stat.get('Value') for stat in (armory.get('ArmoryProfile') or {}).get('Stats') or [] if stat.get('Type') == '공격력'), None)   # 프로필 공격력
+    return (tuple(equipment), tuple(gems), tuple(engravings), grid, attack)        # 지문
+
+
+def stable_files() -> tuple:
+    """가장 최근 다시 받기 폴더와 원본을 비교해 "두 번 다 같은" 파일 집합 (전투력 0.5% 안 · 장비 · 보석 · 각인 · 그리드 같음) → (집합, 비교한 수, 폴더 이름) (폴더가 없으면 빈 집합)"""
+    if not os.path.isdir(RECHECK_ROOT): return set(), 0, ''                        # 다시 받은 적 없음
+    folders = sorted(entry for entry in os.listdir(RECHECK_ROOT) if os.path.isdir(os.path.join(RECHECK_ROOT, entry)))   # 날짜 폴더
+    if not folders: return set(), 0, ''                                            # 날짜 폴더 없음
+    folder = os.path.join(RECHECK_ROOT, folders[-1])                               # 가장 최근
+    stable, compared = set(), 0                                                    # 같은 파일 · 비교 수
+    for entry in os.listdir(folder):                                               # 다시 받은 파일마다
+        original = os.path.join(ARMORY_DIR, entry)                                 # 원본
+        if not entry.endswith('.json') or not os.path.exists(original): continue   # 짝이 없으면 건너뜀
+        try:
+            with open(original, encoding='utf-8') as handle: before = json.load(handle)   # 원본
+            with open(os.path.join(folder, entry), encoding='utf-8') as handle: after = json.load(handle)   # 다시 받은 것
+        except (OSError, json.JSONDecodeError):                                    # 읽기 실패
+            continue                                                               # 건너뜀
+        compared += 1                                                              # 비교 수
+        power_before = to_number((before.get('ArmoryProfile') or {}).get('CombatPower'))   # 원본 전투력
+        power_after = to_number((after.get('ArmoryProfile') or {}).get('CombatPower'))     # 다시 받은 전투력
+        if power_before <= 0 or abs(power_after / power_before - 1.0) > STABLE_POWER_TOLERANCE: continue   # 전투력이 바뀜
+        if snapshot_signature(before)[:-1] != snapshot_signature(after)[:-1]: continue   # 장비 · 보석 · 각인 · 그리드가 바뀜 (프로필 공격력은 전투력과 무관하게 바뀌기도 해서 보지 않음)
+        stable.add(entry)                                                          # 두 번 다 같음
+    return stable, compared, folders[-1]                                           # 집합 · 비교 수 · 폴더 이름
 
 
 def load_samples() -> list:
@@ -474,6 +512,17 @@ def investigate_outliers(samples: list, best_attack: dict) -> dict:
     clean_columns = [values[clean] for values in columns]                          # 정제 열
     clean_target = target[clean]                                                   # 정제 목표
     clean_robust = huber(clean_columns, clean_target)                              # 정제 구간 로버스트 계수
+    stable_set, compared, folder = stable_files()                                  # 두 번 다 같은 파일
+    stable = np.array([sample['file'] in stable_set for sample in samples])         # 두 번 다 같은 샘플
+    stable_clean = clean & stable                                                  # 정제 구간 ∩ 두 번 다 같음
+    stable_result = None                                                           # 두 번 다 같은 캐릭터 회귀 결과
+    if stable_clean.sum() >= SAMPLES_PER_PARAMETER * (len(names) + 1):             # 계수 수에 비해 샘플이 충분하면
+        stable_columns = [values[stable_clean] for values in columns]              # 열
+        stable_target = target[stable_clean]                                       # 목표
+        stable_robust = huber(stable_columns, stable_target)                       # 로버스트 계수
+        stable_result = {'count': int(stable_clean.sum()), 'ols': cross_validate(stable_columns, stable_target, np.zeros(int(stable_clean.sum()))),   # 수 · 최소제곱
+                         'robust': robust_cross_validate(stable_columns, stable_target),   # 로버스트
+                         'coefficients': {'절편': float(stable_robust[0]), **{name: float(stable_robust[index + 1]) for index, name in enumerate(names)}}}   # 계수
     extreme = np.where(np.abs(residual) > EXTREME_RESIDUAL)[0]                     # 극단 이상치
     extreme_rows = [{'file': samples[index]['file'], 'class': samples[index]['class'], 'item_level': float(levels[index]),   # 파일(해시) · 직업 · 레벨
                      'power': float(column(samples, 'power')[index]), 'residual': float(np.expm1(residual[index]) * PERCENT),   # 전투력 · 잔차 %
@@ -486,7 +535,9 @@ def investigate_outliers(samples: list, best_attack: dict) -> dict:
             'clean_count': int(clean.sum()), 'clean_ols': cross_validate(clean_columns, clean_target, np.zeros(int(clean.sum()))),   # 정제 구간 최소제곱
             'clean_robust': robust_cross_validate(clean_columns, clean_target),    # 정제 구간 로버스트
             'clean_coefficients': {'절편': float(clean_robust[0]), **{name: float(clean_robust[index + 1]) for index, name in enumerate(names)}},   # 정제 로버스트 계수
-            'extreme': extreme_rows}                                               # 극단 이상치
+            'extreme': extreme_rows,                                               # 극단 이상치
+            'recheck': {'folder': folder, 'compared': compared, 'stable': len(stable_set), 'dealer_stable': int(stable.sum())},   # 다시 받기 비교
+            'stable': stable_result}                                               # 두 번 다 같은 캐릭터 회귀
 
 
 # ===================== 보고서 =====================
@@ -530,7 +581,14 @@ def format_outliers(report: dict) -> list:
     lines += ['', f"### 정제 구간 (보석 정보 있음 · 아이템 레벨 {CLEAN_ITEM_LEVEL:.0f} 이상, {report['clean_count']}명)", '',
               f"- 최소제곱: 교차검증 오차 중앙값 {report['clean_ols']['median']:.2f}% · 90% 지점 {report['clean_ols']['p90']:.2f}%",
               f"- 로버스트(Huber): 교차검증 오차 중앙값 {report['clean_robust']['median']:.2f}% · 90% 지점 {report['clean_robust']['p90']:.2f}%", '',
-              f"### 극단 이상치 (|잔차| > {EXTREME_RESIDUAL * PERCENT:.0f}%, {len(report['extreme'])}명)", '',
+              f"### 두 번 다 같은 캐릭터 (다시 받기 {report['recheck']['folder'] or '없음'}: 비교 {report['recheck']['compared']}명 · 같음 {report['recheck']['stable']}명 · 그중 딜러 {report['recheck']['dealer_stable']}명)", '']
+    if report['stable']:                                                           # 결과가 있으면
+        lines += [f"- 정제 구간 ∩ 두 번 다 같음 {report['stable']['count']}명",
+                  f"- 최소제곱: 교차검증 오차 중앙값 {report['stable']['ols']['median']:.2f}% · 90% 지점 {report['stable']['ols']['p90']:.2f}%",
+                  f"- 로버스트(Huber): 교차검증 오차 중앙값 {report['stable']['robust']['median']:.2f}% · 90% 지점 {report['stable']['robust']['p90']:.2f}%"]
+    else:                                                                          # 샘플 부족 · 다시 받기 없음
+        lines.append('- 다시 받은 샘플이 부족해 회귀를 건너뜀')
+    lines += ['', f"### 극단 이상치 (|잔차| > {EXTREME_RESIDUAL * PERCENT:.0f}%, {len(report['extreme'])}명)", '',
               '| 파일 | 직업 | 아이템 레벨 | 전투력 | 전투력 잔차 | 공격력 잔차 | 보석 칸 |', '|---|---|---|---|---|---|---|']
     for row in report['extreme']:                                                  # 이상치마다 (이름 없이 해시 파일명)
         lines.append(f"| {row['file']} | {row['class']} | {row['item_level']:.1f} | {row['power']:,.0f} | {row['residual']:+.0f}% | {row['attack_residual']:+.0f}% | {row['gems']} |")
@@ -545,7 +603,8 @@ def write_outputs(samples: list, attack_fit: dict, all_fits: list, high_fits: li
     support_classes = Counter(sample['class'] for sample in samples if sample['supporter'])   # 서포터 직업 분포
     best = attack_fit['best']                                                      # 프로필 공격력 최선
     best_fit = min(all_fits, key=lambda fit: fit['validation']['median'])          # 교차검증이 가장 좋은 단계
-    robust = outliers['clean_robust']                                              # 정제 구간 로버스트 결과
+    use_stable = bool(outliers['stable']) and outliers['stable']['count'] >= MIN_STABLE_SAMPLES   # 두 번 다 같은 캐릭터 결과를 기준으로 쓸지
+    robust = outliers['stable']['robust'] if use_stable else outliers['clean_robust']   # 판단 기준 로버스트 결과
     ready = robust['median'] < APP_READY_MEDIAN and robust['p90'] < APP_READY_P90   # 앱에 넣을 만한지 (정제 구간 로버스트 기준)
     thin_classes = [name for name, count in classes.items() if count < MIN_CLASS_SAMPLES]   # 직업 효과를 못 넣는 직업
     lines = ['# 2부 전투력 계수 맞추기 보고서', '',                                     # 제목
@@ -570,7 +629,7 @@ def write_outputs(samples: list, attack_fit: dict, all_fits: list, high_fits: li
     lines += format_outliers(outliers)                                             # 이상치 조사
     lines += ['## 6. 판단', '',                                                     # 판단 절
               f"- 딜러 전체에서 교차검증이 가장 좋은 단계: {best_fit['label']} (오차 중앙값 {best_fit['validation']['median']:.2f}% · 90% {best_fit['validation']['p90']:.2f}%)",   # 최선 단계
-              f"- 정제 구간 로버스트: 오차 중앙값 {robust['median']:.2f}% · 90% {robust['p90']:.2f}%",   # 정제 로버스트
+              f"- 판단 기준 ({'정제 구간 ∩ 두 번 다 같음' if use_stable else '정제 구간'}, 로버스트): 오차 중앙값 {robust['median']:.2f}% · 90% {robust['p90']:.2f}%",   # 판단 기준
               f"- 앱 반영 기준 (중앙값 < {APP_READY_MEDIAN}% · 90% < {APP_READY_P90}%): {'충족' if ready else '미충족 → 아직 앱에 넣지 않음'}", '']   # 기준 충족 여부
     with open(REPORT_PATH, 'w', encoding='utf-8') as handle: handle.write('\n'.join(lines) + '\n')   # 보고서 저장
 
@@ -581,6 +640,7 @@ def write_outputs(samples: list, attack_fit: dict, all_fits: list, high_fits: li
         'profileAttack': best,                                                     # 프로필 공격력 최선 (증폭력 형태 · β)
         'powerFits': [{'label': fit['label'], 'count': fit['count'], 'intercept': fit['intercept'], 'validation': fit['validation'],   # 전투력 단계별
                        'coefficients': {row['name']: {'value': row['value'], 'se': row['se'], 'enough': row['enough']} for row in fit['rows']}} for fit in all_fits],
+        'stableRobust': outliers['stable'],                                        # 두 번 다 같은 캐릭터 로버스트 (없으면 null)
         'cleanRobust': {'itemLevelMin': CLEAN_ITEM_LEVEL, 'count': outliers['clean_count'], 'validation': robust, 'coefficients': outliers['clean_coefficients']},   # 정제 구간 로버스트
         'note': '분석 후보값. data/ · 앱 코드에는 아직 넣지 않음 (2부 상대 모델 검증용).'   # 안내
     }
