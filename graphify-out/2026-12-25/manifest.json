@@ -642,21 +642,21 @@
     "semantic_hash": "3f0ef05426f8012213355e7bc02dfe98"
   },
   "README.md": {
-    "mtime": 1798095800.3243375,
-    "seen": 1798095815.5434093,
-    "ast_hash": "30dd68d53928fd1e6475773a45a76d75",
+    "mtime": 1798141394.0135634,
+    "seen": 1798141414.446326,
+    "ast_hash": "8c8488f4c7656786551373b83388fc9f",
     "semantic_hash": ""
   },
   "Visual.html": {
-    "mtime": 1798095810.2574487,
-    "seen": 1798095815.5434155,
-    "ast_hash": "20afe876bf35edf621ad3973e2d6590e",
+    "mtime": 1798141394.7449913,
+    "seen": 1798141414.4463332,
+    "ast_hash": "71ec57b1d45d7223ee061d5d8dbdc776",
     "semantic_hash": ""
   },
   "\ud328\uce58\ub178\ud2b8.md": {
-    "mtime": 1798095800.3233387,
-    "seen": 1798095815.5434306,
-    "ast_hash": "47e69c4557978929621c639c62f11ec3",
+    "mtime": 1798141394.0100546,
+    "seen": 1798141414.4463563,
+    "ast_hash": "564f807c13ccd06a29cebbc3f19faee0",
     "semantic_hash": ""
   },
   "API_Key_Dialog.ixx": {
@@ -674,9 +674,9 @@
     "language": "language=.cpp"
   },
   "APP_Constants.ixx": {
-    "mtime": 1798095800.1091783,
-    "seen": 1798095815.540813,
-    "ast_hash": "0e6a6e67798365fb8c98eb12251e2310",
+    "mtime": 1798141394.0025246,
+    "seen": 1798141414.4386823,
+    "ast_hash": "a1c1089b5e78e66666ac5584c796b15c",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -1527,9 +1527,9 @@
     "language": "language=.cpp"
   },
   "Combat_Simulator_View.cpp": {
-    "mtime": 1798140221.8428116,
-    "seen": 1798141285.4811177,
-    "ast_hash": "45ac2b519ea27323cbe8dcf2b61ea9ca",
+    "mtime": 1798141393.9972577,
+    "seen": 1798141414.4433188,
+    "ast_hash": "c60610130377d82f038d455054301b0d",
     "semantic_hash": ""
   },
   "Combat_Simulator_View.ixx": {
@@ -1695,9 +1695,9 @@
     "language": "language=.cpp"
   },
   "Self_Test.cpp": {
-    "mtime": 1798140582.3025074,
-    "seen": 1798141285.4838932,
-    "ast_hash": "6ce728b761ae93ff9baafaa5ac24f1d7",
+    "mtime": 1798144527.0188513,
+    "seen": 1798144859.3005943,
+    "ast_hash": "84ee1159d55c0ed74f846440d10a4f73",
     "semantic_hash": ""
   },
   "Self_Test.ixx": {
@@ -2569,9 +2569,9 @@
     "language": "language=.cpp"
   },
   "Combat_Phase_Model.cpp": {
-    "mtime": 1798140139.8069756,
-    "seen": 1798141285.4810495,
-    "ast_hash": "5ae1be86d05390fa34ceec5fd46504f7",
+    "mtime": 1798141393.9982588,
+    "seen": 1798141414.441499,
+    "ast_hash": "0629783b5445e70e4f28d26757885472",
     "semantic_hash": ""
   },
   "Combat_Phase_Model.ixx": {
@@ -2595,9 +2595,9 @@
     "language": "language=.cpp"
   },
   "Infusion_Calculator_Manager.cpp": {
-    "mtime": 1798087616.3854897,
-    "seen": 1798092154.0863826,
-    "ast_hash": "da5e4967b84e5226aea6b4c407da74de",
+    "mtime": 1798143425.8912838,
+    "seen": 1798144859.2991629,
+    "ast_hash": "f4861288f8e5aea8818e77a215608cd1",
     "semantic_hash": ""
   },
   "Infusion_Calculator_Manager.ixx": {
@@ -2621,15 +2621,15 @@
     "language": "language=.cpp"
   },
   "Infusion_Calculator_View.cpp": {
-    "mtime": 1798086916.92346,
-    "seen": 1798092154.0864012,
-    "ast_hash": "a53b11a00f84d638b365e8e77d38d888",
+    "mtime": 1798143411.4515767,
+    "seen": 1798144859.2991948,
+    "ast_hash": "06c71e42bcfc4c17d645b8692a42944d",
     "semantic_hash": ""
   },
   "Infusion_Calculator_View.ixx": {
-    "mtime": 1798086784.9942093,
-    "seen": 1798092154.0864062,
-    "ast_hash": "a0e1a141307f6fb8551f33ffc2e317bd",
+    "mtime": 1798143411.454574,
+    "seen": 1798144859.2992034,
+    "ast_hash": "6e9d78e679a90ff285cfcca2d939a036",
     "semantic_hash": "",
     "language": "language=.cpp"
   },

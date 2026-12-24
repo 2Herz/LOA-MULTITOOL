@@ -92,6 +92,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         // ===== 숫자 표시 =====
         constexpr double TEN_THOUSAND{ 10'000.0 };          // "만" 단위
         constexpr double HUNDRED_MILLION{ 100'000'000.0 };  // "억" 단위
+        constexpr double TABLE_GOLD_LIMIT{ 1'000'000'000.0 };   // 비용 표에서 이 골드부터 짧게 표시
         constexpr double PERCENT_UNIT{ 100.0 };             // 확률 → %
         constexpr double PROBABILITY_UNIT{ static_cast<double>(Data::PROBABILITY_SCALE) };   // 만분율 → 확률
         constexpr double ODDS_DECIMAL_LIMIT{ 100.0 };       // "1 / n"에서 n이 이보다 작으면 소수 한 자리
@@ -121,8 +122,10 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view NO_VALUE_TEXT{ L"-" };             // 값 없음
         constexpr std::wstring_view INFINITE_TEXT{ L"계산 불가" };      // 무한대 (이룰 수 없는 목표)
         constexpr std::wstring_view PRICE_MISSING_TEXT{ L"시세 없음" }; // 마력핵 시세가 아직 없음
-        constexpr std::wstring_view PRICE_FORMAT{ L"{} 마력핵 {} G · 귀속재료 계산기 시세" };   // 시세 줄 (시세 있음)
-        constexpr std::wstring_view PRICE_EMPTY_FORMAT{ L"{} 마력핵 시세 없음 · [시세 갱신]을 누르면 귀속재료 계산기 시세를 받아요" };   // 시세 줄 (시세 없음)
+        constexpr std::wstring_view PRICE_FORMAT{ L"{} {} G" };   // 시세 줄 (시세 있음)
+        constexpr std::wstring_view PRICE_EMPTY_FORMAT{ L"{} 없음" };   // 시세 줄 (시세 없음)
+        constexpr std::wstring_view PRICE_TITLE_TEXT{ L"마력핵 시세 · " };   // 시세 줄 앞 이름
+        constexpr std::wstring_view PRICE_GUIDE_TEXT{ L" → [시세 갱신]" };   // 시세가 하나라도 없을 때 안내
         constexpr std::wstring_view PRICE_UNLINKED_TEXT{ L"시세 연결 없음 · 골드만 계산해요" };   // 시세 제공자가 없을 때
         constexpr std::wstring_view SUMMARY_FORMAT{ L"{} {}부위 · {} → {}위상 · {} · {}" };   // 입력 카드 머리말 요약
         constexpr std::wstring_view TRANSMUTE_ON_TEXT{ L"변성 3회" };   // 요약: 변성 사용
@@ -139,11 +142,13 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view STAT_PHASE_DONE_TEXT{ L"도달" };              // 이미 목표 위상
         constexpr std::wstring_view STAT_PHASE_DONE_SUB{ L"이미 목표 위상" };     // 이미 목표 위상 작은 글자
         constexpr std::wstring_view STAT_NO_OPTION_SUB{ L"옵션 목표 없음" };      // 옵션 목표가 없을 때
-        constexpr std::wstring_view STAT_QUANTILE_FORMAT{ L"50% {} · 90% {}" };    // 주입 카드 작은 글자
+        constexpr std::wstring_view STAT_CHANCE_LABEL_FORMAT{ L"옵션 확률 (주입 1회) · {}" };      // 확률 카드 이름 (퍼센트까지)
+        constexpr std::wstring_view STAT_INFUSION_LABEL_FORMAT{ L"옵션 평균 주입 · 50% {}회" };    // 주입 카드 이름 (중앙값까지)
+        constexpr std::wstring_view STAT_QUANTILE_FORMAT{ L"90% {}회" };    // 주입 카드 작은 글자
         constexpr std::wstring_view STAT_GOLD_LABEL_FORMAT{ L"총 골드 · {}부위" };       // 골드 카드 이름
         constexpr std::wstring_view STAT_CONTROLLER_LABEL_FORMAT{ L"마력 제어기 · {}부위" };   // 제어기 카드 이름
         constexpr std::wstring_view STAT_GOLD_WITH_CORE{ L"마력핵 포함" };         // 골드 카드: 시세 반영
-        constexpr std::wstring_view STAT_GOLD_WITHOUT_CORE{ L"마력핵 시세 없음 · 골드만" };   // 골드 카드: 시세 없음
+        constexpr std::wstring_view STAT_GOLD_WITHOUT_CORE{ L"시세 없음" };   // 골드 카드: 시세 없음
         constexpr std::wstring_view STAT_PACKAGE_FORMAT{ L"월 패키지 {}" };        // 제어기 카드: 기간
         constexpr std::wstring_view STAT_OWNED_ENOUGH{ L"보유분으로 충분" };       // 제어기 카드: 부족 없음
         constexpr std::wstring_view STAT_NO_TRANSMUTE{ L"변성 안 씀" };            // 제어기 카드: 변성 끔
@@ -164,7 +169,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 
         // 비용 표
         constexpr std::wstring_view COST_TOTAL_HEADER_FORMAT{ L"합계 · {}부위" };   // 합계 열 머리글
-        constexpr std::wstring_view COST_FOOTER_TEXT{ L"마력 제어기는 거래 불가 → 골드 환산 안 함 · 월 3회 × 10개 = 30개" };   // 비용 표 아래 안내
+        constexpr std::wstring_view COST_FOOTER_TEXT{ L"비용 = 둘 다 달성 평균 기준 · 제어기는 골드 환산 안 함 · 월 30개" };   // 비용 표 아래 안내
         constexpr std::wstring_view ROW_INFUSION_HEADER{ L"주입 횟수" };          // 구분: 주입
         constexpr std::wstring_view ROW_PHASE_MEAN{ L"위상 목표 · 평균" };         // 위상 평균
         constexpr std::wstring_view ROW_PHASE_CEILING{ L"위상 목표 · 천장" };      // 위상 천장
@@ -172,7 +177,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view ROW_OPTION_QUANTILE{ L"옵션 · 50% / 90% 지점" };   // 옵션 분위수
         constexpr std::wstring_view ROW_WITHOUT_TRANSMUTE{ L"변성 없이 옵션 평균" };   // 비교: 변성 없이
         constexpr std::wstring_view ROW_PHASE_DURING_OPTION{ L"옵션 시도 중 목표 위상" };   // 옵션 시도 중 위상 도달
-        constexpr std::wstring_view ROW_BOTH_MEAN{ L"둘 다 달성 · 평균 (비용 기준)" };      // E[max]
+        constexpr std::wstring_view ROW_BOTH_MEAN{ L"둘 다 달성 · 평균" };      // E[max]
         constexpr std::wstring_view ROW_COST_HEADER{ L"비용" };                   // 구분: 비용
         constexpr std::wstring_view ROW_GOLD_FORMAT{ L"골드 (1회 {} G)" };         // 골드
         constexpr std::wstring_view ROW_CORE_FORMAT{ L"마력핵 (1회 {}개)" };       // 마력핵
@@ -184,17 +189,17 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view ROW_OWNED{ L"보유 제어기" };                   // 보유분
         constexpr std::wstring_view ROW_SHORTAGE{ L"부족분" };                     // 부족분
         constexpr std::wstring_view ROW_PACKAGE_MONTHS{ L"월 패키지로 모으기" };   // 기간
-        constexpr std::wstring_view ROW_PACKAGE_COUNT{ L"패키지 수 · 로열 크리스탈" };   // 패키지
+        constexpr std::wstring_view ROW_PACKAGE_COUNT{ L"패키지 수" };        // 패키지
+        constexpr std::wstring_view ROW_PACKAGE_CRYSTAL{ L"로열 크리스탈" };  // 패키지 값
         constexpr std::wstring_view QUANTILE_FORMAT{ L"{} / {}회" };               // 50% / 90%
         constexpr std::wstring_view NTH_INFUSION_FORMAT{ L"평균 {}번째 주입" };    // 위상 도달 시점
-        constexpr std::wstring_view REACH_CHANCE_FORMAT{ L"옵션 달성 때 도달 {}" };   // P(X ≤ Y)
+        constexpr std::wstring_view REACH_CHANCE_FORMAT{ L"도달 확률 {}" };   // P(X ≤ Y)
         constexpr std::wstring_view COVERAGE_FORMAT{ L"{}부위 분량" };              // 보유 제어기 분량
         constexpr std::wstring_view OWNED_FORMAT{ L"보유 {}개" };                   // 보유 개수
         constexpr std::wstring_view MONTHS_FORMAT{ L"{}개월" };                     // 개월
         constexpr std::wstring_view MONTHS_YEARS_FORMAT{ L"{}개월 (약 {}년)" };     // 개월 + 년
         constexpr std::wstring_view YEARS_FORMAT{ L"{}년" };                        // 년
         constexpr std::wstring_view NOW_TEXT{ L"바로 가능" };                        // 부족분 없음
-        constexpr std::wstring_view PACKAGE_FORMAT{ L"{}개 · {} 크리스탈" };         // 패키지 수 · 크리스탈
 
         // 수치 표
         constexpr std::wstring_view VALUE_TITLE_FORMAT{ L"달성 시 수치 · {} {}위상" };   // 카드 제목
@@ -338,6 +343,18 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             if (!std::isfinite(months)) return std::wstring{ INFINITE_TEXT };   // 이룰 수 없음
             if (months <= 0.0) return std::wstring{ NOW_TEXT };                  // 부족분 없음
             return std::format(YEARS_FORMAT, FormatNumber(months / YEAR_MONTHS, MEAN_DECIMALS));   // 년
+        }
+
+        // 좁은 칸용 기간: 1년 미만 "7개월", 이상 "10.3년"
+        [[nodiscard]] std::wstring FormatShortMonths(double months)
+        {
+            return std::isfinite(months) && std::ceil(months) >= YEAR_MONTHS ? FormatYears(months) : FormatMonths(months);   // 1년부터는 년만
+        }
+
+        // 비용 표 골드: 전체 숫자, 칸에 안 들어가는 10억부터는 짧게
+        [[nodiscard]] std::wstring FormatTableGold(double value)
+        {
+            return std::isfinite(value) && value >= TABLE_GOLD_LIMIT ? FormatCompactGold(value) : FormatGold(value);   // "129,136,693 G" · "12.9억 G"
         }
 
         // 옵션 종류 → 화면 이름 (서포터면 지원 이름)
@@ -569,30 +586,30 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view PART_FOOTER_TEXT{ L"선택 칸 = 누르면 포함 ↔ 제외 · 위상 경험치는 API에 없어서 0 기준 · 달성 = 지금 3줄이 목표를 만족 (위상만 계산)" };   // 부위 표 아래 안내
         constexpr std::wstring_view SELECT_ON_TEXT{ L"포함" };            // 계산에 넣음
         constexpr std::wstring_view SELECT_OFF_TEXT{ L"제외" };           // 계산에서 뺌
-        constexpr std::wstring_view PART_NAME_FORMAT{ L"{} · {}" };       // "성물 · 운명의 성물"
         constexpr std::wstring_view PHASE_RANGE_FORMAT{ L"{} → {}" };     // "4 → 11"
         constexpr std::wstring_view PHASE_UNKNOWN_FORMAT{ L"? → {}" };    // 위상 정보 없음 (1위상으로 계산)
+        constexpr std::wstring_view PHASE_TOTAL_FORMAT{ L"→ {}" };        // 합계 행: 목표 위상만
         constexpr std::wstring_view GOAL_REACHED_TEXT{ L"달성" };         // 지금 3줄이 목표를 만족
         constexpr std::wstring_view GOAL_PROGRESS_FORMAT{ L"{}/{}줄" };   // 맞는 줄 / 필요한 줄
-        constexpr std::wstring_view GROUP_TOTAL_FORMAT{ L"{} 합계 · {}부위" };   // 묶음 합계 행
-        constexpr std::wstring_view SELECTED_TOTAL_FORMAT{ L"선택 합계 · {}부위" };   // 전체 합계 행
+        constexpr std::wstring_view GROUP_TOTAL_FORMAT{ L"{} 합계 ({})" };   // 묶음 합계 행
+        constexpr std::wstring_view SELECTED_TOTAL_FORMAT{ L"선택 합계 ({})" };   // 전체 합계 행
         constexpr std::wstring_view COST_GROUP_HEADER_FORMAT{ L"{} · {}부위" };   // 비용 표 묶음 열 머리글
         constexpr std::wstring_view COST_SELECTED_HEADER{ L"선택 합계" };        // 비용 표 합계 열 머리글
-        constexpr std::wstring_view CHARACTER_COST_FOOTER{ L"보구 · 장신구 마력핵 · 제어기는 종류가 달라 합계 열은 비움 · 패키지는 따로 사니까 기간은 긴 쪽" };   // 캐릭터 비용 표 아래 안내
+        constexpr std::wstring_view CHARACTER_COST_FOOTER{ L"비용 = 둘 다 달성 평균 기준 · 마력핵 · 제어기는 종류별로 따로 · 기간은 긴 쪽" };   // 캐릭터 비용 표 아래 안내
         constexpr std::wstring_view ROW_SELECTED_PARTS{ L"선택 부위 (달성)" };    // 부위 수
         constexpr std::wstring_view PARTS_REACHED_FORMAT{ L"{} ({})" };           // "6 (1)"
         constexpr std::wstring_view ROW_PHASE_MEAN_SUM{ L"위상 목표 · 평균 합" };  // 위상 평균 합
         constexpr std::wstring_view ROW_PHASE_CEILING_SUM{ L"위상 목표 · 천장 합" };   // 위상 천장 합
         constexpr std::wstring_view ROW_OPTION_PER_PART{ L"옵션 목표 · 부위당 평균" };   // 옵션 평균 (미달성 부위)
-        constexpr std::wstring_view ROW_BOTH_SUM{ L"둘 다 달성 · 평균 합 (비용 기준)" };  // E[max] 합
+        constexpr std::wstring_view ROW_BOTH_SUM{ L"둘 다 달성 · 평균 합" };  // E[max] 합
         constexpr std::wstring_view ROW_GOLD{ L"골드" };                         // 골드
         constexpr std::wstring_view ROW_CORES{ L"마력핵 (같은 종류)" };            // 마력핵
         constexpr std::wstring_view ROW_OWNED_COVERAGE{ L"보유 제어기 분량" };     // 보유 = 몇 부위 분량
-        constexpr std::wstring_view LONGER_MONTHS_FORMAT{ L"{} (긴 쪽)" };         // 두 패키지 중 긴 쪽
+        constexpr std::wstring_view PARTS_COVERAGE_FORMAT{ L"{}부위" };           // 보유 제어기로 되는 부위 수
         constexpr std::wstring_view STAT_PHASE_CHARACTER_LABEL{ L"목표 위상까지 · 선택 부위 합" };   // 캐릭터 기준 위상 카드 이름
         constexpr std::wstring_view STAT_PHASE_CHARACTER_SUB{ L"천장 합 {}회" };                   // 캐릭터 기준 위상 카드 작은 글자
         constexpr std::wstring_view STAT_ALL_REACHED_SUB{ L"선택 부위 모두 달성" };                // 미달성 부위 없음
-        constexpr std::wstring_view STAT_UNREACHED_FORMAT{ L"{} · 미달성 {}부위" };                // 확률 카드 작은 글자
+        constexpr std::wstring_view STAT_UNREACHED_FORMAT{ L"미달성 {}부위" };                // 확률 카드 작은 글자
         constexpr std::wstring_view STAT_SELECTED_GOLD_FORMAT{ L"총 골드 · 선택 {}부위" };         // 캐릭터 기준 골드 카드 이름
         constexpr std::wstring_view STAT_SELECTED_CONTROLLER_FORMAT{ L"마력 제어기 · 선택 {}부위" };   // 캐릭터 기준 제어기 카드 이름
         constexpr std::wstring_view CHARACTER_UNREALISTIC_FORMAT{ L"현실적으로 어려운 목표예요 · 부위당 평균 {} 번 · 미달성 {}부위 제어기 {}개 · 월 패키지 기준 {}" };   // 캐릭터 기준 경고
@@ -603,7 +620,6 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view VALUE_GROUP_NAME_FORMAT{ L"{} · {}" };       // "스킬 위력 · 보구"
         constexpr std::wstring_view BASE_EFFECT_GROUP_FORMAT{ L"위상 기본 효과 · {}" };   // "위상 기본 효과 · 보구"
         constexpr std::wstring_view COST_PER_PART_HEADER{ L"부위당" };   // 수동 비용 표 부위당 열 머리글
-        constexpr std::wstring_view ELLIPSIS_TEXT{ L"…" };               // 합계 행의 여러 값 (현재 위상 · 패키지 수)
         constexpr std::wstring_view EACH_PART_TEXT{ L"각 부위" };         // 요약: 현재 위상 자리 (부위마다 다름)
     }
 
@@ -905,7 +921,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
                 priceText += price.has_value() ? std::format(PRICE_FORMAT, name, FormatNumber(*price, COUNT_DECIMALS)) : std::format(PRICE_EMPTY_FORMAT, name);   // 묶음 시세
                 isMissing = isMissing || !price.has_value();   // 시세 없음
             }
-            m_view->SetPriceText(std::move(priceText), isMissing);   // 반영
+            m_view->SetPriceText(std::format(L"{}{}{}", PRICE_TITLE_TEXT, priceText, isMissing ? PRICE_GUIDE_TEXT : std::wstring_view{}), isMissing);   // 반영
         }
 
         // 조회 줄 상태
@@ -967,11 +983,13 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             if (hasOption && unreached > 0)   // 노릴 부위가 있으면
             {
                 chanceStat.m_value = FormatOdds(m_plan.m_option.m_successChance);   // "1 / 8.2"
-                chanceStat.m_sub = std::format(STAT_UNREACHED_FORMAT, FormatPercent(m_plan.m_option.m_successChance), unreached);   // 확률 · 미달성 부위
+                chanceStat.m_label = std::format(STAT_CHANCE_LABEL_FORMAT, FormatPercent(m_plan.m_option.m_successChance));   // 이름 옆 퍼센트
+                chanceStat.m_sub = std::format(STAT_UNREACHED_FORMAT, unreached);   // 미달성 부위
                 infusionStat.m_value = FormatCompactCount(m_plan.m_optionMean, MEAN_DECIMALS);   // 부위당 평균
+                infusionStat.m_label = std::format(STAT_INFUSION_LABEL_FORMAT,
+                    m_plan.m_optionMedian.has_value() ? FormatCompact(static_cast<double>(*m_plan.m_optionMedian), COUNT_DECIMALS) : std::wstring{ NO_VALUE_TEXT });   // 이름 옆 중앙값 (50%)
                 infusionStat.m_sub = std::format(STAT_QUANTILE_FORMAT,
-                    m_plan.m_optionMedian.has_value() ? FormatCompact(static_cast<double>(*m_plan.m_optionMedian), COUNT_DECIMALS) : std::wstring{ NO_VALUE_TEXT },
-                    m_plan.m_optionUnlucky.has_value() ? FormatCompact(static_cast<double>(*m_plan.m_optionUnlucky), COUNT_DECIMALS) : std::wstring{ NO_VALUE_TEXT });   // 50% · 90%
+                    m_plan.m_optionUnlucky.has_value() ? FormatCompact(static_cast<double>(*m_plan.m_optionUnlucky), COUNT_DECIMALS) : std::wstring{ NO_VALUE_TEXT });   // 90% 지점
             }
             else   // 옵션 목표가 없거나 모두 달성
             {
@@ -989,7 +1007,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             controllerStat.m_label = std::format(STAT_SELECTED_CONTROLLER_FORMAT, total.m_partCount);           // 이름
             controllerStat.m_value = FormatPieces(usesController ? total.m_controllers : 0.0);                   // 제어기 합
             if (!usesController) controllerStat.m_sub = std::wstring{ !hasOption ? STAT_NO_OPTION_SUB : (unreached == 0 ? STAT_ALL_REACHED_SUB : STAT_NO_TRANSMUTE) };   // 안 씀
-            else if (total.m_packageMonths > 0.0) controllerStat.m_sub = std::format(STAT_PACKAGE_FORMAT, FormatMonths(total.m_packageMonths));   // 기간 (긴 쪽)
+            else if (total.m_packageMonths > 0.0) controllerStat.m_sub = std::format(STAT_PACKAGE_FORMAT, FormatShortMonths(total.m_packageMonths));   // 기간 (긴 쪽)
             else controllerStat.m_sub = std::wstring{ STAT_OWNED_ENOUGH };   // 보유분으로 충분
             controllerStat.m_isCaution = usesController && total.m_packageMonths >= UNREALISTIC_MONTHS;   // 1년 이상
             m_view->ShowStats(stats);   // 카드 반영
@@ -1033,9 +1051,10 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             chanceStat.m_value = FormatOdds(m_plan.m_option.m_successChance);       // "1 / 895,378"
             chanceStat.m_sub = FormatPercent(m_plan.m_option.m_successChance);      // "0.000112%"
             infusionStat.m_value = FormatCompactCount(m_plan.m_optionMean, MEAN_DECIMALS);   // "89.5만회"
+            infusionStat.m_label = std::format(STAT_INFUSION_LABEL_FORMAT,
+                m_plan.m_optionMedian.has_value() ? FormatCompact(static_cast<double>(*m_plan.m_optionMedian), COUNT_DECIMALS) : std::wstring{ NO_VALUE_TEXT });   // 이름 옆 중앙값 (50%)
             infusionStat.m_sub = std::format(STAT_QUANTILE_FORMAT,
-                m_plan.m_optionMedian.has_value() ? FormatCompact(static_cast<double>(*m_plan.m_optionMedian), COUNT_DECIMALS) : std::wstring{ NO_VALUE_TEXT },
-                m_plan.m_optionUnlucky.has_value() ? FormatCompact(static_cast<double>(*m_plan.m_optionUnlucky), COUNT_DECIMALS) : std::wstring{ NO_VALUE_TEXT });   // 50% · 90%
+                m_plan.m_optionUnlucky.has_value() ? FormatCompact(static_cast<double>(*m_plan.m_optionUnlucky), COUNT_DECIMALS) : std::wstring{ NO_VALUE_TEXT });   // 90% 지점
         }
         else   // 옵션 목표가 없으면
         {
@@ -1054,7 +1073,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         const bool usesController{ m_plan.m_hasOptionGoal && m_request.m_useTransmute };   // 제어기를 쓰는지
         controllerStat.m_value = usesController ? FormatPieces(m_cost.m_controllers) : FormatPieces(0.0);   // 평균 제어기
         if (!usesController) controllerStat.m_sub = std::wstring{ m_plan.m_hasOptionGoal ? STAT_NO_TRANSMUTE : STAT_NO_OPTION_SUB };   // 안 씀
-        else if (m_cost.m_packageMonths > 0.0) controllerStat.m_sub = std::format(STAT_PACKAGE_FORMAT, FormatMonths(m_cost.m_packageMonths));   // 부족분 기간
+        else if (m_cost.m_packageMonths > 0.0) controllerStat.m_sub = std::format(STAT_PACKAGE_FORMAT, FormatShortMonths(m_cost.m_packageMonths));   // 부족분 기간
         else controllerStat.m_sub = std::wstring{ STAT_OWNED_ENOUGH };   // 보유분으로 충분
         controllerStat.m_isCaution = usesController && m_cost.m_packageMonths >= UNREALISTIC_MONTHS;   // 1년 이상이면 주의 색
 
@@ -1139,7 +1158,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             InfusionPartRow row;   // 행
             row.m_select = std::wstring{ isSelected ? SELECT_ON_TEXT : SELECT_OFF_TEXT };   // "포함" · "제외"
             row.m_isSelected = isSelected;                                                   // 칩 색
-            row.m_name = std::format(PART_NAME_FORMAT, ToWideMessage(part.m_key), ToWideMessage(part.m_itemName));   // "성물 · 운명의 성물"
+            row.m_name = ToWideMessage(part.m_key);   // "성물" · "귀걸이 1" (아이템 이름은 부위와 겹쳐서 뺌, 등급은 글자색)
             row.m_gradeName = part.m_gradeName;                                              // 등급 색
             row.m_phase = part.m_phase >= PhaseData::MIN_PHASE ? std::format(PHASE_RANGE_FORMAT, plan.m_currentPhase, std::max(plan.m_currentPhase, normalized.m_targetPhase))
                 : std::format(PHASE_UNKNOWN_FORMAT, normalized.m_targetPhase);              // "4 → 11" (위상 정보가 없으면 "? → 11")
@@ -1162,7 +1181,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             row.m_isTotal = true;                            // 합계 행
             row.m_isSelected = true;                         // 흐리지 않음
             row.m_name = std::move(name);                    // 이름
-            row.m_phase = std::format(PHASE_RANGE_FORMAT, ELLIPSIS_TEXT, normalized.m_targetPhase);   // 목표 위상
+            row.m_phase = std::format(PHASE_TOTAL_FORMAT, normalized.m_targetPhase);   // 목표 위상
             row.m_lines = none;                              // 지금 3줄 없음
             row.m_goal = none;                               // 달성 없음
             row.m_mean = FormatCompactCount(total.m_infusions, MEAN_DECIMALS);   // 주입 합
@@ -1234,13 +1253,13 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
                 FormatCompactCount(total.m_infusions, MEAN_DECIMALS)), InfusionTone::TONE_STRONG);   // 비용 기준 주입 합
 
             addHeader(ROW_COST_HEADER);   // 구분: 비용
-            add(ROW_GOLD, perGroup([](const Calc::GroupTotal& group) { return FormatGold(group.m_gold); }, FormatGold(total.m_gold)), InfusionTone::TONE_GOLD);   // 골드
+            add(ROW_GOLD, perGroup([](const Calc::GroupTotal& group) { return FormatTableGold(group.m_gold); }, FormatTableGold(total.m_gold)), InfusionTone::TONE_GOLD);   // 골드
             add(ROW_CORES, perGroup([](const Calc::GroupTotal& group) { return FormatPieces(group.m_cores); }, none), InfusionTone::TONE_NORMAL);   // 마력핵 (종류가 달라 합계 비움)
-            add(ROW_CORE_GOLD, perGroup([](const Calc::GroupTotal& group) { return group.m_coreGold.has_value() ? FormatGold(*group.m_coreGold) : std::wstring{ PRICE_MISSING_TEXT }; },
-                total.m_totalGold.has_value() ? FormatGold(*total.m_totalGold - total.m_gold) : std::wstring{ PRICE_MISSING_TEXT }),
+            add(ROW_CORE_GOLD, perGroup([](const Calc::GroupTotal& group) { return group.m_coreGold.has_value() ? FormatTableGold(*group.m_coreGold) : std::wstring{ PRICE_MISSING_TEXT }; },
+                total.m_totalGold.has_value() ? FormatTableGold(*total.m_totalGold - total.m_gold) : std::wstring{ PRICE_MISSING_TEXT }),
                 total.m_totalGold.has_value() ? InfusionTone::TONE_GOLD : InfusionTone::TONE_CAUTION);   // 마력핵 환산
-            add(ROW_TOTAL_GOLD, perGroup([](const Calc::GroupTotal& group) { return group.m_coreGold.has_value() ? FormatGold(group.m_gold + *group.m_coreGold) : std::wstring{ PRICE_MISSING_TEXT }; },
-                total.m_totalGold.has_value() ? FormatGold(*total.m_totalGold) : std::wstring{ PRICE_MISSING_TEXT }),
+            add(ROW_TOTAL_GOLD, perGroup([](const Calc::GroupTotal& group) { return group.m_coreGold.has_value() ? FormatTableGold(group.m_gold + *group.m_coreGold) : std::wstring{ PRICE_MISSING_TEXT }; },
+                total.m_totalGold.has_value() ? FormatTableGold(*total.m_totalGold) : std::wstring{ PRICE_MISSING_TEXT }),
                 total.m_totalGold.has_value() ? InfusionTone::TONE_GOLD : InfusionTone::TONE_CAUTION);   // 총 골드
 
             if (usesController)   // 제어기
@@ -1249,26 +1268,30 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
                 add(ROW_CONTROLLER_MEAN, perGroup([](const Calc::GroupTotal& group) { return FormatPieces(group.m_controllers); }, none), InfusionTone::TONE_STRONG);   // 제어기 (종류별)
                 add(ROW_TRANSMUTE_PER_INFUSION, perGroup([&](const Calc::GroupTotal&) { return std::format(COUNT_FORMAT, FormatSmall(m_plan.m_option.m_transmutesPerInfusion)); }, none),
                     InfusionTone::TONE_NORMAL);   // 주입당 평균 변성
-                add(ROW_OWNED, perGroup([](const Calc::GroupTotal& group) { return std::format(OWNED_FORMAT, FormatNumber(group.m_ownedControllers, COUNT_DECIMALS)); }, none),
+                add(ROW_OWNED, perGroup([](const Calc::GroupTotal& group) { return FormatPieces(group.m_ownedControllers); }, none),
                     InfusionTone::TONE_NORMAL);   // 보유
-                add(ROW_OWNED_COVERAGE, perGroup([&none](const Calc::GroupTotal& group) { return group.m_ownedCoverage.has_value() ? std::format(COVERAGE_FORMAT, FormatSmall(*group.m_ownedCoverage)) : none; },
+                add(ROW_OWNED_COVERAGE, perGroup([&none](const Calc::GroupTotal& group) { return group.m_ownedCoverage.has_value() ? std::format(PARTS_COVERAGE_FORMAT, FormatSmall(*group.m_ownedCoverage)) : none; },
                     none), InfusionTone::TONE_NORMAL);   // 보유 = 몇 부위 분량
                 add(ROW_SHORTAGE, perGroup([](const Calc::GroupTotal& group) { return FormatPieces(group.m_controllerShortage); }, none),
                     relic.m_controllerShortage + accessory.m_controllerShortage > 0.0 ? InfusionTone::TONE_CAUTION : InfusionTone::TONE_NORMAL);   // 부족분
-                add(ROW_PACKAGE_MONTHS, perGroup([](const Calc::GroupTotal& group) { return FormatMonths(group.m_packageMonths); },
-                    std::format(LONGER_MONTHS_FORMAT, FormatMonths(total.m_packageMonths))),
+                add(ROW_PACKAGE_MONTHS, perGroup([](const Calc::GroupTotal& group) { return FormatShortMonths(group.m_packageMonths); },
+                    FormatShortMonths(total.m_packageMonths)),
                     total.m_packageMonths >= UNREALISTIC_MONTHS ? InfusionTone::TONE_CAUTION : InfusionTone::TONE_NORMAL);   // 기간 (합계 = 긴 쪽)
                 double crystalSum{};   // 크리스탈 합
-                std::array<std::wstring, Calc::GROUP_COUNT> packageTexts{};   // 묶음별 패키지 글자
+                std::array<std::wstring, Calc::GROUP_COUNT> packageTexts{ none, none };   // 묶음별 패키지 수
+                std::array<std::wstring, Calc::GROUP_COUNT> crystalTexts{ none, none };   // 묶음별 크리스탈
                 for (std::size_t index{}; index < Calc::GROUP_COUNT; ++index)   // 묶음마다
                 {
+                    if (groups[index]->m_partCount <= 0) continue;   // 부위가 없는 묶음은 "-"
                     const double packages{ std::ceil(groups[index]->m_controllerShortage / static_cast<double>(Data::PACKAGE_CONTROLLER_COUNT)) };   // 패키지 수 (올림)
                     const double crystals{ packages * static_cast<double>(Data::GetPackageCrystal(GROUP_BY_INDEX[index])) };   // 크리스탈
-                    if (std::isfinite(crystals)) crystalSum += crystals;   // 합
-                    packageTexts[index] = std::isfinite(packages) ? std::format(PACKAGE_FORMAT, FormatNumber(packages, COUNT_DECIMALS), FormatNumber(crystals, COUNT_DECIMALS)) : std::wstring{ INFINITE_TEXT };   // 글자
+                    packageTexts[index] = FormatPieces(packages);   // 패키지 수
+                    crystalTexts[index] = std::isfinite(crystals) ? FormatNumber(crystals, COUNT_DECIMALS) : std::wstring{ INFINITE_TEXT };   // 크리스탈
+                    crystalSum += crystals;   // 합 (이룰 수 없으면 합도 계산 불가)
                 }
-                add(ROW_PACKAGE_COUNT, { relic.m_partCount > 0 ? packageTexts[0] : none, accessory.m_partCount > 0 ? packageTexts[1] : none,
-                    std::format(PACKAGE_FORMAT, ELLIPSIS_TEXT, FormatNumber(crystalSum, COUNT_DECIMALS)) }, InfusionTone::TONE_NORMAL);   // 패키지 · 크리스탈 (합계 = 크리스탈 합)
+                add(ROW_PACKAGE_COUNT, { packageTexts[0], packageTexts[1], none }, InfusionTone::TONE_NORMAL);   // 패키지 수 (종류가 달라 합계 비움)
+                add(ROW_PACKAGE_CRYSTAL, { crystalTexts[0], crystalTexts[1], std::isfinite(crystalSum) ? FormatNumber(crystalSum, COUNT_DECIMALS) : std::wstring{ INFINITE_TEXT } },
+                    InfusionTone::TONE_NORMAL);   // 로열 크리스탈
             }
 
             const std::vector<std::wstring> headers{ std::format(COST_GROUP_HEADER_FORMAT, Core::TextEncoding::UTF8ToWide(Data::GetGroupName(PhaseData::EnchantGroup::GROUP_RELIC)), relic.m_partCount),
@@ -1310,11 +1333,11 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         // 비용
         addHeader(ROW_COST_HEADER);
         add(std::format(ROW_GOLD_FORMAT, FormatNumber(Data::GetInfusionGold(m_request.m_group), COUNT_DECIMALS)),
-            FormatGold(m_cost.m_gold / partCount), FormatGold(m_cost.m_gold), InfusionTone::TONE_GOLD);   // 골드
+            FormatTableGold(m_cost.m_gold / partCount), FormatTableGold(m_cost.m_gold), InfusionTone::TONE_GOLD);   // 골드
         add(std::format(ROW_CORE_FORMAT, Data::CORE_PER_INFUSION), FormatPieces(m_cost.m_cores / partCount), FormatPieces(m_cost.m_cores), InfusionTone::TONE_NORMAL);   // 마력핵 개수
-        if (m_cost.m_coreGold.has_value()) add(ROW_CORE_GOLD, FormatGold(*m_cost.m_coreGold / partCount), FormatGold(*m_cost.m_coreGold), InfusionTone::TONE_GOLD);   // 마력핵 환산
+        if (m_cost.m_coreGold.has_value()) add(ROW_CORE_GOLD, FormatTableGold(*m_cost.m_coreGold / partCount), FormatTableGold(*m_cost.m_coreGold), InfusionTone::TONE_GOLD);   // 마력핵 환산
         else add(ROW_CORE_GOLD, std::wstring{ PRICE_MISSING_TEXT }, std::wstring{ PRICE_MISSING_TEXT }, InfusionTone::TONE_CAUTION);   // 시세 없음
-        if (m_cost.m_totalGold.has_value()) add(ROW_TOTAL_GOLD, FormatGold(*m_cost.m_totalGold / partCount), FormatGold(*m_cost.m_totalGold), InfusionTone::TONE_GOLD);   // 총 골드
+        if (m_cost.m_totalGold.has_value()) add(ROW_TOTAL_GOLD, FormatTableGold(*m_cost.m_totalGold / partCount), FormatTableGold(*m_cost.m_totalGold), InfusionTone::TONE_GOLD);   // 총 골드
         else add(ROW_TOTAL_GOLD, std::wstring{ PRICE_MISSING_TEXT }, std::wstring{ PRICE_MISSING_TEXT }, InfusionTone::TONE_CAUTION);   // 시세 없음
 
         // 마력 제어기 (변성을 쓸 때만)
@@ -1329,8 +1352,8 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             add(ROW_PACKAGE_MONTHS, none, FormatMonths(m_cost.m_packageMonths), m_cost.m_packageMonths >= UNREALISTIC_MONTHS ? InfusionTone::TONE_CAUTION : InfusionTone::TONE_NORMAL);   // 기간
             const double packages{ std::ceil(m_cost.m_controllerShortage / static_cast<double>(Data::PACKAGE_CONTROLLER_COUNT)) };   // 필요한 패키지 수 (올림)
             const double crystals{ packages * static_cast<double>(Data::GetPackageCrystal(m_request.m_group)) };                       // 로열 크리스탈
-            add(ROW_PACKAGE_COUNT, none, std::isfinite(packages) ? std::format(PACKAGE_FORMAT, FormatNumber(packages, COUNT_DECIMALS), FormatNumber(crystals, COUNT_DECIMALS)) : std::wstring{ INFINITE_TEXT },
-                InfusionTone::TONE_NORMAL);   // 패키지 수 · 크리스탈
+            add(ROW_PACKAGE_COUNT, none, FormatPieces(packages), InfusionTone::TONE_NORMAL);   // 패키지 수
+            add(ROW_PACKAGE_CRYSTAL, none, std::isfinite(crystals) ? FormatNumber(crystals, COUNT_DECIMALS) : std::wstring{ INFINITE_TEXT }, InfusionTone::TONE_NORMAL);   // 로열 크리스탈
         }
 
         m_view->ShowCostRows(rows, { std::wstring{ COST_PER_PART_HEADER }, std::format(COST_TOTAL_HEADER_FORMAT, m_request.m_partCount) }, std::wstring{ COST_FOOTER_TEXT });   // 표 반영 (부위당 · 합계)

@@ -71,20 +71,24 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 
         // ===== 표 =====
         constexpr std::array<std::wstring_view, 7> PHASE_HEADERS{ L"구간", L"필요 경험치", L"주입 경험치", L"즉시 상승", L"평균", L"천장", L"누적 평균" };   // 위상 표 머리글
-        constexpr std::array<float, 7> PHASE_WEIGHTS{ 0.8f, 1.5f, 0.9f, 0.8f, 0.8f, 0.7f, 0.9f };   // 위상 표 열 너비 비율
+        // 열 너비는 그 열에 나올 수 있는 가장 긴 글자를 맑은 고딕 12로 재고 칸 여백(좌우 8)을 더한 값 (DIP, 카드가 더 넓으면 같은 비율로 늘어남)
+        constexpr std::array<float, 7> PHASE_WEIGHTS{ 64.0f, 133.0f, 80.0f, 68.0f, 70.0f, 60.0f, 72.0f };   // 위상 표 열 너비
         constexpr std::array<std::wstring_view, 3> COST_HEADERS{ L"항목", L"부위당", L"합계" };     // 비용 표 처음 머리글 (매니저가 값 열 머리글을 넘겨 다시 만듦)
-        constexpr std::array<float, 3> COST_WEIGHTS{ 1.5f, 1.2f, 1.2f };                            // 비용 표 처음 열 너비 비율
-        constexpr float COST_NAME_WEIGHT{ 1.5f };       // 비용 표 항목 열 비율
-        constexpr float COST_VALUE_WEIGHT{ 1.2f };      // 비용 표 값 열 하나의 비율
-        constexpr std::array<std::wstring_view, 9> PART_HEADERS{ L"선택", L"부위 · 아이템", L"위상", L"지금 마력 주입", L"목표", L"평균 주입", L"골드", L"마력핵", L"제어기" };   // 부위 표 머리글
-        constexpr std::array<float, 9> PART_WEIGHTS{ 0.55f, 1.6f, 0.65f, 2.3f, 0.6f, 0.85f, 1.0f, 0.8f, 0.75f };   // 부위 표 열 너비 비율
+        constexpr std::array<float, 3> COST_WEIGHTS{ 145.0f, 126.0f, 126.0f };                      // 비용 표 처음 열 너비 (수동과 같음)
+        constexpr float COST_NAME_WEIGHT{ 145.0f };           // 비용 표 항목 열 ("마력 제어기 (거래 불가)")
+        constexpr float COST_VALUE_WEIGHT{ 126.0f };          // 비용 표 값 열: 수동 2열 ("평균 501.0번째 주입")
+        constexpr float COST_GROUP_VALUE_WEIGHT{ 98.0f };     // 비용 표 값 열: 캐릭터 3열 ("129,136,693 G")
+        constexpr std::size_t COST_MANUAL_VALUE_COUNT{ 2 };   // 수동 값 열 수 (부위당 · 합계)
+        constexpr std::size_t COST_GROUP_VALUE_COUNT{ 3 };    // 캐릭터 값 열 수 (보구 · 장신구 · 합계)
+        constexpr std::array<std::wstring_view, 9> PART_HEADERS{ L"선택", L"부위", L"위상", L"지금 마력 주입", L"목표", L"평균 주입", L"골드", L"마력핵", L"제어기" };   // 부위 표 머리글
+        constexpr std::array<float, 9> PART_WEIGHTS{ 54.0f, 104.0f, 64.0f, 280.0f, 62.0f, 82.0f, 90.0f, 83.0f, 73.0f };   // 부위 표 열 너비 (지금 마력 주입 = 서포터 옵션 3줄 기준)
         constexpr std::size_t PART_SELECT_COLUMN{ 0 };   // 부위 표 선택 열
         constexpr std::size_t PART_NAME_COLUMN{ 1 };     // 부위 표 이름 열 (왼쪽 정렬)
         constexpr std::size_t PART_LINES_COLUMN{ 3 };    // 부위 표 지금 3줄 열
         constexpr std::size_t PART_GOAL_COLUMN{ 4 };     // 부위 표 목표 열
         constexpr std::size_t PART_GOLD_COLUMN{ 6 };     // 부위 표 골드 열
         constexpr std::array<std::wstring_view, 4> VALUE_HEADERS{ L"옵션", L"최소 등급", L"최상급", L"줄 합" };   // 수치 표 기본 머리글 (줄 합 열은 줄 수가 붙음)
-        constexpr std::array<float, 4> VALUE_WEIGHTS{ 1.4f, 0.9f, 0.9f, 1.0f };                     // 수치 표 열 너비 비율
+        constexpr std::array<float, 4> VALUE_WEIGHTS{ 173.0f, 76.0f, 76.0f, 76.0f };                // 수치 표 열 너비 ("위상 기본 효과 (기본 공격력)")
         constexpr std::size_t VALUE_LINES_COLUMN{ 3 };   // 수치 표 줄 합 열 번호
         constexpr std::size_t PHASE_STEP_COLUMN{ 0 };    // 위상 표 구간 열 (왼쪽 정렬)
         constexpr std::size_t PHASE_MEAN_COLUMN{ 4 };    // 위상 표 평균 열 (강조)
@@ -122,8 +126,16 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr float REFRESH_BUTTON_WIDTH{ 100.0f }; // 시세 갱신 버튼 ("갱신 중..." 포함)
         constexpr float HEADER_RIGHT_LEFT_OFFSET{ 190.0f };   // 카드 머리말 오른쪽 글자가 시작할 수 있는 가장 왼쪽 (제목 오른쪽)
         constexpr float NOTICE_HEIGHT{ 24.0f };         // 안내 · 경고 한 줄 높이
-        constexpr float MIN_BODY_HEIGHT{ 150.0f };      // 아래 카드 최소 높이
-        constexpr int SETUP_ROW_COUNT{ 4 };             // 입력 카드 줄 수 (조회 · 부위 · 옵션 · 등급)
+        constexpr float LOOKUP_STATUS_MIN_WIDTH{ 540.0f };   // 조회 상태 글자에 필요한 너비 (모자라면 아래 줄로)
+        constexpr float PRICE_MIN_WIDTH{ 290.0f };      // 시세 글자에 필요한 너비 (모자라면 [시세 갱신]과 함께 아래 줄로)
+        constexpr float STAT_CARD_MIN_WIDTH{ 262.0f };  // 통계 카드 한 장에 필요한 너비 (큰 값 + 작은 글자)
+        constexpr std::size_t STAT_WRAP_COLUMNS{ 3 };   // 창이 좁을 때 한 줄에 놓는 통계 카드 수
+        constexpr float GRID_BORDER_ALLOWANCE{ 2.0f };  // 표 테두리 몫 (마지막 행까지 다 보이게)
+        constexpr float SCROLL_PER_NOTCH{ 96.0f };      // 휠 한 칸에 움직이는 높이 (표 3행)
+        constexpr float SCROLL_THUMB_WIDTH{ 4.0f };     // 화면 스크롤 막대 너비
+        constexpr float SCROLL_THUMB_MARGIN{ 4.0f };    // 화면 스크롤 막대 여백
+        constexpr float SCROLL_THUMB_MIN_HEIGHT{ 32.0f };   // 화면 스크롤 막대 최소 높이
+        constexpr float HALF{ 0.5f };                   // 절반
         constexpr float NAME_LABEL_WIDTH{ 44.0f };      // "캐릭터"
         constexpr float NAME_BOX_WIDTH{ 170.0f };       // 캐릭터 이름 칸
         constexpr float LOOKUP_BUTTON_WIDTH{ 84.0f };   // 조회 버튼 ("조회 중..." 포함)
@@ -131,8 +143,6 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr float OWNED_ACCESSORY_LABEL_WIDTH{ 40.0f };   // "장신구"
         constexpr std::size_t NAME_MAX_LENGTH{ 20 };    // 캐릭터 이름 최대 글자 수 (전투력 시뮬레이터와 같음)
         constexpr float TABLE_ROW_HEIGHT{ 32.0f };      // 결과 표 행 높이 (행이 많아 재련 시뮬레이터 슬롯 표처럼 조금 낮게)
-        constexpr std::array<float, 3> BODY_WEIGHTS{ 1.35f, 1.1f, 1.0f };   // 아래 카드 너비 비율 (위상 · 비용 · 수치)
-        constexpr std::array<float, 3> CHARACTER_BODY_WEIGHTS{ 2.35f, 1.05f, 0.85f };   // 캐릭터 기준 아래 카드 비율 (부위 표 · 비용 · 수치)
 
         constexpr Core::TextStyle FIELD_LABEL_STYLE{ Theme::FONT_SIZE_NORMAL, Core::FontWeight::BOLD, Core::TextAlign::LEADING };     // 입력 이름표
         constexpr Core::TextStyle PRICE_TEXT_STYLE{ Theme::FONT_SIZE_NORMAL, Core::FontWeight::NORMAL, Core::TextAlign::LEADING };    // 시세 줄
@@ -156,6 +166,28 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
                 columns.push_back(UI::GridColumn{ std::wstring{ headers[column] }, weights[column], column == leadingColumn ? Core::TextAlign::LEADING : Core::TextAlign::CENTER });   // 머리글 · 비율 · 정렬
             }
             return columns;   // 완성된 열 목록
+        }
+
+        // 열 너비 합 + 카드 좌우 여백 = 글자가 잘리지 않는 카드 너비
+        template <std::size_t Count>
+        [[nodiscard]] constexpr float GetCardWidth(const std::array<float, Count>& weights) noexcept
+        {
+            float width{ PageLayout::CARD_PADDING + PageLayout::CARD_PADDING };   // 좌우 여백
+            for (const float weight : weights) width += weight;                   // 열 너비
+            return width;   // 필요한 카드 너비
+        }
+
+        constexpr float PHASE_CARD_WIDTH{ GetCardWidth(PHASE_WEIGHTS) };   // 위상 카드
+        constexpr float PART_CARD_WIDTH{ GetCardWidth(PART_WEIGHTS) };     // 부위 카드
+        constexpr float VALUE_CARD_WIDTH{ GetCardWidth(VALUE_WEIGHTS) };   // 수치 카드
+        constexpr float COST_CARD_WIDTH{ GetCardWidth(std::array{ COST_NAME_WEIGHT, COST_VALUE_WEIGHT * static_cast<float>(COST_MANUAL_VALUE_COUNT) }) };                // 비용 카드 (수동)
+        constexpr float COST_GROUP_CARD_WIDTH{ GetCardWidth(std::array{ COST_NAME_WEIGHT, COST_GROUP_VALUE_WEIGHT * static_cast<float>(COST_GROUP_VALUE_COUNT) }) };   // 비용 카드 (캐릭터)
+
+        // 표의 모든 행이 보이는 카드 높이 (머리말 · 여백 · 머리글 행 · 내용 행 · 안내 줄)
+        [[nodiscard]] float GetCardHeight(const UI::Grid& grid)
+        {
+            return PageLayout::CARD_HEADER_HEIGHT + GROUP_GAP + Theme::GRID_HEADER_HEIGHT + TABLE_ROW_HEIGHT * static_cast<float>(grid.GetRowCount())
+                + GRID_BORDER_ALLOWANCE + PageLayout::TABLE_FOOTER_HEIGHT;   // 위에서부터 더하기
         }
 
         // 글자 목록 → 목록 항목
@@ -443,6 +475,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
     {
         m_phasePanel.m_footer = std::move(footer);   // 아래 안내 줄
         m_phaseGrid.SetRowCount(rows.size());        // 행 수
+        m_hasLayout = false;   // 행 수에 맞춰 카드 높이 다시 계산
         for (std::size_t row{}; row < rows.size(); ++row)   // 행마다
         {
             const InfusionPhaseRow& phase{ rows[row] };   // 행 내용
@@ -464,13 +497,15 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
     void InfusionCalculatorView::ShowCostRows(const std::vector<InfusionCostRow>& rows, const std::vector<std::wstring>& valueHeaders, std::wstring footer)
     {
         m_costPanel.m_footer = std::move(footer);   // 아래 안내 줄
+        const float valueWeight{ valueHeaders.size() >= COST_GROUP_VALUE_COUNT ? COST_GROUP_VALUE_WEIGHT : COST_VALUE_WEIGHT };   // 값 열 너비 (3열이면 좁게)
         std::vector<UI::GridColumn> columns;        // 열 목록
         columns.push_back(UI::GridColumn{ std::wstring{ COST_HEADERS.front() }, COST_NAME_WEIGHT, Core::TextAlign::LEADING });   // 항목 열
-        for (const std::wstring& header : valueHeaders) columns.push_back(UI::GridColumn{ header, COST_VALUE_WEIGHT, Core::TextAlign::CENTER });   // 값 열
+        for (const std::wstring& header : valueHeaders) columns.push_back(UI::GridColumn{ header, valueWeight, Core::TextAlign::CENTER });   // 값 열
         const std::size_t columnCount{ columns.size() };   // 열 수
         m_costGrid.SetColumns(std::move(columns));         // 열 다시 만들기 (칸은 아래에서 다시 채움)
 
         m_costGrid.SetRowCount(rows.size());   // 행 수
+        m_hasLayout = false;   // 행 수에 맞춰 카드 높이 다시 계산
         for (std::size_t row{}; row < rows.size(); ++row)   // 행마다
         {
             const InfusionCostRow& cost{ rows[row] };   // 행 내용
@@ -493,6 +528,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         m_partPanel.m_title = std::move(title);     // 카드 제목 ("부위별 목표 · 캐릭터")
         m_partPanel.m_footer = std::move(footer);   // 아래 안내 줄
         m_partGrid.SetRowCount(rows.size());        // 행 수
+        m_hasLayout = false;   // 행 수에 맞춰 카드 높이 다시 계산
         for (std::size_t row{}; row < rows.size(); ++row)   // 행마다
         {
             const InfusionPartRow& part{ rows[row] };   // 행 내용
@@ -542,6 +578,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         m_valueGrid.SetColumns(std::move(columns));                                            // 열 다시 만들기
 
         m_valueGrid.SetRowCount(rows.size());   // 행 수
+        m_hasLayout = false;   // 행 수에 맞춰 카드 높이 다시 계산
         for (std::size_t row{}; row < rows.size(); ++row)   // 행마다
         {
             const InfusionValueRow& value{ rows[row] };   // 행 내용
@@ -571,11 +608,17 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         RenderPanels(renderer);   // 카드 · 머리말 · 안내 줄
         RenderStats(renderer);    // 통계 카드
         m_host.Render(renderer);  // 부품
+        RenderScrollThumb(renderer);   // 화면 스크롤 막대 (내용이 창보다 길 때만)
     }
 
     bool InfusionCalculatorView::HandleInput(const Core::InputEvent& event)
     {
-        return m_host.HandleInput(event);   // 부품에 입력 전달
+        if (m_host.HandleInput(event)) return true;   // 부품이 먼저 처리 (펼친 목록의 휠 포함)
+        const auto* wheel{ std::get_if<Core::MouseWheelEvent>(&event) };   // 휠이면 화면 스크롤
+        if (wheel == nullptr || m_maxScroll <= 0.0f) return false;         // 휠이 아니거나 다 보임
+        m_scrollOffset = std::clamp(m_scrollOffset - wheel->m_notches * SCROLL_PER_NOTCH, 0.0f, m_maxScroll);   // 위로 굴리면 위쪽
+        m_hasLayout = false;   // 새 위치로 다시 배치
+        return true;   // 휠을 처리함
     }
 
     Core::CursorShape InfusionCalculatorView::GetCursor() const noexcept
@@ -593,97 +636,160 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         m_host.RestoreFocus();   // 포커스 되돌리기
     }
 
-    // 입력 카드(3줄) / 통계 카드 5장 / 안내 한 줄 / (위상 카드 | 비용 카드 | 수치 카드)
+    // 배치 계산 + 스크롤 범위 맞추기 (내용이 짧아져 스크롤이 끝을 넘었으면 끝으로 당겨 한 번 더)
     void InfusionCalculatorView::Layout(const Core::RectF& contentArea)
     {
-        if (m_hasLayout && m_layoutArea == contentArea) return;   // 크기가 같으면 그대로
+        if (m_hasLayout && m_layoutArea == contentArea) return;   // 크기 · 내용이 같으면 그대로
         m_layoutArea = contentArea;   // 배치 영역 기억
         m_hasLayout = true;           // 배치함
 
+        const float contentHeight{ PlaceContent(contentArea) };   // 배치하고 전체 높이 받기
+        m_maxScroll = std::max(0.0f, contentHeight - (contentArea.m_bottom - contentArea.m_top));   // 스크롤할 수 있는 높이
+        if (m_scrollOffset <= m_maxScroll) return;   // 범위 안
+        m_scrollOffset = m_maxScroll;                // 끝으로 당김
+        static_cast<void>(PlaceContent(contentArea));   // 당긴 위치로 다시 배치 (높이는 같음)
+    }
+
+    // 입력 카드 / 통계 카드 / 안내 한 줄 / 표 카드 → 내용 전체 높이
+    float InfusionCalculatorView::PlaceContent(const Core::RectF& contentArea)
+    {
         const float left{ contentArea.m_left + PAGE_PADDING };     // 왼쪽 끝
         const float right{ std::max(left, contentArea.m_right - PAGE_PADDING) };   // 오른쪽 끝 (좁은 미니 창에서도 뒤집히지 않게)
-        const float top{ contentArea.m_top + PAGE_PADDING };       // 위 끝
+        const float top{ contentArea.m_top + PAGE_PADDING - m_scrollOffset };      // 위 끝 (스크롤한 만큼 위로)
 
-        // 줄 하나에 왼쪽부터 차례로 배치
-        const auto placeRow{ [](float& x, float rowTop, UI::Control& control, float width, float gapAfter)
+        PlaceSetup(left, top, right);   // 입력 카드
+        const float statBottom{ PlaceStats(left, m_setupPanel.m_bounds.m_bottom + PageLayout::CARD_GAP, right) };   // 통계 카드
+        const float noticeTop{ statBottom + LABEL_GAP };   // 안내 줄 위
+        m_noticeLabel.SetBounds(Core::RectF{ left + LABEL_GAP, noticeTop, right, noticeTop + NOTICE_HEIGHT });   // 안내 · 경고 한 줄
+        const float bodyBottom{ PlaceBody(left, noticeTop + NOTICE_HEIGHT + LABEL_GAP, right) };   // 표 카드
+        return bodyBottom + PAGE_PADDING + m_scrollOffset - contentArea.m_top;   // 스크롤과 무관한 전체 높이
+    }
+
+    // 입력 카드: 이름표 · 칸 묶음을 왼쪽부터 놓고, 오른쪽을 넘으면 다음 줄로
+    void InfusionCalculatorView::PlaceSetup(float left, float top, float right)
+    {
+        struct Item   // 놓을 부품 하나
         {
-            control.SetBounds(Core::RectF{ x, rowTop, x + width, rowTop + Theme::CONTROL_HEIGHT });   // 부품 영역
-            x += width + gapAfter;   // 다음 부품 위치
+            UI::Control& m_control;   // 부품
+            float m_width;            // 너비
+        };
+
+        const float innerLeft{ left + PageLayout::CARD_PADDING };                          // 카드 안쪽 왼쪽
+        const float innerRight{ std::max(innerLeft, right - PageLayout::CARD_PADDING) };   // 카드 안쪽 오른쪽
+        float rowLeft{ innerLeft };   // 줄을 바꿨을 때 시작할 왼쪽
+        float x{ innerLeft };         // 다음 부품 왼쪽
+        float rowTop{ top + PageLayout::CARD_HEADER_HEIGHT + GROUP_GAP };   // 지금 줄 위
+
+        const auto startRow{ [&]   // 다음 줄로
+        {
+            x = rowLeft;                                  // 줄 처음
+            rowTop += Theme::CONTROL_HEIGHT + GROUP_GAP;  // 아래 줄
+        } };
+        const auto placeGroup{ [&](std::initializer_list<Item> items, float gapAfter = SECTION_GAP)   // 떨어지면 안 되는 묶음 놓기
+        {
+            float groupWidth{ LABEL_GAP * static_cast<float>(items.size() - 1) };   // 사이 간격
+            for (const Item& item : items) groupWidth += item.m_width;              // 묶음 너비
+            if (x > rowLeft && x + groupWidth > innerRight) startRow();             // 남은 자리에 안 들어가면 다음 줄
+            for (const Item& item : items)   // 부품마다
+            {
+                item.m_control.SetBounds(Core::RectF{ x, rowTop, x + item.m_width, rowTop + Theme::CONTROL_HEIGHT });   // 부품 영역
+                x += item.m_width + LABEL_GAP;   // 다음 부품
+            }
+            x += gapAfter - LABEL_GAP;   // 묶음 사이 간격
+        } };
+        const auto extendToRight{ [&](UI::Control& control)   // 줄 마지막 글자를 카드 끝까지 늘리기
+        {
+            const Core::RectF bounds{ control.GetBounds() };   // 놓은 자리
+            control.SetBounds(Core::RectF{ bounds.m_left, bounds.m_top, std::max(bounds.m_left, innerRight), bounds.m_bottom });   // 오른쪽 끝까지
         } };
 
-        // ===== 입력 카드 =====
-        const float setupHeight{ PageLayout::CARD_HEADER_HEIGHT + GROUP_GAP + Theme::CONTROL_HEIGHT * SETUP_ROW_COUNT + GROUP_GAP * (SETUP_ROW_COUNT - 1) + PageLayout::CARD_PADDING };   // 머리말 + 3줄 + 아래 여백
-        m_setupPanel.m_bounds = Core::RectF{ left, top, right, top + setupHeight };   // 카드 영역
-        const float innerLeft{ left + PageLayout::CARD_PADDING };                      // 카드 안쪽 왼쪽
-        const float innerRight{ std::max(innerLeft, right - PageLayout::CARD_PADDING) };   // 카드 안쪽 오른쪽
-        const float lookupRowTop{ top + PageLayout::CARD_HEADER_HEIGHT + GROUP_GAP };     // 조회 줄 위
-        const float firstRowTop{ lookupRowTop + Theme::CONTROL_HEIGHT + GROUP_GAP };     // 첫 입력 줄 위
-        const float secondRowTop{ firstRowTop + Theme::CONTROL_HEIGHT + GROUP_GAP };   // 둘째 줄 위
-        const float thirdRowTop{ secondRowTop + Theme::CONTROL_HEIGHT + GROUP_GAP };   // 셋째 줄 위
+        // 조회 줄: 캐릭터 이름 · [조회] · 캐릭터 기준 체크 · 상태
+        placeGroup({ { m_nameLabel, NAME_LABEL_WIDTH }, { m_nameBox, NAME_BOX_WIDTH }, { m_lookupButton, LOOKUP_BUTTON_WIDTH } });   // 캐릭터 이름 · [조회]
+        placeGroup({ { m_characterModeBox, CHARACTER_MODE_WIDTH } });   // 캐릭터 기준 체크
+        placeGroup({ { m_lookupStatusLabel, LOOKUP_STATUS_MIN_WIDTH } });   // 조회 상태
+        extendToRight(m_lookupStatusLabel);   // 상태 글자는 남은 너비
 
-        float x{ innerLeft };   // 조회 줄: 캐릭터 · 이름 · [조회] · 캐릭터 기준 체크 · 상태
-        placeRow(x, lookupRowTop, m_nameLabel, NAME_LABEL_WIDTH, LABEL_GAP);                 // "캐릭터" 이름표
-        placeRow(x, lookupRowTop, m_nameBox, NAME_BOX_WIDTH, LABEL_GAP);                     // 이름 칸
-        placeRow(x, lookupRowTop, m_lookupButton, LOOKUP_BUTTON_WIDTH, SECTION_GAP);         // [조회]
-        placeRow(x, lookupRowTop, m_characterModeBox, CHARACTER_MODE_WIDTH, SECTION_GAP);    // 캐릭터 기준 체크
-        m_lookupStatusLabel.SetBounds(Core::RectF{ x, lookupRowTop, std::max(x, innerRight), lookupRowTop + Theme::CONTROL_HEIGHT });   // 상태 글자는 남은 너비
+        // 부위 줄: 부위 · 부위 수 · 현재 위상 · 경험치 · 목표 위상 · 서포터
+        startRow();   // 다음 줄
+        placeGroup({ { m_groupLabel, GROUP_LABEL_WIDTH }, { m_groupBox, GROUP_BOX_WIDTH } });   // 부위 종류
+        placeGroup({ { m_partLabel, PART_LABEL_WIDTH }, { m_partBox, PART_BOX_WIDTH } });   // 부위 수
+        placeGroup({ { m_currentLabel, PHASE_LABEL_WIDTH }, { m_currentBox, PHASE_BOX_WIDTH } });   // 현재 위상
+        placeGroup({ { m_expLabel, EXP_LABEL_WIDTH }, { m_expBox, EXP_BOX_WIDTH } });   // 경험치
+        placeGroup({ { m_targetLabel, PHASE_LABEL_WIDTH }, { m_targetBox, PHASE_BOX_WIDTH } });   // 목표 위상
+        placeGroup({ { m_supporterBox, SUPPORTER_WIDTH } });   // 서포터 체크
 
-        x = innerLeft;   // 첫 입력 줄: 부위 · 부위 수 · 현재 위상 · 경험치 · 목표 위상 · 서포터
-        placeRow(x, firstRowTop, m_groupLabel, GROUP_LABEL_WIDTH, LABEL_GAP);   // "부위" 이름표
-        placeRow(x, firstRowTop, m_groupBox, GROUP_BOX_WIDTH, SECTION_GAP);   // 보구 · 장신구 목록
-        placeRow(x, firstRowTop, m_partLabel, PART_LABEL_WIDTH, LABEL_GAP);   // "부위 수" 이름표
-        placeRow(x, firstRowTop, m_partBox, PART_BOX_WIDTH, SECTION_GAP);   // 부위 수 칸
-        placeRow(x, firstRowTop, m_currentLabel, PHASE_LABEL_WIDTH, LABEL_GAP);   // "현재 위상" 이름표
-        placeRow(x, firstRowTop, m_currentBox, PHASE_BOX_WIDTH, SECTION_GAP);   // 현재 위상 칸
-        placeRow(x, firstRowTop, m_expLabel, EXP_LABEL_WIDTH, LABEL_GAP);   // "경험치" 이름표
-        placeRow(x, firstRowTop, m_expBox, EXP_BOX_WIDTH, SECTION_GAP);   // 경험치 칸
-        placeRow(x, firstRowTop, m_targetLabel, PHASE_LABEL_WIDTH, LABEL_GAP);   // "목표 위상" 이름표
-        placeRow(x, firstRowTop, m_targetBox, PHASE_BOX_WIDTH, SECTION_GAP);   // 목표 위상 칸
-        placeRow(x, firstRowTop, m_supporterBox, SUPPORTER_WIDTH, SECTION_GAP);   // 서포터 체크
-
-        x = innerLeft;   // 둘째 줄: 노릴 옵션 7종 (지원 이름 상자는 같은 자리에 겹쳐 두고 하나만 보임)
-        placeRow(x, secondRowTop, m_kindLabel, KIND_LABEL_WIDTH, LABEL_GAP);   // "노릴 옵션" 이름표
+        // 옵션 줄: 노릴 옵션 7종 (지원 이름 상자는 같은 자리에 겹쳐 두고 하나만 보임)
+        startRow();   // 다음 줄
+        placeGroup({ { m_kindLabel, KIND_LABEL_WIDTH } }, LABEL_GAP);   // "노릴 옵션" 이름표
+        rowLeft = x;   // 줄이 바뀌면 첫 상자 아래에 맞춤
         for (std::size_t index{}; index < INFUSION_KIND_BOX_COUNT; ++index)   // 종류 상자마다
         {
-            const float boxLeft{ x };   // 이 상자 왼쪽
-            placeRow(x, secondRowTop, *m_kindBoxes[index], KIND_BOX_WIDTH, LABEL_GAP);   // 딜러 이름 상자
-            if (index < INFUSION_SUPPORT_BOX_COUNT)   // 스킬 위력 · 스킬 피해 자리
-            {
-                m_supportBoxes[index]->SetBounds(Core::RectF{ boxLeft, secondRowTop, boxLeft + KIND_BOX_WIDTH, secondRowTop + Theme::CONTROL_HEIGHT });   // 같은 자리
-            }
+            placeGroup({ { *m_kindBoxes[index], KIND_BOX_WIDTH } }, LABEL_GAP);   // 딜러 이름 상자
+            if (index < INFUSION_SUPPORT_BOX_COUNT) m_supportBoxes[index]->SetBounds(m_kindBoxes[index]->GetBounds());   // 스킬 위력 · 스킬 피해 자리
+        }
+        rowLeft = innerLeft;   // 왼쪽 되돌리기
+
+        // 등급 줄: 최소 등급 · 줄 수 · 변성 · 보유 제어기 · [시세 갱신] · 시세 글자
+        startRow();   // 다음 줄
+        placeGroup({ { m_gradeLabel, GRADE_LABEL_WIDTH }, { m_gradeBox, GRADE_BOX_WIDTH } });   // 최소 등급
+        placeGroup({ { m_lineLabel, LINE_LABEL_WIDTH }, { m_lineBox, LINE_BOX_WIDTH } });   // 줄 수
+        placeGroup({ { m_transmuteBox, TRANSMUTE_WIDTH } });   // 변성 사용 체크
+        placeGroup({ { m_ownedLabel, OWNED_LABEL_WIDTH }, { m_ownedBox, OWNED_BOX_WIDTH }, { m_ownedAccessoryLabel, OWNED_ACCESSORY_LABEL_WIDTH }, { m_ownedAccessoryBox, OWNED_BOX_WIDTH } });   // 보유 제어기 (보구 · 장신구)
+        placeGroup({ { m_refreshButton, REFRESH_BUTTON_WIDTH }, { m_priceLabel, PRICE_MIN_WIDTH } });   // [시세 갱신] · 시세 글자
+        extendToRight(m_priceLabel);   // 시세 글자는 남은 너비
+
+        m_setupPanel.m_bounds = Core::RectF{ left, top, right, rowTop + Theme::CONTROL_HEIGHT + PageLayout::CARD_PADDING };   // 카드 영역 (줄 수만큼)
+        m_summaryLabel.SetBounds(Core::RectF{ std::min(innerRight, left + HEADER_RIGHT_LEFT_OFFSET), top, innerRight, top + PageLayout::CARD_HEADER_HEIGHT });   // 머리말 오른쪽 요약
+    }
+
+    // 통계 카드 5장: 한 줄에 다 놓으면 글자가 잘리는 너비면 3장 + 2장으로 → 아래 끝
+    float InfusionCalculatorView::PlaceStats(float left, float top, float right)
+    {
+        const float singleRowWidth{ STAT_CARD_MIN_WIDTH * static_cast<float>(INFUSION_STAT_COUNT) + PageLayout::CARD_GAP * static_cast<float>(INFUSION_STAT_COUNT - 1) };   // 5장에 필요한 너비
+        const std::size_t columns{ right - left >= singleRowWidth ? INFUSION_STAT_COUNT : STAT_WRAP_COLUMNS };   // 한 줄 카드 수
+        float rowTop{ top };   // 지금 줄 위
+        for (std::size_t first{}; first < INFUSION_STAT_COUNT; first += columns)   // 줄마다
+        {
+            if (first > 0) rowTop += PageLayout::STAT_CARD_HEIGHT + PageLayout::CARD_GAP;   // 다음 줄
+            const std::size_t count{ std::min(columns, INFUSION_STAT_COUNT - first) };      // 이 줄 카드 수
+            const std::vector<Core::RectF> bounds{ PageLayout::SplitColumns(Core::RectF{ left, rowTop, right, rowTop + PageLayout::STAT_CARD_HEIGHT }, count, PageLayout::CARD_GAP) };   // 같은 너비로
+            for (std::size_t index{}; index < count && index < bounds.size(); ++index) m_statBounds[first + index] = bounds[index];   // 카드 영역 기억
+        }
+        return rowTop + PageLayout::STAT_CARD_HEIGHT;   // 마지막 줄 아래
+    }
+
+    // 표 카드: 넓으면 왼쪽 (부위 · 위상 표 위 / 수치 표 아래) | 오른쪽 비용 표, 좁으면 첫 표를 한 줄로 쓰고 그 아래 비용 | 수치 → 아래 끝
+    float InfusionCalculatorView::PlaceBody(float left, float top, float right)
+    {
+        Panel& mainPanel{ m_isCharacterMode ? m_partPanel : m_phasePanel };   // 첫 카드
+        UI::Grid& mainGrid{ m_isCharacterMode ? m_partGrid : m_phaseGrid };   // 첫 표
+        const float mainWidth{ m_isCharacterMode ? PART_CARD_WIDTH : PHASE_CARD_WIDTH };        // 첫 카드에 필요한 너비
+        const float costWidth{ m_isCharacterMode ? COST_GROUP_CARD_WIDTH : COST_CARD_WIDTH };   // 비용 카드에 필요한 너비
+        const float mainHeight{ GetCardHeight(mainGrid) };     // 첫 카드 높이
+        const float costHeight{ GetCardHeight(m_costGrid) };   // 비용 카드 높이
+        const float valueHeight{ GetCardHeight(m_valueGrid) }; // 수치 카드 높이
+
+        const auto place{ [this](Panel& panel, UI::Grid& grid, const Core::RectF& bounds) { grid.SetBounds(LayoutPanel(panel, bounds)); } };   // 카드 · 표 놓기
+        if (right - left >= mainWidth + costWidth + PageLayout::CARD_GAP)   // 두 단으로 놓아도 글자가 다 들어감
+        {
+            const std::array<float, 2> weights{ mainWidth, costWidth };   // 필요한 너비 비율
+            const float bottom{ top + std::max(mainHeight + PageLayout::CARD_GAP + valueHeight, costHeight) };   // 두 단 아래를 맞춤
+            const std::vector<Core::RectF> columns{ PageLayout::SplitColumns(Core::RectF{ left, top, right, bottom }, weights.size(), PageLayout::CARD_GAP, weights) };   // 두 단
+            const Core::RectF& main{ columns.front() };   // 왼쪽 단
+            place(mainPanel, mainGrid, Core::RectF{ main.m_left, main.m_top, main.m_right, main.m_top + mainHeight });   // 왼쪽 위
+            place(m_valuePanel, m_valueGrid, Core::RectF{ main.m_left, main.m_top + mainHeight + PageLayout::CARD_GAP, main.m_right, bottom });   // 왼쪽 아래
+            place(m_costPanel, m_costGrid, columns.back());   // 오른쪽
+            return bottom;   // 아래 끝
         }
 
-        x = innerLeft;   // 셋째 줄: 최소 등급 · 줄 수 · 변성 · 보유 제어기 · 시세 갱신 · 시세 글자
-        placeRow(x, thirdRowTop, m_gradeLabel, GRADE_LABEL_WIDTH, LABEL_GAP);   // "최소 등급" 이름표
-        placeRow(x, thirdRowTop, m_gradeBox, GRADE_BOX_WIDTH, SECTION_GAP);   // 최소 등급 목록
-        placeRow(x, thirdRowTop, m_lineLabel, LINE_LABEL_WIDTH, LABEL_GAP);   // "줄 수" 이름표
-        placeRow(x, thirdRowTop, m_lineBox, LINE_BOX_WIDTH, SECTION_GAP);   // 줄 수 목록
-        placeRow(x, thirdRowTop, m_transmuteBox, TRANSMUTE_WIDTH, SECTION_GAP);   // 변성 사용 체크
-        placeRow(x, thirdRowTop, m_ownedLabel, OWNED_LABEL_WIDTH, LABEL_GAP);   // "보유 제어기" 이름표
-        placeRow(x, thirdRowTop, m_ownedBox, OWNED_BOX_WIDTH, LABEL_GAP);   // 보유 보구 제어기 칸
-        placeRow(x, thirdRowTop, m_ownedAccessoryLabel, OWNED_ACCESSORY_LABEL_WIDTH, LABEL_GAP);   // "장신구" 이름표
-        placeRow(x, thirdRowTop, m_ownedAccessoryBox, OWNED_BOX_WIDTH, SECTION_GAP);   // 보유 장신구 제어기 칸
-        placeRow(x, thirdRowTop, m_refreshButton, REFRESH_BUTTON_WIDTH, GROUP_GAP);   // [시세 갱신] 버튼
-        m_priceLabel.SetBounds(Core::RectF{ x, thirdRowTop, std::max(x, innerRight), thirdRowTop + Theme::CONTROL_HEIGHT });   // 시세 글자는 남은 너비
-        m_summaryLabel.SetBounds(Core::RectF{ std::min(innerRight, left + HEADER_RIGHT_LEFT_OFFSET), top, innerRight, top + PageLayout::CARD_HEADER_HEIGHT });   // 머리말 오른쪽 요약
-
-        // ===== 통계 카드 · 안내 한 줄 =====
-        const float statTop{ m_setupPanel.m_bounds.m_bottom + PageLayout::CARD_GAP };   // 통계 카드 위
-        const std::vector<Core::RectF> statBounds{ PageLayout::SplitColumns(Core::RectF{ left, statTop, right, statTop + PageLayout::STAT_CARD_HEIGHT }, INFUSION_STAT_COUNT, PageLayout::CARD_GAP) };   // 5칸
-        for (std::size_t index{}; index < INFUSION_STAT_COUNT && index < statBounds.size(); ++index) m_statBounds[index] = statBounds[index];   // 카드 영역 기억
-        const float noticeTop{ statTop + PageLayout::STAT_CARD_HEIGHT + LABEL_GAP };   // 안내 줄 위
-        m_noticeLabel.SetBounds(Core::RectF{ left + LABEL_GAP, noticeTop, right, noticeTop + NOTICE_HEIGHT });   // 안내 · 경고 한 줄
-
-        // ===== 아래 카드 3장 =====
-        const float bodyTop{ noticeTop + NOTICE_HEIGHT + LABEL_GAP };   // 아래 카드 위
-        const float bodyBottom{ std::max(bodyTop + MIN_BODY_HEIGHT, contentArea.m_bottom - PAGE_PADDING) };   // 아래 카드 아래 (최소 높이 보장)
-        const std::array<float, 3>& weights{ m_isCharacterMode ? CHARACTER_BODY_WEIGHTS : BODY_WEIGHTS };   // 캐릭터 기준이면 부위 표를 넓게
-        const std::vector<Core::RectF> bodyBounds{ PageLayout::SplitColumns(Core::RectF{ left, bodyTop, right, bodyBottom }, weights.size(), PageLayout::CARD_GAP, weights) };   // 3칸 (비율)
-        if (bodyBounds.size() < weights.size()) return;   // 나누지 못했으면 (방어)
-        m_phaseGrid.SetBounds(LayoutPanel(m_phasePanel, bodyBounds[0]));   // 위상 구간 표 (수동)
-        m_partGrid.SetBounds(LayoutPanel(m_partPanel, bodyBounds[0]));     // 부위 표 (캐릭터, 같은 자리)
-        m_costGrid.SetBounds(LayoutPanel(m_costPanel, bodyBounds[1]));     // 비용 표
-        m_valueGrid.SetBounds(LayoutPanel(m_valuePanel, bodyBounds[2]));   // 수치 표
+        place(mainPanel, mainGrid, Core::RectF{ left, top, right, top + mainHeight });   // 첫 카드는 한 줄 전체
+        const std::array<float, 2> weights{ costWidth, VALUE_CARD_WIDTH };   // 필요한 너비 비율
+        const float lowerTop{ top + mainHeight + PageLayout::CARD_GAP };     // 둘째 줄 위
+        const float bottom{ lowerTop + std::max(costHeight, valueHeight) };  // 두 카드 아래를 맞춤
+        const std::vector<Core::RectF> columns{ PageLayout::SplitColumns(Core::RectF{ left, lowerTop, right, bottom }, weights.size(), PageLayout::CARD_GAP, weights) };   // 두 칸
+        place(m_costPanel, m_costGrid, columns.front());    // 비용
+        place(m_valuePanel, m_valueGrid, columns.back());   // 수치
+        return bottom;   // 아래 끝
     }
 
     // 카드 본문 영역: 머리말 · 위 여백 · 아래 안내 줄 자리를 뺀 안쪽
@@ -720,6 +826,18 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             PageLayout::DrawStatCard(renderer, m_statBounds[index], PageLayout::StatCard{ std::wstring{ STAT_ICONS[index] }, iconColors[index], std::move(label),
                 stat.m_value.empty() ? std::wstring{ NO_VALUE_TEXT } : stat.m_value, stat.m_sub, stat.m_isCaution ? Theme::CAUTION_TEXT_COLOR : Theme::MUTED_TEXT_COLOR });   // 카드 그리기
         }
+    }
+
+    // 화면 오른쪽 스크롤 막대 (내용이 창보다 길 때만)
+    void InfusionCalculatorView::RenderScrollThumb(Core::Renderer& renderer) const
+    {
+        if (m_maxScroll <= 0.0f) return;   // 다 보임
+        const float trackHeight{ std::max(0.0f, m_layoutArea.m_bottom - m_layoutArea.m_top - SCROLL_THUMB_MARGIN - SCROLL_THUMB_MARGIN) };   // 막대가 움직이는 높이
+        const float viewRatio{ (m_layoutArea.m_bottom - m_layoutArea.m_top) / (m_layoutArea.m_bottom - m_layoutArea.m_top + m_maxScroll) };   // 보이는 비율
+        const float thumbHeight{ std::min(trackHeight, std::max(SCROLL_THUMB_MIN_HEIGHT, trackHeight * viewRatio)) };   // 막대 높이
+        const float thumbTop{ m_layoutArea.m_top + SCROLL_THUMB_MARGIN + (trackHeight - thumbHeight) * m_scrollOffset / m_maxScroll };   // 막대 위
+        const float thumbRight{ m_layoutArea.m_right - SCROLL_THUMB_MARGIN };   // 막대 오른쪽
+        renderer.FillRoundedRect(Core::RectF{ thumbRight - SCROLL_THUMB_WIDTH, thumbTop, thumbRight, thumbTop + thumbHeight }, SCROLL_THUMB_WIDTH * HALF, Theme::MUTED_TEXT_COLOR);   // 표 스크롤 막대와 같은 색
     }
 
     void InfusionCalculatorView::NotifyInputChanged()

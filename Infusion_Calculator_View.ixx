@@ -120,8 +120,8 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
     // 마력 주입 계산기 화면 구성
     // 위: 입력 카드 (캐릭터 조회 줄 / 부위 · 위상 줄 / 옵션 종류 줄 / 등급 · 줄 수 · 변성 · 제어기 · 시세 줄)
     // 가운데: 결과 통계 카드 5장 + 안내 · 경고 한 줄
-    // 아래: (수동) 위상 구간 카드 | 비용 · 기간 카드 | 달성 시 수치 카드
-    //       (캐릭터) 부위 표 카드 (넓게) | 비용 · 기간 카드 | 달성 시 수치 카드
+    // 아래: 넓은 창 = 왼쪽 (수동 위상 구간 · 캐릭터 부위 표) + 그 아래 달성 시 수치 | 오른쪽 비용 · 기간
+    //       좁은 창 = 첫 표가 한 줄 전체, 그 아래 비용 · 기간 | 달성 시 수치 (창보다 길면 휠로 화면 전체를 스크롤)
     // 부품 배치 · 표시 형식만 알고, 계산 · 저장 · 시세는 InfusionCalculatorManager가 맡음
     class InfusionCalculatorView
     {
@@ -183,10 +183,15 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
             std::wstring m_footer;    // 아래 안내 줄 (비면 없음)
         };
 
-        void Layout(const Core::RectF& contentArea);   // 전체 배치 계산
+        void Layout(const Core::RectF& contentArea);                       // 전체 배치 계산 + 스크롤 범위 맞추기
+        [[nodiscard]] float PlaceContent(const Core::RectF& contentArea);  // 지금 스크롤 위치로 모두 놓기 → 내용 전체 높이
+        void PlaceSetup(float left, float top, float right);               // 입력 카드 (자리가 모자라면 다음 줄로)
+        [[nodiscard]] float PlaceStats(float left, float top, float right);   // 통계 카드 (5장 또는 3장 + 2장) → 아래 끝
+        [[nodiscard]] float PlaceBody(float left, float top, float right);    // 표 카드 (두 단 또는 쌓기) → 아래 끝
         [[nodiscard]] Core::RectF LayoutPanel(Panel& panel, const Core::RectF& bounds) const;   // 머리말 · 안내 줄 자리를 뺀 안쪽 영역
         void RenderPanels(Core::Renderer& renderer) const;   // 카드 · 머리말 · 안내 줄 그리기
         void RenderStats(Core::Renderer& renderer) const;    // 통계 카드 그리기
+        void RenderScrollThumb(Core::Renderer& renderer) const;   // 화면 스크롤 막대 그리기
         void NotifyInputChanged();                           // 입력 변경 알림 (코드에서 채우는 중이면 무시)
         void SyncSupporterBoxes();                           // 서포터 체크에 맞춰 스킬 위력 · 스킬 피해 상자 바꿔 보이기
         void RequestLookup();                                // 이름 칸 글자를 확정해서 조회 알림
@@ -241,6 +246,8 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         bool m_isCharacterMode{};         // 캐릭터 기준 계산 중 (부위 표 · 수동 입력 칸 잠금)
         Core::RectF m_layoutArea;         // 배치 영역
         bool m_hasLayout{};               // 배치를 계산했는지
+        float m_scrollOffset{};           // 화면을 내린 높이 (DIP)
+        float m_maxScroll{};              // 내릴 수 있는 최대 높이 (0 = 다 보임)
         bool m_isApplyingInput{};         // 코드에서 입력을 채우는 중 (알림 막기)
 
         std::function<void()> m_onInputChanged;   // 입력 변경 알림

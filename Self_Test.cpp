@@ -75,6 +75,8 @@ import LostArkMultiTool.Services.CombatSimulatorStore;  // 전투력 시뮬레�
 import LostArkMultiTool.Models.InfusionData;  // 마력 주입 표 검사
 import LostArkMultiTool.Services.InfusionCalculator;  // 마력 주입 계산 검사
 import LostArkMultiTool.Views.InfusionCalculatorManager;  // 탭 매니저 헤드리스 생성 검사
+import LostArkMultiTool.Views.InfusionCalculatorView;  // 마력 주입 계산기 배치 검사
+import LostArkMultiTool.Views.PageLayout;  // 카드 간격 · 통계 카드 높이
 import LostArkMultiTool.Core.DataRepository;  // 메모리 저장소 (파일에 쓰지 않음)
 import LostArkMultiTool.Services.AssetCalculationService;  // 재료 시세 요청 수 검사
 import LostArkMultiTool.Services.MarketRefineBookPriceService;  // 강화책 정렬 검사
@@ -1837,6 +1839,265 @@ namespace LostArkMultiTool::Core::SelfTest
             reporter.Check(inserted == newKey + oldKey, "입력칸 붙여넣기 · 끄면 커서 위치에 끼워 넣음", Core::TextEncoding::WideToUTF8(inserted));   // 기존 동작 유지
         }
 
+        // ===== 마력 주입 계산기 배치 검사용 가짜 렌더러 (그리지 않고 영역 · 글자만 기록) =====
+        class LayoutProbeRenderer final : public Core::Renderer   // 영역 기록용 렌더러
+        {
+        public:   // 공개 영역
+            // 그리기 한 번의 기록
+            struct Mark   // 기록 한 건
+            {
+                Core::RectF m_rect;       // 그린 영역
+                std::wstring m_text;      // 글자 (도형이면 빈 글자)
+                bool m_isRounded{};       // 둥근 사각형 채우기인지 (카드 찾기용)
+                [[nodiscard]] bool IsSame(const Mark& other) const noexcept   // 같은 그리기인지
+                {
+                    return m_rect == other.m_rect && m_text == other.m_text && m_isRounded == other.m_isRounded;   // 영역 · 글자 · 종류
+                }
+            };
+
+            [[nodiscard]] float GetWidth() const noexcept override { return PROBE_SIZE; }    // 화면 너비 (넉넉히)
+            [[nodiscard]] float GetHeight() const noexcept override { return PROBE_SIZE; }   // 화면 높이 (넉넉히)
+            void Clear(const Core::Color&) override {}                                       // 사용 안 함
+            void FillRect(const Core::RectF& rect, const Core::Color&) override { Add(rect); }          // 사각형 채우기
+            void DrawRect(const Core::RectF& rect, const Core::Color&, float) override { Add(rect); }   // 사각형 테두리
+            void FillRoundedRect(const Core::RectF& rect, float, const Core::Color&) override { m_marks.push_back(Mark{ rect, {}, true }); }   // 둥근 사각형 (카드 후보)
+            void DrawRoundedRect(const Core::RectF& rect, float, const Core::Color&, float) override { Add(rect); }   // 둥근 테두리
+            void DrawLine(float startX, float startY, float endX, float endY, const Core::Color&, float) override     // 선 (방향은 뒤집힘으로 보지 않음)
+            {
+                Add(Core::RectF{ std::min(startX, endX), std::min(startY, endY), std::max(startX, endX), std::max(startY, endY) });   // 선을 감싸는 영역
+            }
+            void DrawDashedLine(float startX, float startY, float endX, float endY, const Core::Color& color, float strokeWidth) override   // 점선
+            {
+                DrawLine(startX, startY, endX, endY, color, strokeWidth);   // 선과 같게 기록
+            }
+            void FillEllipse(const Core::PointF& center, float radiusX, float radiusY, const Core::Color&) override { AddEllipse(center, radiusX, radiusY); }          // 원 채우기
+            void DrawEllipse(const Core::PointF& center, float radiusX, float radiusY, const Core::Color&, float) override { AddEllipse(center, radiusX, radiusY); }   // 원 테두리
+            void DrawCurve(const Core::PointF&, std::span<const Core::BezierSegment>, const Core::Color&, float) override {}   // 사용 안 함
+            void FillCurveArea(const Core::PointF&, std::span<const Core::BezierSegment>, float, float, const Core::Color&, const Core::Color&) override {}   // 사용 안 함
+            void DrawString(std::wstring_view text, const Core::RectF& rect, const Core::Color&, const Core::TextStyle&) override { m_marks.push_back(Mark{ rect, std::wstring{ text }, false }); }   // 글자
+            [[nodiscard]] Core::SizeF MeasureString(std::wstring_view text, const Core::TextStyle&, float) override   // 글자 크기 (어림)
+            {
+                return Core::SizeF{ PROBE_CHARACTER_WIDTH * static_cast<float>(text.size()), PROBE_LINE_HEIGHT };   // 글자 수 × 고정 폭
+            }
+            [[nodiscard]] std::vector<float> MeasureCaretPositions(std::wstring_view text, const Core::TextStyle&) override   // 커서 위치 (어림)
+            {
+                std::vector<float> positions(text.size() + 1);   // 글자 경계 수
+                for (std::size_t index{}; index < positions.size(); ++index) positions[index] = PROBE_CHARACTER_WIDTH * static_cast<float>(index);   // 고정 폭
+                return positions;   // 경계 목록
+            }
+            void DrawImage(const Core::ImageData&, const Core::RectF& rect, float) override { Add(rect); }   // 그림
+            void PushClip(const Core::RectF&) override {}   // 사용 안 함 (잘리기 전 영역을 검사)
+            void PopClip() override {}                      // 사용 안 함
+            void PushOpacity(float) override {}             // 사용 안 함
+            void PopOpacity() override {}                   // 사용 안 함
+
+            std::vector<Mark> m_marks;   // 그리기 기록
+
+        private:   // 내부 영역
+            static constexpr float PROBE_SIZE{ 4000.0f };            // 가짜 화면 크기
+            static constexpr float PROBE_CHARACTER_WIDTH{ 7.0f };    // 글자 하나 폭 (어림)
+            static constexpr float PROBE_LINE_HEIGHT{ 16.0f };       // 글자 높이 (어림)
+            void Add(const Core::RectF& rect) { m_marks.push_back(Mark{ rect, {}, false }); }   // 도형 기록
+            void AddEllipse(const Core::PointF& center, float radiusX, float radiusY)          // 원을 감싸는 영역 기록
+            {
+                Add(Core::RectF{ center.m_x - radiusX, center.m_y - radiusY, center.m_x + radiusX, center.m_y + radiusY });   // 영역
+            }
+        };
+
+        // ===== 마력 주입 계산기 배치 (본문 폭 · 높이별 넘침, 두 단 · 쌓기, 휠 스크롤) =====
+        void CheckInfusionLayout(Reporter& reporter)   // 배치 검사 본체
+        {
+            using Mark = LayoutProbeRenderer::Mark;                        // 그리기 기록
+            constexpr float CONTENT_LEFT{ 188.0f };                        // 본문 왼쪽 (왼쪽 메뉴 뒤)
+            constexpr float CONTENT_TOP{ 140.0f };                         // 본문 위 (머리말 뒤)
+            constexpr float EDGE_TOLERANCE{ 0.5f };                        // 소수 계산 허용 오차
+            constexpr float PAGE_EDGE{ 16.0f };                            // 화면 가장자리 여백
+            constexpr float FAR_NOTCHES{ 1000.0f };                        // 끝까지 굴리는 휠 칸 수
+            constexpr float PROBE_INSET{ 2.0f };                           // 부품이 없는 여백 안 좌표
+            constexpr std::size_t PHASE_ROWS{ 11 };                        // 위상 표 행 수 (구간 10 + 합계)
+            constexpr std::size_t COST_ROWS{ 22 };                         // 비용 표 행 수
+            constexpr std::size_t VALUE_ROWS{ 9 };                         // 수치 표 행 수
+            constexpr std::size_t PART_ROWS{ 11 };                         // 부위 표 행 수 (부위 8 + 합계 3)
+            constexpr std::size_t CARD_COUNT{ 9 };                         // 입력 1 + 통계 5 + 표 3
+            constexpr float PHASE_CARD_NEEDED{ 579.0f };                   // 위상 카드에 필요한 너비 (열 합 547 + 여백 32)
+            constexpr float PART_CARD_NEEDED{ 924.0f };                    // 부위 카드에 필요한 너비 (892 + 32)
+            constexpr float COST_CARD_NEEDED{ 429.0f };                    // 비용 카드에 필요한 너비 (수동)
+            constexpr float COST_GROUP_CARD_NEEDED{ 471.0f };              // 비용 카드에 필요한 너비 (캐릭터)
+            constexpr float VALUE_CARD_NEEDED{ 433.0f };                   // 수치 카드에 필요한 너비
+            constexpr std::array<float, 4> WIDTHS{ 976.0f, 1100.0f, 1324.0f, 1440.0f };   // 본문 폭
+            constexpr std::array<float, 3> HEIGHTS{ 500.0f, 900.0f, 1300.0f };            // 본문 높이
+            constexpr std::wstring_view PHASE_CARD_TITLE{ L"위상 구간" };     // 첫 카드 제목 (수동)
+            constexpr std::wstring_view PART_CARD_TITLE{ L"시험 부위" };      // 첫 카드 제목 (캐릭터)
+            constexpr std::wstring_view COST_CARD_TITLE{ L"비용 · 기간" };    // 비용 카드 제목
+            constexpr std::wstring_view VALUE_CARD_TITLE{ L"시험 수치" };     // 수치 카드 제목
+            constexpr std::wstring_view PRICE_SAMPLE{ L"시험 시세" };         // 입력 카드 마지막 줄 글자
+            constexpr std::wstring_view LAST_MAIN{ L"끝행-첫표" };            // 첫 표 마지막 행
+            constexpr std::wstring_view LAST_COST{ L"끝행-비용" };            // 비용 표 마지막 행
+            constexpr std::wstring_view LAST_VALUE{ L"끝행-수치" };           // 수치 표 마지막 행
+
+            bool isInside{ true };      // 좌우가 본문 안 · 뒤집힘 없음
+            bool isCards{ true };       // 카드 수 · 겹침 · 필요한 너비
+            bool isColumns{ true };     // 두 단 · 쌓기
+            bool isScroll{ true };      // 휠 스크롤
+            bool isRows{ true };        // 표 마지막 행까지 보임
+            std::string insideDetail, cardDetail, columnDetail, scrollDetail, rowDetail;   // 처음 어긋난 곳
+            int scrolledCases{};        // 스크롤이 생긴 경우 수
+            const auto fail{ [](bool& isPassed, std::string& detail, std::string text) { if (isPassed) detail = std::move(text); isPassed = false; } };   // 처음 실패만 기록
+
+            FakeClipboardPlatform platform{ L"" };   // 가짜 운영체제
+            const std::array<std::wstring, Views::INFUSION_KIND_BOX_COUNT> kindNames{ L"스킬 위력", L"스킬 피해", L"기본 공격력", L"힘민지", L"최대 마나", L"물리 방어력", L"마법 방어력" };   // 종류 이름
+            const std::array<std::wstring, Views::INFUSION_SUPPORT_BOX_COUNT> supportNames{ L"스킬 위력 지원", L"스킬 피해 지원" };   // 지원 이름
+
+            for (const bool isCharacter : { false, true })   // 수동 · 캐릭터
+            {
+                for (const float width : WIDTHS)             // 본문 폭마다
+                {
+                    for (const float height : HEIGHTS)       // 본문 높이마다
+                    {
+                        const std::string where{ std::format("{} {:.0f}x{:.0f}", isCharacter ? "캐릭터" : "수동", width, height) };   // 경우 이름
+                        Views::InfusionCalculatorView view{ platform, kindNames, supportNames };   // 화면
+                        std::vector<Views::InfusionPhaseRow> phaseRows(PHASE_ROWS);   // 위상 행
+                        std::vector<Views::InfusionCostRow> costRows(COST_ROWS);      // 비용 행
+                        std::vector<Views::InfusionValueRow> valueRows(VALUE_ROWS);   // 수치 행
+                        std::vector<Views::InfusionPartRow> partRows(PART_ROWS);      // 부위 행
+                        phaseRows.back().m_step = LAST_MAIN;      // 마지막 행 표시
+                        partRows.back().m_name = LAST_MAIN;       // 마지막 행 표시
+                        costRows.back().m_name = LAST_COST;       // 마지막 행 표시
+                        valueRows.back().m_name = LAST_VALUE;     // 마지막 행 표시
+                        view.SetCharacterMode(isCharacter, isCharacter);   // 모드
+                        view.ShowPhaseRows(phaseRows, L"위상 안내");       // 위상 표
+                        view.ShowPartRows(partRows, std::wstring{ PART_CARD_TITLE }, L"부위 안내");   // 부위 표
+                        view.ShowCostRows(costRows, isCharacter ? std::vector<std::wstring>{ L"보구", L"장신구", L"합계" } : std::vector<std::wstring>{ L"부위당", L"합계" }, L"비용 안내");   // 비용 표
+                        view.ShowValueRows(valueRows, std::wstring{ VALUE_CARD_TITLE }, L"1줄 합", L"수치 안내");   // 수치 표
+                        view.SetPriceText(std::wstring{ PRICE_SAMPLE }, false);   // 시세 줄
+
+                        const Core::RectF area{ CONTENT_LEFT, CONTENT_TOP, CONTENT_LEFT + width, CONTENT_TOP + height };   // 본문
+                        const auto draw{ [&view, &area] { LayoutProbeRenderer renderer; view.Render(renderer, area); return std::move(renderer.m_marks); } };   // 한 번 그리기
+                        const auto wheel{ [&view](float x, float y, float notches) { return view.HandleInput(Core::InputEvent{ Core::MouseWheelEvent{ x, y, notches } }); } };   // 휠
+                        const auto isSameDraw{ [](const std::vector<Mark>& first, const std::vector<Mark>& second) {   // 같은 화면인지
+                            return std::ranges::equal(first, second, [](const Mark& left, const Mark& right) { return left.IsSame(right); }); } };   // 기록을 하나씩 비교
+                        // 화면 스크롤 막대(본문 여백 안의 아주 좁은 둥근 사각형)는 내용이 아니라서 아래 끝 · 카드에서 뺌
+                        const auto isThumb{ [](const Mark& mark) { return mark.m_isRounded && mark.m_rect.m_right - mark.m_rect.m_left < PAGE_EDGE * 0.5f; } };   // 스크롤 막대인지
+                        const auto getBottom{ [&isThumb](const std::vector<Mark>& marks) { float bottom{}; for (const Mark& mark : marks) if (!isThumb(mark)) bottom = std::max(bottom, mark.m_rect.m_bottom); return bottom; } };   // 내용의 아래 끝
+                        const auto findText{ [](const std::vector<Mark>& marks, std::wstring_view text) -> const Mark* {   // 글자 찾기
+                            const auto found{ std::ranges::find(marks, text, &Mark::m_text) };   // 같은 글자 검색
+                            return found == marks.end() ? nullptr : &*found; } };   // 없으면 nullptr
+                        // 카드 = 통계 카드 높이 이상인 둥근 사각형
+                        const auto getCards{ [&isThumb](const std::vector<Mark>& marks) {   // 카드만 고르기
+                            std::vector<Core::RectF> cards;   // 카드 목록
+                            for (const Mark& mark : marks) if (mark.m_isRounded && !isThumb(mark) && mark.m_rect.m_bottom - mark.m_rect.m_top >= Views::PageLayout::STAT_CARD_HEIGHT) cards.push_back(mark.m_rect);   // 높은 것만
+                            return cards; } };   // 카드 목록 반환
+                        const auto checkInside{ [&](const std::vector<Mark>& marks, std::string_view moment) {   // 좌우 · 뒤집힘
+                            for (const Mark& mark : marks)   // 기록마다
+                            {
+                                const Core::RectF& rect{ mark.m_rect };   // 영역
+                                if (rect.m_left >= area.m_left - EDGE_TOLERANCE && rect.m_right <= area.m_right + EDGE_TOLERANCE && rect.m_left <= rect.m_right + EDGE_TOLERANCE   // 본문 좌우 안 · 뒤집힘 없음
+                                    && rect.m_top <= rect.m_bottom + EDGE_TOLERANCE) continue;   // 정상
+                                fail(isInside, insideDetail, std::format("{} {} · {:.1f},{:.1f},{:.1f},{:.1f} '{}'", where, moment, rect.m_left, rect.m_top, rect.m_right, rect.m_bottom,   // 처음 벗어난 것 기록
+                                    Core::TextEncoding::WideToUTF8(mark.m_text)));   // 벗어난 것
+                            }
+                        } };
+
+                        const std::vector<Mark> first{ draw() };   // 처음 화면
+                        checkInside(first, "처음");   // 처음 화면 좌우 검사
+
+                        // 카드 9장 · 서로 겹치지 않음 · 표 카드는 필요한 너비 이상
+                        const std::vector<Core::RectF> cards{ getCards(first) };   // 카드
+                        bool isApart{ cards.size() == CARD_COUNT };   // 카드 수
+                        for (std::size_t one{}; one < cards.size(); ++one)   // 카드 하나씩
+                        {
+                            for (std::size_t two{ one + 1 }; two < cards.size(); ++two)   // 나머지 카드와 비교
+                            {
+                                const bool isOverlap{ cards[one].m_left < cards[two].m_right - EDGE_TOLERANCE && cards[two].m_left < cards[one].m_right - EDGE_TOLERANCE   // 두 카드 영역이 겹치는지
+                                    && cards[one].m_top < cards[two].m_bottom - EDGE_TOLERANCE && cards[two].m_top < cards[one].m_bottom - EDGE_TOLERANCE };   // 겹침
+                                isApart = isApart && !isOverlap;   // 겹치면 실패
+                            }
+                        }
+                        const auto findCard{ [&](std::wstring_view title) -> std::optional<Core::RectF> {   // 제목 글자가 든 카드
+                            const Mark* mark{ findText(first, title) };   // 제목 글자 위치
+                            if (mark == nullptr) return std::nullopt;   // 제목이 없으면 카드 없음
+                            for (const Core::RectF& card : cards) if (card.m_left < mark->m_rect.m_left && mark->m_rect.m_left < card.m_right && card.m_top <= mark->m_rect.m_top && mark->m_rect.m_top < card.m_bottom) return card;   // 제목이 든 카드 검색
+                            return std::nullopt; } };   // 못 찾음
+                        const std::optional<Core::RectF> mainCard{ findCard(isCharacter ? PART_CARD_TITLE : PHASE_CARD_TITLE) };   // 첫 카드
+                        const std::optional<Core::RectF> costCard{ findCard(COST_CARD_TITLE) };     // 비용 카드
+                        const std::optional<Core::RectF> valueCard{ findCard(VALUE_CARD_TITLE) };   // 수치 카드
+                        if (!mainCard || !costCard || !valueCard) { fail(isCards, cardDetail, where + " 표 카드 없음"); continue; }   // 카드 못 찾음
+                        const float mainNeeded{ isCharacter ? PART_CARD_NEEDED : PHASE_CARD_NEEDED };          // 첫 카드 필요 너비
+                        const float costNeeded{ isCharacter ? COST_GROUP_CARD_NEEDED : COST_CARD_NEEDED };     // 비용 카드 필요 너비
+                        if (!isApart || mainCard->m_right - mainCard->m_left < mainNeeded - EDGE_TOLERANCE || costCard->m_right - costCard->m_left < costNeeded - EDGE_TOLERANCE   // 겹침 · 표 카드 너비
+                            || valueCard->m_right - valueCard->m_left < VALUE_CARD_NEEDED - EDGE_TOLERANCE)   // 수치 카드 너비
+                        {
+                            fail(isCards, cardDetail, std::format("{} 카드 {}장 · 겹침 없음 {} · 너비 {:.0f}/{:.0f}/{:.0f}", where, cards.size(), isApart,   // 처음 실패 기록
+                                mainCard->m_right - mainCard->m_left, costCard->m_right - costCard->m_left, valueCard->m_right - valueCard->m_left));   // 세 카드 너비
+                        }
+
+                        // 두 단: 비용이 첫 카드 오른쪽에 나란히, 수치는 첫 카드 아래 / 쌓기: 첫 카드 아래에 비용 | 수치
+                        const bool isTwoColumns{ costCard->m_left >= mainCard->m_right && std::abs(costCard->m_top - mainCard->m_top) < EDGE_TOLERANCE   // 두 단 조건
+                            && valueCard->m_top >= mainCard->m_bottom && std::abs(valueCard->m_left - mainCard->m_left) < EDGE_TOLERANCE };   // 수치는 첫 카드 아래 같은 왼쪽
+                        const bool isStacked{ costCard->m_top >= mainCard->m_bottom && std::abs(valueCard->m_top - costCard->m_top) < EDGE_TOLERANCE && valueCard->m_left >= costCard->m_right   // 쌓기 조건
+                            && std::abs(mainCard->m_right - valueCard->m_right) < EDGE_TOLERANCE };   // 오른쪽 끝 맞춤
+                        const bool isWideExpected{ isCharacter ? width >= WIDTHS.back() : width > WIDTHS.front() };   // 수동 = 1100부터, 캐릭터 = 1440만 두 단
+                        if (isWideExpected ? !isTwoColumns : !isStacked) fail(isColumns, columnDetail, std::format("{} 두 단 {} · 쌓기 {}", where, isTwoColumns, isStacked));   // 기대한 배치가 아니면 기록
+
+                        // 휠: 끝까지 → 더 → 처음으로
+                        const float contentBottom{ getBottom(first) };   // 처음 화면의 아래 끝
+                        const bool isOverflow{ contentBottom > area.m_bottom - PAGE_EDGE + EDGE_TOLERANCE };   // 창보다 긴지
+                        const float probeX{ area.m_left + PROBE_INSET };   // 여백 좌표
+                        const float probeY{ area.m_top + PROBE_INSET };   // 여백 세로 좌표
+                        const bool isDownHandled{ wheel(probeX, probeY, -FAR_NOTCHES) };   // 끝까지 내리기
+                        const std::vector<Mark> end{ draw() };   // 끝 화면
+                        checkInside(end, "끝");   // 끝 화면도 좌우 검사
+                        (void)wheel(probeX, probeY, -FAR_NOTCHES);   // 더 내리기
+                        const std::vector<Mark> more{ draw() };   // 더 내린 화면
+                        const bool isUpHandled{ wheel(probeX, probeY, FAR_NOTCHES) };   // 다시 올리기
+                        const std::vector<Mark> back{ draw() };   // 올린 화면
+                        const float endBottom{ getBottom(end) };   // 끝 화면 아래 끝
+                        const bool isWheelOk{ isDownHandled == isOverflow && isUpHandled == isOverflow && isSameDraw(end, more) && isSameDraw(first, back)   // 휠 동작이 기대와 같은지
+                            && (isOverflow ? std::abs(endBottom - (area.m_bottom - PAGE_EDGE)) < EDGE_TOLERANCE : isSameDraw(first, end)) };   // 넘치면 마지막 카드가 여백 위, 아니면 변화 없음
+                        if (!isWheelOk)   // 휠 동작이 어긋남
+                        {
+                            fail(isScroll, scrollDetail, std::format("{} 넘침 {} · 내림 {} · 올림 {} · 끝 아래 {:.1f} (본문 {:.1f}) · 더 내려도 같음 {} · 처음 복귀 {}", where, isOverflow, isDownHandled, isUpHandled,   // 처음 실패 기록
+                                endBottom, area.m_bottom, isSameDraw(end, more), isSameDraw(first, back)));   // 실제 값
+                        }
+                        if (isOverflow) ++scrolledCases;   // 넘친 경우만
+
+                        // 표 위에서 굴려도 화면이 움직임 (표는 행이 다 보여서 휠을 넘겨야 함)
+                        if (isOverflow)   // 넘친 경우만
+                        {
+                            const float gridX{ (mainCard->m_left + mainCard->m_right) * 0.5f };   // 첫 표 가운데
+                            const float gridY{ mainCard->m_top + Views::PageLayout::STAT_CARD_HEIGHT + Views::PageLayout::CARD_PADDING };   // 머리글 행 아래
+                            if (gridY < area.m_bottom)   // 표가 화면 안에 보일 때
+                            {
+                                const bool isGridHandled{ wheel(gridX, gridY, -1.0f) };   // 표 위에서 한 칸 내리기
+                                const std::vector<Mark> moved{ draw() };   // 움직인 화면
+                                if (!isGridHandled || isSameDraw(first, moved)) fail(isScroll, scrollDetail, where + " 첫 표 위 휠이 화면을 못 움직임");   // 안 움직이면 기록
+                                (void)wheel(probeX, probeY, FAR_NOTCHES);   // 맨 위로 되돌리기
+                                (void)draw();   // 다시 배치
+                            }
+                        }
+
+                        // 표 마지막 행이 모두 그려짐 (카드 높이가 행 수에 맞음) · 시세 줄은 입력 카드 안
+                        const Mark* price{ findText(first, PRICE_SAMPLE) };   // 시세 글자
+                        const bool isPriceInside{ price != nullptr && !cards.empty() && price->m_rect.m_bottom <= cards.front().m_bottom + EDGE_TOLERANCE };   // 입력 카드 안인지
+                        const auto isLastInside{ [&](std::wstring_view text, const Core::RectF& card) {   // 마지막 행이 카드 안인지
+                            const Mark* mark{ findText(first, text) };   // 행 글자 위치
+                            return mark != nullptr && mark->m_rect.m_bottom <= card.m_bottom + EDGE_TOLERANCE; } };   // 그려졌고 카드 안
+                        if (!isPriceInside || !isLastInside(LAST_MAIN, *mainCard) || !isLastInside(LAST_COST, *costCard) || !isLastInside(LAST_VALUE, *valueCard))   // 하나라도 벗어나면
+                        {
+                            fail(isRows, rowDetail, std::format("{} 시세 {} · 첫 표 {} · 비용 {} · 수치 {}", where, isPriceInside, isLastInside(LAST_MAIN, *mainCard),   // 처음 실패 기록
+                                isLastInside(LAST_COST, *costCard), isLastInside(LAST_VALUE, *valueCard)));   // 실제 값
+                        }
+                    }
+                }
+            }
+            reporter.Check(isInside, "마력 주입 배치 · 폭 976/1100/1324/1440 × 높이 500/900/1300 · 수동 · 캐릭터 (좌우 안 넘침 · 안 뒤집힘)", insideDetail);   // 결과 기록
+            reporter.Check(isCards, "마력 주입 배치 · 카드 9장 안 겹침 · 표 카드는 열 너비 합 이상", cardDetail);   // 결과 기록
+            reporter.Check(isColumns, "마력 주입 배치 · 두 단(1440, 수동은 1100부터) / 쌓기(976, 캐릭터는 1324까지)", columnDetail);   // 결과 기록
+            reporter.Check(isScroll && scrolledCases > 0, "마력 주입 배치 · 휠 (끝에서 마지막 카드가 본문 안 · 더 내려도 멈춤 · 올리면 처음 · 표 위에서도 동작)",   // 결과 기록
+                scrollDetail.empty() ? std::format("스크롤 생긴 경우 {}", scrolledCases) : scrollDetail);   // 실패 내용 또는 경우 수
+            reporter.Check(isRows, "마력 주입 배치 · 표 마지막 행 · 시세 줄이 카드 안에 그려짐", rowDetail);   // 결과 기록
+        }
+
         // ===== API 키 오류 문구 (401 서버 설명) =====
         void CheckAPIKeyErrorMessage(Reporter& reporter)
         {
@@ -3303,6 +3564,7 @@ namespace LostArkMultiTool::Core::SelfTest
             CheckBossHealth(reporter, reportPath);               // 보스 체력바
             CheckSaveFilePreservation(reporter);                 // 저장 파일 보존 (귀속재료 · 전투력 · 보석)
             CheckInfusionCalculator(reporter);                   // 마력 주입 계산기
+            CheckInfusionLayout(reporter);                       // 마력 주입 계산기 배치 · 휠 스크롤
             CheckCombatAnalyzer(reporter, reportPath);           // 전투 분석기 · 딜 지분
             CheckBuffTimer(reporter, reportPath);                // 버프 타이머
             CheckBossTimer(reporter, reportPath);                // 광폭화 · 토벌 남은 시간
