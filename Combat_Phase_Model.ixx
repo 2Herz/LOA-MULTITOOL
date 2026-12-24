@@ -6,14 +6,21 @@ import LostArkMultiTool.Models.CombatPhaseData;  // 2부 수치 데이터 가져
 
 // 2부 전투력 시뮬레이터의 상대 모델 (2부 전투력 공식이 공개되지 않아서 절대값을 만들지 않음)
 //   예상 전투력 = 실제 전투력(API) × (바꾼 뒤 피해 배율 ÷ 지금 피해 배율)
-//   피해 배율 = 공격력 요소 × 스킬 요소 × 보석 피해 요소 (서로 곱함, 수치가 공개된 효과만 넣음)
+//   피해 배율 = 공격력 × 공격 증폭력 × 스킬 × 보석 피해 × 보석 가속 요소 (서로 곱함)
 //     공격력 = (√(주스탯 × 무기 공격력 ÷ 6) + 기본 공격력 합) × (1 + 기본 공격력 % 합)
 //       주스탯 = 장비 기본 효과 힘 · 민첩 · 지능 합 + 마력 주입 · 연마 힘민지 줄
 //       무기 공격력 = 기본 효과 무기 공격력 합(무기 · 완갑 · 인장 · 성물) × (1 + 연마 무기 공격력 % 합)
 //       기본 공격력 합 = 마력 주입 · 연마 기본 공격력 줄 / 기본 공격력 % 합 = 보석 슬롯 공용 효과 + 위상 기본 효과
-//     스킬 = 1 + (마력 주입 스킬 위력 + 스킬 피해 %) 합
-//     보석 피해 = 피해 칸 보석들의 (1 + 피해량 %) 평균 (스킬마다 피해 비중이 같다고 가정)
+//     공격 증폭력 = 1 + 0.000075 × 슬롯 재련 8부위 공격 증폭력 합
+//     딜러: 스킬 = (1 + 스킬 위력 % 합)^1.3 × (1 + 스킬 피해 % 합)^1.0
+//           보석 피해 = 피해 칸마다 (1 + 피해량 %)를 곱한 뒤 1/11 제곱 (스킬 칸 11개, 보석 없는 스킬은 1)
+//           보석 가속 = 가속 칸마다 1 ÷ (1 − 재사용 대기시간 감소 %)를 곱한 뒤 1.3/11 제곱
+//     서포터: 스킬 = (1 + (스킬 위력 지원 + 스킬 피해 지원 %) 합)^3.2
+//             보석 = exp(0.33 × 보석 레벨 합 ÷ 100) (피해 칸 몫 = 보석 피해 요소, 가속 칸 몫 = 보석 가속 요소)
+//     각인 · 아크 그리드는 화면에서 바꿀 수 없어 비율에서 지워지므로 넣지 않음
 //     기량은 넣지 않음 (2부 전투력 회귀 1,200명에서 영향 확인 안 됨, v1.17.2)
+// 계수는 모두 추정: 장비를 실제로 바꾼 딜러 358명 · 서포터 40명의 바꾸기 전 / 후로 검증 (아이템 레벨 1740 이상, tools/Check-Phase2Pairs.py)
+//   오차 중앙값 / 90% 지점: 딜러 0.15% / 0.97% · 서포터 0.14% / 0.74% (1740 미만은 검증하지 않음)
 // 화면 · API를 모르는 순수 계산 (CombatSimulatorManager가 상태를 만들어 넘김)
 export namespace LostArkMultiTool::Core  // 코어 네임스페이스 내보내기 시작
 {
@@ -21,7 +28,7 @@ export namespace LostArkMultiTool::Core  // 코어 네임스페이스 내보내�
     enum class PhaseGemSlot
     {
         GEM_DAMAGE,  // 피해 칸 (피해량 % + 기본 공격력 %)
-        GEM_HASTE    // 가속 칸 (재사용 대기시간 · 시전 속도 = 계산 제외, 기본 공격력 %만)
+        GEM_HASTE    // 가속 칸 (재사용 대기시간 감소 % + 기본 공격력 %)
     };
 
     // 마력 주입 효과 줄 하나
@@ -72,6 +79,17 @@ export namespace LostArkMultiTool::Core  // 코어 네임스페이스 내보내�
         [[nodiscard]] bool operator==(const PhasePolishPart& other) const = default;  // 모든 멤버가 같으면 같은 부위 (기본 비교 연산)
     };
 
+    // 슬롯 재련 부위 하나 (무기 · 투구 · 견갑 · 상의 · 하의 · 장갑 · 완갑 · 허리띠 중 장착한 것)
+    struct PhaseRefinePart
+    {
+        std::string m_type;                                // 장비 Type (UTF-8)
+        Models::CombatPhaseData::RefineGroup m_group{};    // 무기 · 완갑 묶음 / 방어구 묶음 (공격 증폭력 표)
+        int m_stage{};                                     // 슬롯 재련 단계 (0 ~ 25)
+        double m_amplify{};                                // 공격 증폭력 (현재 = 툴팁 값, 단계를 바꾼 목표 = 표 값)
+
+        [[nodiscard]] bool operator==(const PhaseRefinePart& other) const = default;  // 모든 멤버가 같으면 같은 부위 (기본 비교 연산)
+    };
+
     // 2부 계산 입력 한 벌 (현재 · 목표가 같은 모양, 목표는 현재를 복사한 뒤 고침)
     struct PhaseCombatState
     {
@@ -82,6 +100,8 @@ export namespace LostArkMultiTool::Core  // 코어 네임스페이스 내보내�
         std::vector<PhaseSlot> m_slots;           // 마력 주입 슬롯
         std::vector<PhasePolishPart> m_polishParts;   // 연마 부위
         double m_prowess{};                       // 기량 (프로필 Stats, 화면 표시용 · 계산에 쓰지 않음)
+        bool m_isSupporter{};                     // 서포터인지 (아크 패시브 칭호로 판별, 스킬 · 보석 요소 식이 달라짐)
+        std::vector<PhaseRefinePart> m_refineParts;   // 슬롯 재련 부위
 
         [[nodiscard]] bool operator==(const PhaseCombatState& other) const = default;  // 모든 멤버가 같으면 같은 상태 (기본 비교 연산)
     };
@@ -95,17 +115,28 @@ export namespace LostArkMultiTool::Core  // 코어 네임스페이스 내보내�
         double m_baseAttackPercent{};    // 기본 공격력 % 합 (보석 + 위상 기본 효과)
         double m_flatBaseAttack{};       // 기본 공격력 합 (마력 주입 + 연마)
         double m_attack{};               // 공격력 요소 값 (주스탯 · 무기 공격력이 없으면 0)
-        double m_skillPercent{};         // 스킬 위력 + 스킬 피해 % 합
-        double m_gemDamageMean{ 1.0 };   // 피해 칸 보석 (1 + 피해량 %) 평균 (피해 칸 보석이 없으면 1)
+        double m_skillPercent{};         // 계산에 넣은 스킬 % 합 (딜러 = 스킬 위력 + 스킬 피해, 서포터 = 지원 합, 참고용)
+        double m_gemDamageMean{ 1.0 };   // 피해 칸 보석 (1 + 피해량 %) 평균 (피해 칸 보석이 없으면 1, 참고용 · 배율은 m_gemDamageFactor를 씀)
         double m_prowessFactor{ 1.0 };   // 기량 배율: 늘 1 (1,200명 회귀에서 전투력 영향이 확인 안 돼 계산에서 뺌, 예전 검사 호환으로 칸만 남김)
+        bool m_isSupporter{};            // 서포터 식으로 쟀는지
+        double m_amplify{};              // 슬롯 재련 공격 증폭력 합
+        double m_skillPowerPercent{};    // 스킬 위력 % 합 (딜러만)
+        double m_skillDamagePercent{};   // 스킬 피해 % 합 (딜러만)
+        double m_supportPercent{};       // 스킬 위력 지원 + 스킬 피해 지원 % 합 (서포터만)
+        double m_amplifyFactor{ 1.0 };   // 공격 증폭력 요소 값
+        double m_skillFactor{ 1.0 };     // 스킬 요소 값
+        double m_gemDamageFactor{ 1.0 }; // 보석 피해 요소 값 (서포터 = 피해 칸 레벨 합 몫)
+        double m_gemHasteFactor{ 1.0 };  // 보석 가속 요소 값 (서포터 = 가속 칸 레벨 합 몫)
     };
 
     // 피해 배율 요소 (화면 배율 내역 순서)
     enum class PhaseFactorKind : std::size_t
     {
         FACTOR_ATTACK,      // 공격력 (주스탯 · 무기 공격력 · 기본 공격력)
-        FACTOR_SKILL,       // 스킬 위력 · 스킬 피해
-        FACTOR_GEM_DAMAGE,  // 보석 피해량 (기량 요소는 회귀 결과로 뺌)
+        FACTOR_AMPLIFY,     // 공격 증폭력 (슬롯 재련)
+        FACTOR_SKILL,       // 스킬 위력 · 스킬 피해 (서포터는 지원 합)
+        FACTOR_GEM_DAMAGE,  // 보석 피해 칸 (기량 요소는 회귀 결과로 뺌)
+        FACTOR_GEM_HASTE,   // 보석 가속 칸
         FACTOR_COUNT        // 요소 개수 (끝 표식)
     };
     inline constexpr std::size_t PHASE_FACTOR_COUNT{ static_cast<std::size_t>(PhaseFactorKind::FACTOR_COUNT) };  // 요소 개수
@@ -122,10 +153,10 @@ export namespace LostArkMultiTool::Core  // 코어 네임스페이스 내보내�
         bool m_hasAttackBasis{};                           // 주스탯 · 무기 공격력을 읽어서 공격력 요소를 계산했는지 (못 읽으면 공격력 요소 1)
     };
 
-    // 무기고 → 2부 계산 입력 (장비 기본 효과 · 보석 · 마력 주입 줄 · 연마 줄 · 기량)
+    // 무기고 → 2부 계산 입력 (장비 기본 효과 · 보석 · 마력 주입 줄 · 연마 줄 · 슬롯 재련 · 역할 · 기량)
     [[nodiscard]] PhaseCombatState BuildPhaseState(const Models::CharacterArmory& armory);
 
-    // 상태 하나를 잼 (주스탯 · 무기 공격력 · 기본 공격력 · 스킬 % · 보석 평균 · 기량)
+    // 상태 하나를 잼 (주스탯 · 무기 공격력 · 기본 공격력 · 공격 증폭력 · 스킬 % · 보석, 역할에 맞는 식)
     [[nodiscard]] PhaseMeasure MeasurePhaseState(const PhaseCombatState& state);
 
     // 현재 → 목표 상대 계산 (실제 전투력이 없으면 배율만)
@@ -140,7 +171,10 @@ export namespace LostArkMultiTool::Core  // 코어 네임스페이스 내보내�
     // 연마 줄 하나를 종류의 번뜩임 값으로 바꾸기 (그 줄 위치에 나올 수 없는 종류 · 범위 밖 줄이면 그대로, 바꿨으면 true)
     bool ApplyPolishFlash(PhasePolishPart& part, std::size_t lineIndex, Models::CombatPhaseData::PolishKind kind);
 
-    // 계산에 넣는 줄인지 (종류를 알고 딜러 피해 배율에 들어가는 종류)
-    [[nodiscard]] bool IsEnchantLineCounted(const PhaseEnchantLine& line) noexcept;
+    // 슬롯 재련 단계 바꾸기 (0 ~ 25로 맞춤, 현재 단계와 같으면 현재 부위 그대로 · 다르면 공격 증폭력을 표 값으로)
+    void ApplyRefineStage(PhaseRefinePart& target, const PhaseRefinePart& current, int stage);
+
+    // 계산에 넣는 줄인지 (마력 주입 = 역할에 맞는 종류: 딜러는 '지원' 줄 제외 · 서포터는 '지원'이 아닌 스킬 줄 제외, 연마 = 공격력에 들어가는 종류)
+    [[nodiscard]] bool IsEnchantLineCounted(const PhaseEnchantLine& line, bool isSupporter) noexcept;
     [[nodiscard]] bool IsPolishLineCounted(const PhasePolishLine& line) noexcept;
 }

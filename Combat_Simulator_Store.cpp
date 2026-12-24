@@ -80,6 +80,9 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
         constexpr std::string_view KEY_LINES{ "Lines" };       // 줄 목표 배열 키
         constexpr std::string_view KEY_KIND{ "Kind" };         // 옵션 종류 키
         constexpr std::string_view KEY_POLISH{ "Polish" };     // 연마 부위 목표 배열 키
+        constexpr std::string_view KEY_REFINE{ "Refine" };     // 슬롯 재련 목표 배열 키
+        constexpr std::string_view KEY_STAGE{ "Stage" };       // 목표 재련 단계 키
+        constexpr int PHASE_MAX_REFINE_STAGE{ Models::CombatPhaseData::MAX_REFINE_STAGE };   // 2부 슬롯 재련 최고 단계
         constexpr int PHASE_MAX_GEM_LEVEL{ Models::CombatPhaseData::MAX_GEM_LEVEL };   // 2부 보석 최대 레벨 (성휘 12)
         constexpr int PHASE_MAX_PHASE{ Models::CombatPhaseData::MAX_PHASE };           // 2부 최고 위상
         constexpr int PHASE_MAX_PROWESS{ Models::CombatPhaseData::MAX_PROWESS };       // 2부 기량 상한
@@ -290,6 +293,15 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
                 }
                 phase.m_polishTargets.push_back(std::move(target));  // 부위 목표 추가
             }
+            for (const JSONValue& part : root.FindMember(KEY_REFINE).GetItems())  // 슬롯 재련 목표마다 (키가 없는 예전 파일이면 빈 목록 = 현재 유지)
+            {
+                CombatRefineTarget target;  // 부위 목표
+                ReadString(part.FindMember(KEY_TYPE), target.m_type);  // 부위 Type
+                const std::optional<int> stage{ ReadInt(part.FindMember(KEY_STAGE), PHASE_MAX_REFINE_STAGE) };  // 목표 단계 (0 ~ 25로 맞춤)
+                if (target.m_type.empty() || !stage.has_value()) continue;  // 부위 · 단계를 못 읽으면 건너뜀 (0단계도 목표가 될 수 있어서 기본값으로 채우지 않음)
+                target.m_stage = *stage;  // 목표 단계 기록
+                phase.m_refineTargets.push_back(std::move(target));  // 부위 목표 추가
+            }
             return phase;  // 2부 목표 반환
         }
 
@@ -311,6 +323,9 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
             {
                 polish.push_back(MakeObject({ { KEY_TYPE, MakeString(part.m_type) }, { KEY_LINES, MakeStrings(part.m_lines) } }));  // Type · 줄별 종류 키
             }
+            std::vector<JSONValue> refine;  // 슬롯 재련 목표 JSON 목록
+            refine.reserve(phase.m_refineTargets.size());  // 개수만큼 메모리 미리 확보
+            for (const CombatRefineTarget& part : phase.m_refineTargets) refine.push_back(MakeObject({ { KEY_TYPE, MakeString(part.m_type) }, { KEY_STAGE, MakeNumber(part.m_stage) } }));  // Type · 목표 단계
 
             std::vector<std::string> keys{ std::string{ KEY_CHARACTER_NAME }, std::string{ KEY_GEM_TARGETS } };  // 키 목록 (캐릭터 · 보석)
             std::vector<JSONValue> values{ MakeString(phase.m_characterName), MakeNumbers(phase.m_gemTargets) };  // 값 목록
@@ -323,6 +338,8 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
             values.push_back(JSONValue::CreateArray(std::move(slots)));  // 슬롯 목표 값
             keys.emplace_back(KEY_POLISH);  // 연마 목표 키
             values.push_back(JSONValue::CreateArray(std::move(polish)));  // 연마 목표 값
+            keys.emplace_back(KEY_REFINE);  // 슬롯 재련 목표 키
+            values.push_back(JSONValue::CreateArray(std::move(refine)));  // 슬롯 재련 목표 값
             return JSONValue::CreateObject(std::move(keys), std::move(values));  // 2부 목표 객체 반환
         }
     }

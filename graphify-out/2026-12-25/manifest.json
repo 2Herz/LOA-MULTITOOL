@@ -1501,35 +1501,35 @@
     "language": "language=.cpp"
   },
   "Combat_Simulator_Manager.cpp": {
-    "mtime": 1798095238.5859804,
-    "seen": 1798095775.3978808,
-    "ast_hash": "61de851a02cf91d62a53781c9a2abcd9",
+    "mtime": 1798140221.84039,
+    "seen": 1798141285.4810917,
+    "ast_hash": "9570f31cf644279813cd9510124ea57b",
     "semantic_hash": ""
   },
   "Combat_Simulator_Manager.ixx": {
-    "mtime": 1798095230.481872,
-    "seen": 1798095775.3978846,
-    "ast_hash": "2dca538079201889eecc199e594ac4c5",
+    "mtime": 1798140221.8378043,
+    "seen": 1798141285.4810977,
+    "ast_hash": "efece156617bcc5be522fb72259bba32",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
   "Combat_Simulator_Store.cpp": {
-    "mtime": 1798095230.483382,
-    "seen": 1798095775.3978882,
-    "ast_hash": "9c72cfe48265d2617fd55d04213a3ec8",
+    "mtime": 1798140221.8367507,
+    "seen": 1798141285.4811034,
+    "ast_hash": "41b021e80d6087ad1cffcb3f1bb007d1",
     "semantic_hash": ""
   },
   "Combat_Simulator_Store.ixx": {
-    "mtime": 1798095230.482377,
-    "seen": 1798095775.397892,
-    "ast_hash": "09ef50129e3970ce72e6947369a56b9c",
+    "mtime": 1798140221.834584,
+    "seen": 1798141285.4811103,
+    "ast_hash": "26c83b1803f1e8fe6b7dee09d6109f89",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
   "Combat_Simulator_View.cpp": {
-    "mtime": 1798095230.4843829,
-    "seen": 1798095775.3978963,
-    "ast_hash": "f00add71d84e3c7b980729be3baecb34",
+    "mtime": 1798140221.8428116,
+    "seen": 1798141285.4811177,
+    "ast_hash": "45ac2b519ea27323cbe8dcf2b61ea9ca",
     "semantic_hash": ""
   },
   "Combat_Simulator_View.ixx": {
@@ -1695,9 +1695,9 @@
     "language": "language=.cpp"
   },
   "Self_Test.cpp": {
-    "mtime": 1798095473.4225883,
-    "seen": 1798095775.3989425,
-    "ast_hash": "5cb80404ed0114cbf71fd56d0bb461b2",
+    "mtime": 1798140582.3025074,
+    "seen": 1798141285.4838932,
+    "ast_hash": "6ce728b761ae93ff9baafaa5ac24f1d7",
     "semantic_hash": ""
   },
   "Self_Test.ixx": {
@@ -2543,41 +2543,41 @@
     "language": "language=.cpp"
   },
   "Combat_Phase_Data.cpp": {
-    "mtime": 1798077171.5230575,
-    "seen": 1798079332.7544994,
-    "ast_hash": "f0044d15b91a4606e36d981678c99f5a",
+    "mtime": 1798140330.808529,
+    "seen": 1798141285.481021,
+    "ast_hash": "a51e54adfdc2e01179661eafdf7d0965",
     "semantic_hash": ""
   },
   "Combat_Phase_Data.ixx": {
-    "mtime": 1798095180.605577,
-    "seen": 1798095775.397843,
-    "ast_hash": "878793b6da9706e63978fe75cd005a78",
+    "mtime": 1798140330.8095276,
+    "seen": 1798141285.4810283,
+    "ast_hash": "c4947e95123b7eb9048ce1efc2404a59",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
   "Combat_Phase_Editor.cpp": {
-    "mtime": 1798095199.4399312,
-    "seen": 1798095775.397848,
-    "ast_hash": "8d3717735d8979be5bfabd1b20fda3f1",
+    "mtime": 1798140221.833583,
+    "seen": 1798141285.4810352,
+    "ast_hash": "60c8b2d2357477f40d1c74a95ec60cb4",
     "semantic_hash": ""
   },
   "Combat_Phase_Editor.ixx": {
-    "mtime": 1798077464.7091768,
-    "seen": 1798079332.754519,
-    "ast_hash": "3561b85bb6850b073fb48ba85b2b29d4",
+    "mtime": 1798140221.831253,
+    "seen": 1798141285.4810417,
+    "ast_hash": "e5d10cb296c214f8aff01d38eaf369da",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
   "Combat_Phase_Model.cpp": {
-    "mtime": 1798095180.604575,
-    "seen": 1798095775.3978562,
-    "ast_hash": "cf6338e22ec180a0803566f9d49db686",
+    "mtime": 1798140139.8069756,
+    "seen": 1798141285.4810495,
+    "ast_hash": "5ae1be86d05390fa34ceec5fd46504f7",
     "semantic_hash": ""
   },
   "Combat_Phase_Model.ixx": {
-    "mtime": 1798095295.9841642,
-    "seen": 1798095775.39786,
-    "ast_hash": "def53509012382781f726af4454dc30d",
+    "mtime": 1798140139.8059752,
+    "seen": 1798141285.4810555,
+    "ast_hash": "25cf4e60e3c7e12efe0282385bed8fd1",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -2666,9 +2666,33 @@
     "semantic_hash": ""
   },
   "tools/Fit-Phase2Combat.py": {
-    "mtime": 1798137925.5209491,
-    "seen": 1798137964.9171157,
-    "ast_hash": "6fbe31c00452f0459cb909a5071e216d",
+    "mtime": 1798140246.3407345,
+    "seen": 1798141285.4845037,
+    "ast_hash": "b14246ec053da9245cfb587f13f71d09",
+    "semantic_hash": ""
+  },
+  ".claude/launch.json": {
+    "mtime": 1798140406.4952507,
+    "seen": 1798141285.480295,
+    "ast_hash": "e670349f14577a9a2cd69be010ad4641",
+    "semantic_hash": ""
+  },
+  "tools/Check-Phase2Pairs.py": {
+    "mtime": 1798139761.1921256,
+    "seen": 1798141285.4844604,
+    "ast_hash": "5cedd3a31d958a64af611743f6bf465f",
+    "semantic_hash": ""
+  },
+  "tools/Work-Dashboard.py": {
+    "mtime": 1798140406.3773758,
+    "seen": 1798141285.4845872,
+    "ast_hash": "0dd6892cfabe6b9b1141fe80b5bbc193",
+    "semantic_hash": ""
+  },
+  "tools/Work-Dashboard.html": {
+    "mtime": 1798140457.702542,
+    "seen": 1798141285.4846523,
+    "ast_hash": "c1456d5ce16b2a86321f1f049b47cf48",
     "semantic_hash": ""
   }
 }

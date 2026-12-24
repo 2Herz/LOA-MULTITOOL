@@ -5,7 +5,8 @@ import std;  // 표준 라이브러리 모듈 가져오기
 // 2부(12/23) 이후 수치가 공개 · 실측된 효과만 모은 표 (전투력 시뮬레이터 2부 상대 모델이 사용)
 // 출처: Verify/patch/2026-12-23/2부_가이드_정리.md 4-2(연마 · 마력 주입) · 4-3(기량) · 4-4(보석),
 //       마력주입_위상별_수치표.csv (1 ~ 11위상 770칸 = 1위상 값 × (100 + 15 × (위상 − 1)) ÷ 100 버림과 전부 일치),
-//       마력주입_위상별_기본효과.csv (위상 기본 효과 기본 공격력 %)
+//       마력주입_위상별_기본효과.csv (위상 기본 효과 기본 공격력 %),
+//       무기고 툴팁 실측 (슬롯 재련 단계별 공격 증폭력 1 ~ 25단계 1,200명 · 가속 칸 보석 재사용 대기시간 감소 % 1 ~ 12레벨)
 // 1부 계수(CombatCoefficientData, 자동 생성 파일)는 건드리지 않고 그대로 둠 → 2부 화면은 이 모듈만 씀
 export namespace LostArkMultiTool::Models::CombatPhaseData  // 2부 수치 데이터 네임스페이스 내보내기 시작
 {
@@ -14,6 +15,8 @@ export namespace LostArkMultiTool::Models::CombatPhaseData  // 2부 수치 데�
     inline constexpr int MAX_PHASE{ 11 };    // 지금 열린 최고 위상 (업데이트로 늘어나면 이 값과 위상 기본 효과 표를 함께 늘림)
     inline constexpr int MIN_GEM_LEVEL{ 1 };   // 보석 최저 레벨 (광휘 1)
     inline constexpr int MAX_GEM_LEVEL{ 12 };  // 보석 최고 레벨 (성휘 12)
+    inline constexpr int MIN_REFINE_STAGE{ 0 };   // 슬롯 재련 최저 단계 (재련 안 함)
+    inline constexpr int MAX_REFINE_STAGE{ 25 };  // 슬롯 재련 최고 단계
     inline constexpr int MAX_PROWESS{ 9999 };  // 저장 파일 기량 목표(Phase2.Prowess)를 읽을 때 상한 (값은 보존만 하고 계산에 쓰지 않음)
     inline constexpr double PROWESS_DAMAGE_PERCENT_PER_100{ 2.86 };   // 기량 100당 적에게 주는 피해 +2.86% (공식 안내) — 계산에 쓰지 않음 (1,200명 회귀에서 전투력 영향 확인 안 됨)
     inline constexpr std::string_view PROWESS_STAT_TYPE{ "기량" };     // API Stats Type의 기량 이름
@@ -73,6 +76,14 @@ export namespace LostArkMultiTool::Models::CombatPhaseData  // 2부 수치 데�
         KIND_COUNT                   // 종류 개수 (끝 표식)
     };
 
+    // 슬롯 재련 공격 증폭력 묶음 (재련할 수 있는 8부위)
+    enum class RefineGroup : std::size_t
+    {
+        GROUP_WEAPON,  // 무기 · 완갑
+        GROUP_ARMOR,   // 투구 · 견갑 · 상의 · 하의 · 장갑 · 허리띠
+        GROUP_COUNT    // 묶음 개수 (끝 표식)
+    };
+
     inline constexpr std::size_t ENCHANT_GRADE_COUNT{ static_cast<std::size_t>(EnchantGrade::GRADE_COUNT) };  // 등급 개수
     inline constexpr std::size_t ENCHANT_KIND_COUNT{ static_cast<std::size_t>(EnchantKind::KIND_COUNT) };     // 마력 주입 종류 개수
     inline constexpr std::size_t POLISH_KIND_COUNT{ static_cast<std::size_t>(PolishKind::KIND_COUNT) };       // 연마 종류 개수
@@ -80,6 +91,11 @@ export namespace LostArkMultiTool::Models::CombatPhaseData  // 2부 수치 데�
     // ===== 부위 → 묶음 =====
     [[nodiscard]] std::optional<EnchantGroup> FindEnchantGroup(std::string_view type) noexcept;  // 장비 Type → 마력 주입 묶음 (마력 주입 부위가 아니면 nullopt)
     [[nodiscard]] PolishGroup GetPolishGroup(std::string_view type) noexcept;                    // 장비 Type → 연마 수치 묶음 (무기류가 아니면 방어구 묶음)
+    [[nodiscard]] std::optional<RefineGroup> FindRefineGroup(std::string_view type) noexcept;    // 장비 Type → 슬롯 재련 묶음 (재련 부위가 아니면 nullopt)
+
+    // ===== 슬롯 재련 =====
+    // 재련 단계의 공격 증폭력 (장비 등급과 무관, 0단계 · 범위 밖은 0)
+    [[nodiscard]] double GetAttackAmplify(RefineGroup group, int stage) noexcept;
 
     // ===== 마력 주입 =====
     [[nodiscard]] std::optional<EnchantKind> ParseEnchantKind(std::string_view name) noexcept;   // 툴팁 효과 이름 → 종류 (모르면 nullopt)
@@ -88,6 +104,7 @@ export namespace LostArkMultiTool::Models::CombatPhaseData  // 2부 수치 데�
     [[nodiscard]] std::string_view GetEnchantGradeName(EnchantGrade grade) noexcept;             // 등급 → 화면 이름 (UTF-8)
     [[nodiscard]] bool IsEnchantPercentKind(EnchantKind kind) noexcept;                          // 퍼센트 옵션인지 (스킬 위력 · 스킬 피해 · 지원)
     [[nodiscard]] bool IsEnchantDamageKind(EnchantKind kind) noexcept;                           // 딜러 피해 배율에 넣는 종류인지 (스킬 위력 · 스킬 피해 · 기본 공격력 · 힘민지)
+    [[nodiscard]] bool IsEnchantSupporterKind(EnchantKind kind) noexcept;                        // 서포터 배율에 넣는 종류인지 (스킬 위력 지원 · 스킬 피해 지원 · 기본 공격력 · 힘민지)
 
     // 묶음 · 종류 · 등급 · 위상의 옵션 수치 (N위상 = 1위상 × (100 + 15 × (N − 1)) ÷ 100 버림, % 옵션은 소수 둘째 자리까지)
     [[nodiscard]] std::optional<double> GetEnchantValue(EnchantGroup group, EnchantKind kind, EnchantGrade grade, int phase) noexcept;
@@ -100,6 +117,7 @@ export namespace LostArkMultiTool::Models::CombatPhaseData  // 2부 수치 데�
 
     // ===== 보석 (광휘 1 ~ 10 · 성휘 11 · 12, 범위 밖은 0) =====
     [[nodiscard]] double GetGemDamagePercent(int level) noexcept;       // 피해 칸 효과: 피해량 % (8레벨 36)
+    [[nodiscard]] double GetGemHastePercent(int level) noexcept;        // 가속 칸 효과: 재사용 대기시간 감소 % (8레벨 20)
     [[nodiscard]] double GetGemBaseAttackPercent(int level) noexcept;   // 슬롯 공용 효과: 기본 공격력 % (8레벨 0.8)
 
     // ===== 연마 효과 =====

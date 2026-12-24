@@ -90,8 +90,8 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view PLUS_TEXT{ L"+" };  // 양수 부호 글자
         constexpr std::wstring_view NO_SIGN_TEXT{ L"" };  // 부호 없음 글자
         constexpr std::wstring_view NO_FACTOR_CHANGE_TEXT{ L"변화 없음" };  // 배율 변화 없음 글자
-        constexpr std::array<std::wstring_view, Core::PHASE_FACTOR_COUNT> FACTOR_NAMES{ L"공격력", L"스킬", L"보석 피해" };   // 배율 요소 화면 이름 (PhaseFactorKind 순서)
-        constexpr std::wstring_view SUPPORTER_NOTE{ L"서포터 전투력(십자가)은 딜 기준이 아니어서 이 추정과 많이 다를 수 있어요." };   // 서포터 안내
+        constexpr std::array<std::wstring_view, Core::PHASE_FACTOR_COUNT> FACTOR_NAMES{ L"공격력", L"공격 증폭력", L"스킬", L"보석 피해", L"보석 가속" };   // 배율 요소 화면 이름 (PhaseFactorKind 순서)
+        constexpr std::wstring_view SUPPORTER_NOTE{ L"서포터는 '지원' 줄 합과 보석 레벨 합으로 계산해요 (40명으로 확인)." };   // 서포터 안내 (장비를 바꾼 서포터 40명 검증, 오차 중앙값 0.14% · 90% 지점 0.74%)
         constexpr std::wstring_view NO_ATTACK_BASIS_NOTE{ L"장비 주스탯 · 무기 공격력을 읽지 못해 공격력 요소는 계산에서 뺐어요." };   // 공격력 요소를 못 잰 안내
 
         constexpr std::wstring_view NOTICE_TITLE{ L"알림" };  // 알림 제목
@@ -141,6 +141,22 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             return static_cast<int>(Core::NumberFormat::ParseNumber(text));  // 숫자로 변환해 반환
         }
 
+        // 목표 재련 입력 글자 → 단계 (0 ~ 25로 맞춤, 비었거나 숫자가 아닌 글자가 섞이면 nullopt = 현재 단계)
+        [[nodiscard]] std::optional<int> ParseRefineStage(std::wstring_view text) noexcept
+        {
+            constexpr int DECIMAL_BASE{ 10 };  // 십진수 자리 올림
+            const std::wstring_view trimmed{ TrimSpaces(text) };  // 양 끝 공백을 뺀 글자
+            if (trimmed.empty()) return std::nullopt;  // 비어 있으면 값 없음
+
+            int stage{};  // 읽은 단계
+            for (const wchar_t character : trimmed)  // 글자마다
+            {
+                if (character < L'0' || character > L'9') return std::nullopt;  // 숫자가 아니면 값 없음
+                stage = std::min(stage * DECIMAL_BASE + static_cast<int>(character - L'0'), Data::MAX_REFINE_STAGE);  // 최고 단계를 넘으면 최고 단계로 (긴 숫자도 넘치지 않음)
+            }
+            return std::max(stage, Data::MIN_REFINE_STAGE);  // 단계 반환
+        }
+
         // 선택지 번호 ↔ 보석 레벨 (1번 = 1레벨 ... 12번 = 12레벨)
         [[nodiscard]] int ToGemLevel(std::size_t index) noexcept  // 선택지 번호 → 보석 레벨
         {
@@ -177,6 +193,14 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             items[VAMBRACE_ROW] = &armory.m_vambraceItem;  // 완갑
             items[BELT_ROW] = &armory.m_beltItem;          // 허리띠
             return items;  // 장비 포인터 반환
+        }
+
+        // 장비 Type → 재련 부위 번호 (없으면 nullopt, 재련 부위 Type은 서로 겹치지 않음)
+        [[nodiscard]] std::optional<std::size_t> FindRefineIndex(const Core::PhaseCombatState& state, std::string_view type)
+        {
+            const auto found{ std::ranges::find(state.m_refineParts, type, &Core::PhaseRefinePart::m_type) };  // Type이 같은 부위 검색
+            if (found == state.m_refineParts.end()) return std::nullopt;  // 없으면 값 없음
+            return static_cast<std::size_t>(std::distance(state.m_refineParts.begin(), found));  // 부위 번호 반환
         }
 
         // 연마 단계 글자 (0이면 "-")
@@ -226,6 +250,16 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
                     if (found == POLISH_KIND_KEYS.end()) continue;  // 빈 키 · 모르는 키 = 현재 유지
                     (void)Core::ApplyPolishFlash(part, line, static_cast<Data::PolishKind>(std::distance(POLISH_KIND_KEYS.begin(), found)));  // 번뜩임 값으로 (그 줄에 나올 수 없으면 그대로)
                 }
+            }
+
+            // 슬롯 재련: 같은 Type의 부위에 목표 단계 반영 (안 낀 부위는 건너뜀)
+            for (const Services::CombatRefineTarget& saved : phase.m_refineTargets)  // 저장된 부위마다
+            {
+                const std::optional<std::size_t> index{ FindRefineIndex(target, saved.m_type) };  // 같은 부위 찾기
+                if (!index.has_value()) continue;  // 없으면 건너뜀
+                Core::PhaseRefinePart& part{ target.m_refineParts[*index] };  // 목표 부위 (아직 현재 값 그대로)
+                const Core::PhaseRefinePart now{ part };  // 현재 부위 복사
+                Core::ApplyRefineStage(part, now, saved.m_stage);  // 목표 단계로
             }
         }
     }
@@ -411,7 +445,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
     // 무기고 → 2부 현재 상태, 목표 = 현재 (같은 캐릭터를 다시 조회했으면 저장된 2부 목표를 범위 안으로 맞춰서 복원)
     void CombatSimulatorManager::ApplyArmory(Models::CharacterArmory armory)
     {
-        Core::PhaseCombatState current{ Core::BuildPhaseState(armory) };  // 현재 상태 (장비 기본 효과 · 보석 · 마력 주입 · 연마, 기량은 표시용)
+        Core::PhaseCombatState current{ Core::BuildPhaseState(armory) };  // 현재 상태 (장비 기본 효과 · 보석 · 마력 주입 · 연마 · 슬롯 재련 · 역할, 기량은 표시용)
         Core::PhaseCombatState target{ current };  // 목표 상태는 현재 상태에서 시작
 
         Services::CombatPhaseSettings& phase{ m_store->GetSettings().m_phase };  // 2부 저장 목표 (1부 목표는 건드리지 않음)
@@ -433,9 +467,15 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 
     // ===================== 사용자 입력 =====================
 
-    // 장비 표: 마력 주입 슬롯 행의 목표 위상 입력 → 1 ~ 11로 맞춰서 반영 (슬롯 재련 행 · 다른 칸 · 숫자가 아니면 원래 값으로)
+    // 장비 표: 위 8행 = 목표 재련, 마력 주입 슬롯 행 = 목표 위상 입력 → 1 ~ 11로 맞춰서 반영 (다른 칸 · 숫자가 아니면 원래 값으로)
     void CombatSimulatorManager::OnGearCellEdited(std::size_t row, CombatGearColumn column, const std::wstring& text)
     {
+        if (column == CombatGearColumn::COLUMN_TARGET_ENHANCEMENT && row < REFINE_ROW_COUNT)  // 슬롯 재련 행의 목표 칸이면
+        {
+            OnRefineCellEdited(row, text);  // 목표 재련 처리
+            return;  // 처리 끝
+        }
+
         const std::optional<int> value{ ParseInteger(text) };  // 입력 글자를 정수로 변환
         const bool isPhaseCell{ column == CombatGearColumn::COLUMN_TARGET_ENHANCEMENT && row >= REFINE_ROW_COUNT };  // 마력 주입 슬롯 행의 목표 위상 칸인지
         const std::size_t slotIndex{ isPhaseCell ? row - REFINE_ROW_COUNT : 0 };  // 슬롯 번호
@@ -451,6 +491,26 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         SaveData();  // 파일에 저장
         RefreshGears();  // 장비 표 갱신
         RefreshCards();  // 마력 주입 카드(위상 · 줄 수치) 갱신
+        RefreshResult();  // 결과 갱신
+    }
+
+    // 슬롯 재련 행: 목표 단계 입력 → 0 ~ 25로 맞춰서 반영 (빈 값 · 문자면 현재 단계로 되돌림, 안 낀 부위는 무시)
+    void CombatSimulatorManager::OnRefineCellEdited(std::size_t row, const std::wstring& text)
+    {
+        if (!m_armory.has_value() || row >= REFINE_ROW_COUNT) return;  // 조회 전 · 범위 밖 행이면 무시
+        const std::optional<Models::GearItem>& item{ *GetRefineItems(*m_armory)[row] };  // 이 행의 장비
+        const std::optional<std::size_t> index{ item.has_value() ? FindRefineIndex(m_current, item->m_type) : std::nullopt };  // 재련 부위 번호
+        if (!index.has_value() || *index >= m_target.m_refineParts.size())  // 안 낀 부위 · 모르는 부위면
+        {
+            RefreshGears();  // 장비 표를 원래 값으로 되돌림
+            return;  // 처리 끝
+        }
+
+        const Core::PhaseRefinePart& now{ m_current.m_refineParts[*index] };  // 현재 부위
+        Core::ApplyRefineStage(m_target.m_refineParts[*index], now, ParseRefineStage(text).value_or(now.m_stage));  // 목표 단계 반영 (못 읽으면 현재 단계)
+        StoreTargets();  // 목표 기록
+        SaveData();  // 파일에 저장
+        RefreshGears();  // 장비 표 갱신
         RefreshResult();  // 결과 갱신
     }
 
@@ -543,7 +603,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             Core::NumberFormat::FormatNumber(m_armory->m_itemAvgLevel, LEVEL_DECIMALS), power), false);
     }
 
-    // 장비 표: 위 8행 = 슬롯 재련 부위(재련 · 연마, 계산 제외), 아래 = 마력 주입 슬롯(현재 · 목표 위상 · 연마)
+    // 장비 표: 위 8행 = 슬롯 재련 부위(현재 · 목표 재련 · 연마), 아래 = 마력 주입 슬롯(현재 · 목표 위상 · 연마)
     void CombatSimulatorManager::RefreshGears()
     {
         if (!m_view) return;  // 화면이 없으면 중단
@@ -566,8 +626,15 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             row.m_partName = ToWideMessage((*item)->m_type);  // API Type 그대로 (견갑 · 허리띠 …)
             row.m_itemName = ToWideMessage((*item)->m_name);  // 아이템 이름 글자
             row.m_gradeName = (*item)->m_grade;  // 등급 이름 (글자색용)
-            row.m_currentEnhancement = std::format(ENHANCEMENT_FORMAT, (*item)->m_enhancement);  // 슬롯 재련 단계 (계산 제외)
+            row.m_currentEnhancement = std::format(ENHANCEMENT_FORMAT, (*item)->m_enhancement);  // 현재 슬롯 재련 단계
             row.m_targetAdvanced = FormatPolishStage((*item)->m_polishStage);  // 연마 단계
+
+            const std::optional<std::size_t> refineIndex{ FindRefineIndex(m_current, (*item)->m_type) };  // 재련 부위 번호
+            if (!refineIndex.has_value() || *refineIndex >= m_target.m_refineParts.size()) continue;  // 모르는 부위면 목표 칸은 잠금 그대로
+            const Core::PhaseRefinePart& goal{ m_target.m_refineParts[*refineIndex] };  // 목표 부위
+            row.m_targetEnhancement = std::to_wstring(goal.m_stage);  // 목표 재련 단계 (편집 칸이라 숫자만)
+            row.m_isTargetEditable = true;  // 목표 재련 입력 가능
+            row.m_hasChange = goal.m_stage != m_current.m_refineParts[*refineIndex].m_stage;  // 단계가 바뀌면 강조
         }
 
         // 마력 주입 슬롯 행 (목표 위상만 입력)
@@ -780,6 +847,14 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
                 saved.m_lines.emplace_back(kindIndex < POLISH_KIND_KEYS.size() ? POLISH_KIND_KEYS[kindIndex] : std::string_view{});  // 종류 키 또는 빈 글자
             }
             phase.m_polishTargets.push_back(std::move(saved));  // 부위 목표 추가
+        }
+
+        // 슬롯 재련: 단계를 바꾼 부위만
+        phase.m_refineTargets.clear();  // 다시 만듦
+        for (std::size_t index{}; index < m_target.m_refineParts.size() && index < m_current.m_refineParts.size(); ++index)  // 부위마다
+        {
+            const Core::PhaseRefinePart& goal{ m_target.m_refineParts[index] };  // 목표 부위
+            if (goal.m_stage != m_current.m_refineParts[index].m_stage) phase.m_refineTargets.push_back(Services::CombatRefineTarget{ goal.m_type, goal.m_stage });  // 바뀐 단계 저장
         }
     }
 

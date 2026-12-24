@@ -14,7 +14,7 @@ import LostArkMultiTool.Views.CombatSimulatorView;  // 전투력 시뮬레이터
 
 export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내기 시작
 {
-    // 전투력 시뮬레이터 최상위 매니저 (2부: 캐릭터 무기고 조회 → 목표 위상 · 마력 주입 줄 · 연마 줄 · 보석 · 기량 → 예상 전투력 추정)
+    // 전투력 시뮬레이터 최상위 매니저 (2부: 캐릭터 무기고 조회 → 목표 슬롯 재련 · 위상 · 마력 주입 줄 · 연마 줄 · 보석 → 예상 전투력 추정)
     // ToolManager(탭으로 동작) 상속 (Application이 하나만 만들어 소유)
     // 화면구성 · 렌더링 = CombatSimulatorView, 카드 행 = CombatPhaseEditor,
     // 계산 = CombatPhaseModel (실제 전투력 기준 상대 모델: 예상 = 실제 × 목표 피해 배율 ÷ 현재 피해 배율, 1부 계수는 쓰지 않음),
@@ -50,7 +50,8 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         void ApplyArmory(Models::CharacterArmory armory);   // 무기고 → 현재 상태 + 목표 (같은 캐릭터면 저장된 목표 복원)
 
         // ===== 사용자 입력 =====
-        void OnGearCellEdited(std::size_t row, CombatGearColumn column, const std::wstring& text);  // 장비 칸 편집 처리 (2부: 목표 위상)
+        void OnGearCellEdited(std::size_t row, CombatGearColumn column, const std::wstring& text);  // 장비 칸 편집 처리 (2부: 위 8행 = 목표 재련, 그 아래 = 목표 위상)
+        void OnRefineCellEdited(std::size_t row, const std::wstring& text);  // 슬롯 재련 행의 목표 단계 처리 (0 ~ 25, 빈 값 · 문자면 현재 단계)
         void OnQualityChanged(const std::wstring& text);  // 2부: 기량 칸 (계산 제외 · 입력 잠금, 알림이 오면 현재 값으로 되돌림)
         void OnGemTargetSelected(std::size_t index);                       // 모든 보석 목표 (한꺼번에)
         void OnGemCellEdited(std::size_t row, const std::wstring& text);   // 보석 하나 목표 (개별로 덮어씀)

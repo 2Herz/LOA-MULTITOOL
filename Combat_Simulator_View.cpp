@@ -21,7 +21,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         // ===== 장비 표 =====
         constexpr std::size_t GEAR_COLUMN_COUNT{ static_cast<std::size_t>(CombatGearColumn::COLUMN_COUNT) };  // 장비 표 열 개수
         constexpr std::array<std::wstring_view, GEAR_COLUMN_COUNT> GEAR_HEADERS{  // 장비 표 머리글
-            L"부위", L"아이템", L"슬롯 재련", L"현재 위상", L"목표 위상", L"연마" };   // 2부 열 이름 (CombatGearColumn 쓰임새와 같은 순서)
+            L"부위", L"아이템", L"슬롯 재련", L"현재 위상", L"목표", L"연마" };   // 2부 열 이름 (CombatGearColumn 쓰임새와 같은 순서, 목표 = 위 8행은 재련 · 나머지는 위상)
         constexpr std::array<float, GEAR_COLUMN_COUNT> GEAR_WEIGHTS{ 0.6f, 2.6f, 0.8f, 0.8f, 0.8f, 0.8f };  // 장비 표 열 너비 비율
 
         // ===== 보석 표 =====
@@ -38,7 +38,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::array<std::wstring_view, LIST_COLUMN_COUNT> LIST_HEADERS{ L"항목", L"현재", L"목표" };  // 목록형 표 머리글
         constexpr std::array<float, LIST_COLUMN_COUNT> LIST_WEIGHTS{ 1.2f, 1.6f, 1.6f };  // 목록형 표 열 너비 비율
         constexpr std::array<std::wstring_view, CARD_COUNT> CARD_TITLES{  // 카드 제목 목록 (2부: 마력 주입 · 연마 · 계산 제외 · 계산 내역)
-            L"마력 주입 효과", L"연마 효과", L"계산 제외 (수치 미공개)", L"계산 내역" };
+            L"마력 주입 효과", L"연마 효과", L"계산 제외", L"계산 내역" };
         constexpr std::array<std::wstring_view, CARD_COUNT> CARD_EYEBROWS{ L"MAGIC INJECTION", L"POLISH", L"EXCLUDED", L"BREAKDOWN" };  // 카드 영문 소제목 (마력 주입 · 연마 · 계산 제외 · 계산 내역)
         constexpr std::array<std::wstring_view, CARD_COUNT> CARD_HINTS{ L"줄을 고르면 위에서 변경", L"번뜩임 값으로 바꿔 보기", L"전투력 계산에 넣지 않음", L"현재 → 목표" };  // 카드 머리말 오른쪽 안내
 
@@ -64,7 +64,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view GEM_TARGET_TEXT{ L"모든 보석 목표 레벨" };  // 보석 전체 목표 안내 글자
         constexpr std::wstring_view GEAR_PANEL_EYEBROW{ L"EQUIPMENT" };  // 장비 재련 카드 영문 소제목
         constexpr std::wstring_view GEAR_PANEL_TITLE{ L"장비 · 위상 · 연마 (16부위)" };  // 2부 장비 상자 제목
-        constexpr std::wstring_view GEAR_PANEL_HINT{ L"목표 위상 칸에 1 ~ 11 입력" };  // 장비 머리말 오른쪽 안내
+        constexpr std::wstring_view GEAR_PANEL_HINT{ L"목표: 재련 0 ~ 25 · 위상 1 ~ 11" };  // 장비 머리말 오른쪽 안내
         constexpr std::wstring_view OPTION_PANEL_EYEBROW{ L"GEMS" };  // 보석 카드 영문 소제목
         constexpr std::wstring_view OPTION_PANEL_TITLE{ L"보석 · 기량" };  // 2부 보석 · 기량 상자 제목 (무기 품질은 2부에 없어서 숨김)
         constexpr std::wstring_view OPTION_PANEL_HINT{ L"현재 → 목표" };  // 보석 머리말 오른쪽 안내
@@ -73,7 +73,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view CAPTION_CHANGE{ L"증감" };  // 증감 이름표
         constexpr std::wstring_view CAPTION_ITEM_LEVEL{ L"아이템 레벨" };  // 아이템 레벨 이름표 (2부 화면은 연마 단계를 바꾸지 않아서 현재 값)
         constexpr std::wstring_view ARROW_TEXT{ L"→" };  // 현재 → 예상 화살표
-        constexpr std::wstring_view NOTE_TEXT{ L"※ 추정치예요. 2부 전투력 공식은 공개되지 않아서 실제 전투력(API)에 '바꾼 뒤 피해 배율 ÷ 지금 피해 배율'을 곱해요. 수치가 공개된 효과(보석 · 위상 기본 효과 · 마력 주입 · 연마)만 넣고, 나머지는 '계산 제외' 카드에 따로 보여 줘요." };  // 2부 추정치 안내 문구 (1부 lopec 계수는 쓰지 않음)
+        constexpr std::wstring_view NOTE_TEXT{ L"※ 추정치예요. 2부 전투력 공식은 비공개라 실제 전투력(API)에 '바꾼 뒤 배율 ÷ 지금 배율'을 곱해요. 장비를 실제로 바꾼 캐릭터로 맞춰 본 오차는 보통 0.2%, 크면 1% 안팎이에요. 아이템 레벨 1740 미만은 확인하지 못했어요. 넣지 않은 효과는 '계산 제외' 카드에 있어요." };  // 2부 추정치 안내 문구 (오차 = 딜러 358명 · 서포터 40명 검증, 추가 안내까지 두 줄 안에 들어가게 짧게)
         constexpr std::wstring_view NOTE_EXTRA_SEPARATOR{ L" " };  // 안내 문구와 추가 안내 사이 구분 글자
 
         // 안내 문구 전체 글자 (추정치 안내 + 필요할 때 추가 안내)
@@ -131,7 +131,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr Core::TextStyle SUB_VALUE_STYLE{ Theme::FONT_SIZE_CHART_TITLE, Core::FontWeight::BOLD, Core::TextAlign::LEADING };  // 증감 · 아이템 레벨 글자 모양 (중간)
         constexpr Core::TextStyle CAPTION_STYLE{ Theme::FONT_SIZE_SMALL, Core::FontWeight::NORMAL, Core::TextAlign::LEADING };  // 결과 이름표 글자 모양 (작은 회색)
         constexpr Core::TextStyle ARROW_STYLE{ Theme::FONT_SIZE_TITLE, Core::FontWeight::BOLD, Core::TextAlign::CENTER };  // 화살표 글자 모양
-        constexpr Core::TextStyle NOTE_TEXT_STYLE{ Theme::FONT_SIZE_SMALL, Core::FontWeight::NORMAL, Core::TextAlign::LEADING };  // 안내 문구 글자 모양 (작게)
+        constexpr Core::TextStyle NOTE_TEXT_STYLE{ Theme::FONT_SIZE_SMALL, Core::FontWeight::NORMAL, Core::TextAlign::LEADING, Core::VerticalAlign::ALIGN_MIDDLE, Core::TextWrap::WORD_WRAP };  // 안내 문구 글자 모양 (작게, 자리 너비에 맞춰 두 줄로 줄바꿈)
 
         // 재련 · 품질 · 목록 숫자 칸: 숫자만
         [[nodiscard]] bool IsDigitCharacter(wchar_t character) noexcept  // 숫자 글자 판별
@@ -355,9 +355,9 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 
             setCell(CombatGearColumn::COLUMN_PART, gear.m_partName, UI::GridCellStyle{ Theme::LABEL_BACK_COLOR, Theme::HEADER_TEXT_COLOR, Core::FontWeight::BOLD }, false);  // 부위 이름 칸 (편집 불가)
             setCell(CombatGearColumn::COLUMN_ITEM, gear.m_itemName, UI::GridCellStyle{ Theme::CELL_BACK_COLOR, Theme::GetGradeColor(gear.m_gradeName), Core::FontWeight::BOLD }, false);  // 아이템 이름 칸 (등급 색, 편집 불가)
-            setCell(CombatGearColumn::COLUMN_CURRENT_ENHANCEMENT, gear.m_currentEnhancement, readonlyStyle, false);  // 2부 슬롯 재련 칸 (계산 제외)
+            setCell(CombatGearColumn::COLUMN_CURRENT_ENHANCEMENT, gear.m_currentEnhancement, readonlyStyle, false);  // 2부 현재 슬롯 재련 칸
             setCell(CombatGearColumn::COLUMN_CURRENT_ADVANCED, gear.m_currentAdvanced, readonlyStyle, false);  // 2부 현재 위상 칸
-            setCell(CombatGearColumn::COLUMN_TARGET_ENHANCEMENT, gear.m_targetEnhancement, gear.m_isTargetEditable ? targetStyle : lockedStyle, gear.m_isTargetEditable);  // 2부 목표 위상 칸 (마력 주입 부위만 편집 가능)
+            setCell(CombatGearColumn::COLUMN_TARGET_ENHANCEMENT, gear.m_targetEnhancement, gear.m_isTargetEditable ? targetStyle : lockedStyle, gear.m_isTargetEditable);  // 2부 목표 칸 (위 8행 = 재련, 마력 주입 부위 = 위상)
             const bool isAdvancedEditable{ gear.m_isTargetEditable && gear.m_isTargetAdvancedEditable };  // 상급 재련 편집 가능 여부
             setCell(CombatGearColumn::COLUMN_TARGET_ADVANCED, gear.m_targetAdvanced, isAdvancedEditable ? targetStyle : readonlyStyle, isAdvancedEditable);  // 2부 연마 단계 칸 (입력 없음 → 읽기 전용 모양)
         }

@@ -761,6 +761,30 @@ namespace LostArkMultiTool::Core::SelfTest
             }
             catch (const std::exception& error) { reporter.Check(false, "저장 파일 · 전투력 시뮬레이터", error.what()); }   // 예외
 
+            // T2-2 전투력 시뮬레이터 슬롯 재련 목표 (Phase2.Refine)
+            try
+            {
+                constexpr int CLAMPED_STAGE{ 25 };    // 99를 맞춘 단계
+                constexpr int KEPT_STAGE{ 0 };        // 0단계도 목표로 보존
+                const std::string oldInput{ R"({"CharacterName":"테스트","Targets":[{"Part":"무기","Enhancement":20,"Advanced":40}],"Phase2":{"CharacterName":"테스트","GemTargets":[10],"Prowess":120,"Slots":[],"Polish":[]}})" };   // Refine 없는 예전 파일
+                const Services::CombatSimulatorSettings oldSettings{ Services::CombatSimulatorStore::ReadSettings(Services::ParseJSONText(oldInput)) };   // 예외 없이 읽기
+                const bool isOld{ oldSettings.m_phase.m_refineTargets.empty() && oldSettings.m_phase.m_prowessTarget == SAMPLE_PROWESS };   // 빈 목록
+                const std::string input{ R"({"CharacterName":"테스트","Targets":[{"Part":"무기","Enhancement":20,"Advanced":40}],"Phase2":{"CharacterName":"테스트","Prowess":120,"Refine":[{"Type":"무기","Stage":99},{"Type":"투구","Stage":"스물"},{"Type":"허리띠","Stage":0}]}})" };   // 범위 밖 · 문자 · 0단계
+                const Services::JSONValue root{ Services::ParseJSONText(input) };   // 루트
+                const Services::CombatSimulatorSettings settings{ Services::CombatSimulatorStore::ReadSettings(root) };   // 읽기
+                const auto isExpected{ [](const std::vector<Services::CombatRefineTarget>& targets) { return targets.size() == 2
+                    && targets[0].m_type == "무기" && targets[0].m_stage == CLAMPED_STAGE && targets[1].m_type == "허리띠" && targets[1].m_stage == KEPT_STAGE; } };   // 투구는 건너뜀
+                const Services::JSONValue out{ Services::ParseJSONText(Services::CombatSimulatorStore::BuildJSONText(settings, root)) };   // 쓰기
+                const Services::CombatSimulatorSettings again{ Services::CombatSimulatorStore::ReadSettings(out) };   // 다시 읽기
+                const auto& weapon{ again.m_gearTargets[static_cast<std::size_t>(Models::GearPart::PART_WEAPON)] };   // 1부 무기 목표
+                const bool isKept{ weapon && weapon->m_enhancement == SAMPLE_ENHANCEMENT && weapon->m_advancedEnhancement == SAMPLE_ADVANCED
+                    && number(out.FindMember("Phase2").FindMember("Prowess")) == SAMPLE_PROWESS };   // 기존 키 보존
+                reporter.Check(isOld && isExpected(settings.m_phase.m_refineTargets) && isExpected(again.m_phase.m_refineTargets) && isKept,
+                    "저장 파일 · 전투력 시뮬레이터 재련 (예전 파일 빈 목록 · 99 → 25 · 문자 단계 건너뜀 · 다시 읽기 동일 · 1부 목표 · 기량 보존)",
+                    std::format("예전 {} · 읽기 {} · 다시 {} · 보존 {}", isOld, isExpected(settings.m_phase.m_refineTargets), isExpected(again.m_phase.m_refineTargets), isKept));   // 세부
+            }
+            catch (const std::exception& error) { reporter.Check(false, "저장 파일 · 전투력 시뮬레이터 재련", error.what()); }   // 예외
+
             // T3 보석 검색기 저장 파일
             try
             {
@@ -2465,8 +2489,8 @@ namespace LostArkMultiTool::Core::SelfTest
             Core::PhaseCombatState necklace{ current };                                             // 목걸이 1줄 → 스킬 위력 최상급
             if (Core::PhaseSlot* slot{ findSlot(necklace, "목걸이") }) Core::ApplyEnchantLine(*slot, 0, Data::EnchantKind::KIND_SKILL_POWER, Data::EnchantGrade::GRADE_HIGHEST);   // 첫 줄
             const std::array<Scenario, 5> scenarios{ {
-                { "바꾼 것 없음", 1.0, 6205.77, unchanged }, { "보석 전부 10레벨", 1.101370, 6834.85, gemsTen }, { "기량 171 (계산 제외 · 배율 1.0)", 1.0, 6205.77, prowess },
-                { "인장 위상 5", 1.005117, 6237.53, sigil }, { "목걸이 1줄 스킬 위력 최상급", 1.001223, 6213.36, necklace } } };   // 기대값
+                { "바꾼 것 없음", 1.0, 6205.77, unchanged }, { "보석 전부 10레벨", 1.106148, 6864.50, gemsTen }, { "기량 171 (계산 제외 · 배율 1.0)", 1.0, 6205.77, prowess },
+                { "인장 위상 5", 1.005655, 6240.86, sigil }, { "목걸이 1줄 스킬 위력 최상급", 1.002859, 6223.51, necklace } } };   // 기대값 (추정 계수 식)
             for (const Scenario& scenario : scenarios)   // 시나리오마다
             {
                 const Core::PhaseCombatResult result{ Core::CalculatePhaseCombat(armory.m_combatPower, current, scenario.m_target) };   // 계산
@@ -2513,6 +2537,137 @@ namespace LostArkMultiTool::Core::SelfTest
                     std::format("배율 {:.7f}", result.m_totalRatio));   // 실제 값
             }
             reporter.Note("전투력 시뮬레이터 저장 파일 보존은 CheckSaveFilePreservation에서 순수 변환 함수로 검사");   // 따로 검사
+        }
+
+        // 2부 추정 계수 · 슬롯 재련 (수치표 · 축소본 요소 값 · 재련 단계 바꾸기 · 역할별 식)
+        void CheckPhaseRefine(Reporter& reporter, const std::filesystem::path& reportPath)
+        {
+            namespace Data = Models::CombatPhaseData;   // 2부 수치 데이터
+            constexpr double TABLE_TOLERANCE{ 1e-9 };   // 표 값 비교 오차
+            constexpr double RATIO_TOLERANCE{ 1e-6 };   // 배율 비교 오차
+            constexpr double POWER_TOLERANCE{ 0.01 };   // 전투력 비교 오차
+            const auto isNear{ [](double actual, double expected, double tolerance) { return std::abs(actual - expected) < tolerance; } };   // 오차 안인지
+
+            // 공격 증폭력 표: 대표 단계 · 범위 밖 · 단조 증가
+            struct AmplifyCase { int m_stage; double m_weapon; double m_armor; };   // 단계별 기대값
+            constexpr std::array<AmplifyCase, 6> AMPLIFY_CASES{ {
+                { 1, 70.0, 22.0 }, { 20, 1830.0, 609.0 }, { 25, 2679.0, 892.0 }, { 0, 0.0, 0.0 }, { -1, 0.0, 0.0 }, { 26, 0.0, 0.0 } } };   // 대표 단계 · 범위 밖
+            bool isAmplifyTable{ true };   // 대표 값 일치
+            for (const AmplifyCase& testCase : AMPLIFY_CASES)   // 단계마다
+            {
+                isAmplifyTable = isAmplifyTable && isNear(Data::GetAttackAmplify(Data::RefineGroup::GROUP_WEAPON, testCase.m_stage), testCase.m_weapon, TABLE_TOLERANCE)
+                    && isNear(Data::GetAttackAmplify(Data::RefineGroup::GROUP_ARMOR, testCase.m_stage), testCase.m_armor, TABLE_TOLERANCE);   // 두 묶음
+            }
+            bool isIncreasing{ true };   // 단계가 오르면 값도 오름
+            for (int stage{ Data::MIN_REFINE_STAGE + 1 }; stage <= Data::MAX_REFINE_STAGE; ++stage)   // 1 ~ 25단계
+            {
+                isIncreasing = isIncreasing && Data::GetAttackAmplify(Data::RefineGroup::GROUP_WEAPON, stage) > Data::GetAttackAmplify(Data::RefineGroup::GROUP_WEAPON, stage - 1)
+                    && Data::GetAttackAmplify(Data::RefineGroup::GROUP_ARMOR, stage) > Data::GetAttackAmplify(Data::RefineGroup::GROUP_ARMOR, stage - 1);   // 앞 단계보다 큼
+            }
+            reporter.Check(isAmplifyTable && isIncreasing, "2부 수치표 · 공격 증폭력 (무기 1/20/25 = 70/1830/2679 · 방어구 22/609/892 · 범위 밖 0 · 단조 증가)",
+                std::format("대표 {} · 증가 {}", isAmplifyTable, isIncreasing));   // 결과
+            const bool isRefineGroup{ Data::FindRefineGroup("무기") == Data::RefineGroup::GROUP_WEAPON && Data::FindRefineGroup("완갑") == Data::RefineGroup::GROUP_WEAPON
+                && Data::FindRefineGroup("허리띠") == Data::RefineGroup::GROUP_ARMOR && Data::FindRefineGroup("견갑") == Data::RefineGroup::GROUP_ARMOR
+                && !Data::FindRefineGroup("목걸이").has_value() };   // 부위 → 묶음
+            reporter.Check(isRefineGroup, "2부 수치표 · 재련 묶음 (무기 · 완갑 = 무기 / 허리띠 · 견갑 = 방어구 / 목걸이 없음)");   // 결과
+
+            // 보석 재사용 대기시간 감소 %
+            constexpr std::array<std::pair<int, double>, 6> HASTE_CASES{ { { 0, 0.0 }, { 1, 6.0 }, { 5, 14.0 }, { 6, 16.0 }, { 12, 27.0 }, { 13, 0.0 } } };   // 레벨 · 기대 %
+            const bool isHaste{ std::ranges::all_of(HASTE_CASES, [&isNear](const std::pair<int, double>& testCase) { return isNear(Data::GetGemHastePercent(testCase.first), testCase.second, TABLE_TOLERANCE); }) };   // 모두 일치
+            reporter.Check(isHaste, "2부 수치표 · 보석 가속 (레벨 0/1/5/6/12/13 = 0/6/14/16/27/0)");   // 결과
+
+            // 서포터 · 딜러 역할별 식 (직접 만든 상태, 주스탯 · 무기 공격력이 없어 공격력 요소는 1)
+            constexpr double SUPPORT_FROM{ 6.30 };            // 지원 합 (전)
+            constexpr double SUPPORT_TO{ 6.67 };              // 지원 합 (후)
+            constexpr double SUPPORT_SKILL_RATIO{ 1.011181 }; // (1.0667 ÷ 1.063)^3.2
+            constexpr double SUPPORT_GEM_RATIO{ 1.003305 };   // exp(0.33 ÷ 100)
+            constexpr int ROLE_GEM_LEVEL{ 8 };                // 시험 보석 레벨
+            const auto makeState{ [](bool isSupporter, Data::EnchantKind kind, double value) {   // 마력 주입 줄 하나짜리 상태
+                Core::PhaseCombatState state;                                            // 빈 상태
+                state.m_isSupporter = isSupporter;                                       // 역할
+                Core::PhaseSlot slot;                                                    // 슬롯
+                slot.m_type = "목걸이";                                                  // 장신구
+                slot.m_group = Data::EnchantGroup::GROUP_ACCESSORY;                      // 장신구 묶음
+                slot.m_phase = Data::MIN_PHASE;                                          // 1위상
+                Core::PhaseEnchantLine line;                                             // 줄
+                line.m_kind = kind;                                                      // 종류
+                line.m_value = value;                                                    // 수치
+                line.m_isPercent = true;                                                 // % 옵션
+                slot.m_lines.push_back(line);                                            // 줄 추가
+                state.m_slots.push_back(slot);                                           // 슬롯 추가
+                return state;                                                            // 상태 반환
+            } };
+            const auto totalRatio{ [](const Core::PhaseCombatState& before, const Core::PhaseCombatState& after) { return Core::CalculatePhaseCombat(std::nullopt, before, after).m_totalRatio; } };   // 총 배율
+            const double supporterPower{ totalRatio(makeState(true, Data::EnchantKind::KIND_SKILL_POWER, SUPPORT_FROM), makeState(true, Data::EnchantKind::KIND_SKILL_POWER, SUPPORT_TO)) };   // 서포터의 스킬 위력 줄
+            const double dealerSupport{ totalRatio(makeState(false, Data::EnchantKind::KIND_SKILL_POWER_SUPPORT, SUPPORT_FROM), makeState(false, Data::EnchantKind::KIND_SKILL_POWER_SUPPORT, SUPPORT_TO)) };   // 딜러의 지원 줄
+            reporter.Check(isNear(supporterPower, 1.0, RATIO_TOLERANCE) && isNear(dealerSupport, 1.0, RATIO_TOLERANCE), "2부 상대 모델 · 역할에 안 맞는 줄은 배율 1.0 (서포터 스킬 위력 · 딜러 지원)",
+                std::format("서포터 {:.6f} · 딜러 {:.6f}", supporterPower, dealerSupport));   // 실제 값
+            const Core::PhaseCombatResult supportResult{ Core::CalculatePhaseCombat(std::nullopt, makeState(true, Data::EnchantKind::KIND_SKILL_POWER_SUPPORT, SUPPORT_FROM),
+                makeState(true, Data::EnchantKind::KIND_SKILL_POWER_SUPPORT, SUPPORT_TO)) };   // 서포터 지원 합 변화
+            const double supportSkill{ supportResult.m_ratios[static_cast<std::size_t>(Core::PhaseFactorKind::FACTOR_SKILL)] };   // 스킬 요소 배율
+            reporter.Check(isNear(supportSkill, SUPPORT_SKILL_RATIO, RATIO_TOLERANCE) && isNear(supportResult.m_totalRatio, SUPPORT_SKILL_RATIO, RATIO_TOLERANCE),
+                "2부 상대 모델 · 서포터 지원 합 6.30% → 6.67% (스킬 요소 1.011181)", std::format("스킬 {:.6f} · 총 {:.6f}", supportSkill, supportResult.m_totalRatio));   // 실제 값
+            Core::PhaseCombatState gemBefore;                                                              // 서포터 보석 상태
+            gemBefore.m_isSupporter = true;                                                                // 서포터
+            gemBefore.m_gemLevels = { ROLE_GEM_LEVEL, ROLE_GEM_LEVEL };                                    // 보석 2개
+            gemBefore.m_gemSlots = { Core::PhaseGemSlot::GEM_DAMAGE, Core::PhaseGemSlot::GEM_HASTE };      // 피해 칸 · 가속 칸
+            bool isSupportGem{ true };                                                                     // 두 칸 모두 일치
+            std::string supportGemDetail;                                                                  // 세부
+            for (std::size_t index{}; index < gemBefore.m_gemLevels.size(); ++index)                       // 칸마다
+            {
+                Core::PhaseCombatState gemAfter{ gemBefore };                                              // 목표
+                ++gemAfter.m_gemLevels[index];                                                             // 레벨 합 +1
+                const Core::PhaseCombatResult result{ Core::CalculatePhaseCombat(std::nullopt, gemBefore, gemAfter) };   // 계산
+                const Core::PhaseFactorKind kind{ index == 0 ? Core::PhaseFactorKind::FACTOR_GEM_DAMAGE : Core::PhaseFactorKind::FACTOR_GEM_HASTE };   // 바뀐 칸의 요소
+                const double ratio{ result.m_ratios[static_cast<std::size_t>(kind)] };                     // 요소 배율
+                isSupportGem = isSupportGem && isNear(ratio, SUPPORT_GEM_RATIO, RATIO_TOLERANCE);          // 요소 일치
+                supportGemDetail += std::format("{:.6f} ", ratio);                                         // 실제 값
+            }
+            reporter.Check(isSupportGem, "2부 상대 모델 · 서포터 보석 레벨 합 +1 (보석 요소 1.003305, 피해 · 가속 칸)", supportGemDetail);   // 결과
+
+            // 축소본: 현재 요소 값 · 재련 단계 바꾸기
+            const std::optional<std::filesystem::path> fixture{ SecondUpdateFixture::FindFixture(reportPath.parent_path(), SecondUpdateFixture::ARMORY_FILE) };   // 축소본
+            if (!fixture.has_value()) { reporter.Check(true, "2부 슬롯 재련 · 축소본 (건너뜀)", "축소본 없음"); return; }   // 데이터 없는 PC
+            const Models::CharacterArmory armory{ Services::ParseArmory(SecondUpdateFixture::ReadText(*fixture)) };   // 실제 앱 해석기
+            const Core::PhaseCombatState current{ Core::BuildPhaseState(armory) };   // 현재 상태
+            const Core::PhaseMeasure measure{ Core::MeasurePhaseState(current) };    // 잰 값
+            constexpr double AMPLIFY_SUM{ 7314.0 };          // 8부위 증폭력 합
+            constexpr double AMPLIFY_FACTOR{ 1.548550 };     // 증폭력 요소
+            constexpr double SKILL_FACTOR{ 1.068342 };       // 스킬 요소
+            constexpr double GEM_DAMAGE_FACTOR{ 1.182604 };  // 보석 피해 요소
+            constexpr double GEM_HASTE_FACTOR{ 1.140946 };   // 보석 가속 요소
+            constexpr std::size_t REFINE_PART_COUNT{ 8 };    // 재련 부위 수
+            reporter.Check(!current.m_isSupporter && current.m_refineParts.size() == REFINE_PART_COUNT && isNear(measure.m_amplify, AMPLIFY_SUM, TABLE_TOLERANCE)
+                && isNear(measure.m_amplifyFactor, AMPLIFY_FACTOR, RATIO_TOLERANCE) && isNear(measure.m_skillFactor, SKILL_FACTOR, RATIO_TOLERANCE)
+                && isNear(measure.m_gemDamageFactor, GEM_DAMAGE_FACTOR, RATIO_TOLERANCE) && isNear(measure.m_gemHasteFactor, GEM_HASTE_FACTOR, RATIO_TOLERANCE),
+                "2부 상대 모델 · 축소본 요소 값 (딜러 8부위 · 증폭력 7314 · 1.548550 · 스킬 1.068342 · 보석 피해 1.182604 · 가속 1.140946)",
+                std::format("부위 {} · 합 {} · {:.6f} · {:.6f} · {:.6f} · {:.6f}", current.m_refineParts.size(), measure.m_amplify, measure.m_amplifyFactor,
+                    measure.m_skillFactor, measure.m_gemDamageFactor, measure.m_gemHasteFactor));   // 실제 값
+
+            const auto weapon{ std::ranges::find(current.m_refineParts, std::string{ "무기" }, &Core::PhaseRefinePart::m_type) };   // 무기 부위
+            if (weapon == current.m_refineParts.end()) { reporter.Check(false, "2부 상대 모델 · 재련 단계 바꾸기", "무기 부위 없음"); return; }   // 부위 없음
+            const std::size_t weaponIndex{ static_cast<std::size_t>(std::distance(current.m_refineParts.begin(), weapon)) };   // 무기 번호
+            constexpr int OVER_STAGE{ 30 };     // 최고 단계를 넘는 입력
+            constexpr int UNDER_STAGE{ -3 };    // 최저 단계보다 낮은 입력
+            Core::PhaseRefinePart part{ *weapon };                  // 목표 부위
+            Core::ApplyRefineStage(part, *weapon, OVER_STAGE);      // 30
+            const bool isUpper{ part.m_stage == Data::MAX_REFINE_STAGE && isNear(part.m_amplify, Data::GetAttackAmplify(part.m_group, Data::MAX_REFINE_STAGE), TABLE_TOLERANCE) };   // 25로 맞춤
+            Core::ApplyRefineStage(part, *weapon, UNDER_STAGE);     // -3
+            const bool isLower{ part.m_stage == Data::MIN_REFINE_STAGE && part.m_amplify == 0.0 };   // 0단계 = 증폭력 0
+            Core::ApplyRefineStage(part, *weapon, weapon->m_stage); // 현재 단계로
+            reporter.Check(isUpper && isLower && part == *weapon, "2부 상대 모델 · 재련 단계 30 → 25 · −3 → 0 (증폭력 0) · 현재 단계로 되돌리면 현재 부위",
+                std::format("상한 {} · 하한 {} · 되돌리기 {}", isUpper, isLower, part == *weapon));   // 결과
+
+            constexpr int FIXTURE_WEAPON_STAGE{ 20 };           // 축소본 무기 재련
+            constexpr double WEAPON_UP_RATIO{ 1.041119 };       // 무기 20 → 25 배율
+            constexpr double WEAPON_UP_POWER{ 6460.95 };        // 무기 20 → 25 전투력
+            Core::PhaseCombatState weaponUp{ current };         // 무기만 올린 목표
+            Core::ApplyRefineStage(weaponUp.m_refineParts[weaponIndex], *weapon, Data::MAX_REFINE_STAGE);   // 25단계
+            const Core::PhaseCombatResult upResult{ Core::CalculatePhaseCombat(armory.m_combatPower, current, weaponUp) };   // 계산
+            reporter.Check(weapon->m_stage == FIXTURE_WEAPON_STAGE && isNear(upResult.m_totalRatio, WEAPON_UP_RATIO, RATIO_TOLERANCE)
+                && upResult.m_predictedPower.has_value() && isNear(*upResult.m_predictedPower, WEAPON_UP_POWER, POWER_TOLERANCE),
+                "2부 상대 모델 · 무기 재련 20 → 25 (배율 1.041119 · 전투력 6460.95)",
+                std::format("단계 {} · 배율 {:.6f} · 전투력 {:.2f}", weapon->m_stage, upResult.m_totalRatio, upResult.m_predictedPower.value_or(-1.0)));   // 실제 값
         }
 
         // 4. 자산 계산: 재료 7종만 · 묶음 아님 · 한 재료 실패는 나머지 반영 · API 오류는 위로
@@ -3164,6 +3319,7 @@ namespace LostArkMultiTool::Core::SelfTest
             CheckArmoryPhaseTwo(reporter, reportPath);           // 2부 무기고 신규 부위 · 마력 주입 줄 · 능력치
             CheckPhaseTables(reporter);                          // 2부 수치표
             CheckPhaseModel(reporter, reportPath);               // 2부 상대 모델
+            CheckPhaseRefine(reporter, reportPath);              // 2부 추정 계수 · 슬롯 재련 · 역할별 식
             CheckInfusionCharacter(reporter, reportPath);        // 마력 주입 계산기 캐릭터 조회 기반 (축소본)
             CheckBuffRows(reporter, reportPath);                 // 버프 2줄 배치
             CheckBuffRawSamples(reporter, reportPath);           // 버프 박스 없는 원본 (붙은 숫자 자르기)

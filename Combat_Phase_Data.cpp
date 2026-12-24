@@ -12,6 +12,8 @@ namespace LostArkMultiTool::Models::CombatPhaseData  // 2부 수치 데이터 �
         constexpr std::size_t PHASE_TABLE_SIZE{ static_cast<std::size_t>(MAX_PHASE) + 1 };               // 위상 표 칸 수 (0번 칸 = 위상 없음)
         constexpr std::size_t GEM_TABLE_SIZE{ static_cast<std::size_t>(MAX_GEM_LEVEL) + 1 };             // 보석 표 칸 수 (0번 칸 = 보석 없음)
         constexpr std::size_t POLISH_GROUP_COUNT{ static_cast<std::size_t>(PolishGroup::GROUP_COUNT) };  // 연마 묶음 개수
+        constexpr std::size_t REFINE_GROUP_COUNT{ static_cast<std::size_t>(RefineGroup::GROUP_COUNT) };  // 슬롯 재련 묶음 개수
+        constexpr std::size_t REFINE_TABLE_SIZE{ static_cast<std::size_t>(MAX_REFINE_STAGE) + 1 };       // 공격 증폭력 표 칸 수 (0번 칸 = 재련 안 함)
         constexpr std::size_t POLISH_LINE_KIND_COUNT{ 2 };                                               // 연마 줄 위치 종류 (일반 줄 · 특수 줄)
         constexpr std::size_t POLISH_NORMAL_LINE{ 0 };                                                   // 1 · 2 · 4번째 줄 표 번호
         constexpr std::size_t POLISH_SPECIAL_LINE{ 1 };                                                  // 3 · 5번째 줄 표 번호
@@ -59,6 +61,19 @@ namespace LostArkMultiTool::Models::CombatPhaseData  // 2부 수치 데이터 �
         // ===== 보석 (칸 번호 = 레벨, 0번 칸 = 보석 없음) =====
         constexpr std::array<double, GEM_TABLE_SIZE> GEM_DAMAGE_PERCENTS{ 0.0, 8.0, 12.0, 16.0, 20.0, 24.0, 28.0, 32.0, 36.0, 40.0, 44.0, 48.0, 50.0 };   // 피해량 % (레벨당 +4%p, 12레벨만 +2%p)
         constexpr std::array<double, GEM_TABLE_SIZE> GEM_BASE_ATTACK_PERCENTS{ 0.0, 0.0, 0.05, 0.1, 0.2, 0.3, 0.45, 0.6, 0.8, 1.0, 1.2, 1.4, 1.6 };     // 슬롯 공용 기본 공격력 % (1레벨은 줄 없음)
+        constexpr std::array<double, GEM_TABLE_SIZE> GEM_HASTE_PERCENTS{ 0.0, 6.0, 8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 24.0, 26.0, 27.0 };     // 재사용 대기시간 감소 % (레벨당 +2%p, 12레벨만 +1%p)
+
+        // ===== 슬롯 재련 공격 증폭력 [묶음][단계] (장비 등급과 무관, 1,200명 무기고 툴팁, 0번 칸 = 재련 안 함) =====
+        constexpr std::array<std::array<double, REFINE_TABLE_SIZE>, REFINE_GROUP_COUNT> ATTACK_AMPLIFIES{ {
+            { 0.0,   // 무기 · 완갑 0단계
+              70.0, 141.0, 214.0, 288.0, 364.0, 442.0, 521.0, 601.0, 683.0, 767.0,                 // 1 ~ 10단계
+              852.0, 939.0, 1028.0, 1118.0, 1211.0, 1328.0, 1449.0, 1573.0, 1700.0, 1830.0,        // 11 ~ 20단계
+              1990.0, 2155.0, 2324.0, 2499.0, 2679.0 },                                            // 21 ~ 25단계
+            { 0.0,   // 투구 · 견갑 · 상의 · 하의 · 장갑 · 허리띠 0단계
+              22.0, 45.0, 69.0, 94.0, 120.0, 146.0, 173.0, 200.0, 227.0, 255.0,                    // 1 ~ 10단계
+              283.0, 312.0, 342.0, 373.0, 405.0, 443.0, 483.0, 524.0, 566.0, 609.0,                // 11 ~ 20단계
+              662.0, 717.0, 774.0, 832.0, 892.0 },                                                 // 21 ~ 25단계
+        } };
 
         // ===== 연마 번뜩임 값 [묶음][줄 위치][종류] (그 줄에 나올 수 없는 종류는 NO_FLASH_VALUE) =====
         // 종류 순서 = 무기 공격력 % · 기본 공격력 · 힘민지 · 최대 마나 · 최대 생명력 · 무력화 피해 % · 특수 효과
@@ -85,6 +100,8 @@ namespace LostArkMultiTool::Models::CombatPhaseData  // 2부 수치 데이터 �
         constexpr std::array<std::string_view, 2> RELIC_TYPES{ "인장", "성물" };                        // 보구 부위
         constexpr std::array<std::string_view, 4> ACCESSORY_TYPES{ "목걸이", "귀걸이", "반지", "팔찌" };   // 장신구 부위
         constexpr std::array<std::string_view, 4> POLISH_WEAPON_TYPES{ "무기", "완갑", "성물", "인장" };   // 연마 무기 묶음 부위
+        constexpr std::array<std::string_view, 2> REFINE_WEAPON_TYPES{ "무기", "완갑" };               // 슬롯 재련 무기 묶음 부위
+        constexpr std::array<std::string_view, 7> REFINE_ARMOR_TYPES{ "투구", "견갑", "어깨", "상의", "하의", "장갑", "허리띠" };   // 슬롯 재련 방어구 묶음 부위 ("어깨" = 예전 API의 견갑 이름)
 
         // 효과 이름 속 글자
         constexpr std::string_view SUPPORT_TEXT{ "지원" };            // 서포터 옵션 표시 ("스킬 위력 지원")
@@ -142,6 +159,20 @@ namespace LostArkMultiTool::Models::CombatPhaseData  // 2부 수치 데이터 �
         return std::ranges::find(POLISH_WEAPON_TYPES, type) != POLISH_WEAPON_TYPES.end() ? PolishGroup::GROUP_WEAPON : PolishGroup::GROUP_ARMOR;  // 무기류면 무기 묶음, 아니면 방어구 묶음
     }
 
+    std::optional<RefineGroup> FindRefineGroup(std::string_view type) noexcept  // 장비 Type → 슬롯 재련 묶음
+    {
+        if (std::ranges::find(REFINE_WEAPON_TYPES, type) != REFINE_WEAPON_TYPES.end()) return RefineGroup::GROUP_WEAPON;  // 무기 · 완갑
+        if (std::ranges::find(REFINE_ARMOR_TYPES, type) != REFINE_ARMOR_TYPES.end()) return RefineGroup::GROUP_ARMOR;     // 방어구 5부위 · 허리띠
+        return std::nullopt;  // 재련 부위가 아님
+    }
+
+    double GetAttackAmplify(RefineGroup group, int stage) noexcept  // 재련 단계의 공격 증폭력
+    {
+        const std::size_t groupIndex{ static_cast<std::size_t>(group) };  // 묶음 번호
+        if (groupIndex >= REFINE_GROUP_COUNT || stage < MIN_REFINE_STAGE || stage > MAX_REFINE_STAGE) return 0.0;  // 범위 밖이면 0 (경계 검사)
+        return ATTACK_AMPLIFIES[groupIndex][static_cast<std::size_t>(stage)];  // 단계 = 칸 번호
+    }
+
     std::optional<EnchantKind> ParseEnchantKind(std::string_view name) noexcept  // 툴팁 효과 이름 → 마력 주입 종류
     {
         const bool isSupport{ name.contains(SUPPORT_TEXT) };  // 서포터 지원 옵션인지
@@ -186,6 +217,12 @@ namespace LostArkMultiTool::Models::CombatPhaseData  // 2부 수치 데이터 �
             || kind == EnchantKind::KIND_BASE_ATTACK || kind == EnchantKind::KIND_MAIN_STAT;     // 기본 공격력 · 힘민지
     }
 
+    bool IsEnchantSupporterKind(EnchantKind kind) noexcept  // 서포터 배율에 넣는 종류인지
+    {
+        return kind == EnchantKind::KIND_SKILL_POWER_SUPPORT || kind == EnchantKind::KIND_SKILL_DAMAGE_SUPPORT  // 스킬 위력 지원 · 스킬 피해 지원
+            || kind == EnchantKind::KIND_BASE_ATTACK || kind == EnchantKind::KIND_MAIN_STAT;                     // 기본 공격력 · 힘민지
+    }
+
     std::optional<double> GetEnchantValue(EnchantGroup group, EnchantKind kind, EnchantGrade grade, int phase) noexcept  // 옵션 수치
     {
         const std::size_t groupIndex{ static_cast<std::size_t>(group) };  // 묶음 번호
@@ -228,6 +265,12 @@ namespace LostArkMultiTool::Models::CombatPhaseData  // 2부 수치 데이터 �
     {
         const std::optional<std::size_t> index{ ToGemIndex(level) };  // 레벨 칸 번호
         return index.has_value() ? GEM_DAMAGE_PERCENTS[*index] : 0.0;  // 범위 안이면 표 값, 아니면 0
+    }
+
+    double GetGemHastePercent(int level) noexcept  // 보석 재사용 대기시간 감소 %
+    {
+        const std::optional<std::size_t> index{ ToGemIndex(level) };  // 레벨 칸 번호
+        return index.has_value() ? GEM_HASTE_PERCENTS[*index] : 0.0;  // 범위 안이면 표 값, 아니면 0
     }
 
     double GetGemBaseAttackPercent(int level) noexcept  // 보석 기본 공격력 %

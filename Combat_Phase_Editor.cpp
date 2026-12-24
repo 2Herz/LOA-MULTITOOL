@@ -44,13 +44,13 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view EMPTY_TEXT{ L"-" };                       // 빈 칸 글자
 
         // ===== 계산 제외 카드 =====
-        constexpr std::wstring_view EXCLUDED_TARGET{ L"계산 제외 (수치 미공개)" };      // 계산 제외 행 목표 칸
+        constexpr std::wstring_view EXCLUDED_TARGET{ L"계산 제외 (전투력 영향 미확인)" };      // 계산 제외 행 목표 칸
+        constexpr std::wstring_view FIXED_EXCLUDED_TARGET{ L"계산 제외 (여기서 못 바꿔서 배율에 영향 없음)" };   // 각인 · 아크 행 목표 칸 (현재 = 목표라 비율에서 지워짐)
         constexpr std::wstring_view STAT_EXCLUDED_TARGET{ L"계산 제외 (2부 환산 미공개)" };   // 치명 · 특화 · 신속 행 목표 칸
         constexpr std::wstring_view LEVEL_EXCLUDED_TARGET{ L"계산 제외 (아이템 레벨만 오름)" };   // 연마 단계 행 목표 칸
         constexpr std::wstring_view HIDDEN_TARGET{ L"화면에서 숨김" };                  // 1부 요소 행 목표 칸
-        constexpr std::wstring_view AMPLIFY_LABEL{ L"슬롯 재련 (공격 증폭력 합)" };     // 슬롯 재련 행 이름
-        constexpr std::wstring_view HASTE_GEM_LABEL{ L"보석 가속 칸 (재사용 대기시간 · 시전 속도)" };   // 가속 보석 행 이름
-        constexpr std::wstring_view ENCHANT_OTHER_LABEL{ L"마력 주입 그 밖의 줄 (마나 · 방어력 · 지원)" };   // 계산 제외 마력 주입 줄 행 이름
+        constexpr std::wstring_view ENCHANT_OTHER_LABEL{ L"마력 주입 그 밖의 줄 (마나 · 방어력 · 지원)" };   // 계산 제외 마력 주입 줄 행 이름 (딜러)
+        constexpr std::wstring_view ENCHANT_OTHER_SUPPORTER_LABEL{ L"마력 주입 그 밖의 줄 (마나 · 방어력 · 지원이 아닌 스킬)" };   // 계산 제외 마력 주입 줄 행 이름 (서포터)
         constexpr std::wstring_view POLISH_OTHER_LABEL{ L"연마 그 밖의 줄 (마나 · 생명력 · 무력화 · 특수 효과)" };   // 계산 제외 연마 줄 행 이름
         constexpr std::wstring_view POLISH_STAGE_LABEL{ L"연마 단계" };            // 연마 단계 행 이름
         constexpr std::wstring_view ENGRAVING_LABEL{ L"각인" };                    // 각인 행 이름
@@ -70,19 +70,27 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view WEAPON_ATTACK_LABEL{ L"무기 공격력 (연마 % 반영)" };   // 무기 공격력 행
         constexpr std::wstring_view BASE_PERCENT_LABEL{ L"기본 공격력 % (보석 · 위상)" };   // 기본 공격력 % 행
         constexpr std::wstring_view BASE_FLAT_LABEL{ L"기본 공격력 + (마력 주입 · 연마)" };   // 기본 공격력 합 행
-        constexpr std::wstring_view SKILL_LABEL{ L"스킬 위력 · 스킬 피해" };       // 스킬 % 행
-        constexpr std::wstring_view GEM_DAMAGE_LABEL{ L"보석 피해량 (피해 칸 평균)" };   // 보석 피해 행
+        constexpr std::wstring_view AMPLIFY_LABEL{ L"공격 증폭력 (슬롯 재련 합)" };   // 공격 증폭력 행
+        constexpr std::wstring_view SKILL_POWER_LABEL{ L"스킬 위력" };              // 스킬 위력 % 행 (딜러)
+        constexpr std::wstring_view SKILL_DAMAGE_LABEL{ L"스킬 피해" };             // 스킬 피해 % 행 (딜러)
+        constexpr std::wstring_view SUPPORT_LABEL{ L"스킬 위력 · 피해 지원 합" };    // 지원 % 합 행 (서포터)
+        constexpr std::wstring_view GEM_DAMAGE_LABEL{ L"보석 피해 (스킬 11칸 기준)" };   // 보석 피해 행 (딜러)
+        constexpr std::wstring_view GEM_HASTE_LABEL{ L"보석 가속 (스킬 11칸 기준)" };    // 보석 가속 행 (딜러)
+        constexpr std::wstring_view SUPPORTER_GEM_DAMAGE_LABEL{ L"보석 피해 칸 (레벨 합 기준)" };   // 보석 피해 행 (서포터)
+        constexpr std::wstring_view SUPPORTER_GEM_HASTE_LABEL{ L"보석 가속 칸 (레벨 합 기준)" };    // 보석 가속 행 (서포터)
         constexpr std::wstring_view PROWESS_EXCLUDED_TARGET{ L"계산 제외 (1,200명 회귀에서 영향 확인 안 됨 · 치명 · 특화 · 신속과 총합이 거의 같아 맞바꾸는 구조)" };   // 기량 행 목표 칸
         constexpr std::wstring_view TOTAL_LABEL{ L"합계 (예상 ÷ 실제)" };           // 배율 합계 행
         constexpr std::wstring_view SIGNED_PERCENT_FORMAT{ L"+{}%" };              // "+9.50%"
         constexpr std::wstring_view SIGNED_NUMBER_FORMAT{ L"+{}" };                // "+1,600"
         constexpr std::wstring_view RATIO_FORMAT{ L"×{:.4f}" };                    // "×1.0123"
         constexpr std::wstring_view NO_BASIS_TEXT{ L"계산 못 함 (주스탯 · 무기 공격력 없음)" };   // 공격력 요소를 못 잴 때
-        constexpr std::array<std::wstring_view, Core::PHASE_FACTOR_COUNT> FACTOR_LABELS{ L"공격력", L"스킬 위력 · 피해", L"보석 피해량" };   // 요소 이름 (PhaseFactorKind 순서)
+        constexpr std::array<std::wstring_view, Core::PHASE_FACTOR_COUNT> FACTOR_LABELS{ L"공격력", L"공격 증폭력", L"스킬 위력 · 피해", L"보석 피해", L"보석 가속" };   // 요소 이름 (PhaseFactorKind 순서)
 
         // ===== 선택지 종류 =====
-        constexpr std::array<Data::EnchantKind, 4> ENCHANT_CHOICE_KINDS{   // 마력 주입 선택지에 넣는 종류 (계산에 들어가는 것만)
+        constexpr std::array<Data::EnchantKind, 4> ENCHANT_CHOICE_KINDS{   // 딜러 마력 주입 선택지에 넣는 종류 (계산에 들어가는 것만)
             Data::EnchantKind::KIND_SKILL_POWER, Data::EnchantKind::KIND_SKILL_DAMAGE, Data::EnchantKind::KIND_BASE_ATTACK, Data::EnchantKind::KIND_MAIN_STAT };
+        constexpr std::array<Data::EnchantKind, 4> SUPPORTER_ENCHANT_CHOICE_KINDS{   // 서포터 마력 주입 선택지에 넣는 종류 (스킬 줄은 '지원'만 계산에 들어감)
+            Data::EnchantKind::KIND_SKILL_POWER_SUPPORT, Data::EnchantKind::KIND_SKILL_DAMAGE_SUPPORT, Data::EnchantKind::KIND_BASE_ATTACK, Data::EnchantKind::KIND_MAIN_STAT };
         constexpr std::array<Data::EnchantGrade, Data::ENCHANT_GRADE_COUNT> ENCHANT_CHOICE_GRADES{   // 마력 주입 선택지 등급 순서 (높은 등급부터)
             Data::EnchantGrade::GRADE_HIGHEST, Data::EnchantGrade::GRADE_HIGH, Data::EnchantGrade::GRADE_MIDDLE, Data::EnchantGrade::GRADE_LOW, Data::EnchantGrade::GRADE_LOWEST };
         constexpr std::array<Data::PolishKind, 3> NORMAL_LINE_KINDS{   // 연마 1 · 2 · 4번째 줄 선택지 (번뜩임)
@@ -131,13 +139,13 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             return std::format(RATIO_FORMAT, ratio);  // 소수 넷째 자리까지
         }
 
-        // 마력 주입 줄 글자 ("스킬 피해 상급 +0.37%", 계산 제외 줄은 뒤에 표시)
-        [[nodiscard]] std::wstring FormatEnchantLine(const Core::PhaseEnchantLine& line)
+        // 마력 주입 줄 글자 ("스킬 피해 상급 +0.37%", 역할에 맞지 않아 계산 제외인 줄은 뒤에 표시)
+        [[nodiscard]] std::wstring FormatEnchantLine(const Core::PhaseEnchantLine& line, bool isSupporter)
         {
             std::wstring text{ line.m_kind.has_value() && line.m_grade.has_value()  // 종류 · 등급을 알면 표 이름, 모르면 툴팁 이름
                 ? std::format(ENCHANT_LINE_FORMAT, ToWide(Data::GetEnchantKindName(*line.m_kind)), ToWide(Data::GetEnchantGradeName(*line.m_grade)), FormatValue(line.m_value, line.m_isPercent))
                 : std::format(PLAIN_LINE_FORMAT, ToWide(line.m_name), FormatValue(line.m_value, line.m_isPercent)) };
-            if (!Core::IsEnchantLineCounted(line)) text += EXCLUDED_SUFFIX;  // 계산 제외 표시
+            if (!Core::IsEnchantLineCounted(line, isSupporter)) text += EXCLUDED_SUFFIX;  // 계산 제외 표시
             return text;  // 줄 글자 반환
         }
 
@@ -156,39 +164,43 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             return std::format(SLOT_HEADER_FORMAT, slot.m_phase, Core::NumberFormat::FormatNumber(Data::GetPhaseBaseAttackPercent(slot.m_group, slot.m_phase), PERCENT_DECIMALS));  // 위상 · 기본 효과
         }
 
-        // 마력 주입 선택지 목록 (계산에 들어가는 4종류 × 5등급, 한 번만 만듦)
-        [[nodiscard]] const std::vector<EnchantChoice>& GetEnchantChoices()
+        // 마력 주입 선택지 만들기 (종류 4개 × 등급 5개)
+        [[nodiscard]] std::vector<EnchantChoice> MakeEnchantChoices(std::span<const Data::EnchantKind> kinds)
         {
-            static const std::vector<EnchantChoice> choices = []  // 처음 부를 때 한 번만 만듦 (스레드 안전한 정적 초기화)
+            std::vector<EnchantChoice> built;  // 만든 선택지
+            built.reserve(kinds.size() * ENCHANT_CHOICE_GRADES.size());  // 개수만큼 메모리 미리 확보
+            for (const Data::EnchantKind kind : kinds)  // 종류마다
             {
-                std::vector<EnchantChoice> built;  // 만든 선택지
-                built.reserve(ENCHANT_CHOICE_KINDS.size() * ENCHANT_CHOICE_GRADES.size());  // 개수만큼 메모리 미리 확보
-                for (const Data::EnchantKind kind : ENCHANT_CHOICE_KINDS)  // 종류마다
+                for (const Data::EnchantGrade grade : ENCHANT_CHOICE_GRADES)  // 등급마다
                 {
-                    for (const Data::EnchantGrade grade : ENCHANT_CHOICE_GRADES)  // 등급마다
-                    {
-                        built.push_back(EnchantChoice{ kind, grade, std::format(CHOICE_FORMAT, ToWide(Data::GetEnchantKindName(kind)), ToWide(Data::GetEnchantGradeName(grade))) });  // "종류 · 등급"
-                    }
+                    built.push_back(EnchantChoice{ kind, grade, std::format(CHOICE_FORMAT, ToWide(Data::GetEnchantKindName(kind)), ToWide(Data::GetEnchantGradeName(grade))) });  // "종류 · 등급"
                 }
-                return built;  // 선택지 반환
-            }();
-            return choices;  // 만들어 둔 선택지 반환
+            }
+            return built;  // 선택지 반환
+        }
+
+        // 역할에 맞는 마력 주입 선택지 목록 (계산에 들어가는 종류만, 역할마다 한 번만 만듦)
+        [[nodiscard]] const std::vector<EnchantChoice>& GetEnchantChoices(bool isSupporter)
+        {
+            static const std::vector<EnchantChoice> dealerChoices{ MakeEnchantChoices(ENCHANT_CHOICE_KINDS) };               // 딜러 선택지 (처음 부를 때 한 번만 만듦, 스레드 안전한 정적 초기화)
+            static const std::vector<EnchantChoice> supporterChoices{ MakeEnchantChoices(SUPPORTER_ENCHANT_CHOICE_KINDS) };  // 서포터 선택지
+            return isSupporter ? supporterChoices : dealerChoices;  // 역할에 맞는 선택지 반환
         }
 
         // 마력 주입 행 선택지 글자 (첫 칸 = 되돌리기)
-        [[nodiscard]] std::vector<std::wstring> BuildEnchantChoiceTexts()
+        [[nodiscard]] std::vector<std::wstring> BuildEnchantChoiceTexts(bool isSupporter)
         {
             std::vector<std::wstring> texts{ std::wstring{ RESTORE_CHOICE } };  // 되돌리기 먼저
-            for (const EnchantChoice& choice : GetEnchantChoices()) texts.push_back(choice.m_text);  // 종류 · 등급 선택지
+            for (const EnchantChoice& choice : GetEnchantChoices(isSupporter)) texts.push_back(choice.m_text);  // 종류 · 등급 선택지
             return texts;  // 선택지 글자 반환
         }
 
         // 마력 주입 행의 선택 표시 (목표 줄의 종류 · 등급과 같은 선택지, 없으면 현재와 같을 때 되돌리기, 그 밖은 없음)
-        [[nodiscard]] std::optional<std::size_t> FindEnchantSelection(const Core::PhaseEnchantLine& current, const Core::PhaseEnchantLine& target)
+        [[nodiscard]] std::optional<std::size_t> FindEnchantSelection(const Core::PhaseEnchantLine& current, const Core::PhaseEnchantLine& target, bool isSupporter)
         {
             if (target.m_kind.has_value() && target.m_grade.has_value())  // 목표 줄의 종류 · 등급을 알면
             {
-                const std::vector<EnchantChoice>& choices{ GetEnchantChoices() };  // 선택지 목록
+                const std::vector<EnchantChoice>& choices{ GetEnchantChoices(isSupporter) };  // 역할에 맞는 선택지 목록
                 const auto found{ std::ranges::find_if(choices, [&target](const EnchantChoice& choice) { return choice.m_kind == *target.m_kind && choice.m_grade == *target.m_grade; }) };  // 같은 선택지 검색
                 if (found != choices.end()) return FIRST_CHOICE_INDEX + static_cast<std::size_t>(std::distance(choices.begin(), found));  // 되돌리기 칸 다음부터
             }
@@ -305,11 +317,11 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             const Core::PhaseEnchantLine& goalLine{ goal.m_lines[lineIndex] };  // 목표 줄
             CombatListRow& row{ rows.emplace_back() };  // 줄 행 추가
             row.m_label = std::format(LINE_LABEL_FORMAT, lineIndex + LINE_NUMBER_BASE);  // "1줄"
-            row.m_current = FormatEnchantLine(nowLine);  // 현재 줄 글자
-            row.m_target = FormatEnchantLine(goalLine);  // 목표 줄 글자 (목표 위상 수치)
+            row.m_current = FormatEnchantLine(nowLine, current.m_isSupporter);  // 현재 줄 글자
+            row.m_target = FormatEnchantLine(goalLine, current.m_isSupporter);  // 목표 줄 글자 (목표 위상 수치)
             row.m_kind = CombatRowKind::ROW_CHOICE;  // 선택 상자로 고름
-            row.m_choices = BuildEnchantChoiceTexts();  // 되돌리기 + 종류 · 등급
-            row.m_selectedChoice = FindEnchantSelection(nowLine, goalLine);  // 지금 목표에 맞는 선택지
+            row.m_choices = BuildEnchantChoiceTexts(current.m_isSupporter);  // 되돌리기 + 종류 · 등급 (역할에 맞는 종류)
+            row.m_selectedChoice = FindEnchantSelection(nowLine, goalLine, current.m_isSupporter);  // 지금 목표에 맞는 선택지
             row.m_hasChange = goalLine != nowLine;  // 바뀐 줄 강조 (위상만 바꿔도 수치가 달라져 강조)
         }
         return rows;  // 화면 행 반환
@@ -365,13 +377,6 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
     {
         std::vector<CombatListRow> rows;  // 화면 행
 
-        // 슬롯 재련: 무기 · 방어구 6부위 + 완갑 + 허리띠의 공격 증폭력 합 (단계별 수치 · 기본 공격력 환산 미공개)
-        double amplify{};  // 공격 증폭력 합
-        for (const std::optional<Models::GearItem>& gear : armory.m_gears) amplify += gear.has_value() ? gear->m_attackAmplify : 0.0;  // 6부위
-        amplify += armory.m_vambraceItem.has_value() ? armory.m_vambraceItem->m_attackAmplify : 0.0;  // 완갑
-        amplify += armory.m_beltItem.has_value() ? armory.m_beltItem->m_attackAmplify : 0.0;  // 허리띠
-        rows.push_back(MakeInfoRow(std::wstring{ AMPLIFY_LABEL }, Core::NumberFormat::FormatNumber(amplify, INTEGER_DECIMALS), std::wstring{ EXCLUDED_TARGET }, false));  // 슬롯 재련 행
-
         // 2부 능력치 전부 (치명 · 특화 · 신속 = 2부 환산 수치 미공개, 기량 = 회귀에서 영향 확인 안 됨)
         for (const std::string_view type : Data::GetStatTypes())  // 2부 능력치마다
         {
@@ -380,14 +385,10 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             rows.push_back(MakeInfoRow(ToWide(type), value.has_value() ? Core::NumberFormat::FormatNumber(*value, INTEGER_DECIMALS) : std::wstring{ EMPTY_TEXT }, std::wstring{ reason }, false));  // 능력치 행
         }
 
-        // 보석 가속 칸 개수
-        const std::size_t hasteCount{ static_cast<std::size_t>(std::ranges::count(current.m_gemSlots, Core::PhaseGemSlot::GEM_HASTE)) };  // 가속 칸 보석 수
-        rows.push_back(MakeInfoRow(std::wstring{ HASTE_GEM_LABEL }, std::format(COUNT_FORMAT, hasteCount), std::wstring{ EXCLUDED_TARGET }, false));  // 가속 보석 행
-
         // 계산에 넣지 않는 마력 주입 · 연마 줄 개수
         std::size_t enchantOther{};  // 계산 제외 마력 주입 줄 수
-        for (const Core::PhaseSlot& slot : current.m_slots) enchantOther += static_cast<std::size_t>(std::ranges::count_if(slot.m_lines, [](const Core::PhaseEnchantLine& line) { return !Core::IsEnchantLineCounted(line); }));  // 슬롯마다 셈
-        rows.push_back(MakeInfoRow(std::wstring{ ENCHANT_OTHER_LABEL }, std::format(LINE_COUNT_FORMAT, enchantOther), std::wstring{ EXCLUDED_TARGET }, false));  // 마력 주입 줄 행
+        for (const Core::PhaseSlot& slot : current.m_slots) enchantOther += static_cast<std::size_t>(std::ranges::count_if(slot.m_lines, [&current](const Core::PhaseEnchantLine& line) { return !Core::IsEnchantLineCounted(line, current.m_isSupporter); }));  // 슬롯마다 셈 (역할에 안 맞는 스킬 줄 포함)
+        rows.push_back(MakeInfoRow(std::wstring{ current.m_isSupporter ? ENCHANT_OTHER_SUPPORTER_LABEL : ENCHANT_OTHER_LABEL }, std::format(LINE_COUNT_FORMAT, enchantOther), std::wstring{ EXCLUDED_TARGET }, false));  // 마력 주입 줄 행
         std::size_t polishOther{};  // 계산 제외 연마 줄 수
         for (const Core::PhasePolishPart& part : current.m_polishParts) polishOther += static_cast<std::size_t>(std::ranges::count_if(part.m_lines, [](const Core::PhasePolishLine& line) { return !Core::IsPolishLineCounted(line); }));  // 부위마다 셈
         rows.push_back(MakeInfoRow(std::wstring{ POLISH_OTHER_LABEL }, std::format(LINE_COUNT_FORMAT, polishOther), std::wstring{ EXCLUDED_TARGET }, false));  // 연마 줄 행
@@ -395,10 +396,10 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         // 연마 단계 (아이템 레벨만 오르고 피해 배율 수치 없음)
         rows.push_back(MakeInfoRow(std::wstring{ POLISH_STAGE_LABEL }, std::format(ITEM_LEVEL_FORMAT, Core::NumberFormat::FormatNumber(armory.m_itemAvgLevel, LEVEL_DECIMALS)), std::wstring{ LEVEL_EXCLUDED_TARGET }, false));  // 연마 단계 행
 
-        // 각인 · 아크 · 1부 요소
+        // 각인 · 아크(화면에서 못 바꿔서 현재 = 목표 → 비율에서 지워짐) · 1부 요소
         const std::size_t engravingCount{ static_cast<std::size_t>(std::ranges::count_if(armory.m_extra.m_books, [](const Models::BookState& book) { return !book.m_name.empty(); })) };  // 이름이 있는 각인 수
-        rows.push_back(MakeInfoRow(std::wstring{ ENGRAVING_LABEL }, std::format(COUNT_FORMAT, engravingCount), std::wstring{ EXCLUDED_TARGET }, false));  // 각인 행
-        rows.push_back(MakeInfoRow(std::wstring{ ARK_LABEL }, std::wstring{ EMPTY_TEXT }, std::wstring{ EXCLUDED_TARGET }, false));  // 아크 행
+        rows.push_back(MakeInfoRow(std::wstring{ ENGRAVING_LABEL }, std::format(COUNT_FORMAT, engravingCount), std::wstring{ FIXED_EXCLUDED_TARGET }, false));  // 각인 행
+        rows.push_back(MakeInfoRow(std::wstring{ ARK_LABEL }, std::wstring{ EMPTY_TEXT }, std::wstring{ FIXED_EXCLUDED_TARGET }, false));  // 아크 행
         rows.push_back(MakeInfoRow(std::wstring{ LEGACY_LABEL }, std::wstring{ LEGACY_CURRENT }, std::wstring{ HIDDEN_TARGET }, false));  // 1부 요소 행
         return rows;  // 화면 행 반환
     }
@@ -416,8 +417,17 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         rows.push_back(MakeValueRow(BASE_PERCENT_LABEL, FormatSignedPercent(now.m_baseAttackPercent), FormatSignedPercent(goal.m_baseAttackPercent)));  // 기본 공격력 %
         rows.push_back(MakeValueRow(BASE_FLAT_LABEL, std::format(SIGNED_NUMBER_FORMAT, Core::NumberFormat::FormatNumber(now.m_flatBaseAttack, INTEGER_DECIMALS)),  // 기본 공격력 합
             std::format(SIGNED_NUMBER_FORMAT, Core::NumberFormat::FormatNumber(goal.m_flatBaseAttack, INTEGER_DECIMALS))));
-        rows.push_back(MakeValueRow(SKILL_LABEL, FormatSignedPercent(now.m_skillPercent), FormatSignedPercent(goal.m_skillPercent)));  // 스킬 %
-        rows.push_back(MakeValueRow(GEM_DAMAGE_LABEL, FormatSignedPercent((now.m_gemDamageMean - NO_CHANGE_RATIO) * PERCENT_SCALE), FormatSignedPercent((goal.m_gemDamageMean - NO_CHANGE_RATIO) * PERCENT_SCALE)));  // 보석 피해량
+        rows.push_back(MakeValueRow(AMPLIFY_LABEL, Core::NumberFormat::FormatNumber(now.m_amplify, INTEGER_DECIMALS), Core::NumberFormat::FormatNumber(goal.m_amplify, INTEGER_DECIMALS)));  // 공격 증폭력 합
+        if (now.m_isSupporter) rows.push_back(MakeValueRow(SUPPORT_LABEL, FormatSignedPercent(now.m_supportPercent), FormatSignedPercent(goal.m_supportPercent)));  // 지원 합 (서포터)
+        else  // 딜러는 스킬 위력 · 스킬 피해를 따로 보여 줌 (지수가 다름)
+        {
+            rows.push_back(MakeValueRow(SKILL_POWER_LABEL, FormatSignedPercent(now.m_skillPowerPercent), FormatSignedPercent(goal.m_skillPowerPercent)));     // 스킬 위력
+            rows.push_back(MakeValueRow(SKILL_DAMAGE_LABEL, FormatSignedPercent(now.m_skillDamagePercent), FormatSignedPercent(goal.m_skillDamagePercent)));  // 스킬 피해
+        }
+        rows.push_back(MakeValueRow(now.m_isSupporter ? SUPPORTER_GEM_DAMAGE_LABEL : GEM_DAMAGE_LABEL,  // 보석 피해 요소 (배율 − 1을 %로)
+            FormatSignedPercent((now.m_gemDamageFactor - NO_CHANGE_RATIO) * PERCENT_SCALE), FormatSignedPercent((goal.m_gemDamageFactor - NO_CHANGE_RATIO) * PERCENT_SCALE)));
+        rows.push_back(MakeValueRow(now.m_isSupporter ? SUPPORTER_GEM_HASTE_LABEL : GEM_HASTE_LABEL,  // 보석 가속 요소 (배율 − 1을 %로)
+            FormatSignedPercent((now.m_gemHasteFactor - NO_CHANGE_RATIO) * PERCENT_SCALE), FormatSignedPercent((goal.m_gemHasteFactor - NO_CHANGE_RATIO) * PERCENT_SCALE)));
 
         // 요소별 배율 (현재 칸은 늘 ×1.0000)
         rows.push_back(MakeHeaderRow(std::wstring{ RATIO_HEADER }, std::wstring{ CURRENT_HEADER }, std::wstring{ TARGET_HEADER }));  // 제목 행
@@ -449,7 +459,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             return true;  // 반영함
         }
 
-        const std::vector<EnchantChoice>& choices{ GetEnchantChoices() };  // 선택지 목록
+        const std::vector<EnchantChoice>& choices{ GetEnchantChoices(current.m_isSupporter) };  // 역할에 맞는 선택지 목록
         const auto found{ std::ranges::find(choices, text, &EnchantChoice::m_text) };  // 고른 글자와 같은 선택지
         if (found == choices.end()) return false;  // 모르는 글자면 무시
         Core::ApplyEnchantLine(slot, lineIndex, found->m_kind, found->m_grade);  // 종류 · 등급으로 바꿈 (수치 = 목표 위상 표 값)

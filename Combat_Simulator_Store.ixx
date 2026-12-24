@@ -37,6 +37,13 @@ export namespace LostArkMultiTool::Services  // 서비스 네임스페이스 내
         std::vector<std::string> m_lines;   // 줄별 종류 키 ("WEAPON_ATTACK_PERCENT" · "BASE_ATTACK" · "MAIN_STAT" · "SPECIAL", 빈 글자 = 현재 유지)
     };
 
+    // 2부: 슬롯 재련 부위 하나의 목표 (단계를 바꾼 부위만 저장, 목록에 없는 부위 = 현재 유지)
+    struct CombatRefineTarget
+    {
+        std::string m_type;   // 장비 Type (복원할 때 같은 부위 찾기)
+        int m_stage{};        // 목표 재련 단계 (0 ~ 25)
+    };
+
     // 2부 전투력 시뮬레이터 목표 (저장 파일 "Phase2" 묶음, 1부 목표와 따로 보관)
     struct CombatPhaseSettings
     {
@@ -45,6 +52,7 @@ export namespace LostArkMultiTool::Services  // 서비스 네임스페이스 내
         std::optional<int> m_prowessTarget;                 // 예전 기량 목표 (기량은 계산 제외 → 읽은 값을 그대로 다시 저장만 함)
         std::vector<CombatPhaseSlotTarget> m_slotTargets;   // 마력 주입 슬롯 목표
         std::vector<CombatPolishPartTarget> m_polishTargets;   // 연마 부위 목표
+        std::vector<CombatRefineTarget> m_refineTargets;       // 슬롯 재련 목표 (바꾼 부위만, 비어 있으면 현재 유지)
     };
 
     // 전투력 시뮬레이터 설정 (마지막으로 조회한 캐릭터 + 그 캐릭터의 목표)
@@ -65,8 +73,9 @@ export namespace LostArkMultiTool::Services  // 서비스 네임스페이스 내
     //         "WeaponQuality": 100, "GemTargets": [ 10, 10, 9, ... ], "Extra": { "Accessories": [...], "BraceletStats": [...], ... },
     //         "Phase2": { "CharacterName": "이름", "GemTargets": [ 10, ... ], "Prowess": 120,
     //                     "Slots": [ { "Type": "목걸이", "Phase": 5, "Lines": [ { "Kind": "스킬 위력", "Grade": "최상급" }, ... ] }, ... ],
-    //                     "Polish": [ { "Type": "무기", "Lines": [ "WEAPON_ATTACK_PERCENT", "", ... ] }, ... ] } }
-    //         (WeaponQuality · GemTargets · Extra는 없으면 현재 유지, Extra의 빠진 칸은 현재 값 그대로)
+    //                     "Polish": [ { "Type": "무기", "Lines": [ "WEAPON_ATTACK_PERCENT", "", ... ] }, ... ],
+    //                     "Refine": [ { "Type": "무기", "Stage": 25 }, ... ] } }
+    //         (WeaponQuality · GemTargets · Extra는 없으면 현재 유지, Extra의 빠진 칸은 현재 값 그대로, Phase2.Refine이 없는 예전 파일은 재련 현재 유지)
     //         (모르는 키 · 예전 키(팔찌 스탯 "제압" · "인내" · "숙련" 등)는 예외 없이 무시하고, 저장할 때 읽은 그대로 다시 씀)
     class CombatSimulatorStore
     {
