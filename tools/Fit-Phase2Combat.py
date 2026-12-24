@@ -68,6 +68,10 @@ MAD_TO_SIGMA = 0.6745                                                           
 EXTREME_RESIDUAL = 0.40                                                            # 극단 이상치 기준 (로그 잔차, 약 ±40%)
 ITEM_LEVEL_BANDS = ((1700.0, 1740.0), (1740.0, 1770.0), (1770.0, 1790.0), (1790.0, 9999.0))   # 아이템 레벨 구간 (이상치 조사용)
 STABLE_POWER_TOLERANCE = 0.005                                                     # 두 번 받은 전투력 차이가 이 비율 안이면 "같음" (0.5%)
+SUPPORT_REPEATS = 20                                                               # 서포터 교차검증 반복 수 (표본이 적어 나누기 운을 평균)
+BOOTSTRAP_COUNT = 300                                                              # 서포터 계수 오차용 부트스트랩 수
+SUPPORT_CURVE = (0.5, 0.65, 0.8, 1.0)                                              # 서포터 학습 곡선 표본 비율
+SUPPORT_GRID_KEYS = {'아군 피해 강화': 'grid_ally_damage_percent', '아군 공격 강화': 'grid_ally_attack_percent', '낙인력': 'grid_brand_percent'}   # 아크 그리드 지원 효과 → 특징
 MIN_STABLE_SAMPLES = 200                                                           # 이만큼 모여야 "두 번 다 같은 캐릭터" 회귀를 판단 기준으로 씀
 SE_MULTIPLIER = 2.0                                                                # 고정 계수 검증: 표준오차 몇 배까지 "구분 안 됨"으로 볼지
 
@@ -173,6 +177,8 @@ def extract(armory: dict):
                 for name, value, is_percent in effect_lines(body):                 # 줄마다
                     if name == '스킬 위력': feature['skill_power'] += value          # 스킬 위력 %
                     elif name == '스킬 피해': feature['skill_damage'] += value       # 스킬 피해 %
+                    elif name == '스킬 위력 지원': feature['support_skill_power'] += value     # 서포터: 스킬 위력 지원 %
+                    elif name == '스킬 피해 지원': feature['support_skill_damage'] += value    # 서포터: 스킬 피해 지원 %
                     elif name == '기본 공격력' and not is_percent: feature['enchant_flat'] += value   # 기본 공격력
                     elif name.startswith('힘'): feature['enchant_main_stat'] += value   # 힘 / 민첩 / 지능
                     else: feature['enchant_other_lines'] += 1                      # 계산 제외 줄 수
@@ -197,6 +203,7 @@ def extract(armory: dict):
             level = int(re.sub(r'\D', '', str(gem.get('Level'))) or 0)             # "Lv.8" → 8
             if not 0 < level < len(GEM_DAMAGE_PERCENTS): continue                  # 모르는 레벨은 건너뜀
             feature['gem_base_percent'] += GEM_BASE_ATTACK_PERCENTS[level]         # 슬롯 공용 기본 공격력 %
+            feature['damage_gem_level_sum' if key == 'DamageGem' else 'haste_gem_level_sum'] += level   # 칸별 보석 레벨 합 (서포터 회귀용)
             if key == 'DamageGem':                                                 # 피해 칸
                 damage_gems.append(1.0 + GEM_DAMAGE_PERCENTS[level] / PERCENT)     # 평균용
                 feature['gem_damage_slot_log'] += np.log1p(GEM_DAMAGE_PERCENTS[level] / PERCENT) / SKILL_SLOT_COUNT   # 스킬별 피해 (보석 없는 스킬 = 0)
@@ -223,6 +230,7 @@ def extract(armory: dict):
     grid = armory.get('ArkGrid') or {}                                             # 아크 그리드
     for effect in grid.get('Effects') or []:                                       # 젬 효과 요약
         key = {'공격력': 'grid_attack_percent', '추가 피해': 'grid_additional_percent', '보스 피해': 'grid_boss_percent'}.get(effect.get('Name'))   # 효과 → 특징 이름
+        key = key or SUPPORT_GRID_KEYS.get(effect.get('Name'))                     # 지원 효과면 서포터 특징 이름
         if key: feature[key] = first_percent(effect.get('Tooltip'))                # 툴팁의 % 수치
     feature['grid_core_points'] = sum(slot.get('Point') or 0 for slot in grid.get('Slots') or [])   # 코어 포인트 합
 
@@ -551,6 +559,96 @@ def investigate_outliers(samples: list, best_attack: dict) -> dict:
             'stable': stable_result}                                               # 두 번 다 같은 캐릭터 회귀
 
 
+# ===================== 서포터 회귀 =====================
+
+def support_stages(samples: list) -> list:
+    """서포터 단계별 항 → [(단계 이름, 항 이름들, 열들)] (앞 단계에 차례로 더함)"""
+    def percent_log(*keys):                                                        # % 합 → 로그 배율
+        return np.log1p(sum(column(samples, key) for key in keys) / PERCENT)
+    groups = [('1. 프로필 공격력', [('프로필 공격력 (로그)', np.log(column(samples, 'profile_attack')))]),
+              ('2. + 마력 주입 지원 줄', [('스킬 피해 · 위력 지원 (합산)', percent_log('support_skill_damage', 'support_skill_power'))]),
+              ('3. + 아크 그리드 지원 효과', [('아군 피해 강화', percent_log('grid_ally_damage_percent')), ('아군 공격 강화', percent_log('grid_ally_attack_percent')), ('낙인력', percent_log('grid_brand_percent'))]),
+              ('4. + 보석 레벨 합', [('피해 칸 레벨 합 ÷ 100', column(samples, 'damage_gem_level_sum') / PERCENT), ('가속 칸 레벨 합 ÷ 100', column(samples, 'haste_gem_level_sum') / PERCENT)]),
+              ('5. + 그리드 코어 포인트', [('코어 포인트 합 ÷ 100', column(samples, 'grid_core_points') / PERCENT)]),
+              ('6. + 각인', [('각인 Level 합', column(samples, 'engraving_level_sum')), ('각인 EnhanceLevel 합', column(samples, 'engraving_enhance_sum'))])]   # 단계별 항
+    stages, names, columns = [], [], []                                            # 결과 · 쌓인 항
+    for label, items in groups:                                                    # 단계마다
+        names, columns = names + [name for name, _ in items], columns + [values for _, values in items]   # 항 더하기
+        stages.append((label, names, columns))                                     # 단계 저장
+    return stages                                                                  # 단계 목록
+
+
+def repeated_cross_validate(columns: list, target, repeats: int = SUPPORT_REPEATS) -> dict:
+    """나누기를 바꿔 가며 되풀이한 5겹 교차검증 (Huber) → 중앙값 · 90% 지점 평균"""
+    medians, tails = [], []                                                        # 반복별 결과
+    design = np.column_stack([np.ones(len(target))] + list(columns))               # 설계 행렬
+    for repeat in range(repeats):                                                  # 반복마다
+        order = np.random.default_rng(RANDOM_SEED + repeat).permutation(len(target))   # 새로 섞음
+        errors = np.zeros(len(target))                                             # 로그 오차
+        for fold in range(FOLD_COUNT):                                             # 겹마다
+            test = order[fold::FOLD_COUNT]                                         # 시험 샘플
+            train = np.setdiff1d(order, test)                                      # 학습 샘플
+            errors[test] = target[test] - design[test] @ huber([values[train] for values in columns], target[train])   # 시험 오차
+        percent = np.abs(np.expm1(errors)) * PERCENT                               # 오차 %
+        medians.append(np.median(percent)); tails.append(np.percentile(percent, P90))   # 반복 결과
+    return {'median': float(np.mean(medians)), 'p90': float(np.mean(tails))}       # 평균
+
+
+def fit_supporters(samples: list) -> dict:
+    """서포터 회귀: 단계별 교차검증 · 정제 구간 계수(부트스트랩 오차) · 직업 하나 빼기 · 학습 곡선 · 큰 이상치"""
+    clean = [sample for sample in samples if sample['numbers']['gem_count'] > 0 and sample['numbers']['item_level'] >= CLEAN_ITEM_LEVEL]   # 정제 구간
+    result = {'count': len(samples), 'clean_count': len(clean), 'classes': dict(Counter(sample['class'] for sample in samples)), 'clean_classes': dict(Counter(sample['class'] for sample in clean))}   # 표본 수
+    if len(clean) < SAMPLES_PER_PARAMETER * 2: return result                       # 너무 적으면 수만
+    target_all, target = np.log(column(samples, 'power')), np.log(column(clean, 'power'))   # ln(실제 전투력)
+    result['stages'] = [{'label': label, 'parameters': len(names), 'all': repeated_cross_validate(all_columns, target_all), 'clean': repeated_cross_validate(clean_columns, target)}   # 단계별 결과
+                        for (label, names, all_columns), (_, _, clean_columns) in zip(support_stages(samples), support_stages(clean))]
+    _, names, columns = support_stages(clean)[-1]                                  # 마지막 단계 항
+    coefficient = huber(columns, target)                                           # 계수
+    generator = np.random.default_rng(RANDOM_SEED)                                 # 고정 씨앗
+    draws = []                                                                     # 부트스트랩 계수
+    for _ in range(BOOTSTRAP_COUNT):                                               # 반복
+        picked = generator.integers(0, len(target), len(target))                   # 다시 뽑기
+        draws.append(huber([values[picked] for values in columns], target[picked]))   # 계수
+    error = np.std(np.array(draws), axis=0)                                        # 계수 오차
+    result['intercept'] = float(coefficient[0])                                    # 절편
+    result['rows'] = [{'name': name, 'value': float(coefficient[index + 1]), 'se': float(error[index + 1])} for index, name in enumerate(names)]   # 계수 줄
+    design = np.column_stack([np.ones(len(target))] + columns)                     # 설계 행렬
+    classes = np.array([sample['class'] for sample in clean])                      # 직업
+    result['leave_class'] = []                                                     # 직업 하나 빼기
+    for name in sorted(set(classes)):                                              # 직업마다
+        train, test = classes != name, classes == name                             # 나머지로 맞추고 이 직업으로 시험
+        residual = target[test] - design[test] @ huber([values[train] for values in columns], target[train])   # 시험 오차
+        result['leave_class'].append({'class': name, 'count': int(test.sum()), 'median': float(np.median(np.abs(np.expm1(residual))) * PERCENT), 'bias': float(np.expm1(np.median(residual)) * PERCENT)})   # 오차 · 치우침
+    result['curve'] = []                                                           # 학습 곡선
+    for ratio in SUPPORT_CURVE:                                                    # 비율마다
+        count, values = int(len(target) * ratio), []                               # 표본 수 · 결과
+        for _ in range(SUPPORT_REPEATS):                                           # 뽑기 반복
+            picked = generator.choice(len(target), count, replace=False)           # 일부 뽑기
+            values.append(repeated_cross_validate([item[picked] for item in columns], target[picked], 1))   # 교차검증
+        result['curve'].append({'count': count, 'median': float(np.mean([item['median'] for item in values])), 'p90': float(np.mean([item['p90'] for item in values]))})   # 평균
+    residual = target - design @ coefficient                                       # 전체 잔차
+    result['outliers'] = [{'file': clean[index]['file'], 'class': clean[index]['class'], 'item_level': clean[index]['numbers']['item_level'], 'power': clean[index]['numbers']['power'],
+                           'residual': float(np.expm1(residual[index]) * PERCENT)} for index in np.argsort(-np.abs(residual)) if abs(np.expm1(residual[index])) > 0.10]   # 10% 넘게 빗나간 캐릭터
+    return result                                                                  # 결과
+
+
+def format_supporters(result: dict) -> list:
+    """서포터 회귀 → 마크다운 줄들"""
+    listing = lambda counts: ' · '.join(f'{name} {count}' for name, count in counts.items())   # 직업별 수 글자
+    lines = ['## 7. 서포터 회귀', '', f"- 전체 {result['count']}명 ({listing(result['classes'])})", f"- 정제 구간 {result['clean_count']}명 ({listing(result['clean_classes'])})", '']   # 표본
+    if 'stages' not in result: return lines + ['- 표본이 부족해 회귀를 건너뜀', '']   # 부족
+    lines += [f'교차검증 오차 (Huber, 나누기 {SUPPORT_REPEATS}번 평균, 중앙값 / 90% 지점):', '', '| 단계 | 계수 수 | 전체 | 정제 구간 |', '|---|---|---|---|']   # 단계 표
+    lines += [f"| {item['label']} | {item['parameters']} | {item['all']['median']:.2f}% / {item['all']['p90']:.2f}% | {item['clean']['median']:.2f}% / {item['clean']['p90']:.2f}% |" for item in result['stages']]
+    lines += ['', '### 정제 구간 마지막 단계 계수 (± 부트스트랩 오차)', '', '| 항 | 계수 | 오차 |', '|---|---|---|']   # 계수 표
+    lines += [f"| {row['name']} | {row['value']:.4g} | {row['se']:.2g} |" for row in result['rows']]
+    lines += ['', '### 직업 하나를 빼고 맞춘 뒤 그 직업으로 시험', '', '| 직업 | 표본 | 오차 중앙값 | 치우침 (실제 − 예측) |', '|---|---|---|---|']   # 직업 빼기 표
+    lines += [f"| {item['class']} | {item['count']} | {item['median']:.2f}% | {item['bias']:+.2f}% |" for item in result['leave_class']]
+    lines += ['', '### 표본 수별 오차 (정제 구간에서 일부만 뽑음)', '', '| 표본 | 오차 중앙값 | 90% 지점 |', '|---|---|---|']   # 학습 곡선 표
+    lines += [f"| {item['count']} | {item['median']:.2f}% | {item['p90']:.2f}% |" for item in result['curve']]
+    lines += ['', f"### 10% 넘게 빗나간 캐릭터 ({len(result['outliers'])}명)", '', '| 파일 | 직업 | 아이템 레벨 | 전투력 | 잔차 |', '|---|---|---|---|---|']   # 이상치 표
+    return lines + [f"| {row['file']} | {row['class']} | {row['item_level']:.1f} | {row['power']:,.0f} | {row['residual']:+.0f}% |" for row in result['outliers']] + ['']   # 줄 목록
+
+
 # ===================== 보고서 =====================
 
 def format_fit(fit: dict) -> list:
@@ -606,7 +704,7 @@ def format_outliers(report: dict) -> list:
     return lines + ['']                                                            # 줄 목록
 
 
-def write_outputs(samples: list, attack_fit: dict, all_fits: list, high_fits: list, high_count: int, outliers: dict) -> None:
+def write_outputs(samples: list, attack_fit: dict, all_fits: list, high_fits: list, high_count: int, outliers: dict, supporter_fit: dict) -> None:
     """보고서 · 계수 후보 파일 쓰기"""
     dealers = [sample for sample in samples if not sample['supporter']]            # 딜러
     supporters = len(samples) - len(dealers)                                       # 서포터 수
@@ -642,6 +740,7 @@ def write_outputs(samples: list, attack_fit: dict, all_fits: list, high_fits: li
               f"- 딜러 전체에서 교차검증이 가장 좋은 단계: {best_fit['label']} (오차 중앙값 {best_fit['validation']['median']:.2f}% · 90% {best_fit['validation']['p90']:.2f}%)",   # 최선 단계
               f"- 판단 기준 ({'정제 구간 ∩ 두 번 다 같음' if use_stable else '정제 구간'}, 로버스트): 오차 중앙값 {robust['median']:.2f}% · 90% {robust['p90']:.2f}%",   # 판단 기준
               f"- 앱 반영 기준 (중앙값 < {APP_READY_MEDIAN}% · 90% < {APP_READY_P90}%): {'충족' if ready else '미충족 → 아직 앱에 넣지 않음'}", '']   # 기준 충족 여부
+    lines += format_supporters(supporter_fit)                                      # 서포터 회귀
     with open(REPORT_PATH, 'w', encoding='utf-8') as handle: handle.write('\n'.join(lines) + '\n')   # 보고서 저장
 
     candidate = {                                                                  # 앱 후보 계수
@@ -651,6 +750,7 @@ def write_outputs(samples: list, attack_fit: dict, all_fits: list, high_fits: li
         'profileAttack': best,                                                     # 프로필 공격력 최선 (증폭력 형태 · β)
         'powerFits': [{'label': fit['label'], 'count': fit['count'], 'intercept': fit['intercept'], 'validation': fit['validation'],   # 전투력 단계별
                        'coefficients': {row['name']: {'value': row['value'], 'se': row['se'], 'enough': row['enough']} for row in fit['rows']}} for fit in all_fits],
+        'supporter': supporter_fit,                                                # 서포터 회귀 (정제 구간 계수 · 교차검증)
         'stableRobust': outliers['stable'],                                        # 두 번 다 같은 캐릭터 로버스트 (없으면 null)
         'cleanRobust': {'itemLevelMin': CLEAN_ITEM_LEVEL, 'count': outliers['clean_count'], 'validation': robust, 'coefficients': outliers['clean_coefficients']},   # 정제 구간 로버스트
         'note': '분석 후보값. data/ · 앱 코드에는 아직 넣지 않음 (2부 상대 모델 검증용).'   # 안내
@@ -674,7 +774,8 @@ def main() -> int:
     high = [sample for sample in dealers if sample['numbers']['item_level'] >= HIGH_ITEM_LEVEL]   # 상위 구간
     high_fits = run_power_fits(high, attack_fit['best'])[:2] if len(high) >= SAMPLES_PER_PARAMETER * 2 else []   # 상위 구간 (고정 · 계수 풀기만)
     outliers = investigate_outliers(dealers, attack_fit['best'])                   # 이상치 조사 · 정제 회귀
-    write_outputs(samples, attack_fit, all_fits, high_fits, len(high), outliers)   # 결과 쓰기
+    supporter_fit = fit_supporters([sample for sample in samples if sample['supporter']])   # 서포터 회귀
+    write_outputs(samples, attack_fit, all_fits, high_fits, len(high), outliers, supporter_fit)   # 결과 쓰기
     print(f'샘플 {len(samples)}명 (딜러 {len(dealers)}) → {os.path.relpath(REPORT_PATH, ROOT)} · {os.path.relpath(COEFFICIENTS_PATH, ROOT)}')   # 완료 안내 (이름 · 키 없음)
     return EXIT_OK                                                                 # 성공
 
