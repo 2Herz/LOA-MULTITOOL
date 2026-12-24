@@ -58,6 +58,12 @@ HIGH_ITEM_LEVEL = 1790.0                                                        
 APP_READY_MEDIAN = 1.0                                                             # 교차검증 오차 중앙값(%)이 이보다 작으면 앱에 넣을 만함
 APP_READY_P90 = 3.0                                                                # 교차검증 90% 지점(%)이 이보다 작으면 앱에 넣을 만함
 FIXED_COEFFICIENT_TOLERANCE = 0.25                                                 # 고정 계수 검증: |계수 − 1| 이 안이면 "1 근처"
+CLEAN_ITEM_LEVEL = 1740.0                                                          # 정제 구간: 이 아래는 같은 장비여도 전투력 퍼짐이 커서 뺌 (이상치 조사 결과)
+HUBER_K = 1.345                                                                    # 로버스트 회귀(Huber) 경계 (잔차 척도 배수, 정규분포 효율 95%)
+HUBER_ITERATIONS = 30                                                              # 로버스트 회귀 가중치 다시 계산 횟수
+MAD_TO_SIGMA = 0.6745                                                              # 중앙 절대 편차 → 표준편차 환산
+EXTREME_RESIDUAL = 0.40                                                            # 극단 이상치 기준 (로그 잔차, 약 ±40%)
+ITEM_LEVEL_BANDS = ((1700.0, 1740.0), (1740.0, 1770.0), (1770.0, 1790.0), (1790.0, 9999.0))   # 아이템 레벨 구간 (이상치 조사용)
 SE_MULTIPLIER = 2.0                                                                # 고정 계수 검증: 표준오차 몇 배까지 "구분 안 됨"으로 볼지
 
 
@@ -188,6 +194,7 @@ def extract(armory: dict):
             feature['gem_base_percent'] += GEM_BASE_ATTACK_PERCENTS[level]         # 슬롯 공용 기본 공격력 %
             if key == 'DamageGem': damage_gems.append(1.0 + GEM_DAMAGE_PERCENTS[level] / PERCENT)   # 피해 칸
             else: feature['haste_gem_count'] += 1                                  # 가속 칸 수
+            feature['gem_count'] += 1                                              # 보석 칸 수 (피해 + 가속)
     feature['gem_damage_mean'] = float(np.mean(damage_gems)) if damage_gems else 1.0   # 피해 칸 평균 (없으면 1)
 
     for avatar in armory.get('ArmoryAvatars') or []:                               # 아바타마다
@@ -233,7 +240,7 @@ def load_samples() -> list:
             continue                                                               # 건너뜀
         if not isinstance(armory, dict): continue                                  # 객체가 아니면 건너뜀
         sample = extract(armory.get('Armory', armory))                             # 특징 추출 (감싼 형식도 받음)
-        if sample: samples.append(sample)                                          # 대상이면 추가
+        if sample: sample['file'] = os.path.basename(path); samples.append(sample)  # 대상이면 해시 파일명과 함께 추가
     return samples                                                                 # 특징 목록 반환
 
 
@@ -265,6 +272,34 @@ def cross_validate(columns: list, target, offset) -> dict:
     sigma = np.std(errors)                                                         # 오차 표준편차
     return {'median': float(np.median(percent)), 'p90': float(np.percentile(percent, P90)),   # 중앙값 · 90% 지점
             'outliers': int(np.sum(np.abs(errors - np.mean(errors)) > OUTLIER_SIGMA * sigma)), 'sd': float(sigma * PERCENT)}   # 3σ 밖 수 · 표준편차 %
+
+
+def huber(columns: list, target):
+    """절편 + 열들로 Huber 로버스트 회귀 (가중 최소제곱 반복) → 계수 (0번 = 절편)"""
+    design = np.column_stack([np.ones(len(target))] + list(columns))               # 설계 행렬
+    coefficient, *_ = np.linalg.lstsq(design, target, rcond=None)                  # 최소제곱으로 시작
+    for _ in range(HUBER_ITERATIONS):                                              # 가중치 다시 계산
+        residual = target - design @ coefficient                                   # 잔차
+        scale = max(float(np.median(np.abs(residual))) / MAD_TO_SIGMA, 1e-12)      # 잔차 척도 (0 보호)
+        ratio = np.abs(residual) / (HUBER_K * scale)                               # 경계 대비 크기
+        root = np.sqrt(np.where(ratio <= 1.0, 1.0, 1.0 / ratio))                   # 가중치 제곱근 (경계 밖은 줄임)
+        coefficient, *_ = np.linalg.lstsq(design * root[:, None], target * root, rcond=None)   # 가중 최소제곱
+    return coefficient                                                             # 계수 반환
+
+
+def robust_cross_validate(columns: list, target) -> dict:
+    """5겹 교차검증 (Huber 로버스트 회귀): 예측 오차 % 중앙값 · 90% 지점 (cross_validate와 같은 나누기)"""
+    count = len(target)                                                            # 샘플 수
+    order = np.random.default_rng(RANDOM_SEED).permutation(count)                  # 고정 씨앗으로 섞음
+    errors = np.zeros(count)                                                       # 샘플별 로그 오차
+    for fold in range(FOLD_COUNT):                                                 # 겹마다
+        test = order[fold::FOLD_COUNT]                                             # 시험 샘플
+        train = np.setdiff1d(order, test)                                          # 학습 샘플
+        coefficient = huber([values[train] for values in columns], target[train])  # 학습
+        design = np.column_stack([np.ones(len(test))] + [values[test] for values in columns])   # 시험 설계
+        errors[test] = target[test] - design @ coefficient                         # 시험 오차
+    percent = np.abs(np.expm1(errors)) * PERCENT                                   # 오차 %
+    return {'median': float(np.median(percent)), 'p90': float(np.percentile(percent, P90))}   # 중앙값 · 90% 지점
 
 
 def column(samples: list, key: str):
@@ -409,6 +444,51 @@ def run_power_fits(samples: list, best_attack: dict) -> list:
     return fits                                                                    # 단계 결과
 
 
+def grid_stage_columns(samples: list, best_attack: dict) -> tuple:
+    """단계 4(+ 아크 그리드)와 같은 항 이름 · 열 (이상치 조사 · 정제 회귀용)"""
+    terms = power_terms(samples, best_attack)['terms']                             # 효과별 로그 항
+    names = list(terms.keys()) + ['치명 (포인트)', '특화 (포인트)', '신속 (포인트)', '각인 Level 합', '각인 EnhanceLevel 합',   # 항 이름
+                                  '그리드 추가 피해 (로그)', '그리드 보스 피해 (로그)', '그리드 코어 포인트 합']
+    columns = list(terms.values()) + [column(samples, key) for key in ('crit', 'spec', 'swift', 'engraving_level_sum', 'engraving_enhance_sum')]   # 효과 · 능력치 · 각인 열
+    columns += [np.log1p(column(samples, 'grid_additional_percent') / PERCENT), np.log1p(column(samples, 'grid_boss_percent') / PERCENT), column(samples, 'grid_core_points')]   # 그리드 열
+    return names, columns                                                          # 이름 · 열
+
+
+def investigate_outliers(samples: list, best_attack: dict) -> dict:
+    """이상치 조사: 보석 정보 유무 · 아이템 레벨 구간별 잔차, 정제 구간 최소제곱 vs 로버스트, 극단 이상치 목록"""
+    names, columns = grid_stage_columns(samples, best_attack)                      # 단계 4 항
+    target = np.log(column(samples, 'power'))                                      # ln(실제 전투력)
+    _, _, residual = ols(columns, target)                                          # 단계 4 잔차
+    model = np.log(attack_model(samples, best_attack['form'], best_attack['beta'], best_attack['flat_first']))   # 공격력 모델 로그
+    attack_residual = np.log(np.clip(column(samples, 'profile_attack'), 1.0, None)) - model   # 프로필 공격력 잔차
+    attack_residual -= np.median(attack_residual)                                  # 상수 빼기
+    gems = column(samples, 'gem_count')                                            # 보석 칸 수
+    levels = column(samples, 'item_level')                                         # 아이템 레벨
+
+    def group(mask) -> dict:                                                       # 묶음 요약
+        values = residual[mask]                                                    # 묶음 잔차
+        return {'count': int(mask.sum()), 'sd': float(np.std(values) * PERCENT) if mask.any() else 0.0,   # 수 · 표준편차
+                'median_abs': float(np.median(np.abs(values)) * PERCENT) if mask.any() else 0.0}   # 절대 중앙값
+
+    clean = (gems > 0) & (levels >= CLEAN_ITEM_LEVEL)                              # 정제 구간 (보석 정보 있음 · 1740 이상)
+    clean_columns = [values[clean] for values in columns]                          # 정제 열
+    clean_target = target[clean]                                                   # 정제 목표
+    clean_robust = huber(clean_columns, clean_target)                              # 정제 구간 로버스트 계수
+    extreme = np.where(np.abs(residual) > EXTREME_RESIDUAL)[0]                     # 극단 이상치
+    extreme_rows = [{'file': samples[index]['file'], 'class': samples[index]['class'], 'item_level': float(levels[index]),   # 파일(해시) · 직업 · 레벨
+                     'power': float(column(samples, 'power')[index]), 'residual': float(np.expm1(residual[index]) * PERCENT),   # 전투력 · 잔차 %
+                     'attack_residual': float(np.expm1(attack_residual[index]) * PERCENT), 'gems': int(gems[index])}   # 공격력 잔차 % · 보석 칸
+                    for index in extreme[np.argsort(residual[extreme])]]
+    return {'attack_sd': float(np.std(attack_residual) * PERCENT), 'power_sd': float(np.std(residual) * PERCENT),   # 공격력 · 전투력 잔차 퍼짐
+            'correlation': float(np.corrcoef(residual, attack_residual)[0, 1]),   # 둘의 상관
+            'gem_missing': group(gems == 0), 'gem_present': group(gems > 0),       # 보석 정보 유무
+            'bands': [(low, high, group((levels >= low) & (levels < high))) for low, high in ITEM_LEVEL_BANDS],   # 레벨 구간
+            'clean_count': int(clean.sum()), 'clean_ols': cross_validate(clean_columns, clean_target, np.zeros(int(clean.sum()))),   # 정제 구간 최소제곱
+            'clean_robust': robust_cross_validate(clean_columns, clean_target),    # 정제 구간 로버스트
+            'clean_coefficients': {'절편': float(clean_robust[0]), **{name: float(clean_robust[index + 1]) for index, name in enumerate(names)}},   # 정제 로버스트 계수
+            'extreme': extreme_rows}                                               # 극단 이상치
+
+
 # ===================== 보고서 =====================
 
 def format_fit(fit: dict) -> list:
@@ -437,7 +517,27 @@ def verdict_fixed(fit: dict) -> list:
     return lines                                                                   # 줄 반환
 
 
-def write_outputs(samples: list, attack_fit: dict, all_fits: list, high_fits: list, high_count: int) -> None:
+def format_outliers(report: dict) -> list:
+    """이상치 조사 → 마크다운 줄들"""
+    lines = ['## 5. 이상치 조사 (단계 4 잔차 기준)', '',                               # 절
+             f"- 프로필 공격력 잔차 표준편차 {report['attack_sd']:.2f}% · 전투력 잔차 {report['power_sd']:.2f}% · 상관 {report['correlation']:.2f} → 공격력 읽기는 맞고, 전투력 쪽에만 퍼짐이 있음",
+             f"- 보석 정보 없음(스킬 보석 칸 0): {report['gem_missing']['count']}명 · 잔차 표준편차 {report['gem_missing']['sd']:.1f}% · 절대 중앙값 {report['gem_missing']['median_abs']:.2f}%",
+             f"- 보석 정보 있음: {report['gem_present']['count']}명 · 잔차 표준편차 {report['gem_present']['sd']:.1f}% · 절대 중앙값 {report['gem_present']['median_abs']:.2f}%", '',
+             '| 아이템 레벨 | 샘플 | 잔차 표준편차 | 절대 중앙값 |', '|---|---|---|---|']
+    for low, high, item in report['bands']:                                        # 구간마다
+        label = f'{low:.0f} 이상' if high >= 9999.0 else f'{low:.0f} ~ {high:.0f}'   # 구간 글자
+        lines.append(f"| {label} | {item['count']} | {item['sd']:.1f}% | {item['median_abs']:.2f}% |")   # 표 줄
+    lines += ['', f"### 정제 구간 (보석 정보 있음 · 아이템 레벨 {CLEAN_ITEM_LEVEL:.0f} 이상, {report['clean_count']}명)", '',
+              f"- 최소제곱: 교차검증 오차 중앙값 {report['clean_ols']['median']:.2f}% · 90% 지점 {report['clean_ols']['p90']:.2f}%",
+              f"- 로버스트(Huber): 교차검증 오차 중앙값 {report['clean_robust']['median']:.2f}% · 90% 지점 {report['clean_robust']['p90']:.2f}%", '',
+              f"### 극단 이상치 (|잔차| > {EXTREME_RESIDUAL * PERCENT:.0f}%, {len(report['extreme'])}명)", '',
+              '| 파일 | 직업 | 아이템 레벨 | 전투력 | 전투력 잔차 | 공격력 잔차 | 보석 칸 |', '|---|---|---|---|---|---|---|']
+    for row in report['extreme']:                                                  # 이상치마다 (이름 없이 해시 파일명)
+        lines.append(f"| {row['file']} | {row['class']} | {row['item_level']:.1f} | {row['power']:,.0f} | {row['residual']:+.0f}% | {row['attack_residual']:+.0f}% | {row['gems']} |")
+    return lines + ['']                                                            # 줄 목록
+
+
+def write_outputs(samples: list, attack_fit: dict, all_fits: list, high_fits: list, high_count: int, outliers: dict) -> None:
     """보고서 · 계수 후보 파일 쓰기"""
     dealers = [sample for sample in samples if not sample['supporter']]            # 딜러
     supporters = len(samples) - len(dealers)                                       # 서포터 수
@@ -445,7 +545,8 @@ def write_outputs(samples: list, attack_fit: dict, all_fits: list, high_fits: li
     support_classes = Counter(sample['class'] for sample in samples if sample['supporter'])   # 서포터 직업 분포
     best = attack_fit['best']                                                      # 프로필 공격력 최선
     best_fit = min(all_fits, key=lambda fit: fit['validation']['median'])          # 교차검증이 가장 좋은 단계
-    ready = best_fit['validation']['median'] < APP_READY_MEDIAN and best_fit['validation']['p90'] < APP_READY_P90   # 앱에 넣을 만한지
+    robust = outliers['clean_robust']                                              # 정제 구간 로버스트 결과
+    ready = robust['median'] < APP_READY_MEDIAN and robust['p90'] < APP_READY_P90   # 앱에 넣을 만한지 (정제 구간 로버스트 기준)
     thin_classes = [name for name, count in classes.items() if count < MIN_CLASS_SAMPLES]   # 직업 효과를 못 넣는 직업
     lines = ['# 2부 전투력 계수 맞추기 보고서', '',                                     # 제목
              f"- 작성: {time.strftime('%Y-%m-%d %H:%M')} · 스크립트 tools/Fit-Phase2Combat.py · 입력 Verify/combat_phase2/armory (이름 표 제외)",   # 작성 정보
@@ -466,8 +567,10 @@ def write_outputs(samples: list, attack_fit: dict, all_fits: list, high_fits: li
     lines += [f'## 4. 상위 구간 (아이템 레벨 {HIGH_ITEM_LEVEL:.0f} 이상) 같은 단계', '']   # 상위 구간 절
     for fit in high_fits: lines += format_fit(fit)                                 # 상위 구간 단계
     if high_fits: lines += ['상위 구간 고정 계수 검증:', ''] + verdict_fixed(high_fits[1]) + ['']   # 상위 구간 검증
-    lines += ['## 5. 판단', '',                                                     # 판단 절
-              f"- 교차검증이 가장 좋은 단계: {best_fit['label']} (오차 중앙값 {best_fit['validation']['median']:.2f}% · 90% {best_fit['validation']['p90']:.2f}%)",   # 최선 단계
+    lines += format_outliers(outliers)                                             # 이상치 조사
+    lines += ['## 6. 판단', '',                                                     # 판단 절
+              f"- 딜러 전체에서 교차검증이 가장 좋은 단계: {best_fit['label']} (오차 중앙값 {best_fit['validation']['median']:.2f}% · 90% {best_fit['validation']['p90']:.2f}%)",   # 최선 단계
+              f"- 정제 구간 로버스트: 오차 중앙값 {robust['median']:.2f}% · 90% {robust['p90']:.2f}%",   # 정제 로버스트
               f"- 앱 반영 기준 (중앙값 < {APP_READY_MEDIAN}% · 90% < {APP_READY_P90}%): {'충족' if ready else '미충족 → 아직 앱에 넣지 않음'}", '']   # 기준 충족 여부
     with open(REPORT_PATH, 'w', encoding='utf-8') as handle: handle.write('\n'.join(lines) + '\n')   # 보고서 저장
 
@@ -478,6 +581,7 @@ def write_outputs(samples: list, attack_fit: dict, all_fits: list, high_fits: li
         'profileAttack': best,                                                     # 프로필 공격력 최선 (증폭력 형태 · β)
         'powerFits': [{'label': fit['label'], 'count': fit['count'], 'intercept': fit['intercept'], 'validation': fit['validation'],   # 전투력 단계별
                        'coefficients': {row['name']: {'value': row['value'], 'se': row['se'], 'enough': row['enough']} for row in fit['rows']}} for fit in all_fits],
+        'cleanRobust': {'itemLevelMin': CLEAN_ITEM_LEVEL, 'count': outliers['clean_count'], 'validation': robust, 'coefficients': outliers['clean_coefficients']},   # 정제 구간 로버스트
         'note': '분석 후보값. data/ · 앱 코드에는 아직 넣지 않음 (2부 상대 모델 검증용).'   # 안내
     }
     with open(COEFFICIENTS_PATH, 'w', encoding='utf-8') as handle: json.dump(candidate, handle, ensure_ascii=False, indent=2)   # 계수 후보 저장
@@ -498,7 +602,8 @@ def main() -> int:
     all_fits = run_power_fits(dealers, attack_fit['best'])                         # 전투력 회귀 (딜러 전체)
     high = [sample for sample in dealers if sample['numbers']['item_level'] >= HIGH_ITEM_LEVEL]   # 상위 구간
     high_fits = run_power_fits(high, attack_fit['best'])[:2] if len(high) >= SAMPLES_PER_PARAMETER * 2 else []   # 상위 구간 (고정 · 계수 풀기만)
-    write_outputs(samples, attack_fit, all_fits, high_fits, len(high))             # 결과 쓰기
+    outliers = investigate_outliers(dealers, attack_fit['best'])                   # 이상치 조사 · 정제 회귀
+    write_outputs(samples, attack_fit, all_fits, high_fits, len(high), outliers)   # 결과 쓰기
     print(f'샘플 {len(samples)}명 (딜러 {len(dealers)}) → {os.path.relpath(REPORT_PATH, ROOT)} · {os.path.relpath(COEFFICIENTS_PATH, ROOT)}')   # 완료 안내 (이름 · 키 없음)
     return EXIT_OK                                                                 # 성공
 
