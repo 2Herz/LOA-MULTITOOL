@@ -209,7 +209,17 @@ def extract(armory: dict):
         key = {'공격력': 'grid_attack_percent', '추가 피해': 'grid_additional_percent', '보스 피해': 'grid_boss_percent'}.get(effect.get('Name'))   # 효과 → 특징 이름
         if key: feature[key] = first_percent(effect.get('Tooltip'))                # 툴팁의 % 수치
     feature['grid_core_points'] = sum(slot.get('Point') or 0 for slot in grid.get('Slots') or [])   # 코어 포인트 합
-    return {'numbers': recompute(feature), 'class': profile.get('CharacterClassName') or '', 'supporter': title in SUPPORTER_TITLES}   # 특징 · 직업 · 서포터 여부
+
+    node_multiplier = 1.0                                                          # 아크 패시브 노드 "적에게 주는 피해" 곱
+    for style in (armory.get('ArkPassive') or {}).get('Styles') or []:             # 직업 각인 노드 6개 (2부: 칭호마다 고정)
+        try:
+            body = strip_tags(json.loads(style.get('Tooltip') or '{}').get('Element_002', {}).get('value', ''))   # 노드 설명 글자
+        except (json.JSONDecodeError, AttributeError):                             # 툴팁이 JSON이 아니면
+            continue                                                               # 이 노드는 건너뜀
+        for value in re.findall(r'적에게 주는 피해가 ([\d.]+)% 증가', body):       # 피해 증가 문장마다
+            node_multiplier *= 1.0 + float(value) / PERCENT                        # 곱해 쌓기
+    feature['ark_node_damage_log'] = float(np.log(node_multiplier))                # 노드 피해 (로그)
+    return {'numbers': recompute(feature), 'class': profile.get('CharacterClassName') or '', 'title': title or '', 'supporter': title in SUPPORTER_TITLES}   # 특징 · 직업 · 칭호 · 서포터 여부
 
 
 def load_samples() -> list:
@@ -382,6 +392,12 @@ def run_power_fits(samples: list, best_attack: dict) -> list:
     extra_names, extra_columns = class_columns(samples)                            # 직업 열
     if extra_names and len(samples) >= SAMPLES_PER_PARAMETER * (len(names) + len(extra_names) + 1) // 2:   # 직업까지 넣을 만큼 샘플이 있으면
         fits.append(describe_fit('5. + 직업 고정 효과', names + extra_names, columns + extra_columns, target))   # 직업 단계
+    fits.append(describe_fit('6. + 아크 패시브 노드 피해', names + ['노드 피해 (로그)'], columns + [column(samples, 'ark_node_damage_log')], target))   # 아크 패시브 노드 단계
+    counts = Counter(f"{sample['class']}/{sample['title']}" for sample in samples)   # 직업 각인(칭호)별 수
+    styles = [name for name, count in counts.most_common() if count >= MIN_CLASS_SAMPLES][1:]   # 쓸 수 있는 칭호 (첫 칭호는 기준)
+    style_columns = [np.array([1.0 if f"{sample['class']}/{sample['title']}" == name else 0.0 for sample in samples]) for name in styles]   # 칭호 표시 열
+    if styles:                                                                     # 칭호가 있으면
+        fits.append(describe_fit('7. + 직업 각인(칭호) 고정 효과', names + [f'칭호: {name}' for name in styles], columns + style_columns, target))   # 칭호 단계
     # 가정 검증: 공격력 한 덩어리 + 스킬 합산 / 곱
     attack = built['full_attack']                                                  # 전체 공격력 로그
     common_names = ['보석 피해량', '기량'] + stat_names + grid_names                  # 공통 항 이름
