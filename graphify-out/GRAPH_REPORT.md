@@ -1,7 +1,7 @@
 # Graph Report - 로스트아크 멀티툴  (2026-12-25)
 
 ## Corpus Check
-- 400 files · ~474,250 words
+- 400 files · ~474,405 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 11 file(s) not represented in the graph (top: (none) 3, .bat 2, .ico 1)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `3a947e49`
+- Built from commit: `f207db06`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -1276,7 +1276,7 @@ Cohesion: 0.33
 Nodes (4): GemFinderView::ShowAlarms(), GetAlarmRowStyle(), GetStateText(), Grid::SetCellStyle()
 
 ## Knowledge Gaps
-- **288 isolated node(s):** `m_power`, `m_scale`, `m_name`, `m_part`, `m_best` (+283 more)
+- **288 isolated node(s):** `m_power`, `m_scale`, `m_name`, `m_part`, `m_result` (+283 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 2695 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **766 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
@@ -1284,16 +1284,16 @@ Nodes (4): GemFinderView::ShowAlarms(), GetAlarmRowStyle(), GetStateText(), Grid
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `string` connect `string` to `Combat_Simulator_Manager.cpp`, `Application.cpp`, `Tracker_Manager.cpp`, `Overlay_Panel.cpp`, `Gem_Finder_View.cpp`, `Self_Test.cpp`, `json_sax_dom_parser`, `FakeMarketAPI`, `json.hpp`, `JSON_Data_Repository.cpp`, `Infusion_Calculator_Manager.cpp`, `Application_Server_Check.cpp`, `Screen_Watcher.cpp`, `SortRows`, `BuildTrend`, `Asset_Calculator_Service.cpp`, `Refine_Simulator_Manager.cpp`, `path`, `Vision_Manager.cpp`, `Combat_Regression.cpp`, `JSON_Gem_Data_Repository.cpp`, `value_t`, `namespace`, `Armory_Parser.cpp`, `MarketRefineBookPriceService::ApplyQuotes`, `wstring`, `Gem_Catalog.cpp`, `MemoryGemRepository`, `Character.cpp`, `WinHTTP_Market_API.cpp`, `Finder_Manager_Base.cpp`, `GetBuffGlyphs`, `Ark_Gem_Finder_Manager.cpp`, `Gem_Finder_Manager.cpp`, `JSONValue`, `Character`, `Calculator_Manager.cpp`?**
-  _High betweenness centrality (0.262) - this node is a cross-community bridge._
+  _High betweenness centrality (0.249) - this node is a cross-community bridge._
 - **What connects `m_power`, `m_scale`, `m_name` to the rest of the system?**
   _288 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Overlay_Manager.cpp` be split into smaller, more focused modules?**
   _Cohesion score 0.09523809523809523 - nodes in this community are weakly interconnected._
-- **Why does `array` connect `array` to `Combat_Simulator_Manager.cpp`, `Refine_Simulator_View.cpp`, `Ark_Gem_Finder_View.cpp`, `Accessory_Finder_View.cpp`, `value_t`, `Buff_Detector.cpp`, `Infusion_Calculator.cpp`, `vector`, `Gem_Finder_View.cpp`, `Combat_Phase_Data.cpp`, `MainWindow::Impl`, `Infusion_Calculator_Manager.cpp`?**
-  _High betweenness centrality (0.071) - this node is a cross-community bridge._
+- **Why does `LostArkMultiTool.Core.Renderer` connect `LostArkMultiTool.Core.Renderer` to `LostArkMultiTool.Core.APPConstants`, `Progress_Bar.cpp`, `Label`, `Control Host`, `LostArkMultiTool.Views.TrackerManager`, `Text_Box.cpp`, `Combo Box`, `LostArkMultiTool.Views.CombatSimulatorManager`, `Date_Range_Dialog.cpp`, `LostArkMultiTool.Core.MarketAPI`, `Dialog`, `Renderer.ixx`, `Gem_Finder_Manager.cpp`, `Control`, `DX11 Renderer (2)`?**
+  _High betweenness centrality (0.080) - this node is a cross-community bridge._
 - **Should `Combat_Supporter_Data.cpp` be split into smaller, more focused modules?**
   _Cohesion score 0.09057971014492754 - nodes in this community are weakly interconnected._
-- **Why does `LostArkMultiTool.Core.Renderer` connect `LostArkMultiTool.Core.Renderer` to `LostArkMultiTool.Core.APPConstants`, `Progress_Bar.cpp`, `Label`, `Control Host`, `LostArkMultiTool.Views.TrackerManager`, `Text_Box.cpp`, `Combo Box`, `LostArkMultiTool.Views.CombatSimulatorManager`, `Date_Range_Dialog.cpp`, `LostArkMultiTool.Core.MarketAPI`, `Dialog`, `Renderer.ixx`, `Gem_Finder_Manager.cpp`, `Control`, `DX11 Renderer (2)`?**
-  _High betweenness centrality (0.071) - this node is a cross-community bridge._
+- **Why does `array` connect `array` to `Combat_Simulator_Manager.cpp`, `Refine_Simulator_View.cpp`, `Ark_Gem_Finder_View.cpp`, `Accessory_Finder_View.cpp`, `value_t`, `Buff_Detector.cpp`, `Infusion_Calculator.cpp`, `vector`, `Gem_Finder_View.cpp`, `Combat_Phase_Data.cpp`, `MainWindow::Impl`, `Infusion_Calculator_Manager.cpp`?**
+  _High betweenness centrality (0.067) - this node is a cross-community bridge._
 - **Should `Combat_Simulator_Manager.cpp` be split into smaller, more focused modules?**
   _Cohesion score 0.054098360655737705 - nodes in this community are weakly interconnected._

@@ -39,6 +39,8 @@ BASE_ATTACK_DIVISOR = 6.0                                                       
 PERCENT = 100.0                                                                    # % → 비율
 PROWESS_PER_POINT = 2.86 / 100.0 / 100.0                                           # 기량 1포인트당 피해 비율 (100당 +2.86%)
 GEM_DAMAGE_PERCENTS = (0, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 50)            # 보석 레벨별 피해량 % (0번 = 없음)
+GEM_HASTE_PERCENTS = (0, 0, 0, 0, 0, 0, 16, 18, 20, 22, 24, 26, 27)                # 보석 레벨별 재사용 대기시간 감소 % (가속 칸, 툴팁 실측 6~12레벨)
+SKILL_SLOT_COUNT = 11                                                              # 보석 칸이 있는 스킬 수 (스킬별 보석 합을 나누는 고정값)
 GEM_BASE_ATTACK_PERCENTS = (0, 0, 0.05, 0.1, 0.2, 0.3, 0.45, 0.6, 0.8, 1.0, 1.2, 1.4, 1.6)   # 보석 레벨별 기본 공격력 %
 MAIN_STAT_MARKERS = ('힘 +', '민첩 +', '지능 +')                                      # 기본 효과 주스탯 표시 (먼저 나오는 것 하나)
 WEAPON_ATTACK_PARTS = ('무기', '완갑', '인장', '성물')                                 # 기본 효과에 무기 공격력이 있는 부위
@@ -195,8 +197,12 @@ def extract(armory: dict):
             level = int(re.sub(r'\D', '', str(gem.get('Level'))) or 0)             # "Lv.8" → 8
             if not 0 < level < len(GEM_DAMAGE_PERCENTS): continue                  # 모르는 레벨은 건너뜀
             feature['gem_base_percent'] += GEM_BASE_ATTACK_PERCENTS[level]         # 슬롯 공용 기본 공격력 %
-            if key == 'DamageGem': damage_gems.append(1.0 + GEM_DAMAGE_PERCENTS[level] / PERCENT)   # 피해 칸
-            else: feature['haste_gem_count'] += 1                                  # 가속 칸 수
+            if key == 'DamageGem':                                                 # 피해 칸
+                damage_gems.append(1.0 + GEM_DAMAGE_PERCENTS[level] / PERCENT)     # 평균용
+                feature['gem_damage_slot_log'] += np.log1p(GEM_DAMAGE_PERCENTS[level] / PERCENT) / SKILL_SLOT_COUNT   # 스킬별 피해 (보석 없는 스킬 = 0)
+            else:                                                                  # 가속 칸
+                feature['gem_haste_slot_log'] += -np.log1p(-GEM_HASTE_PERCENTS[level] / PERCENT) / SKILL_SLOT_COUNT   # 스킬별 재사용 대기시간 (1 / (1 − 감소율))
+                feature['haste_gem_count'] += 1                                    # 가속 칸 수
             feature['gem_count'] += 1                                              # 보석 칸 수 (피해 + 가속)
     feature['gem_damage_mean'] = float(np.mean(damage_gems)) if damage_gems else 1.0   # 피해 칸 평균 (없으면 1)
 
@@ -466,6 +472,11 @@ def run_power_fits(samples: list, best_attack: dict) -> list:
     if extra_names and len(samples) >= SAMPLES_PER_PARAMETER * (len(names) + len(extra_names) + 1) // 2:   # 직업까지 넣을 만큼 샘플이 있으면
         fits.append(describe_fit('5. + 직업 고정 효과', names + extra_names, columns + extra_columns, target))   # 직업 단계
     fits.append(describe_fit('6. + 아크 패시브 노드 피해', names + ['노드 피해 (로그)'], columns + [column(samples, 'ark_node_damage_log')], target))   # 아크 패시브 노드 단계
+    gem_index = names.index('보석 피해량 (피해 칸 평균)')                            # 보석 피해 평균 항 위치
+    slot_columns = list(columns)                                                   # 스킬별 보석 단계 열
+    slot_columns[gem_index] = column(samples, 'gem_damage_slot_log')               # 평균 대신 스킬별 피해 합 ÷ 11
+    fits.append(describe_fit('8. 보석을 스킬별로 (피해 합 ÷ 11 + 가속 합 ÷ 11)', [name if index != gem_index else '보석 피해 (스킬별 합 ÷ 11)' for index, name in enumerate(names)] + ['보석 가속 (스킬별 합 ÷ 11)'],   # 스킬별 보석 단계
+                             slot_columns + [column(samples, 'gem_haste_slot_log')], target))
     counts = Counter(f"{sample['class']}/{sample['title']}" for sample in samples)   # 직업 각인(칭호)별 수
     styles = [name for name, count in counts.most_common() if count >= MIN_CLASS_SAMPLES][1:]   # 쓸 수 있는 칭호 (첫 칭호는 기준)
     style_columns = [np.array([1.0 if f"{sample['class']}/{sample['title']}" == name else 0.0 for sample in samples]) for name in styles]   # 칭호 표시 열
