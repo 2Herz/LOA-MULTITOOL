@@ -13,14 +13,15 @@ import LostArkMultiTool.Models.Character;
 import LostArkMultiTool.Models.CharacterInfo;
 import LostArkMultiTool.Views.CalculatorView;
 import LostArkMultiTool.Views.RosterProvider;   // 원정대 목록 제공 인터페이스 (화면 인식이 씀)
+import LostArkMultiTool.Views.MaterialPriceProvider;   // 재료 시세 제공 인터페이스 (마력 주입 계산기가 마력핵 시세에 씀)
 
 export namespace LostArkMultiTool::Views
 {
     // 귀속재료 계산기 최상위 매니저 (이 툴의 화면구성 · 렌더링 · 모델을 묶어서 관리)
-    // ToolManager(탭으로 동작) + RosterProvider(화면 인식에 원정대 목록 제공) 다중 상속, Application이 하나만 만들어 소유
+    // ToolManager(탭으로 동작) + RosterProvider(화면 인식에 원정대 목록 제공) + MaterialPriceProvider(마력 주입 계산기에 시세 제공) 다중 상속, Application이 하나만 만들어 소유
     // 화면구성 · 렌더링 = CalculatorView, 모델 = DataRepository(저장 파일) + AssetCalculator(시세 · 계산)
     // 매니저는 둘 사이에서 사용자 동작 → 모델 변경 → 화면 갱신을 이어 줌 (원본 Form1의 이벤트 처리 부분)
-    class CalculatorManager final : public Core::ToolManager, public RosterProvider
+    class CalculatorManager final : public Core::ToolManager, public RosterProvider, public MaterialPriceProvider
     {
     public:
         CalculatorManager();                                          // 생성 (Application이 소유)
@@ -51,6 +52,12 @@ export namespace LostArkMultiTool::Views
         [[nodiscard]] bool IsRosterSyncing() const noexcept override;                             // 원정대 불러오는 중
         void RefreshRoster(const std::wstring& mainCharacterName) override;                       // 이 캐릭터 기준으로 원정대 다시 받기 ([갱신])
         void RequestRefresh();                                              // 시세 갱신 (단축키 Ctrl+Shift+F5)
+
+        // ===== 재료 시세 (MaterialPriceProvider: 마력 주입 계산기가 마력핵 시세를 빌려 씀 → API 호출을 늘리지 않음) =====
+        [[nodiscard]] std::optional<double> FindMaterialPrice(std::string_view materialKey) const override;   // 저장 키 → 1개 단가 (시세 전이면 nullopt)
+        [[nodiscard]] std::uint64_t GetPriceRevision() const noexcept override;                                // 시세 갱신이 끝날 때마다 바뀌는 번호
+        [[nodiscard]] bool IsPriceRefreshing() const noexcept override;                                        // 시세 갱신 중
+        void RefreshPrices() override;                                                                          // 시세 갱신 요청 ([시세 갱신]과 같은 흐름)
 
     private:
         // ===== 사용자 동작 =====
@@ -93,5 +100,6 @@ export namespace LostArkMultiTool::Views
         bool m_isAutoRefreshRun{};   // 지금 진행 중인 시세 갱신이 자동 갱신인지 (완료 · 오류 알림 방식이 다름)
 
         std::uint64_t m_rosterRevision{};   // 캐릭터 목록 번호 (LoadCharacterList마다 1씩)
+        std::uint64_t m_priceRevision{};    // 시세 번호 (시세 갱신이 끝날 때마다 1씩, 마력 주입 계산기가 다시 읽을지 판단)
     };
 }

@@ -7,7 +7,6 @@ import LostArkMultiTool.Core.NumberFormat;
 import LostArkMultiTool.Core.Platform;
 import LostArkMultiTool.Core.Renderer;
 import LostArkMultiTool.Core.TextEncoding;
-import LostArkMultiTool.Models.AccessoryListing;
 import LostArkMultiTool.Models.MarketItem;   // 주문서 줄의 거래소 원본 (이름 · 가격 · 남은 거래 횟수)
 import LostArkMultiTool.Services.EnchantScrollSearchService;   // 주문서 부위 · 등급 · 한 페이지 · 카테고리 코드
 import LostArkMultiTool.Views.FinderViewBase;   // 프레임 전달 공통 바탕
@@ -36,17 +35,12 @@ namespace LostArkMultiTool::Views
         constexpr std::wstring_view ALL_GRADE_TEXT{ L"전체 등급" };   // 등급 조건 없음
         constexpr std::wstring_view GRADE_ITEM_FORMAT{ L"{}등급" };   // "3등급"
 
-        // 예전 악세 검색의 최소 품질 (부품은 숨겨 두지만 GetMinQuality가 남아 있어 선택지도 둠)
+        // 예전 악세 검색의 최소 품질 (부품은 숨겨 두고 선택지만 채워 둠, 값을 읽는 함수는 지움)
         constexpr std::size_t QUALITY_COUNT{ 6 };
         constexpr std::array<int, QUALITY_COUNT> QUALITY_OPTIONS{ 0, 50, 70, 80, 90, 100 };
         constexpr int ANY_QUALITY{ 0 };
         constexpr std::wstring_view ANY_QUALITY_TEXT{ L"전체" };
         constexpr std::wstring_view QUALITY_ITEM_FORMAT{ L"{} 이상" };
-
-        // 연마 효과 칸의 첫 항목 (선택 없음)
-        constexpr std::wstring_view NO_OPTION_TEXT{ L"선택 안 함" };
-        constexpr std::wstring_view ANY_VALUE_TEXT{ L"값 전체" };
-        constexpr std::size_t NONE_ITEM_COUNT{ 1 };   // 목록 앞에 붙는 "선택 안 함" · "값 전체" 항목 수
 
         // ===== 결과 표 열 (주문서) =====
         constexpr std::size_t COL_NAME{ 0 };             // 주문서 (등급색 첫 글자 배지 + 이름)
@@ -74,7 +68,6 @@ namespace LostArkMultiTool::Views
         constexpr std::wstring_view ROLE_LABEL_TEXT{ L"역할" };   // 역할 칸 이름
         constexpr std::size_t ROLE_COUNT{ 2 };   // 역할 선택지 수
         constexpr std::array<std::wstring_view, ROLE_COUNT> ROLE_ITEMS{ L"딜러", L"서포터" };   // 역할 선택지 (첫 항목 = 기본)
-        constexpr std::size_t SUPPORTER_ROLE_INDEX{ 1 };   // 서포터 선택지 번호
         constexpr std::wstring_view QUALITY_LABEL_TEXT{ L"품질" };
         constexpr std::wstring_view SEARCH_TEXT{ L"검색" };
         constexpr std::wstring_view SEARCHING_BUTTON_TEXT{ L"검색 중…" };   // 조회 중 버튼 글자
@@ -82,7 +75,6 @@ namespace LostArkMultiTool::Views
         constexpr std::wstring_view MAIN_STAT_LABEL_TEXT{ L"주스탯" };            // 주스탯 최소 수치 칸 이름
         constexpr std::wstring_view MAIN_STAT_PLACEHOLDER{ L"최소 수치" };        // 비어 있을 때 안내 글자
         constexpr std::size_t MAIN_STAT_MAX_LENGTH{ 6 };                          // 주스탯 입력 최대 자릿수 (악세 주스탯은 5자리)
-        constexpr int DECIMAL_BASE{ 10 };                                         // 십진수 자릿수 올림
         constexpr int PREVIOUS_PAGE_STEP{ -1 };
         constexpr int NEXT_PAGE_STEP{ 1 };
         constexpr std::wstring_view PREVIOUS_TEXT{ L"◀ 이전" };
@@ -152,23 +144,6 @@ namespace LostArkMultiTool::Views
                 items.push_back(quality == ANY_QUALITY ? std::wstring{ ANY_QUALITY_TEXT } : std::format(QUALITY_ITEM_FORMAT, quality));
             }
             return items;
-        }
-
-        // 앞에 "선택 안 함" 같은 항목을 붙인 목록
-        [[nodiscard]] std::vector<std::wstring> WithNoneItem(std::wstring_view noneText, const std::vector<std::wstring>& items)
-        {
-            std::vector<std::wstring> result;
-            result.reserve(items.size() + NONE_ITEM_COUNT);
-            result.emplace_back(noneText);
-            result.insert(result.end(), items.begin(), items.end());
-            return result;
-        }
-
-        // 콤보 상자 번호 → 목록 번호 (첫 항목 "선택 안 함"이면 nullopt)
-        [[nodiscard]] std::optional<std::size_t> ToListIndex(const std::optional<std::size_t>& comboIndex) noexcept
-        {
-            if (!comboIndex.has_value() || *comboIndex < NONE_ITEM_COUNT) return std::nullopt;
-            return *comboIndex - NONE_ITEM_COUNT;
         }
 
         [[nodiscard]] std::vector<UI::GridColumn> MakeColumns()
@@ -252,7 +227,6 @@ namespace LostArkMultiTool::Views
         });
         m_qualityBox.SetItems(MakeQualityItems());
         m_qualityBox.SetSelectedIndex(0);
-        SetOptionNames({});   // 옵션을 불러오기 전에는 "선택 안 함"만
 
         // 2부부터 쓰지 않는 예전 악세 검색 부품은 숨김 (그리지 않고 Tab 이동 · 마우스도 받지 않음)
         for (UI::Control* hidden : std::initializer_list<UI::Control*>{ &m_roleLabel, &m_roleBox, &m_qualityLabel, &m_qualityBox,
@@ -302,14 +276,8 @@ namespace LostArkMultiTool::Views
         for (std::size_t slotIndex{}; slotIndex < slots.size(); ++slotIndex)
         {
             OptionSlot& slot{ slots[slotIndex] };
-            slot.m_optionBox = &m_host.Emplace<UI::ComboBox>();
-            slot.m_valueBox = &m_host.Emplace<UI::ComboBox>();
-
-            // 옵션을 바꾸면 매니저가 그 옵션의 값 목록으로 값 칸을 다시 채움
-            slot.m_optionBox->SetOnSelectionChanged([this, slotIndex]
-            {
-                if (const auto onOptionChanged{ m_onOptionChanged }) onOptionChanged(slotIndex);
-            });
+            slot.m_optionBox = &m_host.Emplace<UI::ComboBox>();   // 옵션 상자 (숨김, 2부부터 쓰지 않음)
+            slot.m_valueBox = &m_host.Emplace<UI::ComboBox>();    // 값 상자 (숨김, 2부부터 쓰지 않음)
         }
         return slots;
     }
@@ -324,26 +292,9 @@ namespace LostArkMultiTool::Views
         m_onPageMove = std::move(onPageMove);
     }
 
-    void AccessoryFinderView::SetOnOptionChanged(std::function<void(std::size_t slotIndex)> onOptionChanged)
-    {
-        m_onOptionChanged = std::move(onOptionChanged);
-    }
-
     void AccessoryFinderView::SetOnCategoryChanged(std::function<void()> onCategoryChanged)
     {
         m_onCategoryChanged = std::move(onCategoryChanged);
-    }
-
-    // 역할 칸이 서포터인지
-    bool AccessoryFinderView::IsSupporter() const noexcept
-    {
-        return m_roleBox.GetSelectedIndex().value_or(0) == SUPPORTER_ROLE_INDEX;   // 서포터 선택지이면 참
-    }
-
-    // 고른 부위의 거래소 주문서 카테고리 코드 (전체 = 250000)
-    int AccessoryFinderView::GetCategoryCode() const noexcept
-    {
-        return Services::EnchantScrollSearchService::GetCategoryCode(GetScrollPart());   // 부위 → 코드
     }
 
     std::optional<Models::ScrollPart> AccessoryFinderView::GetScrollPart() const noexcept
@@ -359,69 +310,6 @@ namespace LostArkMultiTool::Views
         const int grade{ static_cast<int>(index) };                                          // 1번 = 1등급
         if (index == ALL_ITEM_INDEX || grade > Core::APPConstants::MAX_SCROLL_GRADE) return std::nullopt;   // 전체 (범위 밖도 전체)
         return grade;                                                                        // 등급
-    }
-
-    std::optional<int> AccessoryFinderView::GetMinQuality() const noexcept
-    {
-        const std::size_t index{ m_qualityBox.GetSelectedIndex().value_or(0) };
-        const int quality{ QUALITY_OPTIONS[index < QUALITY_COUNT ? index : 0] };
-        if (quality == ANY_QUALITY) return std::nullopt;
-        return quality;
-    }
-
-    std::optional<int> AccessoryFinderView::GetMinMainStat() const
-    {
-        const std::wstring& text{ m_mainStatBox.GetText() };                                 // 입력한 글자 (숫자만 받음)
-        int value{};                                                                         // 읽은 수치
-        const wchar_t* const first{ text.data() };                                           // 글자 시작
-        const wchar_t* const last{ first + text.size() };                                    // 글자 끝
-        for (const wchar_t* cursor{ first }; cursor != last; ++cursor)                       // 자릿수가 작아서(최대 6) 넘침 없음
-        {
-            if (*cursor < L'0' || *cursor > L'9') return std::nullopt;                       // 숫자가 아니면 조건 없음
-            value = value * DECIMAL_BASE + static_cast<int>(*cursor - L'0');                // 다음 자리
-        }
-        if (value <= 0) return std::nullopt;                                                 // 비었거나 0이면 조건 없음
-        return value;
-    }
-
-    void AccessoryFinderView::SetOptionNames(const std::vector<std::wstring>& optionNames)
-    {
-        const std::vector<std::wstring> items{ WithNoneItem(NO_OPTION_TEXT, optionNames) };
-        for (std::size_t slotIndex{}; slotIndex < m_optionSlots.size(); ++slotIndex)
-        {
-            m_optionSlots[slotIndex].m_optionBox->SetItems(items);
-            m_optionSlots[slotIndex].m_optionBox->SetSelectedIndex(0);
-            SetOptionValues(slotIndex, {});
-        }
-    }
-
-    void AccessoryFinderView::SetOptionValues(std::size_t slotIndex, const std::vector<std::wstring>& valueTexts,
-        const std::vector<std::optional<Core::Color>>& valueColors)
-    {
-        if (slotIndex >= m_optionSlots.size()) return;
-
-        UI::ComboBox& valueBox{ *m_optionSlots[slotIndex].m_valueBox };
-        valueBox.SetItems(WithNoneItem(ANY_VALUE_TEXT, valueTexts));
-
-        // 첫 항목("값 전체")은 기본색 → 나머지는 받은 색 (상 노랑 · 중 보라 · 하 파랑)
-        std::vector<std::optional<Core::Color>> itemColors;
-        itemColors.reserve(valueColors.size() + 1);
-        itemColors.emplace_back(std::nullopt);
-        itemColors.insert(itemColors.end(), valueColors.begin(), valueColors.end());
-        valueBox.SetItemColors(std::move(itemColors));
-        valueBox.SetSelectedIndex(0);
-    }
-
-    std::optional<std::size_t> AccessoryFinderView::GetSelectedOption(std::size_t slotIndex) const noexcept
-    {
-        if (slotIndex >= m_optionSlots.size()) return std::nullopt;
-        return ToListIndex(m_optionSlots[slotIndex].m_optionBox->GetSelectedIndex());
-    }
-
-    std::optional<std::size_t> AccessoryFinderView::GetSelectedValue(std::size_t slotIndex) const noexcept
-    {
-        if (slotIndex >= m_optionSlots.size()) return std::nullopt;
-        return ToListIndex(m_optionSlots[slotIndex].m_valueBox->GetSelectedIndex());
     }
 
     void AccessoryFinderView::SetBusy(bool isBusy) noexcept
@@ -443,18 +331,6 @@ namespace LostArkMultiTool::Views
         m_hasPrevious = hasPrevious;
         m_hasNext = hasNext;
         UpdatePageButtons();
-    }
-
-    // 예전 경매장 매물 표 (2부부터 경매장 API가 없어서 부르지 않음, 표 열이 주문서용이라 표만 비움)
-    void AccessoryFinderView::ShowListings([[maybe_unused]] const std::vector<Models::AccessoryListing>& listings, [[maybe_unused]] int categoryCode,
-        int totalCount, std::wstring searchedAtText)
-    {
-        m_hasSearched = true;                            // 결과를 받은 것으로 표시
-        m_totalCount = totalCount;                       // 전체 수
-        m_searchedAtText = std::move(searchedAtText);    // 검색 시각
-        m_lowestPrice.reset();                           // 최저가 없음
-        m_averagePrice.reset();                          // 평균가 없음
-        m_listingGrid.SetRowCount(0);                    // 표 비움
     }
 
     // 주문서 표 다시 채우기 (행 수가 바뀌면 표가 맞춰 줄고 늘어남) + 통계 카드 값 계산

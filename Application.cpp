@@ -35,6 +35,7 @@ import LostArkMultiTool.Views.CombatSimulatorManager;
 import LostArkMultiTool.Views.DX11Renderer;
 import LostArkMultiTool.Views.EngravingFinderManager;
 import LostArkMultiTool.Views.GemFinderManager;
+import LostArkMultiTool.Views.InfusionCalculatorManager;   // 마력 주입 계산기 탭
 import LostArkMultiTool.Views.MainWindow;
 import LostArkMultiTool.Views.RefineBookFinderManager;
 import LostArkMultiTool.Views.RefineSimulatorManager;
@@ -141,10 +142,11 @@ namespace LostArkMultiTool::Views
         , m_arkGemFinderManager{ std::make_unique<ArkGemFinderManager>() }             // 젬 시세 검색기
         , m_combatSimulatorManager{ std::make_unique<CombatSimulatorManager>() }       // 전투력 시뮬레이터
         , m_refineSimulatorManager{ std::make_unique<RefineSimulatorManager>() }       // 재련 시뮬레이터
+        , m_infusionCalculatorManager{ std::make_unique<InfusionCalculatorManager>(*m_calculatorManager) }   // 마력 주입 계산기 ← 계산기 마력핵 시세 (MaterialPriceProvider)
         , m_visionManager{ std::make_unique<VisionManager>(*m_calculatorManager) }     // 화면 인식 ← 계산기 원정대 목록 (RosterProvider)
         , m_overlayManager{ std::make_unique<OverlayManager>(*m_visionManager, *m_trackerManager) }   // 오버레이 ← 화면 인식 · 트래커 낙원력 요약 (ParadiseSummaryProvider)
         , m_overlaySetupManager{ std::make_unique<OverlaySetupManager>(*m_visionManager, *m_overlayManager) }   // 설정 탭 ← 화면 인식 · 오버레이
-        , m_tools{ *m_calculatorManager, *m_gemFinderManager, *m_trackerManager, *m_engravingFinderManager, *m_accessoryFinderManager, *m_refineBookFinderManager, *m_arkGemFinderManager, *m_combatSimulatorManager, *m_refineSimulatorManager, *m_overlaySetupManager }  // 탭 순서대로 매니저 목록 초기화 (오버레이 설정 탭 포함, 매니저는 위 멤버가 소유)
+        , m_tools{ *m_calculatorManager, *m_gemFinderManager, *m_trackerManager, *m_engravingFinderManager, *m_accessoryFinderManager, *m_refineBookFinderManager, *m_arkGemFinderManager, *m_combatSimulatorManager, *m_refineSimulatorManager, *m_infusionCalculatorManager, *m_overlaySetupManager }  // 탭 순서대로 매니저 목록 초기화 (오버레이 설정 탭 포함, 매니저는 위 멤버가 소유)
     {
         // 창을 만드는 도중에도 WM_SIZE가 OnResize로 들어오므로, 모든 unique_ptr가 비어 있는 상태로 만들어진 뒤에 생성
         m_window = std::make_unique<MainWindow>(BuildWindowTitle(), WINDOW_WIDTH, WINDOW_HEIGHT, *this);

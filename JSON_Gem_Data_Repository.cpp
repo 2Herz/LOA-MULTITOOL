@@ -137,17 +137,7 @@ namespace LostArkMultiTool::Services
             return settings;
         }
 
-        Models::GemData ReadGemData(const JSONValue& root)
-        {
-            RequireType(root, JSONType::OBJECT_VALUE);
-
-            Models::GemData data;
-            ReadAlarms(root.FindMember(KEY_ALARMS), data.GetAlarms());
-            ReadLastPrices(root.FindMember(KEY_LAST_PRICES), data.GetLastPrices());
-            ReadHistory(root.FindMember(KEY_HISTORY), data.GetHistory());
-            data.SetSettings(ReadSettings(root.FindMember(KEY_SETTINGS)));
-            return data;
-        }
+        // 루트 → 모델 변환은 JSONGemDataRepository::ReadGemData (검사에서도 부를 수 있게 클래스 정적 함수로 내보냄, 아래 정의)
 
         // ===== 쓰기: 모델 → JSONValue 트리 (키 순서 = 원본 C# 속성 순서) =====
         JSONValue MakeNumber(std::int64_t value)
@@ -203,13 +193,29 @@ namespace LostArkMultiTool::Services
                   JSONValue::CreateBool(settings.IsAutoRefreshEnabled()) });
         }
 
-        std::string BuildJSONText(const Models::GemData& data)
-        {
-            return WriteJSONText(JSONValue::CreateObject(
-                { std::string{ KEY_ALARMS }, std::string{ KEY_LAST_PRICES }, std::string{ KEY_HISTORY }, std::string{ KEY_SETTINGS } },
-                { WriteAlarms(data.GetAlarms()), WritePriceMap(data.GetLastPrices()), WriteHistory(data.GetHistory()),
-                  WriteSettings(data.GetSettings()) }));
-        }
+        // 모델 → 저장 글자 변환은 JSONGemDataRepository::BuildJSONText (검사에서도 부를 수 있게 클래스 정적 함수로 내보냄, 아래 정의)
+    }
+
+    // 루트 JSON → 모델 (예전 익명 네임스페이스 함수 그대로 옮김, 동작 같음 / 구조가 어긋나면 예외 → JSONFileStore가 손상으로 처리)
+    Models::GemData JSONGemDataRepository::ReadGemData(const JSONValue& root)
+    {
+        RequireType(root, JSONType::OBJECT_VALUE);   // 루트는 객체여야 함
+
+        Models::GemData data;                                                      // 결과 모델
+        ReadAlarms(root.FindMember(KEY_ALARMS), data.GetAlarms());                 // 목표가 알림 (1부 겁화 · 작열 알림도 그대로)
+        ReadLastPrices(root.FindMember(KEY_LAST_PRICES), data.GetLastPrices());    // 마지막 전체 갱신가
+        ReadHistory(root.FindMember(KEY_HISTORY), data.GetHistory());              // 일별 최저가 기록
+        data.SetSettings(ReadSettings(root.FindMember(KEY_SETTINGS)));             // 자동 갱신 설정
+        return data;                                                               // 모델 반환
+    }
+
+    // 모델 → 저장 파일 글자 (예전 익명 네임스페이스 함수 그대로 옮김, 동작 같음)
+    std::string JSONGemDataRepository::BuildJSONText(const Models::GemData& data)
+    {
+        return WriteJSONText(JSONValue::CreateObject(                                                                  // 2칸 들여쓰기 글자로
+            { std::string{ KEY_ALARMS }, std::string{ KEY_LAST_PRICES }, std::string{ KEY_HISTORY }, std::string{ KEY_SETTINGS } },   // 최상위 키 (원본 순서)
+            { WriteAlarms(data.GetAlarms()), WritePriceMap(data.GetLastPrices()), WriteHistory(data.GetHistory()),      // 알림 · 마지막 가격 · 기록
+              WriteSettings(data.GetSettings()) }));                                                                    // 설정
     }
 
     JSONGemDataRepository::JSONGemDataRepository()

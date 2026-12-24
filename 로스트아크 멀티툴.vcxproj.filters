@@ -434,6 +434,24 @@
     <Filter Include="3. 서비스\17. 화면인식\5. 설정">
       <UniqueIdentifier>{e75cedca-ebf7-4305-96cf-49aa52789e39}</UniqueIdentifier>
     </Filter>
+    <Filter Include="2. 모델\1. 데이터\12. 마력주입">
+      <UniqueIdentifier>{857a51bf-f29d-4625-b3f2-dbe8a3ba36e6}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="3. 서비스\16. 마력주입">
+      <UniqueIdentifier>{de01e840-0ed5-492a-97ae-af5a5618df28}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="3. 서비스\16. 마력주입\1. 계산">
+      <UniqueIdentifier>{1749ce5a-979b-420d-97cb-012ddf4749a8}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="3. 서비스\16. 마력주입\2. 저장">
+      <UniqueIdentifier>{b3e2b174-b393-4ea7-b3aa-4a9107fb3adc}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="4. 뷰\14. 마력주입계산기">
+      <UniqueIdentifier>{2521265f-41c0-41f3-a8da-6421adfa07f3}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="1. 코어\1. 기반\7. 매니저\2. 객체\10. 마력 주입 계산기 매니저">
+      <UniqueIdentifier>{f885c2e2-dcdc-4280-9d8d-79c8cdd6e28d}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="APP_Constants.ixx">
@@ -1057,31 +1075,10 @@
     <ClCompile Include="Engraving_Finder_Manager.cpp">
       <Filter>1. 코어\1. 기반\7. 매니저\2. 객체\4. 유각 시세 검색기 매니저</Filter>
     </ClCompile>
-    <ClCompile Include="Auction_Option.ixx">
-      <Filter>2. 모델\1. 데이터\7. 악세</Filter>
-    </ClCompile>
-    <ClCompile Include="Accessory_Search_Query.ixx">
-      <Filter>2. 모델\1. 데이터\7. 악세</Filter>
-    </ClCompile>
-    <ClCompile Include="Accessory_Listing.ixx">
-      <Filter>2. 모델\1. 데이터\7. 악세</Filter>
-    </ClCompile>
-    <ClCompile Include="Accessory_Search_Service.ixx">
-      <Filter>1. 코어\8. 악세</Filter>
-    </ClCompile>
-    <ClCompile Include="Accessory_Search_Service.cpp">
-      <Filter>1. 코어\8. 악세</Filter>
-    </ClCompile>
     <ClCompile Include="Enchant_Scroll_Search_Service.ixx">
       <Filter>3. 서비스\11. 악세</Filter>
     </ClCompile>
     <ClCompile Include="Enchant_Scroll_Search_Service.cpp">
-      <Filter>3. 서비스\11. 악세</Filter>
-    </ClCompile>
-    <ClCompile Include="Auction_Accessory_Search_Service.ixx">
-      <Filter>3. 서비스\11. 악세</Filter>
-    </ClCompile>
-    <ClCompile Include="Auction_Accessory_Search_Service.cpp">
       <Filter>3. 서비스\11. 악세</Filter>
     </ClCompile>
     <ClCompile Include="Accessory_Finder_View.ixx">
@@ -1384,12 +1381,6 @@
     <ClCompile Include="Buff_Panel.cpp">
       <Filter>4. 뷰\15. 오버레이\4. 버프</Filter>
     </ClCompile>
-    <ClCompile Include="Slot_Templates.ixx">
-      <Filter>3. 서비스\17. 화면인식\3. 템플릿</Filter>
-    </ClCompile>
-    <ClCompile Include="Slot_Templates.cpp">
-      <Filter>3. 서비스\17. 화면인식\3. 템플릿</Filter>
-    </ClCompile>
     <ClCompile Include="Combat_Analyzer_Detector.ixx">
       <Filter>3. 서비스\17. 화면인식\4. 인식기</Filter>
     </ClCompile>
@@ -1462,23 +1453,11 @@
     <ClCompile Include="Frame_Image.cpp">
       <Filter>3. 서비스\17. 화면인식\1. 캡처</Filter>
     </ClCompile>
-    <ClCompile Include="Template_Matcher.ixx">
-      <Filter>3. 서비스\17. 화면인식\3. 템플릿</Filter>
-    </ClCompile>
-    <ClCompile Include="Template_Matcher.cpp">
-      <Filter>3. 서비스\17. 화면인식\3. 템플릿</Filter>
-    </ClCompile>
     <ClCompile Include="Image_File.ixx">
       <Filter>3. 서비스\17. 화면인식\1. 캡처</Filter>
     </ClCompile>
     <ClCompile Include="Image_File.cpp">
       <Filter>3. 서비스\17. 화면인식\1. 캡처</Filter>
-    </ClCompile>
-    <ClCompile Include="Digit_Reader.ixx">
-      <Filter>3. 서비스\17. 화면인식\2. 글자인식</Filter>
-    </ClCompile>
-    <ClCompile Include="Digit_Reader.cpp">
-      <Filter>3. 서비스\17. 화면인식\2. 글자인식</Filter>
     </ClCompile>
     <ClCompile Include="Game_Window_Finder.ixx">
       <Filter>3. 서비스\17. 화면인식\1. 캡처</Filter>
@@ -1563,6 +1542,42 @@
     </ClCompile>
     <ClCompile Include="Overlay_Window.cpp">
       <Filter>4. 뷰\15. 오버레이\9. 윈도우</Filter>
+    </ClCompile>
+    <ClCompile Include="Infusion_Data.ixx">
+      <Filter>2. 모델\1. 데이터\12. 마력주입</Filter>
+    </ClCompile>
+    <ClCompile Include="Infusion_Data.cpp">
+      <Filter>2. 모델\1. 데이터\12. 마력주입</Filter>
+    </ClCompile>
+    <ClCompile Include="Infusion_Calculator.ixx">
+      <Filter>3. 서비스\16. 마력주입\1. 계산</Filter>
+    </ClCompile>
+    <ClCompile Include="Infusion_Calculator.cpp">
+      <Filter>3. 서비스\16. 마력주입\1. 계산</Filter>
+    </ClCompile>
+    <ClCompile Include="Infusion_Calculator_Store.ixx">
+      <Filter>3. 서비스\16. 마력주입\2. 저장</Filter>
+    </ClCompile>
+    <ClCompile Include="Infusion_Calculator_Store.cpp">
+      <Filter>3. 서비스\16. 마력주입\2. 저장</Filter>
+    </ClCompile>
+    <ClCompile Include="Infusion_Calculator_View.ixx">
+      <Filter>4. 뷰\14. 마력주입계산기</Filter>
+    </ClCompile>
+    <ClCompile Include="Infusion_Calculator_View.cpp">
+      <Filter>4. 뷰\14. 마력주입계산기</Filter>
+    </ClCompile>
+    <ClCompile Include="Infusion_Calculator_Manager.ixx">
+      <Filter>1. 코어\1. 기반\7. 매니저\2. 객체\10. 마력 주입 계산기 매니저</Filter>
+    </ClCompile>
+    <ClCompile Include="Infusion_Calculator_Manager.cpp">
+      <Filter>1. 코어\1. 기반\7. 매니저\2. 객체\10. 마력 주입 계산기 매니저</Filter>
+    </ClCompile>
+    <ClCompile Include="Material_Price_Provider.ixx">
+      <Filter>1. 코어\1. 기반\7. 매니저\1. 최상위\1. 툴</Filter>
+    </ClCompile>
+    <ClCompile Include="Material_Price_Provider.cpp">
+      <Filter>1. 코어\1. 기반\7. 매니저\1. 최상위\1. 툴</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

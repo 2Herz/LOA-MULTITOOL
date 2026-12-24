@@ -2,7 +2,6 @@
 
 import std;  // 표준 라이브러리 모듈 가져오기
 import LostArkMultiTool.Core.Input;  // 입력 이벤트 가져오기
-import LostArkMultiTool.Core.LocalTime;  // 시각 글자 가져오기
 import LostArkMultiTool.Core.Platform;  // 플랫폼 가져오기
 import LostArkMultiTool.Core.Renderer;  // 렌더러 가져오기
 import LostArkMultiTool.Core.TextEncoding;  // UTF-8 → 넓은 글자 가져오기
@@ -107,7 +106,6 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view ROW_READING{ L"이름 읽기" };
         constexpr std::wstring_view ROW_GAME{ L"게임 창" };
         constexpr std::wstring_view ROW_PLATE{ L"내 이름표" };
-        constexpr std::wstring_view ROW_LAST{ L"마지막 값" };
         constexpr std::wstring_view ROW_SPEED{ L"처리 속도" };
         constexpr std::wstring_view ROW_METHOD{ L"읽는 방식" };
         constexpr std::wstring_view NONE_TEXT{ L"-" };
@@ -127,7 +125,6 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view GAME_WATCHING_FORMAT{ L"캡처 중 · {}×{}" };
         constexpr std::wstring_view PLATE_FOUND_FORMAT{ L"찾음 · {}×{} (화면 {}, {})" };
         constexpr std::wstring_view PLATE_MISSING_TEXT{ L"못 찾음 (가려졌거나 화면 가운데에 없음)" };
-        constexpr std::wstring_view LAST_FORMAT{ L"{} · {}" };
         constexpr std::wstring_view SPEED_FORMAT{ L"캐릭터 {:.0f}ms (평균)" };
         constexpr std::wstring_view METHOD_FORMAT{ L"{}초마다 → 내 이름표" };
 
@@ -142,7 +139,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr float INFO_ROW_HEIGHT{ 24.0f };       // 정보 줄 높이
         constexpr float INFO_LABEL_WIDTH{ 120.0f };     // 정보 줄 이름 너비
         constexpr std::size_t CHARACTER_INFO_ROWS{ 6 }; // 현재 캐릭터 정보 줄 수
-        constexpr std::size_t VISION_INFO_ROWS{ 6 };    // 인식 정보 줄 수
+        constexpr std::size_t VISION_INFO_ROWS{ 5 };    // 인식 정보 줄 수 (게임 창 · 현재 캐릭터 · 내 이름표 · 처리 속도 · 읽는 방식)
         constexpr float DESCRIPTION_HEIGHT{ 48.0f };    // 설명 글 높이 (세 줄)
         constexpr float CHECK_WIDTH{ 420.0f };          // 체크 상자 너비 (글자 포함)
         constexpr float COMBO_WIDTH{ 220.0f };          // 펼침 목록 너비
@@ -637,7 +634,6 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         std::wstring gameText{ VISION_OFF_TEXT };                                                        // 게임 창
         Core::Color gameColor = Theme::MUTED_TEXT_COLOR;                                                 // 색
         std::wstring plateText{ NONE_TEXT };                                                             // 내 이름표
-        std::wstring lastText{ NONE_TEXT };                                                              // 마지막 값
         std::wstring speedText{ NONE_TEXT };                                                             // 처리 속도
         if (vision)                                                                                      // 켜져 있음
         {
@@ -648,11 +644,6 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             gameColor = isWatching ? Theme::NOTICE_SUCCESS_COLOR : Theme::CAUTION_TEXT_COLOR;            // 색
             plateText = diagnostics.m_nameplate ? std::format(PLATE_FOUND_FORMAT, diagnostics.m_nameplate->m_width, diagnostics.m_nameplate->m_height,
                 diagnostics.m_nameplate->m_x, diagnostics.m_nameplate->m_y) : std::wstring{ PLATE_MISSING_TEXT };   // 이름표
-            if (!diagnostics.m_lastRead.empty())                                                         // 마지막 값
-            {
-                const std::int64_t seconds = std::chrono::duration_cast<std::chrono::seconds>(diagnostics.m_lastReadAt.time_since_epoch()).count();   // 유닉스 초
-                lastText = std::format(LAST_FORMAT, Core::TextEncoding::UTF8ToWide(diagnostics.m_lastRead), Core::LocalTime::FormatClock(seconds));
-            }
             speedText = std::format(SPEED_FORMAT, diagnostics.m_characterScanMs);   // 캐릭터 인식 평균 시간
         }
         const auto [currentText, currentColor] = DescribeCharacter(m_snapshot.m_character);              // 현재 캐릭터
@@ -660,7 +651,6 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             InfoRow{ ROW_GAME, gameText, gameColor },
             InfoRow{ ROW_CURRENT, currentText, currentColor },
             InfoRow{ ROW_PLATE, plateText, Theme::TEXT_COLOR },
-            InfoRow{ ROW_LAST, lastText, Theme::TEXT_COLOR },
             InfoRow{ ROW_SPEED, speedText, Theme::TEXT_COLOR },
             InfoRow{ ROW_METHOD, std::format(METHOD_FORMAT, m_snapshot.m_characterIntervalSeconds), Theme::MUTED_TEXT_COLOR } };   // 정보 줄
         DrawInfoRows(renderer, m_infoBounds, rows);                                                      // 그리기

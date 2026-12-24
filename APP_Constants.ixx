@@ -6,7 +6,7 @@ import std;
 export namespace LostArkMultiTool::Core::APPConstants
 {
 	//	프로그램 버전 (원격 설정의 LatestVersion과 비교 → 패치노트 버전을 올릴 때 같이 올릴 것)
-	inline constexpr std::string_view APP_VERSION{ "1.16.0" };
+	inline constexpr std::string_view APP_VERSION{ "1.17.0" };
 
 	//	툴별 저장 파일 이름 (툴마다 파일을 따로 씀, 전체 경로는 GetUserDataFilePath가 사용자 데이터 폴더 기준으로 계산)
 	//	예전 버전은 실행 파일 폴더에 저장했음 → 처음 실행할 때 한 번만 사용자 데이터 폴더로 가져옴 (예전 파일은 그대로 둠)
@@ -70,7 +70,7 @@ export namespace LostArkMultiTool::Core::APPConstants
 	};
 
 	//	표에 없는 옛 재료 키 (1부 운명의 파괴석 · 수호석 · 돌파석, 아비도스 융화, 용암 · 빙하의 숨결 + 2부에서 표에서 뺀 운명의 파편)
-	//	표에는 안 보이지만 저장 파일에 남은 수량은 지우지 않고 그대로 읽고 다시 저장함 (재련 시뮬레이터 보유량 불러오기도 이 키를 씀)
+	//	표에는 안 보이지만 저장 파일에 남은 수량은 지우지 않고 그대로 읽고 다시 저장함 (v1.15.0부터 재련 시뮬레이터는 2부 키만 읽음)
 	inline constexpr std::size_t LEGACY_MAT_COUNT{ 7 };
 	inline constexpr std::array<std::string_view, LEGACY_MAT_COUNT> LEGACY_MAT_KEYS
 	{
@@ -122,16 +122,8 @@ export namespace LostArkMultiTool::Core::APPConstants
 	inline constexpr int MAX_MARKET_PAGES{ 20 };							//	거래소 목록을 넘겨볼 최대 페이지 (한 페이지 10개 → 최대 200개)
 
 	//	===== 악세 검색기 =====
-	//	경매장 검색 조건 (4티어 악세서리, 부위 · 등급은 화면에서 고름)
-	inline constexpr int NECKLACE_CATEGORY_CODE{ 200010 };				//	경매장 '목걸이' 카테고리
-	inline constexpr int EARRING_CATEGORY_CODE{ 200020 };				//	경매장 '귀걸이' 카테고리
-	inline constexpr int RING_CATEGORY_CODE{ 200030 };					//	경매장 '반지' 카테고리
-	inline constexpr int ACCESSORY_TIER{ 4 };
-	inline constexpr std::string_view ANCIENT_GRADE_NAME{ "고대" };
-	inline constexpr std::string_view POLISH_OPTION_KEYWORD{ "연마" };	//	검색 옵션 중 연마 효과 묶음을 찾을 때 쓰는 글자
+	//	2부에서 경매장이 없어져 검색 조건 상수는 지움, 숨겨 둔 연마 칸 수만 남음
 	inline constexpr std::size_t MAX_ACCESSORY_OPTION_FILTERS{ 3 };		//	한 번에 거는 연마 효과 조건 수
-	inline constexpr int ACCESSORY_BASE_OPTION_GROUP{ 1 };				//	경매장 검색 옵션 '장신구 기본 효과' 묶음 (EtcOptions.Value)
-	inline constexpr int MAIN_STAT_OPTION_CODE{ 11 };					//	그 묶음의 '힘 / 민첩 / 지능' (EtcSubs.Value, 최소 수치로 검색)
 
 	//	===== 마력 주입 주문서 시세 (2부, 악세 검색기 탭 자리) =====
 	//	거래소 '주문서' 카테고리 (12/23 오픈 API 확인: 고대 · 묶음 1, 같은 ID가 남은 거래 횟수 0 · 1 · 2별로 따로 나옴, 인장 주문서는 거래소에 없음)
@@ -170,8 +162,7 @@ export namespace LostArkMultiTool::Core::APPConstants
 	inline constexpr std::string_view COMBAT_SIMULATOR_DATA_FILE_NAME{ "CombatSimulatorData.json" };	//	마지막 캐릭터 이름 · 목표 재련 · 품질 · 보석 (멀티툴 전용 새 파일)
 
 	//	===== 화면 인식 =====
-	inline constexpr std::string_view SCREEN_LAYOUT_FILE_NAME{ "ScreenLayouts.json" };	//	화면별 읽을 영역 (교정 결과, 멀티툴 전용 새 파일)
-	inline constexpr std::string_view VISION_TEMPLATE_FOLDER_NAME{ "Vision" };			//	앵커 · 아이콘 · 숫자 글자 템플릿 폴더 (사용자 데이터 폴더 아래)
+	inline constexpr std::string_view VISION_TEMPLATE_FOLDER_NAME{ "Vision" };			//	게임 화면 저장(--capture-game) 폴더 (사용자 데이터 폴더 아래)
 	inline constexpr std::string_view NAMEPLATE_MEMORY_FILE_NAME{ "NameplateShapes.json" };	//	현재 캐릭터 머리 위 이름표 모양 기억 (캐릭터별, 멀티툴 전용 새 파일)
 	inline constexpr std::string_view VISION_SETTINGS_FILE_NAME{ "VisionSettings.json" };	//	화면 인식 켜기 설정 (멀티툴 전용 새 파일)
 

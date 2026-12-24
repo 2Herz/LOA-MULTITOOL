@@ -27,6 +27,7 @@ import LostArkMultiTool.Views.CalculatorManager;          // 귀속재료 계산
 import LostArkMultiTool.Views.CombatSimulatorManager;    // 전투력 시뮬레이터 탭 (소유)
 import LostArkMultiTool.Views.EngravingFinderManager;    // 유각 시세 검색기 탭 (소유)
 import LostArkMultiTool.Views.GemFinderManager;          // 보석 최저가 검색기 탭 (소유)
+import LostArkMultiTool.Views.InfusionCalculatorManager; // 마력 주입 계산기 탭 (소유, 계산기 마력핵 시세를 빌려 씀)
 import LostArkMultiTool.Views.OverlayManager;            // 인게임 오버레이 (소유)
 import LostArkMultiTool.Views.OverlaySetupManager;       // 오버레이 · 인식 설정 탭 (소유)
 import LostArkMultiTool.Views.RefineBookFinderManager;   // 강화책 검색기 탭 (소유)
@@ -59,7 +60,7 @@ export namespace LostArkMultiTool::Views
         void OnHiddenToTray() override;
 
     private:
-        static constexpr std::size_t TOOL_COUNT{ 10 };   // 귀속재료 계산기 · 보석 최저가 검색기 · 낙원력 트래커 · 유각 시세 검색기 · 악세 검색기 · 강화책 검색기 · 젬 시세 검색기 · 전투력 시뮬레이터 · 재련 시뮬레이터 · 오버레이 · 인식 설정
+        static constexpr std::size_t TOOL_COUNT{ 11 };   // 귀속재료 계산기 · 보석 최저가 검색기 · 낙원력 트래커 · 유각 시세 검색기 · 악세 검색기 · 강화책 검색기 · 젬 시세 검색기 · 전투력 시뮬레이터 · 재련 시뮬레이터 · 마력 주입 계산기 · 오버레이 · 인식 설정
         static constexpr std::size_t OVERLAY_TOOL_COUNT{ TOOL_COUNT - 1 };   // 오버레이 미니 탭으로 띄울 수 있는 탭 수 (마지막 설정 탭은 빼고)
 
         // 마우스를 누른 곳 (뗄 때까지 같은 곳으로 입력을 보냄 → 탭 화면에서 끌다가 탭 막대로 넘어가도 끊기지 않음)
@@ -123,7 +124,7 @@ export namespace LostArkMultiTool::Views
 
         // ===== 소유 매니저 (예전 싱글톤 → Application이 소유하고 필요한 곳에 참조로 넘김) =====
         // 선언 순서 = 생성 순서, 해제는 반대 순서:
-        //   ① 탭 매니저 10종 → ② 화면 인식(①의 계산기 원정대를 읽음) → ③ 오버레이(②와 ①의 트래커를 읽음)
+        //   ① 탭 매니저 10종 (마력 주입 계산기는 ①의 계산기 시세를 읽음 → 계산기보다 뒤에 선언) → ② 화면 인식(①의 계산기 원정대를 읽음) → ③ 오버레이(②와 ①의 트래커를 읽음)
         //   → ④ 오버레이 · 인식 설정 탭(②③을 씀) → ⑤ 탭 목록(①④를 가리킴)
         // 쓰는 쪽이 쓰이는 쪽보다 늦게 생성되고 먼저 해제되므로 참조가 끊기지 않음
         // 창 · 렌더러 · 공용 서비스보다 앞에 선언 → 그것들이 모두 정리된 뒤 마지막에 해제 (Initialize · Shutdown 순서는 Run · ShutdownTools가 정함)
@@ -136,6 +137,7 @@ export namespace LostArkMultiTool::Views
         std::unique_ptr<ArkGemFinderManager> m_arkGemFinderManager;          // 젬 시세 검색기
         std::unique_ptr<CombatSimulatorManager> m_combatSimulatorManager;    // 전투력 시뮬레이터
         std::unique_ptr<RefineSimulatorManager> m_refineSimulatorManager;    // 재련 시뮬레이터
+        std::unique_ptr<InfusionCalculatorManager> m_infusionCalculatorManager;   // 마력 주입 계산기 (계산기 마력핵 시세를 빌려 씀)
         std::unique_ptr<VisionManager> m_visionManager;                      // 화면 인식 (계산기 원정대를 빌려 씀)
         std::unique_ptr<OverlayManager> m_overlayManager;                    // 인게임 오버레이 (화면 인식 · 트래커 요약을 읽음)
         std::unique_ptr<OverlaySetupManager> m_overlaySetupManager;          // 오버레이 · 인식 설정 탭 (화면 인식 · 오버레이를 씀)

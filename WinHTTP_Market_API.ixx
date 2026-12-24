@@ -4,9 +4,6 @@ import std;
 import LostArkMultiTool.Core.MarketAPI;
 import LostArkMultiTool.Models.CharacterArmory;
 import LostArkMultiTool.Models.CharacterInfo;
-import LostArkMultiTool.Models.AccessoryListing;
-import LostArkMultiTool.Models.AccessorySearchQuery;
-import LostArkMultiTool.Models.AuctionOption;
 import LostArkMultiTool.Models.MarketItem;
 import LostArkMultiTool.Models.RateLimitState;
 import LostArkMultiTool.Services.JSONValue;
@@ -31,8 +28,6 @@ export namespace LostArkMultiTool::Services
         [[nodiscard]] std::vector<Models::CharacterInfo> GetRoster(std::string_view charName) override;
         [[nodiscard]] Models::CharacterArmory GetArmory(std::string_view charName) override;
         [[nodiscard]] std::vector<Models::MarketItem> SearchMarketItems(int categoryCode, std::string_view itemGrade, std::string_view itemName) override;
-        [[nodiscard]] std::vector<Models::AuctionOption> GetAuctionOptions() override;
-        [[nodiscard]] Models::AccessorySearchPage SearchAccessories(const Models::AccessorySearchQuery& query) override;
         [[nodiscard]] std::optional<std::int64_t> GetLowestBuyPrice(std::string_view itemName, int itemTier, std::stop_token stopToken) override;
         [[nodiscard]] Models::RateLimitState GetRateLimit() const override;
 

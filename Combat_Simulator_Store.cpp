@@ -340,27 +340,7 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
         JSONValue loadedRoot;  // 변환에 성공한 파일 전체 (모르는 키 보관용)
         JSONLoadResult result{ m_fileStore.Load([&loaded, &loadedRoot](const JSONValue& root)  // 파일 저장소가 읽어 준 루트를 변환
         {
-            if (root.GetType() != JSONType::OBJECT_VALUE) throw std::runtime_error{ "전투력 시뮬레이터 저장 파일 형식이 올바르지 않습니다." };  // 루트가 객체가 아니면 예외 (백업으로 재시도)
-
-            CombatSimulatorSettings settings;  // 새 설정 객체
-            settings.m_characterName = root.FindMember(KEY_CHARACTER_NAME).GetString();  // 캐릭터 이름 읽기
-            for (const JSONValue& entry : root.FindMember(KEY_TARGETS).GetItems())  // 부위별 목표 순회
-            {
-                const std::optional<Models::GearPart> part{ Models::FindGearPart(entry.FindMember(KEY_PART).GetString()) };  // 부위 이름으로 부위 찾기
-                const std::optional<int> enhancement{ ReadInt(entry.FindMember(KEY_ENHANCEMENT), MAX_ENHANCEMENT) };  // 일반 재련 단계 읽기
-                if (!part.has_value() || !enhancement.has_value()) continue;   // 모르는 부위 · 값은 건너뜀
-
-                settings.m_gearTargets[Models::ToGearIndex(*part)] = CombatGearTarget{ *enhancement,  // 부위 번호 칸에 목표 저장
-                    ReadInt(entry.FindMember(KEY_ADVANCED), MAX_ADVANCED_ENHANCEMENT).value_or(MIN_VALUE) };  // 상급 단계는 없으면 0
-            }
-            settings.m_weaponQualityTarget = ReadInt(root.FindMember(KEY_WEAPON_QUALITY), MAX_QUALITY);  // 무기 품질 목표 읽기
-            settings.m_armorQualityTarget = ReadInt(root.FindMember(KEY_ARMOR_QUALITY), MAX_QUALITY);  // 서포터 방어구 품질 목표 읽기
-            for (const JSONValue& level : root.FindMember(KEY_GEM_TARGETS).GetItems())  // 보석 목표 레벨 순회
-            {
-                settings.m_gemTargets.push_back(ReadInt(level, MAX_GEM_LEVEL).value_or(MIN_VALUE));   // 0 ~ 10 (6 미만 = 현재 그대로 둔 보석, 매니저가 거름)
-            }
-            if (const JSONValue& extra{ root.FindMember(KEY_EXTRA) }; extra.GetType() == JSONType::OBJECT_VALUE) settings.m_extraTarget = ReadExtra(extra, Models::ExtraState{});  // 추가 시스템 목표가 객체이면 읽기
-            if (const JSONValue& phase{ root.FindMember(KEY_PHASE2) }; phase.GetType() == JSONType::OBJECT_VALUE) settings.m_phase = ReadPhase(phase);  // 2부 목표가 객체이면 읽기
+            CombatSimulatorSettings settings{ ReadSettings(root) };  // 루트 → 설정 (루트가 객체가 아니면 예외 → 백업으로 재시도)
             loadedRoot = root;  // 파일 전체 보관 (모르는 키를 저장할 때 다시 씀)
             loaded = std::move(settings);  // 변환 성공 시 임시 값에 보관
         }) };
@@ -390,11 +370,44 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
 
     void CombatSimulatorStore::Save()  // 설정을 파일로 저장
     {
+        m_fileStore.Save(BuildJSONText(m_settings, m_loadedRoot));  // 설정 + 불러온 루트(모르는 키 보존) → JSON 텍스트 → 파일 저장소에 저장
+    }
+
+    // 루트 JSON → 설정 (예전 Load 안의 변환을 그대로 옮김, 동작 같음)
+    CombatSimulatorSettings CombatSimulatorStore::ReadSettings(const JSONValue& root)
+    {
+        if (root.GetType() != JSONType::OBJECT_VALUE) throw std::runtime_error{ "전투력 시뮬레이터 저장 파일 형식이 올바르지 않습니다." };  // 루트가 객체가 아니면 예외 (백업으로 재시도)
+
+        CombatSimulatorSettings settings;  // 새 설정 객체
+        settings.m_characterName = root.FindMember(KEY_CHARACTER_NAME).GetString();  // 캐릭터 이름 읽기
+        for (const JSONValue& entry : root.FindMember(KEY_TARGETS).GetItems())  // 부위별 목표 순회
+        {
+            const std::optional<Models::GearPart> part{ Models::FindGearPart(entry.FindMember(KEY_PART).GetString()) };  // 부위 이름으로 부위 찾기
+            const std::optional<int> enhancement{ ReadInt(entry.FindMember(KEY_ENHANCEMENT), MAX_ENHANCEMENT) };  // 일반 재련 단계 읽기
+            if (!part.has_value() || !enhancement.has_value()) continue;   // 모르는 부위 · 값은 건너뜀
+
+            settings.m_gearTargets[Models::ToGearIndex(*part)] = CombatGearTarget{ *enhancement,  // 부위 번호 칸에 목표 저장
+                ReadInt(entry.FindMember(KEY_ADVANCED), MAX_ADVANCED_ENHANCEMENT).value_or(MIN_VALUE) };  // 상급 단계는 없으면 0
+        }
+        settings.m_weaponQualityTarget = ReadInt(root.FindMember(KEY_WEAPON_QUALITY), MAX_QUALITY);  // 무기 품질 목표 읽기
+        settings.m_armorQualityTarget = ReadInt(root.FindMember(KEY_ARMOR_QUALITY), MAX_QUALITY);  // 서포터 방어구 품질 목표 읽기
+        for (const JSONValue& level : root.FindMember(KEY_GEM_TARGETS).GetItems())  // 보석 목표 레벨 순회
+        {
+            settings.m_gemTargets.push_back(ReadInt(level, MAX_GEM_LEVEL).value_or(MIN_VALUE));   // 0 ~ 10 (6 미만 = 현재 그대로 둔 보석, 매니저가 거름)
+        }
+        if (const JSONValue& extra{ root.FindMember(KEY_EXTRA) }; extra.GetType() == JSONType::OBJECT_VALUE) settings.m_extraTarget = ReadExtra(extra, Models::ExtraState{});  // 추가 시스템 목표가 객체이면 읽기
+        if (const JSONValue& phase{ root.FindMember(KEY_PHASE2) }; phase.GetType() == JSONType::OBJECT_VALUE) settings.m_phase = ReadPhase(phase);  // 2부 목표가 객체이면 읽기
+        return settings;  // 읽은 설정 반환
+    }
+
+    // 설정 + 불러온 루트 → 저장 파일 글자 (예전 Save 안의 변환을 그대로 옮김, 동작 같음)
+    std::string CombatSimulatorStore::BuildJSONText(const CombatSimulatorSettings& settings, const JSONValue& loadedRoot)
+    {
         std::vector<JSONValue> targets;  // 부위별 목표 JSON 목록
         targets.reserve(Models::GEAR_PART_COUNT);  // 부위 개수만큼 메모리 미리 확보
         for (std::size_t index{}; index < Models::GEAR_PART_COUNT; ++index)  // 모든 부위를 순회
         {
-            const std::optional<CombatGearTarget>& target{ m_settings.m_gearTargets[index] };  // 이 부위의 목표
+            const std::optional<CombatGearTarget>& target{ settings.m_gearTargets[index] };  // 이 부위의 목표
             if (!target.has_value()) continue;  // 목표가 없는 부위는 건너뜀
 
             targets.push_back(JSONValue::CreateObject(  // 부위 이름 · 일반 단계 · 상급 단계를 객체로 저장
@@ -404,40 +417,40 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
         }
 
         std::vector<std::string> keys{ std::string{ KEY_CHARACTER_NAME }, std::string{ KEY_TARGETS } };  // 최종 객체의 키 목록 (캐릭터 이름 · 목표)
-        std::vector<JSONValue> values{ JSONValue::CreateString(m_settings.m_characterName), JSONValue::CreateArray(std::move(targets)) };  // 최종 객체의 값 목록
-        if (m_settings.m_weaponQualityTarget.has_value())  // 무기 품질 목표가 있으면 저장
+        std::vector<JSONValue> values{ JSONValue::CreateString(settings.m_characterName), JSONValue::CreateArray(std::move(targets)) };  // 최종 객체의 값 목록
+        if (settings.m_weaponQualityTarget.has_value())  // 무기 품질 목표가 있으면 저장
         {
             keys.emplace_back(KEY_WEAPON_QUALITY);  // 키 추가
-            values.push_back(MakeNumber(*m_settings.m_weaponQualityTarget));  // 값 추가
+            values.push_back(MakeNumber(*settings.m_weaponQualityTarget));  // 값 추가
         }
-        if (m_settings.m_armorQualityTarget.has_value())  // 서포터 방어구 품질 목표가 있으면 저장
+        if (settings.m_armorQualityTarget.has_value())  // 서포터 방어구 품질 목표가 있으면 저장
         {
             keys.emplace_back(KEY_ARMOR_QUALITY);  // 키 추가
-            values.push_back(MakeNumber(*m_settings.m_armorQualityTarget));  // 값 추가
+            values.push_back(MakeNumber(*settings.m_armorQualityTarget));  // 값 추가
         }
-        if (!m_settings.m_gemTargets.empty())  // 보석 목표가 있으면 저장
+        if (!settings.m_gemTargets.empty())  // 보석 목표가 있으면 저장
         {
             std::vector<JSONValue> gemTargets;  // 보석 목표 JSON 목록
-            gemTargets.reserve(m_settings.m_gemTargets.size());  // 개수만큼 메모리 미리 확보
-            for (const int level : m_settings.m_gemTargets) gemTargets.push_back(MakeNumber(level));  // 레벨을 JSON 숫자로 바꿔 추가
+            gemTargets.reserve(settings.m_gemTargets.size());  // 개수만큼 메모리 미리 확보
+            for (const int level : settings.m_gemTargets) gemTargets.push_back(MakeNumber(level));  // 레벨을 JSON 숫자로 바꿔 추가
             keys.emplace_back(KEY_GEM_TARGETS);  // 키 추가
             values.push_back(JSONValue::CreateArray(std::move(gemTargets)));  // 값 추가
         }
 
-        if (m_settings.m_extraTarget.has_value())  // 추가 시스템 목표가 있으면 저장
+        if (settings.m_extraTarget.has_value())  // 추가 시스템 목표가 있으면 저장
         {
             keys.emplace_back(KEY_EXTRA);  // 키 추가
-            values.push_back(WriteExtra(*m_settings.m_extraTarget));  // 값 추가
+            values.push_back(WriteExtra(*settings.m_extraTarget));  // 값 추가
         }
-        if (!m_settings.m_phase.m_characterName.empty())  // 2부 목표가 있으면 저장
+        if (!settings.m_phase.m_characterName.empty())  // 2부 목표가 있으면 저장
         {
             keys.emplace_back(KEY_PHASE2);  // 키 추가
-            values.push_back(WritePhase(m_settings.m_phase));  // 값 추가
+            values.push_back(WritePhase(settings.m_phase));  // 값 추가
         }
 
         // 이 저장소가 모르는 최상위 키는 읽은 그대로 다시 씀 (다른 버전이 넣은 값 · 사용자 데이터를 지우지 않음)
-        const std::vector<std::string>& loadedKeys{ m_loadedRoot.GetKeys() };      // 불러온 파일의 키 목록
-        const std::vector<JSONValue>& loadedValues{ m_loadedRoot.GetValues() };    // 불러온 파일의 값 목록
+        const std::vector<std::string>& loadedKeys{ loadedRoot.GetKeys() };      // 불러온 파일의 키 목록
+        const std::vector<JSONValue>& loadedValues{ loadedRoot.GetValues() };    // 불러온 파일의 값 목록
         for (std::size_t index{}; index < loadedKeys.size() && index < loadedValues.size(); ++index)  // 키마다
         {
             if (std::ranges::find(MANAGED_KEYS, std::string_view{ loadedKeys[index] }) != MANAGED_KEYS.end()) continue;  // 직접 쓰는 키는 건너뜀
@@ -445,6 +458,6 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
             values.push_back(loadedValues[index]);  // 모르는 값 그대로
         }
 
-        m_fileStore.Save(WriteJSONText(JSONValue::CreateObject(std::move(keys), std::move(values))));  // JSON 텍스트로 만들어 파일 저장소에 저장
+        return WriteJSONText(JSONValue::CreateObject(std::move(keys), std::move(values)));  // JSON 텍스트로 만들어 반환 (파일 저장은 Save가 함)
     }
 }

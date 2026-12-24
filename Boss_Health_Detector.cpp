@@ -24,7 +24,7 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         constexpr std::size_t MEDIAN_RADIUS{ 6 };       // 막대 색 열을 이웃 열 가운데 값으로 다듬을 반지름 (13열, 막대 무늬 · 글자 조각 줄무늬 없애기, 채운 경계는 그대로)
         constexpr std::size_t GROUP_SIZE{ 3 };          // 쉼표 사이 자릿수
         constexpr wchar_t COMMA_AS_ONE{ L'1' };         // OCR이 쉼표를 이 글자로 읽기도 함 (자릿수가 하나 늘어 10배)
-        constexpr std::array<std::wstring_view, 4> LINE_MARKS{ L")(", L"X", L"x", L"×" };   // 줄 수 앞 표시 (OCR이 X를 ")("로 읽기도 함)
+        constexpr std::array<std::wstring_view, 5> LINE_MARKS{ L")(", L"X", L"x", L"×", L"Ⅸ" };   // 줄 수 앞 표시 (OCR이 X를 ")(" · 로마 숫자 9 "Ⅸ"(U+2168)로 읽기도 함, "Ⅸ"는 다른 표시가 없을 때만 봄)
         constexpr std::wstring_view ZERO_LOOKALIKES{ L"이OoD" };   // OCR이 이 숫자 글꼴의 0을 이렇게 읽기도 함
         constexpr double LINES_LEFT_RATIO{ 0.585 };     // 줄 수 영역 왼쪽 (화면 가로 비율, 체력바 오른쪽 끝)
         constexpr double LINES_RIGHT_RATIO{ 0.645 };    // 줄 수 영역 오른쪽

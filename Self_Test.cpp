@@ -32,11 +32,9 @@ import LostArkMultiTool.Views.OverlayPanel;  // 패널 위치 · 사용자 위�
 import LostArkMultiTool.Vision.CombatAnalyzerDetector;  // 전투 분석기 인식기
 import LostArkMultiTool.Views.DamagePanel;  // 딜 지분 계산
 import LostArkMultiTool.Vision.CharacterDetector;
-import LostArkMultiTool.Vision.DigitReader;
 import LostArkMultiTool.Vision.NameplateMemory;
 import LostArkMultiTool.Vision.FrameImage;
 import LostArkMultiTool.Vision.ImageFile;
-import LostArkMultiTool.Vision.OCRTextParser;
 import LostArkMultiTool.Vision.ScreenCaptureService;
 import LostArkMultiTool.Core.Renderer;
 import LostArkMultiTool.Views.DX11Renderer;
@@ -50,9 +48,7 @@ import LostArkMultiTool.Core.Platform;  // 가짜 클립보드
 import LostArkMultiTool.Views.OverlayPlaceholderTool;
 import LostArkMultiTool.Core.Input;
 import LostArkMultiTool.Core.ToolManager;
-import LostArkMultiTool.Vision.ScreenLayout;
 import LostArkMultiTool.Vision.ScreenWatcher;
-import LostArkMultiTool.Vision.TemplateMatcher;
 import LostArkMultiTool.Vision.TextRecognizer;
 import LostArkMultiTool.Views.GemFinderManager;  // 탭 매니저 헤드리스 생성 검사
 import LostArkMultiTool.Views.AccessoryFinderManager;  // 탭 매니저 헤드리스 생성 검사
@@ -73,14 +69,17 @@ import LostArkMultiTool.Models.UserData;  // 메모리 저장소 검사용
 import LostArkMultiTool.Models.CombatExtraState;  // 스톤 각인 줄
 import LostArkMultiTool.Models.MarketItem;  // 강화책 시세 검사용
 import LostArkMultiTool.Models.RefineBookQuote;  // 강화책 정렬 결과
+import LostArkMultiTool.Services.JSONDataRepository;  // 귀속재료 저장 변환 검사
+import LostArkMultiTool.Services.JSONGemDataRepository;  // 보석 저장 변환 검사
+import LostArkMultiTool.Services.CombatSimulatorStore;  // 전투력 시뮬레이터 저장 변환 검사
+import LostArkMultiTool.Models.InfusionData;  // 마력 주입 표 검사
+import LostArkMultiTool.Services.InfusionCalculator;  // 마력 주입 계산 검사
+import LostArkMultiTool.Views.InfusionCalculatorManager;  // 탭 매니저 헤드리스 생성 검사
 import LostArkMultiTool.Core.DataRepository;  // 메모리 저장소 (파일에 쓰지 않음)
 import LostArkMultiTool.Services.AssetCalculationService;  // 재료 시세 요청 수 검사
 import LostArkMultiTool.Services.MarketRefineBookPriceService;  // 강화책 정렬 검사
 import LostArkMultiTool.Core.MarketAPI;  // 가짜 시세 API
 import LostArkMultiTool.Services.WinHTTPMarketAPI;  // 경매장 막음 검사
-import LostArkMultiTool.Models.AccessoryListing;  // 가짜 API 반환 형식
-import LostArkMultiTool.Models.AccessorySearchQuery;  // 악세 검색 조건
-import LostArkMultiTool.Models.AuctionOption;  // 경매장 옵션 형식
 import LostArkMultiTool.Models.CharacterInfo;  // 원정대 목록 형식
 import LostArkMultiTool.Models.RateLimitState;  // 호출 한도 형식
 import LostArkMultiTool.Models.GemCatalog;  // 보석 조회 대상 검사
@@ -329,140 +328,15 @@ namespace LostArkMultiTool::Core::SelfTest
         }
     }
 
-    namespace  // 화면 인식 검사 전용 상수 · 도우미
+    namespace  // 화면 인식 검사
     {
-        constexpr int VISION_CANVAS_WIDTH{ 320 };          // 글자를 그릴 캔버스 가로
-        constexpr int VISION_CANVAS_HEIGHT{ 48 };          // 글자를 그릴 캔버스 세로
-        constexpr int VISION_FONT_HEIGHT{ 28 };            // 글자 크기 (픽셀)
-        constexpr int VISION_TEXT_MARGIN{ 6 };             // 글자 시작 여백
-        constexpr COLORREF VISION_TEXT_COLOR{ RGB(255, 255, 255) };   // 흰 글자 (게임 수량 숫자처럼 밝은 글자)
-        constexpr std::wstring_view VISION_FONT_NAME{ L"Arial" };     // 검사용 글꼴
-        constexpr std::wstring_view TRAINING_LINE{ L"0123456789,+" }; // 템플릿을 만들 줄
-        constexpr std::string_view TRAINING_SYMBOLS{ "0123456789,+" };// 그 줄의 답
-        constexpr double MATCH_PASS_SCORE{ 0.99 };         // 같은 그림을 찾았을 때 점수 하한
-        constexpr int SMALL_PATTERN_SIZE{ 12 };            // 작은 템플릿 크기 (바로 훑기)
-        constexpr int LARGE_PATTERN_SIZE{ 40 };            // 큰 템플릿 크기 (축소 단계 사용)
-        constexpr int SCENE_WIDTH{ 400 };                  // 검사 장면 가로
-        constexpr int SCENE_HEIGHT{ 300 };                 // 검사 장면 세로
-        constexpr int SMALL_PATTERN_X{ 37 };               // 작은 템플릿을 둔 X
-        constexpr int SMALL_PATTERN_Y{ 21 };               // 작은 템플릿을 둔 Y
-        constexpr int LARGE_PATTERN_X{ 251 };              // 큰 템플릿을 둔 X
-        constexpr int LARGE_PATTERN_Y{ 173 };              // 큰 템플릿을 둔 Y
-        constexpr int NOISE_MODULUS{ 251 };                // 바탕 무늬를 만들 나머지 값 (소수)
-        constexpr int NOISE_X_FACTOR{ 31 };                // 바탕 무늬 가로 계수
-        constexpr int NOISE_Y_FACTOR{ 17 };                // 바탕 무늬 세로 계수
-        constexpr std::int64_t EXPECTED_SHARD_VALUE{ 12345 };   // "12,345" 기대값
-        constexpr std::int64_t EXPECTED_OVERFLOW_VALUE{ 9999 }; // "9999+" 기대값
-        constexpr int SMALL_CHECKER_CELL{ 3 };             // 작은 체크무늬 칸 크기
-        constexpr int LARGE_CHECKER_CELL{ 5 };             // 큰 체크무늬 칸 크기
-        constexpr int SAMPLE_SCREEN_WIDTH{ 1920 };         // 비율 변환 검사 화면 가로
-        constexpr int SAMPLE_SCREEN_HEIGHT{ 1080 };        // 비율 변환 검사 화면 세로
-        constexpr Vision::PixelRect EXPECTED_REGION_PIXELS{ 480, 540, 96, 22 };   // (0.25, 0.5, 0.05, 0.02) → 1920x1080 픽셀
-
-        // GDI로 흰 글자를 검은 바탕에 그려 BGRA 프레임으로 (안티앨리어싱 없이 → 게임 비트맵 글꼴과 비슷)
-        [[nodiscard]] Vision::FrameImage RenderText(std::wstring_view text)
-        {
-            BITMAPINFO info{};                                                // 비트맵 설명
-            info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);                 // 머리말 크기
-            info.bmiHeader.biWidth = VISION_CANVAS_WIDTH;                     // 가로
-            info.bmiHeader.biHeight = -VISION_CANVAS_HEIGHT;                  // 음수 = 위에서 아래로
-            info.bmiHeader.biPlanes = 1;                                      // 평면 1장
-            info.bmiHeader.biBitCount = 32;                                   // BGRA 32비트
-            info.bmiHeader.biCompression = BI_RGB;                            // 압축 없음
-            void* bits = nullptr;                                             // 픽셀 메모리
-            HDC screen = ::GetDC(nullptr);                                    // 화면 DC (호환 DC를 만들 기준)
-            HDC memory = ::CreateCompatibleDC(screen);                        // 메모리 DC
-            ::ReleaseDC(nullptr, screen);                                     // 화면 DC는 바로 돌려줌
-            HBITMAP bitmap = ::CreateDIBSection(memory, &info, DIB_RGB_COLORS, &bits, nullptr, 0);   // 픽셀 직접 접근 비트맵
-            HGDIOBJ oldBitmap = ::SelectObject(memory, bitmap);               // 비트맵 연결
-            HFONT font = ::CreateFontW(VISION_FONT_HEIGHT, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
-                OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, NONANTIALIASED_QUALITY, DEFAULT_PITCH, VISION_FONT_NAME.data());   // 검사용 글꼴
-            HGDIOBJ oldFont = ::SelectObject(memory, font);                   // 글꼴 연결
-            ::SetBkColor(memory, RGB(0, 0, 0));                               // 검은 바탕
-            ::SetTextColor(memory, VISION_TEXT_COLOR);                        // 흰 글자
-            RECT area{ 0, 0, VISION_CANVAS_WIDTH, VISION_CANVAS_HEIGHT };     // 그릴 영역
-            ::ExtTextOutW(memory, VISION_TEXT_MARGIN, VISION_TEXT_MARGIN, ETO_OPAQUE, &area,
-                text.data(), static_cast<UINT>(text.size()), nullptr);        // 바탕을 채우며 글자 그리기
-            ::GdiFlush();                                                     // 그리기 끝내기 (픽셀 읽기 전)
-
-            const std::size_t byteCount = static_cast<std::size_t>(VISION_CANVAS_WIDTH) * VISION_CANVAS_HEIGHT * Vision::FrameImage::BYTES_PER_PIXEL;   // 픽셀 바이트
-            const std::span<const std::uint8_t> source{ static_cast<const std::uint8_t*>(bits), byteCount };   // 경계가 있는 span
-            Vision::FrameImage frame = Vision::FrameImage::FromRows(VISION_CANVAS_WIDTH, VISION_CANVAS_HEIGHT, source,
-                VISION_CANVAS_WIDTH * Vision::FrameImage::BYTES_PER_PIXEL);   // 프레임으로 복사
-
-            ::SelectObject(memory, oldFont);      // 글꼴 원래대로
-            ::DeleteObject(font);                 // 글꼴 해제
-            ::SelectObject(memory, oldBitmap);    // 비트맵 원래대로
-            ::DeleteObject(bitmap);               // 비트맵 해제
-            ::DeleteDC(memory);                   // 메모리 DC 해제
-            return frame;                         // 그린 프레임
-        }
-
-        // 무늬가 있는 바탕에 템플릿을 박은 장면 만들기
-        [[nodiscard]] Vision::GrayImage MakeScene(const Vision::GrayImage& smallPattern, const Vision::GrayImage& largePattern)
-        {
-            Vision::GrayImage scene{ SCENE_WIDTH, SCENE_HEIGHT };                     // 장면
-            for (int y = 0; y < SCENE_HEIGHT; ++y)                                    // 줄마다
-                for (int x = 0; x < SCENE_WIDTH; ++x)                                 // 칸마다
-                    scene.Set(x, y, static_cast<std::uint8_t>((x * NOISE_X_FACTOR + y * NOISE_Y_FACTOR) % NOISE_MODULUS));   // 반복 없는 바탕 무늬
-            for (int y = 0; y < smallPattern.GetHeight(); ++y)                               // 작은 템플릿 박기
-                for (int x = 0; x < smallPattern.GetWidth(); ++x)
-                    scene.Set(SMALL_PATTERN_X + x, SMALL_PATTERN_Y + y, smallPattern.At(x, y));
-            for (int y = 0; y < largePattern.GetHeight(); ++y)                               // 큰 템플릿 박기
-                for (int x = 0; x < largePattern.GetWidth(); ++x)
-                    scene.Set(LARGE_PATTERN_X + x, LARGE_PATTERN_Y + y, largePattern.At(x, y));
-            return scene;                                                             // 장면
-        }
-
-        // 체크무늬 템플릿 (크기 · 칸 크기)
-        [[nodiscard]] Vision::GrayImage MakeChecker(int size, int cell)
-        {
-            constexpr std::uint8_t DARK{ 20 };      // 어두운 칸
-            constexpr std::uint8_t BRIGHT{ 235 };   // 밝은 칸
-            Vision::GrayImage image{ size, size };  // 템플릿
-            for (int y = 0; y < size; ++y)
-                for (int x = 0; x < size; ++x)
-                    image.Set(x, y, ((x / cell + y / cell + x * y / (cell * cell * 3)) % 2 == 0) ? BRIGHT : DARK);   // 불규칙한 체크무늬
-            return image;   // 템플릿
-        }
-
-        // 화면 인식 기반 검사 (게임 없이: 매칭 · 숫자 읽기 · 확정 규칙 · 배치 저장 형식)
+        // 화면 인식 기반 검사 (게임 없이: 확정 규칙 · 운영체제 기능 안내)
         void CheckVision(Reporter& reporter)
         {
-            // 1) 템플릿 매칭: 작은 것 · 큰 것(축소 단계) 모두 정확한 자리를 찾는지
-            const Vision::GrayImage smallPattern = MakeChecker(SMALL_PATTERN_SIZE, SMALL_CHECKER_CELL);   // 작은 템플릿
-            const Vision::GrayImage largePattern = MakeChecker(LARGE_PATTERN_SIZE, LARGE_CHECKER_CELL);   // 큰 템플릿
-            const Vision::GrayImage scene = MakeScene(smallPattern, largePattern);                      // 장면
-            const Vision::PixelRect whole{ 0, 0, SCENE_WIDTH, SCENE_HEIGHT };             // 전체 검색
-            const auto smallMatch = Vision::TemplateMatcher::FindBest(scene, smallPattern, whole, MATCH_PASS_SCORE);   // 작은 템플릿 찾기
-            const auto largeMatch = Vision::TemplateMatcher::FindBest(scene, largePattern, whole, MATCH_PASS_SCORE);   // 큰 템플릿 찾기
-            reporter.Check(smallMatch && smallMatch->m_x == SMALL_PATTERN_X && smallMatch->m_y == SMALL_PATTERN_Y,
-                "화면 인식 · 템플릿 매칭 (작은 그림)", smallMatch ? std::format("({}, {}) {:.3f}", smallMatch->m_x, smallMatch->m_y, smallMatch->m_score) : "못 찾음");
-            reporter.Check(largeMatch && largeMatch->m_x == LARGE_PATTERN_X && largeMatch->m_y == LARGE_PATTERN_Y,
-                "화면 인식 · 템플릿 매칭 (큰 그림, 축소 단계)", largeMatch ? std::format("({}, {}) {:.3f}", largeMatch->m_x, largeMatch->m_y, largeMatch->m_score) : "못 찾음");
-
-            // 2) 숫자 읽기: 글꼴 줄로 템플릿을 만들고 다른 줄을 읽음
-            const Vision::DigitReadOptions options;                                       // 밝은 글자 · 오츠 자동
-            const auto glyphs = Vision::DigitReader::MakeGlyphsFromLine(RenderText(TRAINING_LINE).ToGray(), TRAINING_SYMBOLS, options);   // 템플릿 만들기
-            reporter.Check(glyphs && glyphs->size() == TRAINING_SYMBOLS.size(), "화면 인식 · 숫자 템플릿 만들기",
-                glyphs ? std::format("{}글자", glyphs->size()) : "글자 수 불일치");
-            if (glyphs)
-            {
-                const Vision::DigitReader reader{ *glyphs };                              // 숫자 읽기 도구
-                const auto shard = reader.Read(RenderText(L"12,345").ToGray(), options);  // 쉼표 숫자
-                reporter.Check(shard.m_value == EXPECTED_SHARD_VALUE && !shard.m_isOverflow, "화면 인식 · 숫자 읽기 (12,345)",
-                    std::format("'{}' 최저 {:.3f}", shard.m_text, shard.m_lowestScore));
-                const auto overflow = reader.Read(RenderText(L"9999+").ToGray(), options);// 넘침 표시
-                reporter.Check(overflow.m_isOverflow && overflow.m_value == EXPECTED_OVERFLOW_VALUE, "화면 인식 · 넘침 표시 (9999+ → 툴팁 대기)",
-                    std::format("'{}'", overflow.m_text));
-                const auto empty = reader.Read(Vision::GrayImage{ VISION_CANVAS_WIDTH, VISION_CANVAS_HEIGHT }, options);   // 빈 칸
-                reporter.Check(!empty.m_value, "화면 인식 · 빈 칸은 값 없음");
-            }
-
-            // 3) 확정 규칙: 같은 결과 2번 연속이어야 확정, 이미 낸 결과는 다시 안 냄
+            // 1) 확정 규칙: 같은 결과 2번 연속이어야 확정, 이미 낸 결과는 다시 안 냄
             Vision::ScanConfirmer confirmer;                                              // 기본 2프레임
-            Vision::ScanResult first{ "storage", "본캐", { { "dest_top", 100 } } };         // 결과 A
-            Vision::ScanResult second{ "storage", "본캐", { { "dest_top", 120 } } };        // 결과 B
+            Vision::ScanResult first{ "character", "본캐", { { "item_level", 100 } } };         // 결과 A
+            Vision::ScanResult second{ "character", "본캐", { { "item_level", 120 } } };        // 결과 B
             const bool isFirstHeld = !confirmer.Feed(first);                              // 1번째 A → 보류
             const bool isFirstConfirmed = confirmer.Feed(first).has_value();              // 2번째 A → 확정
             const bool isRepeatSkipped = !confirmer.Feed(first);                          // 3번째 A → 중복이라 안 냄
@@ -471,40 +345,7 @@ namespace LostArkMultiTool::Core::SelfTest
             reporter.Check(isFirstHeld && isFirstConfirmed && isRepeatSkipped && isChangeHeld && isChangeConfirmed,
                 "화면 인식 · 2프레임 확정 규칙");
 
-            // 4) 화면 배치 저장 형식: 쓰고 다시 읽으면 같은지 · 비율 → 픽셀
-            Vision::ScreenLayout layout{ "storage", "storage_anchor.png", { 0.1, 0.1, 0.3, 0.05 }, 0.85,
-                { { "dest_top", { 0.25, 0.5, 0.05, 0.02 } } } };                          // 예시 배치
-            const auto readBack = Vision::ScreenLayoutStore::ReadText(Vision::ScreenLayoutStore::WriteText(std::span{ &layout, 1 }));   // 왕복
-            const bool isSame = readBack.size() == 1 && readBack[0].m_screenName == layout.m_screenName
-                && readBack[0].m_regions.size() == 1 && readBack[0].FindRegion("dest_top") != nullptr
-                && readBack[0].m_anchorMinScore == layout.m_anchorMinScore;               // 내용 비교
-            const Vision::PixelRect pixels = layout.m_regions.front().m_rect.ToPixels(SAMPLE_SCREEN_WIDTH, SAMPLE_SCREEN_HEIGHT);   // 1920x1080 기준 픽셀
-            reporter.Check(isSame && pixels == EXPECTED_REGION_PIXELS, "화면 인식 · 배치 저장 형식 · 비율 변환",
-                std::format("({}, {}, {}, {})", pixels.m_x, pixels.m_y, pixels.m_width, pixels.m_height));
-
-            // 5) OCR 글자 해석: 숫자 묶음 · 재료 이름 (OCR이 흔히 틀리는 모양 포함)
-            namespace Parser = Vision::OCRTextParser;                                    // 해석 함수 묶음
-            constexpr std::int64_t EXPECTED_DEST{ 163439 };                              // 파괴석 결정 수량
-            constexpr std::int64_t EXPECTED_PARADISE{ 29492422 };                        // 낙원력
-            const bool isNumberParsed = Parser::ParseGroupedNumber(L"163.439개") == EXPECTED_DEST     // 쉼표 → 마침표
-                && Parser::ParseGroupedNumber(L"29,492 422") == EXPECTED_PARADISE                       // 쉼표 → 띄어쓰기
-                && Parser::ParseGroupedNumber(L"29,492, 422") == EXPECTED_PARADISE                      // 구분자 두 글자
-                && !Parser::ParseGroupedNumber(L"29,4922").has_value();                                 // 묶음이 이상하면 버림
-            reporter.Check(isNumberParsed, "화면 인식 · 숫자 묶음 해석 (163.439 · 29,492 422 · 29,4922)");
-            const auto matchKey = [](std::wstring_view line) -> std::string                             // 줄 → "키/구분"
-                {
-                    const auto match = Parser::MatchMaterial(line);                                     // 재료 맞추기
-                    return match ? Parser::MakeMaterialValueKey(match->m_material->m_key, match->m_material->m_tier) : std::string{ "-" };
-                };
-            const bool isNameMatched = matchKey(L"운명의 피괴석 결정 (귀속) [X 1634391") == "Dest/top"      // 한 글자 오인식 + 결정
-                && matchKey(L"운명의 파괴석 (귀속)") == "Dest/bottom"                                    // 하위
-                && matchKey(L"위대한 운명의 돌파석 (귀속)") == "Leap/top"                                // 위대한
-                && matchKey(L"아비도스 융화 재료 (귀속)") == "Fusion/bottom"                              // 상급 아님
-                && matchKey(L"용암의 숨결 (귀속)") == "Yong/level"                                       // 레벨로 정함
-                && matchKey(L"캐릭터 귀속됨") == "-";                                                   // 재료 아님
-            reporter.Check(isNameMatched, "화면 인식 · 재료 이름 맞추기 (결정 · 위대한 · 상급 구분, 한 글자 오인식)");
-
-            // 6) 운영체제 기능 (안내만: 실행하는 PC 환경에 따라 다름)
+            // 2) 운영체제 기능 (안내만: 실행하는 PC 환경에 따라 다름)
             reporter.Note(std::format("화면 인식 · 창 캡처 지원: {}", Vision::ScreenCaptureService::IsSupported() ? "예" : "아니오"));
             std::string ocrNote;                                                          // OCR 안내
             std::thread ocrWorker{ [&ocrNote]                                             // WinRT 아파트를 따로 쓰는 일꾼
@@ -852,6 +693,204 @@ namespace LostArkMultiTool::Core::SelfTest
             }
         }
 
+        // 저장 파일 보존 (순수 변환 함수로 읽고 → 쓰고 → 다시 읽어 파일 없이 검사)
+        void CheckSaveFilePreservation(Reporter& reporter)
+        {
+            constexpr std::int64_t SAMPLE_LIFE_MERGED{ 13 };           // LifeDest 10 + 3 합계
+            constexpr std::int64_t SAMPLE_DEST_TOP{ 100 };             // 옛 Dest 상위 수량 (합치지 않음)
+            constexpr std::int64_t SAMPLE_DEST_BOTTOM{ 5 };            // 옛 Dest 하위 수량
+            constexpr std::int64_t SAMPLE_SHARD{ 7 };                  // 옛 Shard 수량
+            constexpr std::int64_t SAMPLE_HISTORY{ 123 };              // 기록 값
+            constexpr int SAMPLE_BRACELET_VALUE{ 80 };                 // 팔찌 스탯 값
+            constexpr int SAMPLE_ENHANCEMENT{ 20 };                    // 무기 일반 재련 목표
+            constexpr int SAMPLE_ADVANCED{ 40 };                       // 무기 상급 재련 목표
+            constexpr int SAMPLE_QUALITY{ 100 };                       // 무기 품질 목표
+            constexpr int SAMPLE_PROWESS{ 120 };                       // 기량 목표
+            constexpr std::int64_t SAMPLE_ALARM_PRICE{ 1'000'000 };    // 알림 목표가
+            const auto number = [](const Services::JSONValue& value) { return static_cast<std::int64_t>(value.GetNumber()); };   // JSON 숫자 → 정수
+
+            // T1 귀속재료 계산기 저장 파일
+            try
+            {
+                const std::string input{ R"({"Characters":{"테스트":{"ClassName":"버서커","ItemLevel":1700,"Materials":{"Dest":{"TopQty":100,"BottomQty":5},"Shard":{"TopQty":7},"Yong":null,"LifeDest":{"TopQty":10,"BottomQty":3}}}},"History":{"2026-12-01":123}})" };   // 입력
+                const Models::UserData data{ Services::JSONDataRepository::ReadUserData(Services::ParseJSONText(input)) };   // 읽기
+                const Models::Character* character{ data.FindCharacter("테스트") };   // 캐릭터
+                const bool isMerged{ character && character->GetMaterial("LifeDest").GetTopQty() == SAMPLE_LIFE_MERGED && character->GetMaterial("LifeDest").GetBottomQty() == 0.0
+                    && character->GetMaterial("Dest").GetTopQty() == SAMPLE_DEST_TOP && character->GetMaterial("Dest").GetBottomQty() == SAMPLE_DEST_BOTTOM };   // 2부 재료만 합침
+                const std::string firstText{ Services::JSONDataRepository::BuildJSONText(data) };   // 첫 저장
+                const Services::JSONValue out{ Services::ParseJSONText(firstText) };   // 다시 파싱
+                const Services::JSONValue& materials{ out.FindMember("Characters").FindMember("테스트").FindMember("Materials") };   // 재료 묶음
+                const bool isWritten{ number(materials.FindMember("Dest").FindMember("TopQty")) == SAMPLE_DEST_TOP && number(materials.FindMember("Dest").FindMember("BottomQty")) == SAMPLE_DEST_BOTTOM
+                    && number(materials.FindMember("Shard").FindMember("TopQty")) == SAMPLE_SHARD && number(materials.FindMember("LifeDest").FindMember("TopQty")) == SAMPLE_LIFE_MERGED
+                    && number(materials.FindMember("LifeDest").FindMember("BottomQty")) == 0 && materials.FindMember("AccCore").GetType() == Services::JSONType::OBJECT_VALUE
+                    && materials.FindMember("RelicCore").GetType() == Services::JSONType::OBJECT_VALUE && materials.FindMember("Yong").GetType() == Services::JSONType::NULL_VALUE };   // 저장 결과
+                const bool isHistory{ number(out.FindMember("History").FindMember("2026-12-01")) == SAMPLE_HISTORY };   // 기록 보존
+                const bool isStable{ Services::JSONDataRepository::BuildJSONText(Services::JSONDataRepository::ReadUserData(out)) == firstText };   // 두 번째 저장 = 첫 번째
+                bool isRejected{};   // 배열 루트 거부
+                try { (void)Services::JSONDataRepository::ReadUserData(Services::ParseJSONText("[]")); }   // 구조 오류
+                catch (const std::runtime_error&) { isRejected = true; }   // 기대한 예외
+                reporter.Check(isMerged && isWritten && isHistory && isStable && isRejected, "저장 파일 · 귀속재료 (2부 합침 · 옛 키 보존 · 기록 · 재저장 동일 · 배열 거부)",
+                    std::format("합침 {} · 저장 {} · 기록 {} · 동일 {} · 거부 {}", isMerged, isWritten, isHistory, isStable, isRejected));   // 세부
+            }
+            catch (const std::exception& error) { reporter.Check(false, "저장 파일 · 귀속재료", error.what()); }   // 예외
+
+            // T2 전투력 시뮬레이터 저장 파일
+            try
+            {
+                const std::string input{ R"({"CharacterName":"테스트","Targets":[{"Part":"무기","Enhancement":20,"Advanced":40}],"WeaponQuality":100,"Extra":{"BraceletStats":[{"Type":"제압","Value":80}]},"Foo":{"Bar":1},"Phase2":{"CharacterName":"테스트","GemTargets":[10],"Prowess":120,"Slots":[],"Polish":[]}})" };   // 입력
+                const Services::JSONValue root{ Services::ParseJSONText(input) };   // 루트
+                const Services::CombatSimulatorSettings settings{ Services::CombatSimulatorStore::ReadSettings(root) };   // 읽기
+                const auto& weapon{ settings.m_gearTargets[static_cast<std::size_t>(Models::GearPart::PART_WEAPON)] };   // 무기 목표
+                const bool isRead{ settings.m_extraTarget && settings.m_extraTarget->m_braceletStats[0].m_type == "제압" && settings.m_extraTarget->m_braceletStats[0].m_value == SAMPLE_BRACELET_VALUE
+                    && weapon && weapon->m_enhancement == SAMPLE_ENHANCEMENT && weapon->m_advancedEnhancement == SAMPLE_ADVANCED
+                    && settings.m_weaponQualityTarget == SAMPLE_QUALITY && settings.m_phase.m_prowessTarget == SAMPLE_PROWESS };   // 읽은 값
+                const Services::JSONValue out{ Services::ParseJSONText(Services::CombatSimulatorStore::BuildJSONText(settings, root)) };   // 쓰고 다시 파싱
+                const Services::JSONValue& bracelet{ out.FindMember("Extra").FindMember("BraceletStats").GetItems().empty() ? out.FindMember("Extra") : out.FindMember("Extra").FindMember("BraceletStats").GetItems()[0] };   // 팔찌 첫 줄
+                const Services::JSONValue& target{ out.FindMember("Targets").GetItems().empty() ? out : out.FindMember("Targets").GetItems()[0] };   // 목표 첫 줄
+                const bool isWritten{ bracelet.FindMember("Type").GetString() == "제압" && number(bracelet.FindMember("Value")) == SAMPLE_BRACELET_VALUE
+                    && number(out.FindMember("Foo").FindMember("Bar")) == 1 && !out.GetKeys().empty() && out.GetKeys().back() == "Foo"
+                    && target.FindMember("Part").GetString() == "무기" && number(target.FindMember("Enhancement")) == SAMPLE_ENHANCEMENT && number(target.FindMember("Advanced")) == SAMPLE_ADVANCED
+                    && number(out.FindMember("WeaponQuality")) == SAMPLE_QUALITY && number(out.FindMember("Phase2").FindMember("Prowess")) == SAMPLE_PROWESS };   // 쓴 값
+                const Services::JSONValue noFoo{ Services::ParseJSONText(Services::CombatSimulatorStore::BuildJSONText(settings, Services::JSONValue{})) };   // 불러온 루트 없음
+                const bool isNoRoot{ noFoo.FindMember("Foo").GetType() == Services::JSONType::NULL_VALUE };   // Foo 없음
+                bool isRejected{};   // 배열 루트 거부
+                try { (void)Services::CombatSimulatorStore::ReadSettings(Services::ParseJSONText("[]")); }   // 구조 오류
+                catch (const std::runtime_error&) { isRejected = true; }   // 기대한 예외
+                reporter.Check(isRead && isWritten && isNoRoot && isRejected, "저장 파일 · 전투력 시뮬레이터 (팔찌 옛 스탯 · 모르는 키 맨 뒤 · 1부 목표 · Phase2 · 배열 거부)",
+                    std::format("읽기 {} · 쓰기 {} · 루트없음 {} · 거부 {}", isRead, isWritten, isNoRoot, isRejected));   // 세부
+            }
+            catch (const std::exception& error) { reporter.Check(false, "저장 파일 · 전투력 시뮬레이터", error.what()); }   // 예외
+
+            // T3 보석 검색기 저장 파일
+            try
+            {
+                const std::string input{ R"({"Alarms":[{"TypeName":"겁화","Level":10,"TargetPrice":1000000,"IsTriggered":false}],"LastPrices":{"겁화_10":1500000,"작열_9":400000,"광휘_10":2500000},"History":{"겁화_10":{"2020-01-01":1400000},"작열_9":{"2026-12-01":390000},"광휘_10":{"2020-01-01":1,"2026-12-20":2400000}},"Settings":{"WatchIntervalSeconds":10,"FullIntervalMinutes":1,"IsAutoRefreshEnabled":true}})" };   // 입력
+                Models::GemData data{ Services::JSONGemDataRepository::ReadGemData(Services::ParseJSONText(input)) };   // 읽기
+                data.Normalize();                                  // 보정
+                const bool isPruned{ data.Prune("2026-01-01") };   // 오래된 기록 정리
+                const Services::JSONValue out{ Services::ParseJSONText(Services::JSONGemDataRepository::BuildJSONText(data)) };   // 쓰고 다시 파싱
+                const Services::JSONValue& alarm{ out.FindMember("Alarms").GetItems().empty() ? out : out.FindMember("Alarms").GetItems()[0] };   // 알림 첫 줄
+                const Services::JSONValue& history{ out.FindMember("History") };   // 기록
+                const bool isAlarm{ alarm.FindMember("TypeName").GetString() == "겁화" && number(alarm.FindMember("Level")) == 10 && number(alarm.FindMember("TargetPrice")) == SAMPLE_ALARM_PRICE };   // 알림 보존
+                const bool isPrices{ out.FindMember("LastPrices").FindMember("겁화_10").GetType() == Services::JSONType::NUMBER_VALUE && out.FindMember("LastPrices").FindMember("작열_9").GetType() == Services::JSONType::NUMBER_VALUE };   // 마지막 가격
+                const Services::JSONValue& topHistory{ history.FindMember("광휘_10") };   // 광휘 기록
+                const bool isHistory{ history.FindMember("겁화_10").FindMember("2020-01-01").GetType() == Services::JSONType::NUMBER_VALUE
+                    && topHistory.FindMember("2026-12-20").GetType() == Services::JSONType::NUMBER_VALUE && topHistory.FindMember("2020-01-01").GetType() == Services::JSONType::NULL_VALUE };   // 기록 정리
+                reporter.Check(isAlarm && isPrices && isHistory && isPruned, "저장 파일 · 보석 검색기 (알림 · 마지막 가격 · 기록 정리)",
+                    std::format("알림 {} · 가격 {} · 기록 {} · 정리 {}", isAlarm, isPrices, isHistory, isPruned));   // 세부
+            }
+            catch (const std::exception& error) { reporter.Check(false, "저장 파일 · 보석 검색기", error.what()); }   // 예외
+        }
+
+        // 마력 주입 계산기 (표 · 위상 · 옵션 확률 · 분위수 · 비용 · 헤드리스 탭)
+        void CheckInfusionCalculator(Reporter& reporter)
+        {
+            namespace Calc = Services::InfusionCalculator;        // 계산 함수 묶음
+            namespace Table = Models::InfusionData;               // 표
+            namespace Data = Models::CombatPhaseData;             // 옵션 종류 · 등급
+            constexpr double RELATIVE_TOLERANCE{ 1e-6 };          // 상대 허용 오차
+            constexpr double TWO_DECIMAL_TOLERANCE{ 0.01 };       // 소수 둘째 자리까지 받은 값의 허용 오차
+            constexpr double FOUR_DECIMAL_TOLERANCE{ 5e-4 };      // 소수 넷째 자리까지 받은 값의 허용 오차
+            constexpr double SIX_DECIMAL_TOLERANCE{ 5e-6 };       // 소수 여섯째 자리까지 받은 값의 허용 오차
+            constexpr double COST_TOLERANCE{ 0.1 };               // 비용 허용 오차 (소수 첫째 자리)
+            constexpr double EXACT_TOLERANCE{ 1e-9 };             // 정확히 같아야 하는 값의 허용 오차
+            constexpr int ALL_PHASE_STEPS{ 10 };                  // 1 → 11 구간 수
+            constexpr int FIRST_STEP_CEILING{ 56 };               // 1 → 2 천장
+            constexpr int LAST_STEP_CEILING{ 190 };               // 10 → 11 천장
+            constexpr int NEAR_CAP_EXP{ 9900 };                   // 구간 필요 경험치를 넘는 현재 경험치
+            constexpr int TOTAL_REQUIRED_EXP{ 145'000 };          // 필요 경험치 합
+            constexpr std::int64_t MEDIAN_ATTEMPTS{ 620'629 };    // 최상급 3줄 50% 지점
+            constexpr std::int64_t UNLUCKY_ATTEMPTS{ 2'061'684 }; // 최상급 3줄 90% 지점
+            constexpr int SCALE{ Table::PROBABILITY_SCALE };      // 확률표 합
+            const auto isClose = [](double actual, double expected, double tolerance) { return std::abs(actual - expected) <= tolerance; };   // 절대 오차 비교
+            const auto isRelative = [](double actual, double expected, double tolerance) { return std::abs(actual - expected) <= std::abs(expected) * tolerance; };   // 상대 오차 비교
+            const auto makeGoal = [](std::size_t kindCount, Data::EnchantGrade grade, int lines)   // 앞에서 kindCount종을 고른 목표
+                {
+                    Calc::OptionGoal goal;                                            // 목표
+                    for (std::size_t index{}; index < kindCount && index < goal.m_kinds.size(); ++index) goal.m_kinds[index] = true;   // 앞 종류부터 켜기
+                    goal.m_minGrade = grade;                                          // 최소 등급
+                    goal.m_lineCount = lines;                                         // 줄 수
+                    return goal;                                                      // 목표
+                };
+
+            // 위상
+            const Calc::PhasePlan all{ Calc::CalculatePhase(1, 0, 11) };   // 1 → 11
+            const double distributionSum{ std::accumulate(all.m_distribution.begin(), all.m_distribution.end(), 0.0) };   // 분포 합
+            const bool isPhase{ isRelative(all.m_mean, 516.0574, RELATIVE_TOLERANCE * 10) && all.m_ceiling == 1121 && all.m_steps.size() == ALL_PHASE_STEPS
+                && isRelative(distributionSum, 1.0, RELATIVE_TOLERANCE) && isClose(all.m_steps.front().m_mean, 29.04, TWO_DECIMAL_TOLERANCE) && all.m_steps.front().m_ceiling == FIRST_STEP_CEILING
+                && isClose(all.m_steps.back().m_mean, 85.19, TWO_DECIMAL_TOLERANCE) && all.m_steps.back().m_ceiling == LAST_STEP_CEILING };   // 전체 위상
+            reporter.Check(isPhase, "마력 주입 · 위상 1→11 (평균 516.06 · 천장 1121 · 구간 10 · 분포 합 1)", std::format("평균 {:.4f} · 천장 {} · 구간 {} · 합 {:.9f}", all.m_mean, all.m_ceiling, all.m_steps.size(), distributionSum));   // 세부
+            const Calc::PhasePlan capped{ Calc::CalculatePhase(1, NEAR_CAP_EXP, 2) };   // 경험치가 넘치는 구간
+            const Calc::PhasePlan none{ Calc::CalculatePhase(Data::MAX_PHASE, 0, Data::MAX_PHASE) };   // 이미 최고 위상
+            reporter.Check(capped.m_ceiling == 1 && isClose(capped.m_mean, 1.0, EXACT_TOLERANCE) && none.m_steps.empty() && isClose(none.m_mean, 0.0, EXACT_TOLERANCE),
+                "마력 주입 · 위상 경계 (경험치 9900 → 천장 1 · 평균 1 / 11 → 11 구간 없음 · 평균 0)", std::format("천장 {} · 평균 {} · 구간 {} · {}", capped.m_ceiling, capped.m_mean, none.m_steps.size(), none.m_mean));   // 세부
+
+            // 옵션 확률 (스킬 위력 최상급 3줄)
+            const Calc::OptionGoal hardGoal{ makeGoal(1, Data::EnchantGrade::GRADE_HIGHEST, 3) };   // 스킬 위력 최상급 3줄
+            const Calc::OptionChance hard{ Calc::CalculateOptionChance(hardGoal, Table::MAX_TRANSMUTE_COUNT) };   // 변성 3
+            const Calc::OptionChance hardNoTransmute{ Calc::CalculateOptionChance(hardGoal, 0) };               // 변성 0
+            const bool isHard{ isRelative(1.0 / hard.m_successChance, 895'378.056, RELATIVE_TOLERANCE) && isRelative(hard.m_transmutesPerInfusion, 0.0024138, 1e-3)
+                && isRelative(hardNoTransmute.m_successChance, 1.5160921875e-8, RELATIVE_TOLERANCE) };   // 어려운 목표
+            reporter.Check(isHard, "마력 주입 · 스킬 위력 최상급 3줄 (변성 3: 1/P 895,378 · 주입당 변성 0.0024138 / 변성 0: P 1.516e-8)",
+                std::format("1/P {:.3f} · 변성 {:.7f} · P0 {:.10e}", 1.0 / hard.m_successChance, hard.m_transmutesPerInfusion, hardNoTransmute.m_successChance));   // 세부
+            const auto median{ Calc::GetGeometricQuantile(hard.m_successChance, Calc::MEDIAN_PROBABILITY) };     // 50%
+            const auto unlucky{ Calc::GetGeometricQuantile(hard.m_successChance, Calc::UNLUCKY_PROBABILITY) };   // 90%
+            reporter.Check(median == MEDIAN_ATTEMPTS && unlucky == UNLUCKY_ATTEMPTS, "마력 주입 · 기하분포 분위수 (50% 620,629 · 90% 2,061,684)",
+                std::format("{} · {}", median.value_or(-1), unlucky.value_or(-1)));   // 세부
+
+            // 쉬운 경우
+            const Calc::OptionChance highOne{ Calc::CalculateOptionChance(makeGoal(1, Data::EnchantGrade::GRADE_HIGH, 1), 0) };            // 위력 상급 1줄 변성 0
+            const Calc::OptionChance highOneTransmute{ Calc::CalculateOptionChance(makeGoal(1, Data::EnchantGrade::GRADE_HIGH, 1), 3) };   // 변성 3
+            const Calc::OptionChance highestOne{ Calc::CalculateOptionChance(makeGoal(1, Data::EnchantGrade::GRADE_HIGHEST, 1), 0) };     // 위력 최상급 1줄
+            const Calc::OptionChance twoKinds{ Calc::CalculateOptionChance(makeGoal(2, Data::EnchantGrade::GRADE_HIGH, 2), 0) };          // 위력 + 피해 상급 2줄 변성 0
+            const Calc::OptionChance twoKindsTransmute{ Calc::CalculateOptionChance(makeGoal(2, Data::EnchantGrade::GRADE_HIGH, 2), 3) };   // 변성 3
+            const Calc::OptionChance everything{ Calc::CalculateOptionChance(makeGoal(Table::OPTION_KIND_COUNT, Data::EnchantGrade::GRADE_LOWEST, 3), 3) };   // 7종 최하급 3줄
+            const auto everythingQuantile{ Calc::GetGeometricQuantile(everything.m_successChance, Calc::MEDIAN_PROBABILITY) };   // 분위수
+            const bool isEasy{ isRelative(highOne.m_successChance, 0.021444853248, RELATIVE_TOLERANCE) && isRelative(highOneTransmute.m_successChance, 0.12141517205, RELATIVE_TOLERANCE)
+                && isRelative(highOneTransmute.m_transmutesPerInfusion, 2.3650757, RELATIVE_TOLERANCE) && isRelative(highestOne.m_successChance, 0.00740663828592, RELATIVE_TOLERANCE)
+                && isRelative(twoKinds.m_successChance, 0.001003220992, RELATIVE_TOLERANCE) && isRelative(twoKindsTransmute.m_successChance, 0.0183147889, RELATIVE_TOLERANCE)
+                && isRelative(twoKindsTransmute.m_transmutesPerInfusion, 0.8826965, RELATIVE_TOLERANCE)
+                && isClose(everything.m_successChance, 1.0, EXACT_TOLERANCE) && isClose(everything.m_transmutesPerInfusion, 0.0, EXACT_TOLERANCE) && everythingQuantile == 1 };   // 쉬운 경우들
+            reporter.Check(isEasy, "마력 주입 · 옵션 확률 쉬운 경우 (1줄 · 2종 2줄 · 7종 전부 → P 1 · 분위수 1)",
+                std::format("{:.12f} · {:.11f} · {:.7f} · {:.14f} · {:.12f} · {:.10f} · {:.7f} · {}", highOne.m_successChance, highOneTransmute.m_successChance, highOneTransmute.m_transmutesPerInfusion,
+                    highestOne.m_successChance, twoKinds.m_successChance, twoKindsTransmute.m_successChance, twoKindsTransmute.m_transmutesPerInfusion, everythingQuantile.value_or(-1)));   // 실제 값
+
+            // 위상 + 옵션 함께
+            const Calc::PhasePlan twoPhase{ Calc::CalculatePhase(1, 0, 2) };   // 1 → 2
+            const double bothMean{ Calc::CalculateBothMean(twoPhase, 0.021444853248) };           // 둘 다 평균
+            const double firstChance{ Calc::CalculatePhaseFirstChance(twoPhase, 0.021444853248) };   // 위상 먼저 확률
+            reporter.Check(isClose(bothMean, 56.1189, FOUR_DECIMAL_TOLERANCE) && isClose(firstChance, 0.593440, SIX_DECIMAL_TOLERANCE), "마력 주입 · 위상과 옵션 함께 (평균 56.1189 · 위상 먼저 0.593440)",
+                std::format("{:.4f} · {:.6f}", bothMean, firstChance));   // 세부
+            Calc::InfusionRequest noKindRequest;                                  // 종류를 안 고른 입력
+            noKindRequest.m_kinds.fill(false);                                    // 전부 끔
+            const Calc::InfusionPlan noKindPlan{ Calc::Calculate(noKindRequest) };   // 계산
+            reporter.Check(!noKindPlan.m_hasOptionGoal && isClose(noKindPlan.m_bothMean, noKindPlan.m_phase.m_mean, EXACT_TOLERANCE), "마력 주입 · 종류 없음 (옵션 목표 없음 · 평균 = 위상 평균)",
+                std::format("{} · {:.4f} · {:.4f}", noKindPlan.m_hasOptionGoal, noKindPlan.m_bothMean, noKindPlan.m_phase.m_mean));   // 세부
+
+            // 비용 (장신구 6부위 · 스킬 위력 최상급 3줄 · 변성 사용 · 시세 없음)
+            Calc::InfusionRequest costRequest;                                    // 기본 = 장신구 6부위 · 스킬 위력만
+            costRequest.m_minGrade = Data::EnchantGrade::GRADE_HIGHEST;           // 최상급
+            costRequest.m_lineCount = Table::LINE_COUNT;                          // 3줄
+            costRequest.m_useTransmute = true;                                    // 변성 사용
+            const Calc::InfusionPlan costPlan{ Calc::Calculate(costRequest) };    // 계산
+            const Calc::InfusionCost cost{ Calc::CalculateCost(costRequest, costPlan, std::nullopt) };   // 시세 없음
+            reporter.Check(isClose(cost.m_controllers, 12'967.6, COST_TOLERANCE) && isClose(cost.m_packageMonths, 432.3, COST_TOLERANCE) && !cost.m_totalGold.has_value(),
+                "마력 주입 · 비용 (장신구 6부위 최상급 3줄: 제어기 12,967.6 · 패키지 432.3개월 · 시세 없으면 총 골드 없음)",
+                std::format("제어기 {:.1f} · 개월 {:.1f} · 총 골드 {}", cost.m_controllers, cost.m_packageMonths, cost.m_totalGold.has_value()));   // 세부
+
+            // 표
+            int kindSum{};                                                        // 종류 확률 합
+            for (const Data::EnchantKind kind : Table::GetOptionKinds()) kindSum += Table::GetKindChance(kind);   // 합산
+            int gradeSum{};                                                       // 등급 확률 합
+            for (std::size_t grade{}; grade < Data::ENCHANT_GRADE_COUNT; ++grade) gradeSum += Table::GetGradeChance(static_cast<Data::EnchantGrade>(grade));   // 합산
+            int expSum{};                                                         // 필요 경험치 합
+            for (int phase{ Data::MIN_PHASE }; phase < Data::MAX_PHASE; ++phase) if (const auto step{ Table::GetPhaseStep(phase) }) expSum += step->m_requiredExp;   // 합산
+            reporter.Check(kindSum == SCALE && gradeSum == SCALE && expSum == TOTAL_REQUIRED_EXP && !Table::GetPhaseStep(Data::MAX_PHASE).has_value()
+                && Table::ACCESSORY_CORE_KEY == Core::APPConstants::MAT_KEYS[6] && Table::RELIC_CORE_KEY == Core::APPConstants::MAT_KEYS[7],
+                "마력 주입 · 표 (종류 · 등급 확률 합 10,000 · 필요 경험치 합 145,000 · 11위상 구간 없음 · 마력핵 키 = MAT_KEYS)",
+                std::format("종류 {} · 등급 {} · 경험치 {}", kindSum, gradeSum, expSum));   // 세부
+        }
+
         // 보스 체력바 읽기 (v1.10.0): 글자 해석 · 단위 글자 · 실제 화면 샘플
         void CheckBossHealth(Reporter& reporter, const std::filesystem::path& reportPath)
         {
@@ -882,6 +921,9 @@ namespace LostArkMultiTool::Core::SelfTest
                 && realLong && realLong->m_current == 141'123'456 && realLong->m_maximum == 1'471'123'456;
             reporter.Check(isCommaFixed, "보스 체력 · 쉼표를 1로 읽은 자릿수 고치기 (14.71조 → 1471.23억)",
                 commaMax ? std::format("{} / {}", commaMax->m_current, commaMax->m_maximum) : std::string{ "못 읽음" });
+            const auto romanNine = parse({ L"5,395,520,000/5,440,680,000", L"Ⅸ297" });   // X를 로마 숫자 9로 읽음
+            reporter.Check(romanNine && romanNine->m_lines == 297 && romanNine->m_current == 5'395'520'000 && romanNine->m_maximum == 5'440'680'000, "보스 체력 · 줄 수 앞 표시를 Ⅸ로 읽음 (297줄)",
+                romanNine ? std::format("{} / {} · {}줄", romanNine->m_current, romanNine->m_maximum, romanNine->m_lines.value_or(0)) : std::string{ "못 읽음" });   // 세부
 
             const bool isFormatted = Views::BossPanel::FormatKoreanNumber(SAMPLE_HEALTH) == L"831억 1912만 458"
                 && Views::BossPanel::FormatKoreanNumber(1'234'056'789'012) == L"1조 2340억 5678만 9012"
@@ -898,6 +940,20 @@ namespace LostArkMultiTool::Core::SelfTest
 
             const auto folder = FindSampleFolder(reportPath.parent_path());           // 샘플 폴더
             if (!folder) { reporter.Note("보스 체력 샘플 검사 건너뜀 (Verify/screens 없음)"); return; }
+            const std::filesystem::path serkaFile{ folder->parent_path() / "vision" / "2026-12-24" / "buff_raw_serka_1.webp" };   // 세르카 줄 수 297 캡처
+            if (std::error_code serkaError; std::filesystem::exists(serkaFile, serkaError))
+            {
+                std::optional<Vision::BossHealthReading> serkaReading;                 // 읽은 값
+                std::thread serkaWorker{ [&]                                           // OCR 일꾼 스레드
+                    {
+                        const Vision::VisionApartment apartment;                       // WinRT 준비
+                        const Vision::TextRecognizer recognizer;                       // OCR
+                        if (const auto frame = Vision::ImageFile::Load(serkaFile)) serkaReading = Vision::BossHealthDetector::Detect(*frame, recognizer);   // 읽기
+                    } };
+                serkaWorker.join();                                                    // 기다림
+                reporter.Check(serkaReading && serkaReading->m_lines == 297, "보스 체력 샘플 (세르카 297줄, Ⅸ 오인식)",
+                    serkaReading ? std::format("{} / {} · {}줄", serkaReading->m_current, serkaReading->m_maximum, serkaReading->m_lines.value_or(0)) : std::string{ "못 읽음" });   // 세부
+            }
             struct BossSample
             {
                 std::wstring_view m_file;      // 파일
@@ -1848,7 +1904,7 @@ namespace LostArkMultiTool::Core::SelfTest
             base.UpdateBackground(INJECTION_DELTA_SECONDS);                              // 기본 구현
             reporter.Check(tool.m_updateCount == 1, "ToolManager::UpdateBackground 기본 구현이 Update를 1번 부름", std::format("{}번", tool.m_updateCount));
 
-            // 탭 매니저 10개
+            // 탭 매니저 11개
             CheckHeadlessTab<Views::GemFinderManager>(reporter, "보석 검색기");
             CheckHeadlessTab<Views::AccessoryFinderManager>(reporter, "장신구 검색기");
             CheckHeadlessTab<Views::ArkGemFinderManager>(reporter, "아크 그리드 젬 검색기");
@@ -1858,6 +1914,7 @@ namespace LostArkMultiTool::Core::SelfTest
             CheckHeadlessTab<Views::TrackerManager>(reporter, "낙원력 트래커");
             CheckHeadlessTab<Views::CombatSimulatorManager>(reporter, "전투력 시뮬레이터");
             CheckHeadlessTab<Views::RefineSimulatorManager>(reporter, "재련 시뮬레이터");
+            CheckHeadlessTab<Views::InfusionCalculatorManager>(reporter, "마력 주입 계산기");
 
             // 주입: 계산기 · 트래커 → 화면 인식 → 오버레이 → 오버레이 설정
             try
@@ -1954,8 +2011,6 @@ namespace LostArkMultiTool::Core::SelfTest
                 m_lastCategory = categoryCode;   // 요청한 카테고리 기록
                 return m_items;                  // 준비한 응답
             }
-            [[nodiscard]] std::vector<Models::AuctionOption> GetAuctionOptions() override { return {}; }              // 쓰지 않음
-            [[nodiscard]] Models::AccessorySearchPage SearchAccessories(const Models::AccessorySearchQuery&) override { return {}; }   // 쓰지 않음
             [[nodiscard]] std::optional<std::int64_t> GetLowestBuyPrice(std::string_view, int, std::stop_token) override { return std::nullopt; }   // 쓰지 않음
             [[nodiscard]] Models::RateLimitState GetRateLimit() const override { return {}; }                          // 쓰지 않음
 
@@ -1981,21 +2036,6 @@ namespace LostArkMultiTool::Core::SelfTest
             Models::GemData m_data;                // 메모리 데이터
             std::optional<std::string> m_warning;  // 읽기 경고 (항상 없음)
         };
-
-        // 1. 경매장 막음: 네트워크 없이 예외만 (요청을 보내지 않음)
-        void CheckAuctionRetired(Reporter& reporter)
-        {
-            constexpr int RETIRED_STATUS{ 200 };                           // 막은 호출의 상태 코드
-            constexpr std::string_view RETIRED_TEXT{ "경매장 API가 종료" };   // 안내 문구에 들어갈 글자
-            Services::WinHTTPMarketAPI api{ "dummy" };                     // 가짜 키 (요청 안 보냄)
-            bool isOptionsBlocked{};                                       // 옵션 호출이 막혔는지
-            bool isSearchBlocked{};                                        // 검색 호출이 막혔는지
-            try { (void)api.GetAuctionOptions(); }                         // 옵션 호출
-            catch (const APIRequestException& error) { isOptionsBlocked = error.GetStatusCode() == RETIRED_STATUS && std::string_view{ error.what() }.contains(RETIRED_TEXT); }   // 상태 · 문구 확인
-            try { (void)api.SearchAccessories(Models::AccessorySearchQuery{}); }   // 검색 호출
-            catch (const APIRequestException& error) { isSearchBlocked = error.GetStatusCode() == RETIRED_STATUS && std::string_view{ error.what() }.contains(RETIRED_TEXT); }   // 상태 · 문구 확인
-            reporter.Check(isOptionsBlocked && isSearchBlocked, "2부 경매장 막음 (옵션 · 악세 검색 → APIRequestException 200 · '경매장 API가 종료')", std::format("{} · {}", isOptionsBlocked, isSearchBlocked));   // 결과
-        }
 
         // 2. 무기고 V11 통합 응답 (개인 값을 가짜로 바꾼 축소본) + 인장 · 성물 · 보주 툴팁
         void CheckArmoryV11(Reporter& reporter, const std::filesystem::path& reportPath)
@@ -2261,7 +2301,7 @@ namespace LostArkMultiTool::Core::SelfTest
                 reporter.Check(isNear(result.m_totalRatio, scenario.m_ratio, RATIO_TOLERANCE), std::format("2부 상대 모델 · 연마 {} (배율 {:.7f})", scenario.m_name, scenario.m_ratio),
                     std::format("배율 {:.7f}", result.m_totalRatio));   // 실제 값
             }
-            reporter.Note("저장 파일 옛 키 보존 검사 건너뜀 (CombatSimulatorStore가 사용자 폴더 고정이라 격리 경로를 주입할 수 없음)");   // 못 함
+            reporter.Note("전투력 시뮬레이터 저장 파일 보존은 CheckSaveFilePreservation에서 순수 변환 함수로 검사");   // 따로 검사
         }
 
         // 4. 자산 계산: 재료 7종만 · 묶음 아님 · 한 재료 실패는 나머지 반영 · API 오류는 위로
@@ -2895,13 +2935,14 @@ namespace LostArkMultiTool::Core::SelfTest
             CheckMiniToolPanel(reporter);                        // 인게임 오버레이 미니 모드
             CheckOverlaySetup(reporter);                         // 설정 탭 부품 · 요소 투명도 · 아이콘
             CheckBossHealth(reporter, reportPath);               // 보스 체력바
+            CheckSaveFilePreservation(reporter);                 // 저장 파일 보존 (귀속재료 · 전투력 · 보석)
+            CheckInfusionCalculator(reporter);                   // 마력 주입 계산기
             CheckCombatAnalyzer(reporter, reportPath);           // 전투 분석기 · 딜 지분
             CheckBuffTimer(reporter, reportPath);                // 버프 타이머
             CheckBossTimer(reporter, reportPath);                // 광폭화 · 토벌 남은 시간
             CheckParadiseWeek(reporter);                         // 낙원력 이번 주차
             CheckParadiseSeasonFive(reporter);                   // 낙원 시즌 5 경계
             CheckMaterialsSecondUpdate(reporter);                // 2부 귀속재료 키 · 옛 키 보존 · 요청 수
-            CheckAuctionRetired(reporter);                       // 2부 경매장 막음 (요청 없이 예외)
             CheckArmoryV11(reporter, reportPath);                // 2부 무기고 V11 통합 응답 (축소본)
             CheckAssetFetch(reporter);                           // 2부 자산 계산 (가짜 API)
             CheckGemCatalog(reporter);                           // 2부 보석 목록 · 이름 · 조회 키

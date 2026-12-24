@@ -4,43 +4,8 @@ import std;  // 표준 라이브러리 모듈 가져오기
 
 namespace LostArkMultiTool::Vision::OCRTextParser  // OCR 해석 네임스페이스 시작
 {
-    namespace  // 이 파일 전용 상수 · 도우미
+    namespace  // 이 파일 전용 도우미
     {
-        constexpr std::size_t GROUP_DIGITS{ 3 };          // 천 단위 묶음 자릿수
-        constexpr std::size_t MAX_FIRST_GROUP_DIGITS{ 3 };// 첫 묶음 최대 자릿수
-        constexpr std::size_t MAX_TOTAL_DIGITS{ 15 };     // 이보다 긴 숫자는 오인식으로 봄 (int64 넘침 방지)
-        constexpr int DECIMAL_BASE{ 10 };                 // 십진수
-        constexpr std::size_t LOOSE_DISTANCE{ 1 };        // 이 거리 이하는 같은 수준으로 보고 긴 이름을 우선
-        constexpr std::size_t NAME_LENGTH_PER_ERROR{ 4 }; // 이름 길이 4글자마다 오인식 1글자 허용
-        constexpr std::string_view TIER_TOP_SUFFIX{ "/top" };        // 상위 값 이름 꼬리
-        constexpr std::string_view TIER_BOTTOM_SUFFIX{ "/bottom" };  // 하위 값 이름 꼬리
-        constexpr std::string_view TIER_LEVEL_SUFFIX{ "/level" };    // 레벨로 정하는 값 이름 꼬리
-
-        // 알아볼 재료 이름 (계산기 Asset_Calculator_Service의 상위 · 하위 재료 이름과 같음)
-        constexpr std::array MATERIAL_NAMES{
-            MaterialName{ L"운명의 파괴석 결정", "Dest", MaterialTierHint::TIER_TOP },
-            MaterialName{ L"운명의 수호석 결정", "Guard", MaterialTierHint::TIER_TOP },
-            MaterialName{ L"위대한 운명의 돌파석", "Leap", MaterialTierHint::TIER_TOP },
-            MaterialName{ L"상급 아비도스 융화 재료", "Fusion", MaterialTierHint::TIER_TOP },
-            MaterialName{ L"운명의 파괴석", "Dest", MaterialTierHint::TIER_BOTTOM },
-            MaterialName{ L"운명의 수호석", "Guard", MaterialTierHint::TIER_BOTTOM },
-            MaterialName{ L"운명의 돌파석", "Leap", MaterialTierHint::TIER_BOTTOM },
-            MaterialName{ L"아비도스 융화 재료", "Fusion", MaterialTierHint::TIER_BOTTOM },
-            MaterialName{ L"용암의 숨결", "Yong", MaterialTierHint::TIER_BY_LEVEL },
-            MaterialName{ L"빙하의 숨결", "Bing", MaterialTierHint::TIER_BY_LEVEL } };
-
-        // 숫자 글자인지
-        [[nodiscard]] bool IsDigit(wchar_t value) noexcept
-        {
-            return value >= L'0' && value <= L'9';   // 0 ~ 9
-        }
-
-        // 숫자 묶음 구분자로 쓰일 수 있는 글자인지 (OCR이 쉼표를 마침표 · 띄어쓰기로 읽음)
-        [[nodiscard]] bool IsSeparator(wchar_t value) noexcept
-        {
-            return value == L',' || value == L'.' || value == L' ';   // 쉼표 · 마침표 · 띄어쓰기
-        }
-
         // 띄어쓰기 · 탭인지
         [[nodiscard]] bool IsBlank(wchar_t value) noexcept
         {
@@ -80,12 +45,6 @@ namespace LostArkMultiTool::Vision::OCRTextParser  // OCR 해석 네임스페이
             }
             return { std::move(compact), std::move(positions) };   // 결과
         }
-
-        // 이름 길이에 따른 허용 거리
-        [[nodiscard]] std::size_t GetAllowedDistance(std::size_t nameLength) noexcept
-        {
-            return std::max(LOOSE_DISTANCE, nameLength / NAME_LENGTH_PER_ERROR);   // 최소 1
-        }
     }
 
     std::wstring Compact(std::wstring_view text)
@@ -96,91 +55,5 @@ namespace LostArkMultiTool::Vision::OCRTextParser  // OCR 해석 네임스페이
     std::size_t FindDistance(std::wstring_view pattern, std::wstring_view text)
     {
         return FindBestMatch(pattern, text).first;   // 가장 작은 거리
-    }
-
-    std::optional<std::int64_t> ParseGroupedNumber(std::wstring_view text)
-    {
-        const auto start = std::ranges::find_if(text, IsDigit);          // 첫 숫자
-        if (start == text.end()) return std::nullopt;                     // 숫자가 없음
-
-        std::vector<std::wstring> groups(1);                              // 구분자로 나눈 묶음들
-        for (auto position = start; position != text.end(); ++position)   // 숫자부터 끝까지
-        {
-            if (IsDigit(*position)) { groups.back() += *position; continue; }                  // 숫자는 지금 묶음에
-            if (!IsSeparator(*position)) break;                                                 // 숫자가 끝남
-            const auto afterSeparators = std::find_if_not(position, text.end(), IsSeparator);   // 이어진 구분자 끝 (", " · "  " 처럼 여러 글자)
-            if (afterSeparators == text.end() || !IsDigit(*afterSeparators)) break;             // 구분자 뒤가 숫자가 아니면 끝
-            groups.emplace_back();                                                              // 다음 묶음 시작
-            position = std::prev(afterSeparators);                                              // 구분자 건너뜀 (반복문이 한 칸 더 감)
-        }
-
-        if (groups.size() > 1)                                            // 묶음이 여러 개면 천 단위 규칙 검사
-        {
-            if (groups.front().size() > MAX_FIRST_GROUP_DIGITS) return std::nullopt;   // 첫 묶음이 너무 김
-            const bool isGrouped = std::ranges::all_of(groups | std::views::drop(1),
-                [](const std::wstring& group) { return group.size() == GROUP_DIGITS; });   // 나머지는 3자리
-            if (!isGrouped) return std::nullopt;                          // 다른 숫자가 붙어 읽힘 → 믿을 수 없음
-        }
-
-        std::int64_t value = 0;                                           // 결과
-        std::size_t digitCount = 0;                                       // 자릿수
-        for (const std::wstring& group : groups)                          // 묶음마다
-        {
-            for (wchar_t digit : group)                                   // 숫자마다
-            {
-                if (++digitCount > MAX_TOTAL_DIGITS) return std::nullopt; // 너무 긺
-                value = value * DECIMAL_BASE + (digit - L'0');            // 자릿수 추가
-            }
-        }
-        return value;   // 숫자
-    }
-
-    std::span<const MaterialName> GetMaterialNames() noexcept
-    {
-        return MATERIAL_NAMES;   // 재료 이름 표
-    }
-
-    std::optional<MaterialMatch> MatchMaterial(std::wstring_view line)
-    {
-        const std::wstring compactLine = Compact(line);                                   // 띄어쓰기 없는 줄
-        std::optional<MaterialMatch> best;                                                // 가장 잘 맞는 재료
-        std::size_t bestLength = 0;                                                       // 그 이름 길이
-        for (const MaterialName& material : MATERIAL_NAMES)                               // 재료마다
-        {
-            const std::wstring name = Compact(material.m_name);                           // 띄어쓰기 없는 이름
-            const std::size_t distance = FindDistance(name, compactLine);                 // 거리
-            if (distance > GetAllowedDistance(name.size())) continue;                    // 너무 다름
-            const std::size_t bucket = distance <= LOOSE_DISTANCE ? 0 : distance;         // 1글자 차이까지는 같은 수준
-            const std::size_t bestBucket = !best ? std::numeric_limits<std::size_t>::max()
-                : (best->m_distance <= LOOSE_DISTANCE ? 0 : best->m_distance);            // 지금 최고의 수준
-            const bool isBetter = bucket < bestBucket                                     // 더 잘 맞거나
-                || (bucket == bestBucket && name.size() > bestLength)                     // 같은 수준이면 긴 이름 ("결정" · "위대한" 포함)
-                || (bucket == bestBucket && name.size() == bestLength && distance < best->m_distance);   // 길이도 같으면 거리 작은 것
-            if (!isBetter) continue;                                                      // 그대로
-            best = MaterialMatch{ &material, distance };                                  // 갱신
-            bestLength = name.size();                                                     // 길이 기록
-        }
-        return best;   // 결과 (없으면 nullopt)
-    }
-
-    std::string MakeMaterialValueKey(std::string_view key, MaterialTierHint tier)
-    {
-        const std::string_view suffix = tier == MaterialTierHint::TIER_TOP ? TIER_TOP_SUFFIX
-            : tier == MaterialTierHint::TIER_BOTTOM ? TIER_BOTTOM_SUFFIX : TIER_LEVEL_SUFFIX;   // 꼬리
-        return std::string{ key } + std::string{ suffix };                                    // "Dest/top"
-    }
-
-    std::optional<std::pair<std::string, MaterialTierHint>> SplitMaterialValueKey(std::string_view valueKey)
-    {
-        const std::array suffixes{
-            std::pair{ TIER_TOP_SUFFIX, MaterialTierHint::TIER_TOP },
-            std::pair{ TIER_BOTTOM_SUFFIX, MaterialTierHint::TIER_BOTTOM },
-            std::pair{ TIER_LEVEL_SUFFIX, MaterialTierHint::TIER_BY_LEVEL } };                // 꼬리 표
-        for (const auto& [suffix, tier] : suffixes)                                            // 꼬리마다
-        {
-            if (!valueKey.ends_with(suffix)) continue;                                         // 다른 꼬리
-            return std::pair{ std::string{ valueKey.substr(0, valueKey.size() - suffix.size()) }, tier };   // 키 · 구분
-        }
-        return std::nullopt;   // 재료 값 이름이 아님
     }
 }

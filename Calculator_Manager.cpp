@@ -25,6 +25,7 @@ import LostArkMultiTool.Models.UserData;
 import LostArkMultiTool.Services.AssetCalculationService;
 import LostArkMultiTool.Services.JSONDataRepository;
 import LostArkMultiTool.Views.CalculatorView;
+import LostArkMultiTool.Views.MaterialPriceProvider;   // 재료 시세 제공 인터페이스 (마력 주입 계산기용)
 import LostArkMultiTool.Views.UI.LineChart;
 
 namespace LostArkMultiTool::Views
@@ -244,6 +245,31 @@ namespace LostArkMultiTool::Views
         if (m_context) SyncRoster(mainCharacterName);   // [원정대 불러오기]와 같은 흐름 (끝나면 목록 · 레벨 갱신)
     }
 
+    // ===== 재료 시세 (마력 주입 계산기가 마력핵 시세를 빌려 씀) =====
+    std::optional<double> CalculatorManager::FindMaterialPrice(std::string_view materialKey) const
+    {
+        if (!m_calculator) return std::nullopt;   // 초기화 전 · 정리 뒤
+        const auto prices{ m_calculator->GetTopPrices() };   // 재료 단가 복사본 (잠금은 서비스 안에서, 백그라운드 갱신과 겹쳐도 안전)
+        const auto found{ prices.find(std::string{ materialKey }) };   // 저장 키로 찾기
+        if (found == prices.end() || !(found->second.GetCurrent() > 0.0)) return std::nullopt;   // 아직 시세 없음
+        return found->second.GetCurrent();   // 1개 단가
+    }
+
+    std::uint64_t CalculatorManager::GetPriceRevision() const noexcept
+    {
+        return m_priceRevision;   // 시세 갱신이 끝날 때마다 1씩 늘어남
+    }
+
+    bool CalculatorManager::IsPriceRefreshing() const noexcept
+    {
+        return m_refreshTask.IsRunning();   // 시세 갱신 중
+    }
+
+    void CalculatorManager::RefreshPrices()
+    {
+        RequestRefresh();   // [시세 갱신]과 같은 흐름 (호출 한도 확인 · 끝나면 알림)
+    }
+
     void CalculatorManager::Render(Core::Renderer& renderer, const Core::RectF& contentArea)
     {
         if (m_view) m_view->Render(renderer, contentArea);
@@ -371,6 +397,7 @@ namespace LostArkMultiTool::Views
     void CalculatorManager::FinishRefresh()
     {
         m_view->SetRefreshBusy(false);
+        ++m_priceRevision;   // 시세가 바뀌었을 수 있음 (성공 · 일부 실패 모두) → 마력 주입 계산기가 다시 읽음
         const bool isAuto{ m_isAutoRefreshRun };
 
         try

@@ -79,6 +79,12 @@ export namespace LostArkMultiTool::Services  // 서비스 네임스페이스 내
 
         void Save();   // 실패하면 예외 (받는 쪽이 안내)
 
+        // ===== 순수 변환 (파일을 읽거나 쓰지 않음 → 단위 검사에서 직접 부를 수 있음, Load · Save도 같은 함수를 씀) =====
+        // 루트 JSON → 설정 (루트가 객체가 아니면 std::runtime_error → 저장 파일이면 백업으로 다시 시도, 모르는 키 · 타입이 다른 칸은 건너뜀)
+        [[nodiscard]] static CombatSimulatorSettings ReadSettings(const JSONValue& root);
+        // 설정 + 불러온 루트 → 저장 파일 글자 (loadedRoot의 모르는 최상위 키는 읽은 그대로 뒤에 붙임, 파일이 없었으면 null 루트를 넘김)
+        [[nodiscard]] static std::string BuildJSONText(const CombatSimulatorSettings& settings, const JSONValue& loadedRoot);
+
     private:
         void Load();   // 저장 파일 → 설정 (없거나 손상이면 기본값)
 

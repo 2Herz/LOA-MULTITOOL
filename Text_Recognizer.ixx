@@ -3,8 +3,8 @@
 import std;  // 표준 라이브러리 모듈 가져오기
 import LostArkMultiTool.Vision.FrameImage;  // 이미지 값 객체 가져오기
 
-// 윈도우 내장 OCR(Windows.Media.Ocr, 한국어)로 글자 읽기 → 캐릭터 이름 · 툴팁 재료 이름 · 창 제목 확인용
-// 숫자는 DigitReader가 더 정확하니 숫자 읽기에는 쓰지 않음
+// 윈도우 내장 OCR(Windows.Media.Ocr, 한국어)로 글자 읽기 → 캐릭터 이름 · 보스 체력 · 보스 이름과 남은 시간 · 전투 분석기 값 확인용
+// 작은 숫자는 Recognize의 scale로 키워 읽음 (가까운 픽셀 확대)
 // 스레드: 감시 스레드(VisionApartment를 만든 스레드)에서만 부를 것 (화면 스레드에서 부르면 기다리다 멈출 수 있음)
 export namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 내보내기 시작
 {

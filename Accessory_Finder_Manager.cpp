@@ -26,7 +26,7 @@ namespace LostArkMultiTool::Views
 
         // ===== 문구 =====
         // 2부(12/23, 오픈 API V11.0.0)부터 경매장 API(GET /auctions/options · POST /auctions/items)가 없어짐
-        // → 같은 탭 자리에서 거래소 '주문서'(250000) 마력 주입 주문서 시세를 보여 줌 (경매장 호출 코드는 WinHTTP_Market_API의 IS_AUCTION_API_RETIRED로 막혀 있음)
+        // → 같은 탭 자리에서 거래소 '주문서'(250000) 마력 주입 주문서 시세를 보여 줌 (경매장 검색 서비스는 지웠고, WinHTTP_Market_API의 경매장 함수는 요청 없이 종료 안내만 던짐)
         constexpr std::wstring_view READY_TEXT{ L"2부부터 경매장 악세 검색 대신 마력 주입 주문서 시세를 보여 줘요. 부위를 고르고 [검색]을 눌러 주세요." };   // 처음 상태
         constexpr std::wstring_view SEARCHING_TEXT{ L"거래소 주문서 검색 중..." };          // 조회 중
         constexpr std::wstring_view SEARCH_DONE_FORMAT{ L"검색 완료 · {}" };                // 조회 끝 ("{}" = 시각)

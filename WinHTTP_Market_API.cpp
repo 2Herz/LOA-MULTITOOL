@@ -10,9 +10,6 @@ import LostArkMultiTool.Core.APPExceptions;
 import LostArkMultiTool.Core.APIFormatMonitor;
 import LostArkMultiTool.Core.LocalTime;
 import LostArkMultiTool.Core.TextEncoding;
-import LostArkMultiTool.Models.AccessoryListing;
-import LostArkMultiTool.Models.AccessorySearchQuery;
-import LostArkMultiTool.Models.AuctionOption;
 import LostArkMultiTool.Models.CharacterArmory;
 import LostArkMultiTool.Models.CharacterInfo;
 import LostArkMultiTool.Models.MarketItem;
@@ -28,8 +25,6 @@ namespace LostArkMultiTool::Services
         // ===== 서버 주소와 경로 =====
         constexpr std::wstring_view API_HOST{ L"developer-lostark.game.onstove.com" };
         constexpr std::wstring_view MARKET_PATH{ L"/markets/items" };
-        constexpr std::wstring_view AUCTION_PATH{ L"/auctions/items" };
-        constexpr std::wstring_view AUCTION_OPTIONS_PATH{ L"/auctions/options" };
         constexpr std::string_view SIBLINGS_PATH_PREFIX{ "/characters/" };
         constexpr std::string_view SIBLINGS_PATH_SUFFIX{ "/siblings" };
         constexpr std::string_view ARMORY_PATH_PREFIX{ "/armories/characters/" };  // 무기고 API 경로 앞부분
@@ -70,18 +65,13 @@ namespace LostArkMultiTool::Services
         constexpr std::string_view TRIM_SPACES{ " \t" };
         constexpr unsigned char UTF8_CONTINUATION_MASK{ 0xC0 };           // 10xxxxxx = 글자 중간 바이트
         constexpr unsigned char UTF8_CONTINUATION_BITS{ 0x80 };
-        constexpr std::string_view INVALID_AUCTION_RESPONSE_MESSAGE{ "경매장 API 응답 형식이 올바르지 않습니다." };
         constexpr std::string_view INVALID_MARKET_RESPONSE_MESSAGE{ "거래소 API 응답 형식이 올바르지 않습니다." };
-        constexpr std::string_view INVALID_OPTIONS_RESPONSE_MESSAGE{ "경매장 옵션 API 응답 형식이 올바르지 않습니다." };
         constexpr std::string_view INVALID_ARMORY_RESPONSE_MESSAGE{ "무기고 API 응답 형식이 올바르지 않습니다." };
 
         // ===== 2부(12/23, 오픈 API V11.0.0)에서 없어진 API =====
         // 삭제된 경로(경매장 · 캘린더 · 무기고 gems/cards)는 404가 아니라 HTTP 200 + 개발자 포털 HTML(<!DOCTYPE html>)을 돌려줌
         // → 상태 코드만으로는 알 수 없어서, 성공 응답의 본문이 '<'로 시작하면 "제공되지 않는 API"로 봄
         constexpr std::string_view RETIRED_API_MESSAGE_FORMAT{ "{} API는 2부(12/23) 업데이트부터 제공되지 않아요.\n(서버가 JSON 대신 안내 페이지를 돌려줬어요)" };   // HTML 응답 안내 ("{}" = API 이름)
-        constexpr std::string_view AUCTION_RETIRED_MESSAGE{ "2부(12/23)부터 경매장 API가 종료되어 악세 검색을 쓸 수 없어요." };   // 악세 검색 · 옵션 호출 막음 안내
-        constexpr int RETIRED_API_STATUS{ HTTP_STATUS_OK };                 // 막은 호출의 예외 상태 코드 (실제 서버도 200 + HTML을 돌려줌, 5xx가 아니라 재시도하지 않음)
-        constexpr bool IS_AUCTION_API_RETIRED{ true };                      // 경매장 API(GET /auctions/options · POST /auctions/items) 종료 → 요청을 보내지 않음 (다시 열리면 false)
         constexpr std::string_view HTML_LEADING_SKIP{ " \t\r\n" };          // HTML 판별 전에 건너뛸 앞쪽 공백 (실제 응답은 "\r\r\n<!DOCTYPE html>")
         constexpr std::string_view RESPONSE_UTF8_BOM{ "\xEF\xBB\xBF" };     // 본문 맨 앞 UTF-8 BOM (있으면 건너뛰고 판별)
         constexpr char HTML_TAG_OPEN{ '<' };                                // HTML 문서의 첫 글자
@@ -89,7 +79,7 @@ namespace LostArkMultiTool::Services
         // ===== 시간 제한 · 시세 계산 =====
         constexpr int API_TIMEOUT_MS{ Core::APPConstants::API_TIMEOUT_SECONDS * Core::APPConstants::MS_PER_SECOND };
         constexpr std::size_t MARKET_CATEGORY_CODE{ 50000 };   // 거래소 '성장 재료' 카테고리 (1부 이름 '강화 재료', 2부 재료도 여기, 12/23 API 확인)
-        constexpr int FIRST_PAGE{ 1 };                         // 검색 첫 페이지 (거래소 · 경매장 공통)
+        constexpr int FIRST_PAGE{ 1 };                         // 검색 첫 페이지 (거래소 목록 · 거래소 보석 공통)
         constexpr double PRICE_SCALE{ 100.0 };                 // 소수 둘째 자리까지 (10^2)
         constexpr double SHARD_PRICE_SCALE{ 10000.0 };         // 파편 1개 단가는 소수 넷째 자리까지 (10^4, 0.0571처럼 작은 값의 오차 줄이기)
         constexpr wchar_t PATH_SEPARATOR{ L'/' };              // 상세 조회 경로 구분자 ("/markets/items/{Id}")
@@ -122,27 +112,10 @@ namespace LostArkMultiTool::Services
         constexpr std::string_view KEY_CHARACTER_CLASS_NAME{ "CharacterClassName" };
         constexpr std::string_view KEY_ITEM_MAX_LEVEL{ "ItemMaxLevel" };
         constexpr std::string_view KEY_ITEM_AVG_LEVEL{ "ItemAvgLevel" };
-        constexpr std::string_view KEY_AUCTION_INFO{ "AuctionInfo" };
-        constexpr std::string_view KEY_BUY_PRICE{ "BuyPrice" };
         constexpr std::string_view KEY_PAGE_SIZE{ "PageSize" };
         constexpr std::string_view KEY_TOTAL_COUNT{ "TotalCount" };
         constexpr std::string_view KEY_YDAY_AVG_PRICE{ "YDayAvgPrice" };
-        constexpr std::string_view KEY_PAGE_NO{ "PageNo" };
-        constexpr std::string_view KEY_ETC_OPTIONS{ "EtcOptions" };
-        constexpr std::string_view KEY_ETC_SUBS{ "EtcSubs" };
-        constexpr std::string_view KEY_ETC_VALUES{ "EtcValues" };
-        constexpr std::string_view KEY_VALUE{ "Value" };
-        constexpr std::string_view KEY_TEXT{ "Text" };
-        constexpr std::string_view KEY_DISPLAY_VALUE{ "DisplayValue" };
         constexpr std::string_view KEY_GRADE{ "Grade" };
-        constexpr std::string_view KEY_GRADE_QUALITY{ "GradeQuality" };
-        constexpr std::string_view KEY_OPTIONS{ "Options" };
-        constexpr std::string_view KEY_TYPE{ "Type" };
-        constexpr std::string_view KEY_OPTION_NAME{ "OptionName" };
-        constexpr std::string_view KEY_IS_VALUE_PERCENTAGE{ "IsValuePercentage" };
-        constexpr std::string_view KEY_BID_START_PRICE{ "BidStartPrice" };
-        constexpr std::string_view KEY_END_DATE{ "EndDate" };
-        constexpr std::string_view KEY_TRADE_ALLOW_COUNT{ "TradeAllowCount" };
 
         // ===== 요청 본문 JSON (nlohmann/json, 키 이름 · 순서 · 값 종류는 예전 손 조립 문자열과 같음) =====
         using OrderedJSON = nlohmann::ordered_json;                                  // 키를 넣은 순서대로 유지하는 JSON (C# JObject와 같은 키 순서)
@@ -153,17 +126,9 @@ namespace LostArkMultiTool::Services
         constexpr std::string_view BODY_KEY_CATEGORY_CODE{ "CategoryCode" };         // 카테고리
         constexpr std::string_view BODY_KEY_ITEM_NAME{ "ItemName" };                 // 아이템 이름
         constexpr std::string_view BODY_KEY_ITEM_GRADE{ "ItemGrade" };               // 아이템 등급
-        constexpr std::string_view BODY_KEY_ITEM_GRADE_QUALITY{ "ItemGradeQuality" };   // 최소 품질
-        constexpr std::string_view BODY_KEY_ITEM_TIER{ "ItemTier" };                 // 티어
-        constexpr std::string_view BODY_KEY_ETC_OPTIONS{ "EtcOptions" };             // 연마 효과 조건 배열
-        constexpr std::string_view BODY_KEY_FIRST_OPTION{ "FirstOption" };           // 조건 1단계 코드
-        constexpr std::string_view BODY_KEY_SECOND_OPTION{ "SecondOption" };         // 조건 2단계 코드
-        constexpr std::string_view BODY_KEY_MIN_VALUE{ "MinValue" };                 // 조건 최솟값
-        constexpr std::string_view BODY_KEY_MAX_VALUE{ "MaxValue" };                 // 조건 최댓값
         constexpr std::string_view BODY_KEY_PAGE_NO{ "PageNo" };                     // 페이지
         constexpr std::string_view BODY_KEY_SORT_CONDITION{ "SortCondition" };       // 정렬 방향
         constexpr std::string_view SORT_CURRENT_MIN_PRICE{ "CURRENT_MIN_PRICE" };    // 정렬: 현재 최저가
-        constexpr std::string_view SORT_BUY_PRICE{ "BUY_PRICE" };                    // 정렬: 즉시 구매가
         constexpr std::string_view SORT_ASCENDING{ "ASC" };                          // 오름차순
         constexpr std::string_view SORT_DESCENDING{ "DESC" };                        // 내림차순
 
@@ -245,52 +210,6 @@ namespace LostArkMultiTool::Services
             AddMember(body, BODY_KEY_PAGE_NO, OrderedJSON(page));                                  // "PageNo":숫자
             AddMember(body, BODY_KEY_SORT_CONDITION, OrderedJSON(std::string{ SORT_DESCENDING })); // "SortCondition":"DESC"
             return DumpPayload(body);                                                               // 한 줄 문자열
-        }
-
-        // 값이 있으면 숫자, 없으면 JSON null (요청 본문용)
-        OrderedJSON ToJSONNumberOrNull(const std::optional<int>& value)
-        {
-            if (!value.has_value()) return OrderedJSON(nullptr);   // 조건 없음 = null
-            return OrderedJSON(*value);                            // 숫자
-        }
-
-        // 경매장 악세 검색 요청 본문 (연마 효과 조건은 EtcOptions 배열, 즉시 구매가 낮은 순)
-        std::string BuildAccessoryPayload(const Models::AccessorySearchQuery& query)
-        {
-            OrderedJSON etcOptions(OrderedJSON::array());                                  // 연마 효과 조건 배열 (없으면 [])
-            for (const Models::AccessoryOptionFilter& option : query.m_options)            // 조건마다
-            {
-                OrderedJSON filter(OrderedJSON::object());                                          // 조건 한 개
-                AddMember(filter, BODY_KEY_FIRST_OPTION, OrderedJSON(option.m_firstOption));        // "FirstOption":숫자
-                AddMember(filter, BODY_KEY_SECOND_OPTION, OrderedJSON(option.m_secondOption));      // "SecondOption":숫자
-                AddMember(filter, BODY_KEY_MIN_VALUE, ToJSONNumberOrNull(option.m_minValue));       // "MinValue":숫자 또는 null
-                AddMember(filter, BODY_KEY_MAX_VALUE, OrderedJSON(nullptr));                        // "MaxValue":null
-                etcOptions.push_back(std::move(filter));                                            // 배열에 추가
-            }
-
-            OrderedJSON body(OrderedJSON::object());                                                       // 빈 객체
-            AddMember(body, BODY_KEY_ITEM_GRADE_QUALITY, ToJSONNumberOrNull(query.m_minQuality));         // "ItemGradeQuality":숫자 또는 null
-            AddMember(body, BODY_KEY_ETC_OPTIONS, std::move(etcOptions));                                 // "EtcOptions":[...]
-            AddMember(body, BODY_KEY_SORT, OrderedJSON(std::string{ SORT_BUY_PRICE }));                   // "Sort":"BUY_PRICE"
-            AddMember(body, BODY_KEY_CATEGORY_CODE, OrderedJSON(query.m_categoryCode));                   // "CategoryCode":숫자
-            AddMember(body, BODY_KEY_ITEM_TIER, OrderedJSON(Core::APPConstants::ACCESSORY_TIER));         // "ItemTier":4
-            AddMember(body, BODY_KEY_ITEM_GRADE, OrderedJSON(query.m_gradeName));                         // "ItemGrade":"등급"
-            AddMember(body, BODY_KEY_PAGE_NO, OrderedJSON(query.m_page));                                 // "PageNo":숫자
-            AddMember(body, BODY_KEY_SORT_CONDITION, OrderedJSON(std::string{ SORT_ASCENDING }));         // "SortCondition":"ASC"
-            return DumpPayload(body);                                                                      // 한 줄 문자열
-        }
-
-        // 응답 본문을 JSON으로 (HTML 오류 페이지 등이 오면 알기 쉬운 예외로)
-        JSONValue ParseResponseBody(const HTTPResponse& response, std::string_view invalidMessage)
-        {
-            try
-            {
-                return ParseJSONText(response.m_body);
-            }
-            catch (const std::exception&)
-            {
-                throw Core::APIRequestException{ HTTP_STATUS_OK, std::string{ invalidMessage } };
-            }
         }
 
         // 숫자 칸 읽기 (없거나 null이면 0 → 거래 · 매물이 없는 아이템)
@@ -698,83 +617,6 @@ namespace LostArkMultiTool::Services
             if (pageItems.empty() || (pageSize > 0 && pageItems.size() < pageSize) || (totalCount > 0 && items.size() >= totalCount)) break;
         }
         return items;
-    }
-
-    std::vector<Models::AuctionOption> WinHTTPMarketAPI::GetAuctionOptions()
-    {
-        // 2부(12/23)부터 GET /auctions/options 삭제 (대체 API 없음) → 요청을 보내지 않고 바로 안내 (호출 한도도 쓰지 않음)
-        if (IS_AUCTION_API_RETIRED) throw Core::APIRequestException{ RETIRED_API_STATUS, std::string{ AUCTION_RETIRED_MESSAGE } };
-
-        const HTTPResponse response{ SendRequest(VERB_GET, AUCTION_OPTIONS_PATH, std::string{}) };
-        EnsureSuccess(response, "경매장 옵션");
-        const JSONValue root{ ParseResponseBody(response, INVALID_OPTIONS_RESPONSE_MESSAGE) };
-
-        // 묶음(EtcOptions) → 옵션(EtcSubs) → 값(EtcValues, 없을 수 있음)
-        std::vector<Models::AuctionOption> options;
-        for (const JSONValue& group : root.FindMember(KEY_ETC_OPTIONS).GetItems())
-        {
-            const int firstOption{ static_cast<int>(group.FindMember(KEY_VALUE).GetNumber()) };
-            const std::string& groupName{ group.FindMember(KEY_TEXT).GetString() };
-
-            for (const JSONValue& sub : group.FindMember(KEY_ETC_SUBS).GetItems())
-            {
-                Models::AuctionOption& option{ options.emplace_back(Models::AuctionOption{ firstOption,
-                    static_cast<int>(sub.FindMember(KEY_VALUE).GetNumber()), groupName, sub.FindMember(KEY_TEXT).GetString(), {} }) };
-
-                for (const JSONValue& value : sub.FindMember(KEY_ETC_VALUES).GetItems())
-                {
-                    const int requestValue{ static_cast<int>(value.FindMember(KEY_VALUE).GetNumber()) };
-                    option.m_values.push_back(Models::AuctionOptionValue{
-                        ReadOptionalText(value, KEY_DISPLAY_VALUE).value_or(std::to_string(requestValue)), requestValue });
-                }
-            }
-        }
-        return options;
-    }
-
-    Models::AccessorySearchPage WinHTTPMarketAPI::SearchAccessories(const Models::AccessorySearchQuery& query)
-    {
-        // 2부(12/23)부터 POST /auctions/items 삭제 (대체 API 없음) → 요청을 보내지 않고 바로 안내
-        if (IS_AUCTION_API_RETIRED) throw Core::APIRequestException{ RETIRED_API_STATUS, std::string{ AUCTION_RETIRED_MESSAGE } };
-
-        const HTTPResponse response{ SendRequest(VERB_POST, AUCTION_PATH, BuildAccessoryPayload(query)) };
-        EnsureSuccess(response, "경매장");
-        const JSONValue root{ ParseResponseBody(response, INVALID_AUCTION_RESPONSE_MESSAGE) };
-
-        Models::AccessorySearchPage page{ {},
-            static_cast<int>(ReadNumberOrZero(root, KEY_PAGE_NO)),
-            static_cast<int>(ReadNumberOrZero(root, KEY_PAGE_SIZE)),
-            static_cast<int>(ReadNumberOrZero(root, KEY_TOTAL_COUNT)) };
-        if (page.m_page <= 0) page.m_page = query.m_page;   // 응답에 페이지 번호가 없으면 요청한 번호
-
-        for (const JSONValue& item : root.FindMember(KEY_ITEMS).GetItems())
-        {
-            Models::AccessoryListing listing;
-            listing.m_name = item.FindMember(KEY_NAME).GetString();
-            listing.m_gradeName = item.FindMember(KEY_GRADE).GetString();
-            listing.m_quality = static_cast<int>(ReadNumberOrZero(item, KEY_GRADE_QUALITY));
-
-            for (const JSONValue& option : item.FindMember(KEY_OPTIONS).GetItems())
-            {
-                listing.m_options.push_back(Models::AccessoryOptionLine{ option.FindMember(KEY_TYPE).GetString(),
-                    option.FindMember(KEY_OPTION_NAME).GetString(), ReadNumberOrZero(option, KEY_VALUE),
-                    option.FindMember(KEY_IS_VALUE_PERCENTAGE).GetBool() });
-            }
-
-            // 즉시 구매가가 없으면(입찰 전용) nullopt
-            const JSONValue& auctionInfo{ item.FindMember(KEY_AUCTION_INFO) };
-            const double buyPrice{ ReadNumberOrZero(auctionInfo, KEY_BUY_PRICE) };
-            if (buyPrice > 0.0) listing.m_buyPrice = std::llround(buyPrice);
-            listing.m_bidStartPrice = std::llround(ReadNumberOrZero(auctionInfo, KEY_BID_START_PRICE));
-            listing.m_endDate = auctionInfo.FindMember(KEY_END_DATE).GetString();
-            if (const JSONValue& tradeCount{ auctionInfo.FindMember(KEY_TRADE_ALLOW_COUNT) }; tradeCount.GetType() == JSONType::NUMBER_VALUE)
-            {
-                listing.m_tradeAllowCount = static_cast<int>(tradeCount.GetNumber());
-            }
-
-            page.m_listings.push_back(std::move(listing));
-        }
-        return page;
     }
 
     // 보석 최저가 (2부부터 경매장 즉시 구매가 → 거래소 '보석'(210000) 현재 최저가, 함수 이름 · 인자는 .ixx 그대로)

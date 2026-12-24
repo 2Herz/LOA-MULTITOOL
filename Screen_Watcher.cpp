@@ -67,14 +67,6 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
             return image;   // 미리 보기
         }
 
-        // 결과 → 설정 탭에 보일 설명 ("tooltip · Dest/top = 163439")
-        [[nodiscard]] std::string DescribeResult(const ScanResult& result)
-        {
-            std::string text = result.m_screenName;                            // 화면 이름
-            for (const ScanValue& value : result.m_values) text += std::format(" · {} = {}", value.m_key, value.m_value);   // 값들
-            return text;   // 설명
-        }
-
         // 지수 이동 평균 (처음 값이면 그대로)
         [[nodiscard]] double Average(double previous, double sample) noexcept
         {
@@ -94,8 +86,7 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
     {
         return m_screenName == other.m_screenName            // 같은 화면
             && m_characterName == other.m_characterName      // 같은 캐릭터
-            && m_values == other.m_values                    // 같은 값
-            && m_pendingKeys == other.m_pendingKeys;         // 같은 대기 목록
+            && m_values == other.m_values;                   // 같은 값
     }
 
     // ===== ScanConfirmer =====
@@ -135,11 +126,6 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         Stop();   // 감시 스레드 정리 (RAII)
     }
 
-    void ScreenWatcher::NotifyCharacterPicked() noexcept
-    {
-        m_isCharacterPicked = true;                       // 다음 주기부터
-    }
-
     bool RegionChangeDetector::IsSame(const FrameImage& frame, const PixelRect& area)
     {
         constexpr int SAMPLE_CHANNEL{ 1 };                                             // BGRA 초록 (밝기에 가장 가까움)
@@ -166,42 +152,6 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
     void RegionChangeDetector::Reset() noexcept
     {
         m_samples.clear();   // 다음엔 "바뀜"
-    }
-
-    void CharacterValueGate::Hold(ScanResult result, Clock::time_point now)
-    {
-        if (m_entries.size() >= MAX_PENDING) m_entries.pop_front();   // 넘치면 오래된 것부터
-        m_entries.push_back(Entry{ std::move(result), now });        // 붙잡기
-    }
-
-    std::vector<ScanResult> CharacterValueGate::Release()
-    {
-        std::vector<ScanResult> released;                             // 결과
-        released.reserve(m_entries.size());                           // 자리
-        for (Entry& entry : m_entries) released.push_back(std::move(entry.m_result));   // 모두
-        m_entries.clear();                                            // 비움
-        return released;
-    }
-
-    std::vector<ScanResult> CharacterValueGate::ReleaseExpired(Clock::time_point now)
-    {
-        std::vector<ScanResult> released;                             // 결과
-        while (!m_entries.empty() && now - m_entries.front().m_heldAt >= MAX_HOLD)   // 오래된 것부터
-        {
-            released.push_back(std::move(m_entries.front().m_result));  // 내보냄
-            m_entries.pop_front();                                       // 뺌
-        }
-        return released;
-    }
-
-    void CharacterValueGate::Discard() noexcept
-    {
-        m_entries.clear();   // 모두 버림
-    }
-
-    bool CharacterValueGate::HasPending() const noexcept
-    {
-        return !m_entries.empty();   // 붙잡은 값
     }
 
     void ScreenWatcher::SetInterval(std::chrono::milliseconds interval) noexcept
@@ -334,14 +284,6 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
             return;                                                                // 스레드 종료
         }
         ScreenCaptureService capture;                                              // 캡처 서비스 (이 스레드 전용)
-        CharacterValueGate gate;                                                   // 캐릭터 확인 전 값 붙잡기
-        const auto deliver = [this](ScanResult&& result)                           // 확정 값을 큐로 보냄
-            {
-                const std::scoped_lock lock{ m_mutex };                            // 큐 보호
-                m_diagnostics.m_lastRead = DescribeResult(result);                 // 마지막으로 읽은 값
-                m_diagnostics.m_lastReadAt = result.m_capturedAt;                  // 그 시각
-                m_results.push_back(std::move(result));                            // 큐에 추가
-            };
         ScanConfirmer characterConfirmer;                                          // 현재 캐릭터 확정 도구 (로딩 화면이면 새로 만듦)
         std::optional<CharacterDetector> characterDetector;                        // 현재 캐릭터 인식기 (이름을 받으면 만듦)
         std::uint64_t characterNamesVersion = 0;                                   // 받은 이름 버전
@@ -534,8 +476,6 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
                         nextCharacterScan = steadyNow + CHARACTER_LOADING_INTERVAL;// 로딩 중엔 자주 확인
                         characterConfirmer = ScanConfirmer{};                      // 확정 기록 지움 (로딩 뒤 같은 캐릭터도 다시 확정)
                         lastCharacterName.clear();                                 // 확정 이름도 지움
-                        m_isCharacterPicked = false;                               // 직접 고른 캐릭터도 이제 모름
-                        gate.Discard();                                            // 로딩 전후에 읽은 값은 어느 캐릭터 것인지 모름 → 버림
                         isLobby = false;                                           // 로딩 = 선택 화면에서 접속함 (또는 지역 이동)
                         isScreenChecked = false;                                   // 로딩 뒤 첫 화면 전체 OCR까지 이름표 이름 보류
                         if (!wasLoading)                                           // 이번 로딩에서 처음 봄
@@ -550,8 +490,6 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
                     {
                         characterConfirmer = ScanConfirmer{};                      // 확정 기록 지움 (접속한 뒤 다시 확정)
                         lastCharacterName.clear();                                 // 확정 이름도 지움
-                        m_isCharacterPicked = false;                               // 직접 고른 캐릭터도 이제 모름
-                        gate.Discard();                                            // 선택 화면 전후 값은 어느 캐릭터 것인지 모름 → 버림
                         isScreenChecked = false;                                   // 다시 화면 전체로 확인해야 함
                         wasLoading = false;                                        // 다음 로딩(접속)은 다시 알림
                         if (!isLobby)                                              // 선택 화면에 막 들어옴
@@ -582,14 +520,6 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
                             m_results.push_back(std::move(*confirmed));            // 큐에 추가
                         }
                         if (isSameAsConfirmed) nextCharacterScan = steadyNow + characterInterval * STEADY_INTERVAL_FACTOR;   // 같은 캐릭터면 천천히
-                        if (lastCharacterName == characterResult.m_characterName)  // 확정한 캐릭터를 지금 봄 → 붙잡은 값은 이 캐릭터 것
-                        {
-                            for (ScanResult& released : gate.Release()) deliver(std::move(released));   // 내보냄
-                        }
-                        else if (gate.HasPending())                                // 다른 캐릭터가 보이기 시작 → 그 사이 값은 어느 캐릭터 것인지 모름
-                        {
-                            gate.Discard();                                        // 버림
-                        }
                     }
                     else                                                           // 못 찾음 → 연속 횟수만 초기화 (지금 캐릭터는 유지)
                     {
@@ -605,14 +535,6 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
                             }
                         }
                     }
-                }
-
-                if (gate.HasPending())                                             // 붙잡은 값
-                {
-                    if (!m_isCharacterScanEnabled)                                 // 캐릭터 확인을 껐으면 모두 바로
-                        for (ScanResult& released : gate.Release()) deliver(std::move(released));
-                    else if ((!lastCharacterName.empty() || m_isCharacterPicked) && !wasLoading)   // 캐릭터가 정해져 있으면 오래 기다린 값만
-                        for (ScanResult& released : gate.ReleaseExpired(std::chrono::steady_clock::now())) deliver(std::move(released));
                 }
             }
 

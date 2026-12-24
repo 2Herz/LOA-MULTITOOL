@@ -11,7 +11,7 @@ import LostArkMultiTool.Models.RefreshSettings;
 
 export namespace LostArkMultiTool::Services
 {
-    // 경매장 시세로 보석 최저가 · 목표가 알림 · 일별 기록을 관리 (원본 GemPriceService)
+    // 보석 최저가 · 목표가 알림 · 일별 기록을 관리 (원본 GemPriceService, 2부부터 시세는 거래소 '보석'(210000) 현재 최저가 · 클래스 이름은 예전 경매장 시절 그대로)
     // 스레드 규칙은 Core::GemPriceService 주석 참고 (FetchPrices만 백그라운드, 나머지는 화면 스레드)
     class AuctionGemPriceService final : public Core::GemPriceService
     {

@@ -78,7 +78,7 @@ namespace LostArkMultiTool::Services
 
         // 2부 재료(MAT_KEYS)는 상위 · 하위 구분이 없음 → 옛 파일의 하위 수량을 상위 칸에 더해 수량 하나로 합침
         // (TopQty = 합계 · BottomQty = 0으로 다시 저장되므로 저장 형식은 그대로, 옛 버전으로 열어도 합계가 상위 칸에 보임)
-        // 옛 재료(LEGACY_MAT_KEYS: 1부 결정 / 운명 재료 등)는 상위 · 하위가 서로 다른 아이템이라 합치지 않음 (재련 시뮬레이터 불러오기가 나눠서 씀)
+        // 옛 재료(LEGACY_MAT_KEYS: 1부 결정 / 운명 재료 등)는 상위 · 하위가 서로 다른 아이템이라 합치지 않음 (읽은 그대로 보존만 함, v1.15.0부터 재련 시뮬레이터는 2부 키만 불러옴)
         void MergeTierQuantity(Models::ItemData& item) noexcept
         {
             constexpr double EMPTY_QUANTITY{ 0.0 };                                             // 비운 하위 칸
@@ -116,38 +116,7 @@ namespace LostArkMultiTool::Services
             return character;
         }
 
-        Models::UserData ReadUserData(const JSONValue& root)
-        {
-            RequireType(root, JSONType::OBJECT_VALUE);
-
-            std::unordered_map<std::string, Models::Character> characters;
-            const JSONValue& charactersValue{ root.FindMember(KEY_CHARACTERS) };
-            if (!IsNullOrMissing(charactersValue))
-            {
-                RequireType(charactersValue, JSONType::OBJECT_VALUE);
-                for (const auto& [name, value] : std::views::zip(charactersValue.GetKeys(), charactersValue.GetValues()))
-                {
-                    characters.insert_or_assign(name, ReadCharacter(value));
-                }
-            }
-
-            std::map<std::string, double> history;
-            const JSONValue& historyValue{ root.FindMember(KEY_HISTORY) };
-            if (!IsNullOrMissing(historyValue))
-            {
-                RequireType(historyValue, JSONType::OBJECT_VALUE);
-                for (const auto& [date, value] : std::views::zip(historyValue.GetKeys(), historyValue.GetValues()))
-                {
-                    RequireType(value, JSONType::NUMBER_VALUE);
-                    history.insert_or_assign(date, value.GetNumber());
-                }
-            }
-
-            Models::UserData data;
-            data.SetCharacters(std::move(characters));
-            data.SetHistory(std::move(history));
-            return data;
-        }
+        // 루트 → 모델 변환은 JSONDataRepository::ReadUserData (검사에서도 부를 수 있게 클래스 정적 함수로 내보냄, 아래 정의)
 
         // ===== 쓰기: 모델 → JSONValue 트리 (따옴표 · 이스케이프 · 들여쓰기는 WriteJSONText = nlohmann/json이 처리) =====
         JSONValue BuildItem(const Models::ItemData& item)
@@ -242,14 +211,51 @@ namespace LostArkMultiTool::Services
             return JSONValue::CreateObject(std::move(keys), std::move(values));   // 기록 객체 (비면 "{}")
         }
 
-        std::string BuildJSONText(const Models::UserData& data)
+        // 모델 → 저장 글자 변환은 JSONDataRepository::BuildJSONText (검사에서도 부를 수 있게 클래스 정적 함수로 내보냄, 아래 정의)
+    }
+
+    // 루트 JSON → 모델 (예전 익명 네임스페이스 함수 그대로 옮김, 동작 같음 / 구조가 어긋나면 예외 → JSONFileStore가 손상으로 처리)
+    Models::UserData JSONDataRepository::ReadUserData(const JSONValue& root)
+    {
+        RequireType(root, JSONType::OBJECT_VALUE);   // 루트는 객체여야 함
+
+        std::unordered_map<std::string, Models::Character> characters;     // 이름 → 캐릭터
+        const JSONValue& charactersValue{ root.FindMember(KEY_CHARACTERS) };   // "Characters" 묶음
+        if (!IsNullOrMissing(charactersValue))                              // 있으면 읽음 (없거나 null이면 빈 목록)
         {
-            std::vector<std::string> keys{ std::string{ KEY_CHARACTERS }, std::string{ KEY_HISTORY } };   // 최상위 키 (기존 파일과 같은 순서)
-            std::vector<JSONValue> values;              // 최상위 값
-            values.push_back(BuildCharacters(data));    // 캐릭터 묶음
-            values.push_back(BuildHistory(data));       // 자산 기록
-            return WriteJSONText(JSONValue::CreateObject(std::move(keys), std::move(values)));   // 2칸 들여쓰기 + 끝 줄바꿈 (nlohmann/json 출력)
+            RequireType(charactersValue, JSONType::OBJECT_VALUE);           // 캐릭터 묶음은 객체
+            for (const auto& [name, value] : std::views::zip(charactersValue.GetKeys(), charactersValue.GetValues()))   // 캐릭터마다
+            {
+                characters.insert_or_assign(name, ReadCharacter(value));     // 캐릭터 읽기 (재료 키 포함)
+            }
         }
+
+        std::map<std::string, double> history;                              // 날짜 → 자산
+        const JSONValue& historyValue{ root.FindMember(KEY_HISTORY) };      // "History" 묶음
+        if (!IsNullOrMissing(historyValue))                                 // 있으면 읽음
+        {
+            RequireType(historyValue, JSONType::OBJECT_VALUE);              // 기록 묶음은 객체
+            for (const auto& [date, value] : std::views::zip(historyValue.GetKeys(), historyValue.GetValues()))   // 날짜마다
+            {
+                RequireType(value, JSONType::NUMBER_VALUE);                 // 자산은 숫자
+                history.insert_or_assign(date, value.GetNumber());          // 기록 저장
+            }
+        }
+
+        Models::UserData data;                       // 결과 모델
+        data.SetCharacters(std::move(characters));   // 캐릭터 반영
+        data.SetHistory(std::move(history));         // 기록 반영
+        return data;                                 // 모델 반환
+    }
+
+    // 모델 → 저장 파일 글자 (예전 익명 네임스페이스 함수 그대로 옮김, 동작 같음)
+    std::string JSONDataRepository::BuildJSONText(const Models::UserData& data)
+    {
+        std::vector<std::string> keys{ std::string{ KEY_CHARACTERS }, std::string{ KEY_HISTORY } };   // 최상위 키 (기존 파일과 같은 순서)
+        std::vector<JSONValue> values;              // 최상위 값
+        values.push_back(BuildCharacters(data));    // 캐릭터 묶음
+        values.push_back(BuildHistory(data));       // 자산 기록
+        return WriteJSONText(JSONValue::CreateObject(std::move(keys), std::move(values)));   // 2칸 들여쓰기 + 끝 줄바꿈 (nlohmann/json 출력)
     }
 
     JSONDataRepository::JSONDataRepository()
