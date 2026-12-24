@@ -69,6 +69,7 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         constexpr std::array<std::wstring_view, 4> GUARDIANS{ L"아게오로스", L"스콜라키아", L"드렉탈라스", L"크라티오스" };   // 가디언 토벌 (4인, "…의 잔영 n단계")
         constexpr std::wstring_view ENRAGE_KEYWORD{ L"광폭" };   // 레이드 타이머 머리말
         constexpr std::wstring_view CLOCK_SEPARATORS{ L":;" };   // 시계 구분자 (OCR이 ;로 읽기도 함)
+        constexpr wchar_t CLOCK_DOT{ L'.' };                     // 구분자가 이미 있는 줄에서만 구분자로 보는 마침표 (2부 세르카 "00:09:58"을 흑백 OCR이 "00:09.58"로 읽음 → 9초로 틀림)
 
         // 관문별 광폭화 시간 (나무위키: 지평의 성당 · 그림자 레이드/세르카 · 그림자 레이드/벨가르딘, 띄어쓰기 · 쉼표 없는 이름)
         struct EnrageEntry { std::wstring_view m_name; int m_minutes{}; };
@@ -167,12 +168,17 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
     std::optional<int> BossTimerDetector::ParseClock(std::wstring_view text)
     {
         // 구분자(: ;)로 나눈 칸마다 숫자만 모음 ("19 : 4-7" → 19 · 47)
+        // : ; 가 하나라도 있는 줄이면 숫자 뒤 마침표도 구분자 ("00:09.58" → 00 · 09 · 58), 없는 줄의 "1.23" 같은 소수는 그대로 시계 아님
+        const bool hasSeparator = std::ranges::any_of(text, [](wchar_t character) { return CLOCK_SEPARATORS.find(character) != std::wstring_view::npos; });   // 진짜 구분자가 있는지
         std::vector<std::wstring> fields(1);                                          // 칸들
+        bool isDotField = false;                                                      // 마지막 칸을 마침표로 시작했는지
         for (const wchar_t character : text)
         {
-            if (CLOCK_SEPARATORS.find(character) != std::wstring_view::npos) fields.emplace_back();   // 다음 칸
+            if (CLOCK_SEPARATORS.find(character) != std::wstring_view::npos) { fields.emplace_back(); isDotField = false; }   // 다음 칸
+            else if (hasSeparator && character == CLOCK_DOT && !fields.back().empty()) { fields.emplace_back(); isDotField = true; }   // 숫자 뒤 마침표 → 다음 칸
             else if (character >= L'0' && character <= L'9') fields.back() += character;   // 숫자
         }
+        if (isDotField && fields.back().empty()) fields.pop_back();                   // 끝에 붙은 마침표 ("19:47." → 19 · 47)
         if (fields.size() < 2 || fields.size() > 3) return std::nullopt;              // 시계 아님 (분:초 · 시:분:초)
         // 첫 칸은 앞쪽 잡음 숫자가 붙을 수 있어 뒤 두 자리만, 마지막 칸은 앞 두 자리만
         std::wstring& first = fields.front();

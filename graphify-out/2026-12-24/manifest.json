@@ -654,21 +654,21 @@
     "semantic_hash": "3f0ef05426f8012213355e7bc02dfe98"
   },
   "README.md": {
-    "mtime": 1798023224.4921875,
-    "seen": 1798032932.6630147,
-    "ast_hash": "ab5420492d10d0d9639d523c01b1f478",
+    "mtime": 1798033010.457201,
+    "seen": 1798039581.8990514,
+    "ast_hash": "d72367c6d1e9a074e415dcbddc195edb",
     "semantic_hash": ""
   },
   "Visual.html": {
-    "mtime": 1798023225.076134,
-    "seen": 1798032932.6630206,
-    "ast_hash": "b07d2b41ad16bde1f88beefc9ec52b7e",
+    "mtime": 1798073931.2318103,
+    "seen": 1798076180.1493692,
+    "ast_hash": "c95d951dd802f44059ca20787a4d39de",
     "semantic_hash": ""
   },
   "\ud328\uce58\ub178\ud2b8.md": {
-    "mtime": 1798023224.49043,
-    "seen": 1798032932.6630332,
-    "ast_hash": "9db0a7aedb4f5aa89176daef9f058cfe",
+    "mtime": 1798039616.3847716,
+    "seen": 1798076180.149399,
+    "ast_hash": "3106e866bcbacb1ce7314429d3a694e2",
     "semantic_hash": ""
   },
   "API_Key_Dialog.ixx": {
@@ -686,9 +686,9 @@
     "language": "language=.cpp"
   },
   "APP_Constants.ixx": {
-    "mtime": 1798031232.6014526,
-    "seen": 1798032932.6590743,
-    "ast_hash": "655278e19a5c3d73cc45ce6ec6abc51f",
+    "mtime": 1798039615.7348175,
+    "seen": 1798076180.1466076,
+    "ast_hash": "e61b3f654efb66e5023911610272bc09",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -1645,9 +1645,9 @@
     "language": "language=.cpp"
   },
   "\uc694\uc57d.pdf": {
-    "mtime": 1798020426.9832973,
-    "seen": 1798021666.7903764,
-    "ast_hash": "1d6364700bd3c39ef807beb8c2e46300",
+    "mtime": 1798034073.7989614,
+    "seen": 1798039581.8990855,
+    "ast_hash": "c304be5d74768e6fd9815909dd8d1e4e",
     "semantic_hash": ""
   },
   "App_Logger.cpp": {
@@ -1742,9 +1742,9 @@
     "language": "language=.cpp"
   },
   "Self_Test.cpp": {
-    "mtime": 1798032348.3520842,
-    "seen": 1798032932.6624422,
-    "ast_hash": "48d7ca83b38cf1cb19f15646fc1d5c48",
+    "mtime": 1798038913.6371288,
+    "seen": 1798039581.8985374,
+    "ast_hash": "50819b8ecf80d593368f610015bb1572",
     "semantic_hash": ""
   },
   "Self_Test.ixx": {
@@ -2298,9 +2298,9 @@
     "semantic_hash": ""
   },
   "Buff_Detector.cpp": {
-    "mtime": 1798031196.2048938,
-    "seen": 1798032932.6604972,
-    "ast_hash": "a33582e46286c6757fb68987d76d04cf",
+    "mtime": 1798038846.5467534,
+    "seen": 1798039581.8899193,
+    "ast_hash": "7cccb9b140e5f6cb3b839047d110b4a5",
     "semantic_hash": ""
   },
   "Buff_Detector.ixx": {
@@ -2337,9 +2337,9 @@
     "language": "language=.cpp"
   },
   "tools/Make-BuffTemplates.py": {
-    "mtime": 1798031300.0256197,
-    "seen": 1798032932.6629324,
-    "ast_hash": "3881532af6de8e259c4af61e79026143",
+    "mtime": 1798038880.4379356,
+    "seen": 1798039581.8989377,
+    "ast_hash": "e01f1469d92a2b5cf2c0a5b4d91571a6",
     "semantic_hash": ""
   },
   "Boss_Timer_Detector.cpp": {

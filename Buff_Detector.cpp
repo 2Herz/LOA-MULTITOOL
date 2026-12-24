@@ -69,6 +69,8 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         constexpr float TEXT_MIN_LUMA{ 125.0f };         // 글자 밝기 하한
         constexpr int TEXT_MIN_CHANNEL{ 90 };            // 글자 가장 어두운 채널 하한 (회색 · 흰 글자)
         constexpr int GREEN_TEXT_SLACK{ 8 };             // 버프 글자: G가 R보다 이만큼까지 작아도 됨 (초록빛 흰 글자)
+        constexpr int GREEN_TEXT_MIN_EXCESS{ 18 };       // 밝은 바탕 버프 글자: 2G - R - B 하한 (G가 R · B보다 도드라져야 함, 흰 · 하늘색 빛 바닥은 18 아래, serka_1에서 15 ~ 20이 모두 맞음)
+        constexpr int DARK_TEXT_MAX_BLUE_EXCESS{ 12 };   // 어두운 바탕 버프 글자: B - G 상한 (파란 빛 잡음 B - G ≈ 25 거르기, 글자 가장자리는 7까지)
         constexpr int YELLOW_TEXT_RED_MIN{ 170 };        // 서폿 노란 글자: R 하한
         constexpr int YELLOW_TEXT_GREEN_MIN{ 140 };      // G 하한
         constexpr int YELLOW_BLUE_NUMERATOR{ 7 };        // B ≤ G × 7 / 10
@@ -293,6 +295,7 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
             std::vector<float> luma(static_cast<std::size_t>(outWidth) * outHeight);
             std::vector<int> lowest(luma.size());
             std::vector<std::uint8_t> isTextColor(luma.size(), 0);                                // 글자 색 (버프 줄: 초록빛 흰색 · 서폿 노란색)
+            std::vector<std::uint8_t> isDarkTextColor(luma.size(), 0);                            // 어두운 바탕용 글자 색 (밝기 · 파랗지 않음만)
             for (int y = 0; y < outHeight; ++y)
             {
                 const int sourceY = isScaled ? std::min(height - 1, static_cast<int>((y + HALF) * height / outHeight)) : y;   // 원래 줄
@@ -306,22 +309,24 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
                     if (isDebuff) isTextColor[index] = lowest[index] >= TEXT_MIN_CHANNEL ? 1 : 0;   // 디버프: 흰 · 분홍 글자
                     else
                     {
-                        const bool isGreenish = pixel.m_green >= pixel.m_red - GREEN_TEXT_SLACK && lowest[index] >= TEXT_MIN_CHANNEL;   // 초록빛 흰 글자
+                        const bool isGreenish = pixel.m_green >= pixel.m_red - GREEN_TEXT_SLACK && lowest[index] >= TEXT_MIN_CHANNEL
+                            && pixel.m_green * 2 - pixel.m_red - pixel.m_blue >= GREEN_TEXT_MIN_EXCESS;   // 초록빛 흰 글자 (흰 · 하늘색 빛 바닥은 G가 도드라지지 않아 빠짐)
                         const bool isYellow = pixel.m_red >= YELLOW_TEXT_RED_MIN && pixel.m_green >= YELLOW_TEXT_GREEN_MIN
                             && pixel.m_blue * YELLOW_BLUE_DENOMINATOR <= pixel.m_green * YELLOW_BLUE_NUMERATOR;   // 서폿 노란 글자 (B ≤ G × 0.7)
                         isTextColor[index] = isGreenish || isYellow ? 1 : 0;                      // 밝은 베이지 바닥(R > G)은 빠짐
+                        isDarkTextColor[index] = lowest[index] >= DARK_BACKGROUND_MIN_CHANNEL
+                            && pixel.m_blue - pixel.m_green <= DARK_TEXT_MAX_BLUE_EXCESS ? 1 : 0;   // 어두운 바탕: 연한 노란 글자까지 받되 파란 빛 잡음은 뺌
                     }
                 }
             }
 
-            // 버프 줄 바탕이 어두우면 색 기준 없이 밝기 · 그림자만 (서폿 연한 노란 글자), 밝으면 글자 색 기준 (밝은 베이지 바닥 거르기)
+            // 버프 줄 바탕이 어두우면 밝기 · 그림자 + 파랗지 않음만 (서폿 연한 노란 글자), 밝으면 글자 색 기준 (밝은 베이지 · 흰 빛 바닥 거르기)
             if (!isDebuff)
             {
                 std::vector<float> sorted = luma;                                                  // 중간값 구하기
                 const auto middle = sorted.begin() + static_cast<std::ptrdiff_t>(sorted.size() / 2);
                 std::ranges::nth_element(sorted, middle);
-                if (*middle < DARK_BACKGROUND_LUMA)                                                // 어두운 바탕
-                    for (std::size_t index = 0; index < luma.size(); ++index) isTextColor[index] = lowest[index] >= DARK_BACKGROUND_MIN_CHANNEL ? 1 : 0;
+                if (*middle < DARK_BACKGROUND_LUMA) isTextColor = std::move(isDarkTextColor);      // 어두운 바탕 기준으로 바꿈
             }
 
             // 글자 픽셀: 밝음 + 글자 색 + 둘레에 그림자
@@ -433,6 +438,7 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
 
             // 숫자 · 소수점 (붙은 숫자는 가운데 근처 잉크가 가장 적은 열에서 자름)
             std::vector<GlyphPart> parts;                                                          // 결과
+            std::vector<int> partTops;                                                             // 글자마다 위쪽 줄 (parts와 같은 순서, 소수점이 숫자 바닥선에 있는지 볼 때)
             std::deque<std::array<int, 2>> queue(group.begin(), group.end());                      // 처리할 범위
             while (!queue.empty())
             {
@@ -452,13 +458,30 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
                 auto [shape, top] = TrimColumns(bits, left, right);                                // 모양
                 if (right - left <= DOT_MAX_WIDTH && top >= TEXT_ROWS - DOT_ROWS)                  // 소수점 크기
                 {
-                    if (!parts.empty()) parts.push_back({ GlyphKind::GLYPH_DOT, std::move(shape) });   // 숫자 뒤에만 (맨 앞 점은 잡음)
+                    if (!parts.empty())                                                            // 숫자 뒤에만 (맨 앞 점은 잡음)
+                    {
+                        parts.push_back({ GlyphKind::GLYPH_DOT, std::move(shape) });              // 소수점
+                        partTops.push_back(top);                                                   // 위쪽 줄
+                    }
                 }
-                else if (bits.Ink(left, right) >= DIGIT_MIN_INK) parts.push_back({ GlyphKind::GLYPH_DIGIT, std::move(shape) });                  // 숫자 (적으면 잡음)
+                else if (bits.Ink(left, right) >= DIGIT_MIN_INK)                                   // 숫자 (적으면 잡음)
+                {
+                    parts.push_back({ GlyphKind::GLYPH_DIGIT, std::move(shape) });                // 숫자
+                    partTops.push_back(top);                                                       // 위쪽 줄
+                }
             }
+
+            // 소수점은 숫자 바닥선 위에 있어야 함 (숫자 바닥보다 아래 점은 글자 줄 아래 밝은 바닥 잡음, serka_1 디버프 "11초"가 "1.1초"로 읽힘)
+            int digitBottom = -1;                                                                  // 숫자 가장 아래 줄 (없으면 -1)
+            for (std::size_t index = 0; index < parts.size(); ++index)                             // 숫자마다
+                if (parts[index].m_kind == GlyphKind::GLYPH_DIGIT) digitBottom = std::max(digitBottom, partTops[index] + parts[index].m_shape.m_height - 1);
+            std::vector<GlyphPart> kept;                                                           // 잡음 점을 뺀 결과
+            kept.reserve(parts.size() + 1);                                                        // 단위 글자 자리까지
+            for (std::size_t index = 0; index < parts.size(); ++index)                             // 글자마다
+                if (parts[index].m_kind != GlyphKind::GLYPH_DOT || partTops[index] <= digitBottom) kept.push_back(std::move(parts[index]));   // 바닥선 위 소수점 · 숫자만
             auto [unitShape, unitTop] = TrimColumns(bits, unit[0], unit[1]);                       // 단위 모양
-            parts.push_back({ GlyphKind::GLYPH_UNIT, std::move(unitShape) });
-            return parts;
+            kept.push_back({ GlyphKind::GLYPH_UNIT, std::move(unitShape) });
+            return kept;
         }
 
         // 템플릿 글자 → 이진 모양

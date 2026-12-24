@@ -14,29 +14,30 @@ import LostArkMultiTool.Views.UI.TextBox;  // 입력 상자 부품 가져오기
 export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내기 시작
 {
     // 장비 표 열 (매니저가 고친 칸을 구분할 때 사용)
+    // 2부 화면: 부위 | 아이템 | 슬롯 재련 | 현재 위상 | 목표 위상 | 연마 (열 이름은 1부 그대로 두고 쓰임새만 바꿈)
     enum class CombatGearColumn : std::size_t
     {
         COLUMN_PART,  // 부위 열
         COLUMN_ITEM,  // 장비 이름 열
-        COLUMN_CURRENT_ENHANCEMENT,  // 현재 일반 재련 열
-        COLUMN_CURRENT_ADVANCED,  // 현재 상급 재련 열
-        COLUMN_TARGET_ENHANCEMENT,    // 직접 입력
-        COLUMN_TARGET_ADVANCED,       // 직접 입력 (결단 · 업화만)
+        COLUMN_CURRENT_ENHANCEMENT,  // 2부: 슬롯 재련 단계 (읽기 전용, 계산 제외)
+        COLUMN_CURRENT_ADVANCED,  // 2부: 현재 위상 (읽기 전용)
+        COLUMN_TARGET_ENHANCEMENT,    // 2부: 목표 위상 (마력 주입 부위만 직접 입력)
+        COLUMN_TARGET_ADVANCED,       // 2부: 연마 단계 (읽기 전용, m_isTargetAdvancedEditable이 거짓이면 읽기 전용 모양)
         COLUMN_COUNT  // 열 개수 (끝 표식)
     };
 
-    // 장비 표 한 행 (글자는 매니저가 만들어 넘김)
+    // 장비 표 한 행 (글자는 매니저가 만들어 넘김, 칸 쓰임새는 CombatGearColumn 주석과 같음)
     struct CombatGearRow
     {
         std::wstring m_partName;  // 부위 이름
         std::wstring m_itemName;                 // 장비 이름 (없으면 "-")
         std::string m_gradeName;                 // 등급 글자색 ("유물" · "고대" · "에스더", UTF-8)
-        std::wstring m_currentEnhancement;  // 현재 일반 재련 글자
-        std::wstring m_currentAdvanced;  // 현재 상급 재련 글자
-        std::wstring m_targetEnhancement;  // 목표 일반 재련 글자
-        std::wstring m_targetAdvanced;  // 목표 상급 재련 글자
-        bool m_isTargetEditable{};               // 계수 표가 있는 장비만
-        bool m_isTargetAdvancedEditable{};       // 상급 재련을 넣을 수 있는 단계일 때만
+        std::wstring m_currentEnhancement;  // 2부: 슬롯 재련 글자
+        std::wstring m_currentAdvanced;  // 2부: 현재 위상 글자
+        std::wstring m_targetEnhancement;  // 2부: 목표 위상 글자
+        std::wstring m_targetAdvanced;  // 2부: 연마 단계 글자
+        bool m_isTargetEditable{};               // 목표 칸 입력 가능 (2부: 위상이 있는 마력 주입 부위만)
+        bool m_isTargetAdvancedEditable{};       // 마지막 칸 입력 가능 (2부: 늘 거짓 → 읽기 전용)
         bool m_hasChange{};                      // 목표가 현재와 다름 (목표 칸 강조)
     };
 
@@ -60,13 +61,13 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         bool m_hasChange{};                      // 목표가 현재와 다름 (목표 칸 강조)
     };
 
-    // 목록형 카드 (악세서리 · 아크 그리드 · 팔찌/스톤/각인서 · 아크 패시브/아바타)
+    // 목록형 카드 (이름은 1부 그대로, 2부 화면에서는 쓰임새가 바뀜)
     enum class CombatCard : std::size_t
     {
-        CARD_ACCESSORY,  // 악세서리 카드
-        CARD_ARK_GRID,  // 아크 그리드 카드
-        CARD_BRACELET,  // 팔찌 · 스톤 · 각인서 카드
-        CARD_PASSIVE,  // 아크 패시브 · 아바타 카드
+        CARD_ACCESSORY,  // 2부: 마력 주입 효과 카드 (1부: 악세서리)
+        CARD_ARK_GRID,  // 2부: 연마 효과 카드 (1부: 아크 그리드)
+        CARD_BRACELET,  // 2부: 계산 제외 (수치 미공개) 카드 (1부: 팔찌 · 스톤 · 각인서)
+        CARD_PASSIVE,  // 2부: 계산 내역 카드 (1부: 아크 패시브 · 아바타)
         CARD_COUNT  // 카드 개수 (끝 표식)
     };
 
@@ -75,7 +76,8 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
     {
         ROW_HEADER,    // 구분 제목 (편집 없음)
         ROW_NUMBER,    // 목표 칸에 숫자를 직접 입력
-        ROW_CHOICE     // 행을 고르면 위 선택 상자에 선택지가 나옴
+        ROW_CHOICE,    // 행을 고르면 위 선택 상자에 선택지가 나옴
+        ROW_INFO       // 읽기 전용 안내 행 (일반 글자 모양, 편집 없음 · 2부 계산 제외 · 계산 내역 카드)
     };
 
     // 목록형 카드의 한 행 (글자는 매니저가 만들어 넘김)
@@ -90,7 +92,7 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         bool m_hasChange{};                           // 목표가 현재와 다름 (목표 칸 강조)
     };
 
-    // 결과 상자 글자
+    // 결과 상자 글자 (2부: 현재 = 실제 전투력(API), 예상 = 실제 × 배율 추정, m_factors = 추정 기준 + 요소별 배율)
     struct CombatResultText
     {
         std::wstring m_currentPower;             // "1,234.56" (이름표는 화면이 그림)
@@ -132,9 +134,9 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
 
         // ===== 장비 · 품질 · 보석 =====
         void ShowGears(const std::vector<CombatGearRow>& rows);  // 장비 표 채우기
-        void SetQualityText(std::wstring currentText);     // "무기 품질  현재 95  →  목표"
+        void SetQualityText(std::wstring currentText);     // 2부: "기량  현재 71  →  목표" (1부 무기 품질 칸 자리를 그대로 씀)
         void SetQualityTarget(std::wstring text);          // 코드에서 바꿈 (알림 없음)
-        void SetQualityEnabled(bool isEnabled) noexcept;   // 에스더 무기 · 조회 전이면 비활성
+        void SetQualityEnabled(bool isEnabled) noexcept;   // 조회 전이면 비활성
         void SetGemText(std::wstring text);                // "보석 11개 · 10레벨 5개 · 9레벨 6개"
         void SetGemTargetItems(std::vector<std::wstring> items);  // 보석 전체 목표 선택지 설정
         void SetGemTargetIndex(std::size_t index);         // 코드에서 바꿈 (알림 없음)

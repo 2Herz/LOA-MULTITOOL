@@ -22,6 +22,13 @@ namespace LostArkMultiTool::Models  // 모델 네임스페이스 시작
         return static_cast<GearPart>(std::distance(PART_TYPES.begin(), found));  // 찾은 위치를 부위 열거형으로 변환
     }
 
+    std::optional<double> FindCharacterStat(const CharacterArmory& armory, std::string_view type) noexcept  // 프로필 능력치 값 찾기
+    {
+        const auto found{ std::ranges::find_if(armory.m_stats, [type](const CharacterStat& stat) { return stat.m_type == type; }) };  // 이름이 같은 능력치 검색
+        if (found == armory.m_stats.end()) return std::nullopt;  // 없으면 빈 값 반환
+        return found->m_value;  // 찾은 능력치 값 반환
+    }
+
     std::string_view GetGearPartType(GearPart part)  // 부위의 API Type 글자 반환
     {
         return PART_TYPES.at(ToGearIndex(part));  // 경계 검사를 포함한 at()으로 글자 조회

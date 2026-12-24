@@ -17,6 +17,8 @@ import LostArkMultiTool.Models.Season;  // 낙원력 이번 주차 계산
 import LostArkMultiTool.Models.WeeklyRecord;  // 낙원력 손 입력 기록
 import LostArkMultiTool.Models.RefineData;
 import LostArkMultiTool.Models.CharacterArmory;
+import LostArkMultiTool.Models.CombatPhaseData;  // 2부 수치표 검사
+import LostArkMultiTool.Core.CombatPhaseModel;  // 2부 상대 모델 검사
 import LostArkMultiTool.Services.ArmoryParser;
 import LostArkMultiTool.Services.JSONValue;
 import LostArkMultiTool.Core.TextEncoding;
@@ -1318,6 +1320,9 @@ namespace LostArkMultiTool::Core::SelfTest
                 && BossTimerDetector::ParseClock(L"19 : 4-7") == 1187 && BossTimerDetector::ParseClock(L"00;06:09") == 369
                 && !BossTimerDetector::ParseClock(L"Lv.60") && !BossTimerDetector::ParseClock(L"12:3") && !BossTimerDetector::ParseClock(L"41,462,611");
             reporter.Check(isClock, "보스 남은 시간 시계 글자 (00:17:54 · 19: 13 · 19 : 4-7 · 00;06:09 · 시계 아님)");
+            const bool isFraction = BossTimerDetector::ParseClock(L"00:09.58") == 598 && BossTimerDetector::ParseClock(L"00:09\u2022.58") == 598   // 소수 초 · 가운뎃점 끼어듦
+                && BossTimerDetector::ParseClock(L"19:47.") == 1187 && !BossTimerDetector::ParseClock(L"1.23");   // 끝 점 · 시계 아님
+            reporter.Check(isFraction, "보스 남은 시간 시계 글자 (00:09.58 · 00:09•.58 · 19:47. · 1.23 시계 아님)");   // 결과
             const bool isTable = BossTimerDetector::FindEnrageSeconds(L"대주교, 아르세노스") == 600 && BossTimerDetector::FindEnrageSeconds(L"페투스 안 크라그마") == 780
                 && BossTimerDetector::FindEnrageSeconds(L"고통의 마녀, 세르카") == 600 && BossTimerDetector::FindEnrageSeconds(L"죽음의 계율자, 벨가르던") == 600
                 && !BossTimerDetector::FindEnrageSeconds(L"루멘칼리고");
@@ -2089,6 +2094,176 @@ namespace LostArkMultiTool::Core::SelfTest
             reporter.Check(matchedCount == TOOLTIP_CASE_COUNT, "무기고 V11 · 툴팁 해석 (인장 위상 4 · 연마 3 / 성물 1 · 2 / 보주 0 · 0)", std::format("{}/{}", matchedCount, TOOLTIP_CASE_COUNT));   // 결과
         }
 
+        // 2부 무기고 신규 부위 · 마력 주입 줄 · 능력치 · 팔찌 3배 버그 (V11 축소본)
+        void CheckArmoryPhaseTwo(Reporter& reporter, const std::filesystem::path& reportPath)
+        {
+            constexpr double VALUE_TOLERANCE{ 1e-9 };   // 수치 비교 오차
+            const std::optional<std::filesystem::path> fixture{ SecondUpdateFixture::FindFixture(reportPath.parent_path(), SecondUpdateFixture::ARMORY_FILE) };   // 축소본
+            if (!fixture.has_value()) { reporter.Check(true, "무기고 2부 (건너뜀)", "축소본 없음"); return; }   // 데이터 없는 PC
+            const Models::CharacterArmory armory{ Services::ParseArmory(SecondUpdateFixture::ReadText(*fixture)) };   // 실제 앱 해석기
+
+            // 신규 부위: 허리띠 · 인장 · 성물 · 완갑
+            const auto& belt{ armory.m_beltItem };       // 허리띠
+            const auto& sigil{ armory.m_sigilItem };     // 인장
+            const auto& relic{ armory.m_relicItem };     // 성물
+            const auto& vambrace{ armory.m_vambraceItem };   // 완갑
+            constexpr int BELT_ENHANCE{ 20 };       // 허리띠 재련
+            constexpr int BELT_POLISH{ 2 };         // 허리띠 연마
+            constexpr int SIGIL_PHASE{ 4 };         // 인장 위상
+            constexpr int SIGIL_POLISH{ 3 };        // 인장 연마
+            constexpr double SIGIL_BASE_PERCENT{ 0.70 };   // 인장 위상 기본 효과
+            constexpr double SIGIL_WEAPON{ 116231.0 };     // 인장 무기 공격력
+            constexpr int RELIC_PHASE{ 1 };         // 성물 위상
+            constexpr double RELIC_WEAPON{ 115357.0 };     // 성물 무기 공격력
+            constexpr double VAMBRACE_WEAPON{ 117688.0 };  // 완갑 무기 공격력
+            const bool isBelt{ belt.has_value() && belt->m_enhancement == BELT_ENHANCE && belt->m_polishStage == BELT_POLISH };   // 허리띠
+            const bool isSigil{ sigil.has_value() && sigil->m_enchantLevel == SIGIL_PHASE && sigil->m_polishStage == SIGIL_POLISH
+                && std::abs(sigil->m_phaseBaseAttackPercent - SIGIL_BASE_PERCENT) < VALUE_TOLERANCE && std::abs(sigil->m_weaponAttack - SIGIL_WEAPON) < VALUE_TOLERANCE };   // 인장
+            const bool isRelic{ relic.has_value() && relic->m_enchantLevel == RELIC_PHASE && std::abs(relic->m_weaponAttack - RELIC_WEAPON) < VALUE_TOLERANCE };   // 성물
+            const bool isVambrace{ vambrace.has_value() && std::abs(vambrace->m_weaponAttack - VAMBRACE_WEAPON) < VALUE_TOLERANCE };   // 완갑
+            reporter.Check(isBelt && isSigil && isRelic && isVambrace, "무기고 2부 · 신규 부위 (허리띠 재련 20 · 연마 2 / 인장 위상 4 · 연마 3 · 기본 효과 0.70 · 무기 공격력 / 성물 위상 1 / 완갑 무기 공격력)",
+                std::format("{} · {} · {} · {}", isBelt, isSigil, isRelic, isVambrace));   // 결과
+
+            // 마력 주입 줄 (이름 · 수치 · 퍼센트 여부) + 연마 줄은 빈 목록
+            struct LineCase { std::string_view m_name; double m_value; bool m_isPercent; };   // 기대 줄 하나
+            const auto checkLines{ [&](const std::optional<Models::GearItem>& item, std::span<const LineCase> expected) -> bool
+                {
+                    if (!item.has_value() || item->m_enchantLines.size() != expected.size() || !item->m_polishLines.empty()) return false;   // 줄 수 · 연마 줄
+                    for (std::size_t index{}; index < expected.size(); ++index)   // 줄마다
+                    {
+                        const Models::GearEffectLine& line{ item->m_enchantLines[index] };   // 실제 줄
+                        if (line.m_name != expected[index].m_name || std::abs(line.m_value - expected[index].m_value) > VALUE_TOLERANCE || line.m_isPercent != expected[index].m_isPercent) return false;   // 다름
+                    }
+                    return true;   // 모두 같음
+                } };
+            constexpr std::array<LineCase, 3> NECKLACE_LINES{ { { "스킬 피해", 0.37, true }, { "스킬 피해", 0.14, true }, { "스킬 피해", 0.11, true } } };   // 목걸이
+            constexpr std::array<LineCase, 3> BRACELET_LINES{ { { "기본 공격력", 170.0, false }, { "기본 공격력", 570.0, false }, { "스킬 피해", 0.14, true } } };   // 팔찌
+            constexpr std::array<LineCase, 3> SIGIL_LINES{ { { "스킬 피해", 1.60, true }, { "스킬 위력", 0.81, true }, { "스킬 위력", 0.65, true } } };   // 인장
+            constexpr std::array<LineCase, 3> RELIC_LINES{ { { "최대 마나", 12.0, false }, { "기본 공격력", 860.0, false }, { "힘 / 민첩 / 지능", 4250.0, false } } };   // 성물
+            const bool isNecklaceLines{ checkLines(armory.m_accessoryItems[0], NECKLACE_LINES) };   // 목걸이 (슬롯 0)
+            const bool isBraceletLines{ checkLines(armory.m_braceletItem, BRACELET_LINES) };        // 팔찌
+            const bool isSigilLines{ checkLines(sigil, SIGIL_LINES) };                              // 인장
+            const bool isRelicLines{ checkLines(relic, RELIC_LINES) };                              // 성물
+            reporter.Check(isNecklaceLines && isBraceletLines && isSigilLines && isRelicLines, "무기고 2부 · 마력 주입 줄 (목걸이 · 팔찌 · 인장 · 성물, 연마 줄 빈 목록)",
+                std::format("{} · {} · {} · {}", isNecklaceLines, isBraceletLines, isSigilLines, isRelicLines));   // 결과
+
+            // 능력치 · 공격 증폭력
+            constexpr std::size_t STAT_COUNT{ 6 };        // 능력치 개수
+            constexpr double PROWESS_VALUE{ 71.0 };       // 기량
+            constexpr double CRITICAL_VALUE{ 276.0 };     // 치명
+            constexpr double WEAPON_AMPLIFY{ 1830.0 };    // 무기 공격 증폭력
+            constexpr double BELT_AMPLIFY{ 609.0 };       // 허리띠 공격 증폭력
+            const std::optional<double> prowess{ Models::FindCharacterStat(armory, "기량") };      // 기량
+            const std::optional<double> critical{ Models::FindCharacterStat(armory, "치명") };     // 치명
+            const bool isStats{ armory.m_stats.size() == STAT_COUNT && prowess.has_value() && std::abs(*prowess - PROWESS_VALUE) < VALUE_TOLERANCE
+                && critical.has_value() && std::abs(*critical - CRITICAL_VALUE) < VALUE_TOLERANCE && !Models::FindCharacterStat(armory, "제압").has_value() };   // 능력치
+            const auto& weaponGear{ armory.m_gears[Models::ToGearIndex(Models::GearPart::PART_WEAPON)] };   // 무기
+            const bool isAmplify{ weaponGear.has_value() && std::abs(weaponGear->m_attackAmplify - WEAPON_AMPLIFY) < VALUE_TOLERANCE
+                && belt.has_value() && std::abs(belt->m_attackAmplify - BELT_AMPLIFY) < VALUE_TOLERANCE };   // 공격 증폭력
+            reporter.Check(isStats && isAmplify, "무기고 2부 · 능력치 6개 (기량 71 · 치명 276 · 제압 없음) · 공격 증폭력 (무기 1830 · 허리띠 609)", std::format("{}개 · {} · {}", armory.m_stats.size(), isStats, isAmplify));   // 결과
+
+            // 팔찌 3배 버그: 모든 장비 주스탯 합 · 팔찌 주스탯
+            constexpr double TOTAL_MAIN_STAT{ 1955971.0 };    // 모든 장비 주스탯 합
+            constexpr double BRACELET_MAIN_STAT{ 178668.0 };  // 팔찌 주스탯
+            reporter.Check(std::abs(armory.m_totalMainStat - TOTAL_MAIN_STAT) < VALUE_TOLERANCE && armory.m_braceletItem.has_value() && std::abs(armory.m_braceletItem->m_mainStat - BRACELET_MAIN_STAT) < VALUE_TOLERANCE,
+                "무기고 2부 · 팔찌 주스탯 3배 버그 (합 1,955,971 · 팔찌 178,668)", std::format("{} · {}", armory.m_totalMainStat, armory.m_braceletItem.has_value() ? armory.m_braceletItem->m_mainStat : -1.0));   // 결과
+        }
+
+        // 2부 수치표 (마력 주입 위상별 값 · 위상 기본 효과 · 보석 · 등급 찾기)
+        void CheckPhaseTables(Reporter& reporter)
+        {
+            namespace Data = Models::CombatPhaseData;   // 2부 수치 데이터
+            constexpr double TABLE_TOLERANCE{ 1e-9 };   // 수치 비교 오차
+            const auto isValue{ [](std::optional<double> actual, double expected) { return actual.has_value() && std::abs(*actual - expected) < TABLE_TOLERANCE; } };   // 같은 수치인지
+            const bool isEnchant{ isValue(Data::GetEnchantValue(Data::EnchantGroup::GROUP_RELIC, Data::EnchantKind::KIND_SKILL_POWER, Data::EnchantGrade::GRADE_HIGHEST, 4), 2.17)
+                && isValue(Data::GetEnchantValue(Data::EnchantGroup::GROUP_RELIC, Data::EnchantKind::KIND_BASE_ATTACK, Data::EnchantGrade::GRADE_HIGHEST, 4), 4712.0)
+                && isValue(Data::GetEnchantValue(Data::EnchantGroup::GROUP_ACCESSORY, Data::EnchantKind::KIND_SKILL_POWER, Data::EnchantGrade::GRADE_LOW, 5), 0.24)
+                && isValue(Data::GetEnchantValue(Data::EnchantGroup::GROUP_RELIC, Data::EnchantKind::KIND_MAIN_STAT, Data::EnchantGrade::GRADE_LOWEST, 2), 2932.0) };   // 마력 주입 수치
+            reporter.Check(isEnchant, "2부 수치표 · 마력 주입 (보구 스킬 위력 최상급 4위상 2.17 · 기본 공격력 4712 · 장신구 하급 5위상 0.24 · 힘민지 최하급 2위상 2932)");   // 결과
+            const bool isBase{ std::abs(Data::GetPhaseBaseAttackPercent(Data::EnchantGroup::GROUP_RELIC, 11) - 2.33) < TABLE_TOLERANCE
+                && std::abs(Data::GetPhaseBaseAttackPercent(Data::EnchantGroup::GROUP_ACCESSORY, 8) - 0.54) < TABLE_TOLERANCE
+                && Data::GetPhaseBaseAttackPercent(Data::EnchantGroup::GROUP_RELIC, 1) == 0.0 && Data::GetPhaseBaseAttackPercent(Data::EnchantGroup::GROUP_ACCESSORY, 1) == 0.0 };   // 위상 기본 효과
+            reporter.Check(isBase, "2부 수치표 · 위상 기본 효과 (보구 11위상 2.33 · 장신구 8위상 0.54 · 1위상 0)");   // 결과
+            const bool isGem{ std::abs(Data::GetGemDamagePercent(8) - 36.0) < TABLE_TOLERANCE && std::abs(Data::GetGemBaseAttackPercent(8) - 0.8) < TABLE_TOLERANCE && std::abs(Data::GetGemDamagePercent(12) - 50.0) < TABLE_TOLERANCE };   // 보석
+            reporter.Check(isGem, "2부 수치표 · 보석 (8레벨 피해량 36 · 기본 공격력 0.8 · 12레벨 피해량 50)");   // 결과
+            const auto grade{ Data::FindEnchantGrade(Data::EnchantGroup::GROUP_ACCESSORY, Data::EnchantKind::KIND_SKILL_DAMAGE, 1, 0.37) };   // 등급 찾기
+            reporter.Check(grade.has_value() && *grade == Data::EnchantGrade::GRADE_HIGH, "2부 수치표 · 등급 찾기 (장신구 스킬 피해 1위상 0.37 = 상급)");   // 결과
+        }
+
+        // 2부 상대 모델 (V11 축소본 실측값 · 시나리오 배율 · 연마 배율)
+        void CheckPhaseModel(Reporter& reporter, const std::filesystem::path& reportPath)
+        {
+            namespace Data = Models::CombatPhaseData;   // 2부 수치 데이터
+            constexpr double MEASURE_TOLERANCE{ 0.01 };   // 측정값 비교 오차
+            constexpr double RATIO_TOLERANCE{ 1e-6 };     // 배율 비교 오차
+            constexpr double POWER_TOLERANCE{ 0.01 };     // 전투력 비교 오차
+            const std::optional<std::filesystem::path> fixture{ SecondUpdateFixture::FindFixture(reportPath.parent_path(), SecondUpdateFixture::ARMORY_FILE) };   // 축소본
+            if (!fixture.has_value()) { reporter.Check(true, "2부 상대 모델 (건너뜀)", "축소본 없음"); return; }   // 데이터 없는 PC
+            const Models::CharacterArmory armory{ Services::ParseArmory(SecondUpdateFixture::ReadText(*fixture)) };   // 실제 앱 해석기
+            const Core::PhaseCombatState current{ Core::BuildPhaseState(armory) };   // 현재 상태
+            const Core::PhaseMeasure measure{ Core::MeasurePhaseState(current) };    // 잰 값
+            const auto isNear{ [](double actual, double expected, double tolerance) { return std::abs(actual - expected) < tolerance; } };   // 오차 안인지
+            const bool isMeasure{ isNear(measure.m_mainStat, 1960221.0, MEASURE_TOLERANCE) && isNear(measure.m_weaponAttack, 469294.0, MEASURE_TOLERANCE)
+                && isNear(measure.m_flatBaseAttack, 1600.0, MEASURE_TOLERANCE) && isNear(measure.m_baseAttackPercent, 9.50, RATIO_TOLERANCE)
+                && isNear(measure.m_skillPercent, 6.30, RATIO_TOLERANCE) && isNear(measure.m_gemDamageMean, 1.36, RATIO_TOLERANCE)
+                && isNear(measure.m_prowessFactor, 1.020306, RATIO_TOLERANCE) && isNear(measure.m_attack, 430511.26, MEASURE_TOLERANCE) };   // 측정값
+            reporter.Check(isMeasure, "2부 상대 모델 · 축소본 측정값 (주스탯 · 무기 공격력 · 기본 공격력 · 스킬 % · 보석 평균 · 기량 · 공격력)",
+                std::format("주스탯 {} · 무기 {} · 기본 {} · 기본% {} · 스킬% {} · 보석 {} · 기량 {:.6f} · 공격력 {:.2f}", measure.m_mainStat, measure.m_weaponAttack,
+                    measure.m_flatBaseAttack, measure.m_baseAttackPercent, measure.m_skillPercent, measure.m_gemDamageMean, measure.m_prowessFactor, measure.m_attack));   // 실제 값
+
+            // 시나리오: 실제 전투력 6,205.77 기준 (배율 · 예상 전투력)
+            constexpr double ACTUAL_POWER{ 6205.77 };   // 실제 전투력
+            reporter.Check(armory.m_combatPower.has_value() && isNear(*armory.m_combatPower, ACTUAL_POWER, POWER_TOLERANCE), "2부 상대 모델 · 축소본 실제 전투력 6,205.77",
+                std::format("{}", armory.m_combatPower.value_or(-1.0)));   // 결과
+            struct Scenario { std::string_view m_name; double m_ratio; double m_power; Core::PhaseCombatState m_target; };   // 시나리오 하나
+            const auto findSlot{ [](Core::PhaseCombatState& state, std::string_view type) -> Core::PhaseSlot* { for (Core::PhaseSlot& slot : state.m_slots) { if (slot.m_type == type) return &slot; } return nullptr; } };   // 슬롯 찾기
+            Core::PhaseCombatState unchanged{ current };                                            // 바꾼 것 없음
+            Core::PhaseCombatState gemsTen{ current };                                              // 보석 전부 10레벨
+            std::ranges::fill(gemsTen.m_gemLevels, 10);                                             // 10레벨
+            Core::PhaseCombatState prowess{ current };                                              // 기량 171
+            prowess.m_prowess = 171.0;                                                              // 171
+            Core::PhaseCombatState sigil{ current };                                                // 인장 위상 5
+            if (Core::PhaseSlot* slot{ findSlot(sigil, "인장") }) Core::ApplySlotPhase(*slot, 5);   // 위상 5
+            Core::PhaseCombatState necklace{ current };                                             // 목걸이 1줄 → 스킬 위력 최상급
+            if (Core::PhaseSlot* slot{ findSlot(necklace, "목걸이") }) Core::ApplyEnchantLine(*slot, 0, Data::EnchantKind::KIND_SKILL_POWER, Data::EnchantGrade::GRADE_HIGHEST);   // 첫 줄
+            const std::array<Scenario, 5> scenarios{ {
+                { "바꾼 것 없음", 1.0, 6205.77, unchanged }, { "보석 전부 10레벨", 1.101370, 6834.85, gemsTen }, { "기량 171", 1.028031, 6379.72, prowess },
+                { "인장 위상 5", 1.005117, 6237.53, sigil }, { "목걸이 1줄 스킬 위력 최상급", 1.001223, 6213.36, necklace } } };   // 기대값
+            for (const Scenario& scenario : scenarios)   // 시나리오마다
+            {
+                const Core::PhaseCombatResult result{ Core::CalculatePhaseCombat(armory.m_combatPower, current, scenario.m_target) };   // 계산
+                const bool isPassed{ isNear(result.m_totalRatio, scenario.m_ratio, RATIO_TOLERANCE) && result.m_predictedPower.has_value() && isNear(*result.m_predictedPower, scenario.m_power, POWER_TOLERANCE) };   // 배율 · 전투력
+                reporter.Check(isPassed, std::format("2부 상대 모델 · {} (배율 {:.6f} · 전투력 {:.2f})", scenario.m_name, scenario.m_ratio, scenario.m_power),
+                    std::format("배율 {:.6f} · 전투력 {:.2f}", result.m_totalRatio, result.m_predictedPower.value_or(-1.0)));   // 실제 값
+            }
+
+            // 연마 배율: 직접 만든 상태 (주스탯 1,000,000 · 무기 공격력 100,000 · 무기 줄 하나)
+            constexpr double POLISH_MAIN_STAT{ 1000000.0 };    // 주스탯
+            constexpr double POLISH_WEAPON_ATTACK{ 100000.0 }; // 무기 공격력
+            struct PolishScenario { std::string_view m_name; Data::PolishKind m_kind; bool m_isPercent; double m_from; double m_to; double m_ratio; };   // 연마 시나리오
+            const std::array<PolishScenario, 3> polishScenarios{ {
+                { "무기 공격력 0.30% → 0.90%", Data::PolishKind::KIND_WEAPON_ATTACK_PERCENT, true, 0.30, 0.90, 1.0029866 },
+                { "기본 공격력 600 → 1800", Data::PolishKind::KIND_BASE_ATTACK, false, 600.0, 1800.0, 1.0092522 },
+                { "힘민지 3900 → 11700", Data::PolishKind::KIND_MAIN_STAT, false, 3900.0, 11700.0, 1.0038773 } } };   // 기대 배율
+            for (const PolishScenario& scenario : polishScenarios)   // 시나리오마다
+            {
+                Core::PhaseCombatState before;                       // 연마 전
+                before.m_baseMainStat = POLISH_MAIN_STAT;            // 주스탯
+                before.m_baseWeaponAttack = POLISH_WEAPON_ATTACK;    // 무기 공격력
+                Core::PhasePolishPart part;                          // 무기 연마 부위
+                part.m_type = "무기";                                // 무기
+                part.m_group = Data::PolishGroup::GROUP_WEAPON;      // 무기 묶음
+                part.m_lines.push_back(Core::PhasePolishLine{ scenario.m_kind, scenario.m_from, scenario.m_isPercent, std::string{ Data::GetPolishKindName(scenario.m_kind) } });   // 줄 하나
+                before.m_polishParts.push_back(part);                // 부위 추가
+                Core::PhaseCombatState after{ before };              // 연마 뒤
+                after.m_polishParts[0].m_lines[0].m_value = scenario.m_to;   // 수치 바꿈
+                const Core::PhaseCombatResult result{ Core::CalculatePhaseCombat(std::nullopt, before, after) };   // 계산
+                reporter.Check(isNear(result.m_totalRatio, scenario.m_ratio, RATIO_TOLERANCE), std::format("2부 상대 모델 · 연마 {} (배율 {:.7f})", scenario.m_name, scenario.m_ratio),
+                    std::format("배율 {:.7f}", result.m_totalRatio));   // 실제 값
+            }
+            reporter.Note("저장 파일 옛 키 보존 검사 건너뜀 (CombatSimulatorStore가 사용자 폴더 고정이라 격리 경로를 주입할 수 없음)");   // 못 함
+        }
+
         // 4. 자산 계산: 재료 7종만 · 묶음 아님 · 한 재료 실패는 나머지 반영 · API 오류는 위로
         void CheckAssetFetch(Reporter& reporter)
         {
@@ -2567,8 +2742,8 @@ namespace LostArkMultiTool::Core::SelfTest
             };
             using Row = Vision::BuffRow;   // 줄 이름 줄임
             const std::array<RawSample, 2> samples{ {
-                { L"buff_raw_serka_1.webp", { { 715, 883, Row::ROW_OTHERS, "" }, { 743, 883, Row::ROW_OTHERS, "" }, { 773, 883, Row::ROW_OTHERS, "33s" },
-                    { 801, 883, Row::ROW_OTHERS, "5s" }, { 830, 883, Row::ROW_OTHERS, "" }, { 830, 942, Row::ROW_SELF, "17s" } } },
+                { L"buff_raw_serka_1.webp", { { 715, 883, Row::ROW_OTHERS, "35s" }, { 743, 883, Row::ROW_OTHERS, "9s" }, { 773, 883, Row::ROW_OTHERS, "33s" },
+                    { 801, 883, Row::ROW_OTHERS, "5s" }, { 830, 883, Row::ROW_OTHERS, "33s" }, { 830, 942, Row::ROW_SELF, "17s" } } },
                 { L"buff_raw_serka_2.webp", { { 743, 880, Row::ROW_OTHERS, "6s" }, { 772, 880, Row::ROW_OTHERS, "25s" }, { 801, 880, Row::ROW_OTHERS, "34s" },
                     { 830, 880, Row::ROW_OTHERS, "34s" }, { 831, 939, Row::ROW_SELF, "6s" } } } } };   // 정재 원본 기대값
             for (const RawSample& sample : samples)   // 샘플마다
@@ -2606,6 +2781,93 @@ namespace LostArkMultiTool::Core::SelfTest
                 reporter.Check(icons.size() == sample.m_icons.size() && matched == sample.m_icons.size() && textPassed == textChecked && isDetectEmpty,
                     std::format("버프 박스 없는 원본 {} (아이콘 {}개 · 줄 · 위치 ±2px · 남은 시간 글자 · Detect 결과 없음)", name, sample.m_icons.size()),
                     std::format("아이콘 {}개 · 위치 {} · 글자 {}/{} · Detect 없음 {}{}", icons.size(), matched, textPassed, textChecked, isDetectEmpty, failures));   // 결과
+            }
+        }
+
+        // 보스 디버프 줄 (2026-12-24): 원본 샘플에서 디버프 아이콘 위치 · 남은 시간 글자
+        void CheckBuffRawDebuffs(Reporter& reporter, const std::filesystem::path& reportPath)
+        {
+            const auto folder{ FindSampleFolder(reportPath.parent_path()) };   // Verify/screens
+            if (!folder.has_value()) { reporter.Check(true, "버프 원본 디버프 (건너뜀)", "Verify/screens 없음"); return; }   // 데이터 없는 PC
+            const std::filesystem::path rawFolder{ folder->parent_path() / L"vision" / L"2026-12-24" };   // 원본 샘플 폴더
+            constexpr int POSITION_TOLERANCE{ 2 };   // 위치 허용 오차 (픽셀)
+            struct DebuffIcon { int m_x; int m_y; std::string_view m_text; };   // 기대 디버프 아이콘 (위치 · 글자)
+            struct DebuffSample { std::wstring_view m_file; std::vector<DebuffIcon> m_icons; };   // 샘플 한 장
+            const std::array<DebuffSample, 2> samples{ {
+                { L"buff_raw_serka_1.webp", { { 931, 182, "5s" }, { 959, 182, "11s" } } },   // 아이콘 2개
+                { L"buff_raw_serka_2.webp", { { 932, 179, "0.4s" } } } } };                  // 아이콘 1개
+            for (const DebuffSample& sample : samples)   // 샘플마다
+            {
+                const std::string name{ Core::TextEncoding::WideToUTF8(std::wstring{ sample.m_file }) };   // 보고용 이름
+                const auto frame{ Vision::ImageFile::Load(rawFolder / sample.m_file) };   // 이미지
+                if (!frame.has_value()) { reporter.Check(true, std::format("버프 원본 디버프 {} (건너뜀)", name), "파일 없음"); continue; }   // 없으면 건너뜀
+                const Vision::PixelRect area{ Vision::BuffDetector::GetDebuffArea(frame->GetWidth(), frame->GetHeight()) };   // 디버프 영역
+                const std::vector<Vision::PixelRect> icons{ Vision::BuffDetector::FindIcons(*frame, area, true) };           // 아이콘들
+                std::size_t matched{};   // 위치와 글자가 모두 맞은 수
+                std::string failures;    // 틀린 것
+                for (const DebuffIcon& expected : sample.m_icons)   // 기대 아이콘마다
+                {
+                    const auto found{ std::ranges::find_if(icons, [&expected](const Vision::PixelRect& icon) { return std::abs(icon.m_x - expected.m_x) <= POSITION_TOLERANCE && std::abs(icon.m_y - expected.m_y) <= POSITION_TOLERANCE; }) };   // 위치 일치
+                    if (found == icons.end()) { failures += std::format(" [({}, {}) 아이콘 없음]", expected.m_x, expected.m_y); continue; }   // 못 찾음
+                    const std::optional<std::string> text{ Vision::BuffDetector::ReadText(*frame, *found, true) };   // 남은 시간 글자
+                    if (text.has_value() && *text == expected.m_text) ++matched;   // 맞음
+                    else failures += std::format(" [({}, {}): {} (정답 {})]", expected.m_x, expected.m_y, text.value_or("없음"), expected.m_text);   // 틀림
+                }
+                reporter.Check(icons.size() == sample.m_icons.size() && matched == sample.m_icons.size(),
+                    std::format("버프 원본 디버프 {} (아이콘 {}개 · 위치 ±2px · 남은 시간 글자)", name, sample.m_icons.size()),
+                    std::format("아이콘 {}개 · 맞음 {}{}", icons.size(), matched, failures));   // 결과
+            }
+        }
+
+        // 세르카 원본 화면 (2026-12-24): 광폭화 시계 · 콘텐츠 인원 · 전투 분석기 실제 OCR
+        void CheckSerkaRaidSamples(Reporter& reporter, const std::filesystem::path& reportPath)
+        {
+            const auto folder{ FindSampleFolder(reportPath.parent_path()) };   // Verify/screens
+            if (!folder.has_value()) { reporter.Check(true, "세르카 원본 OCR (건너뜀)", "Verify/screens 없음"); return; }   // 데이터 없는 PC
+            const std::filesystem::path rawFolder{ folder->parent_path() / L"vision" / L"2026-12-24" };   // 원본 샘플 폴더
+            struct SerkaCase
+            {
+                std::wstring_view m_file;       // 파일 이름
+                int m_seconds;                  // 기대 광폭화 남은 초
+                int m_raidSize;                 // 기대 인원
+                std::int64_t m_damage;          // 기대 피해량
+                std::int64_t m_dps;             // 기대 DPS
+            };
+            const std::array<SerkaCase, 2> cases{ {
+                { L"buff_raw_serka_1.webp", 598, 4, 20'214'200, 2'246'000 },       // 9:58 · 4인
+                { L"buff_raw_serka_2.webp", 587, 4, 534'000'000, 26'727'500 } } };  // 9:47 · 4인
+            std::array<std::optional<Vision::BossTimerReading>, 2> timers{};      // 광폭화 시계
+            std::array<std::optional<int>, 2> sizes{};                            // 인원
+            std::array<std::optional<Vision::CombatReading>, 2> combats{};        // 전투 분석기
+            std::array<bool, 2> isLoaded{};                                       // 파일을 읽었는지
+            std::thread worker{ [&]                                               // OCR 일꾼 스레드
+                {
+                    const Vision::VisionApartment apartment;                      // WinRT 준비
+                    const Vision::TextRecognizer recognizer;                      // OCR
+                    for (std::size_t index{}; index < cases.size(); ++index)      // 샘플마다
+                    {
+                        const auto frame{ Vision::ImageFile::Load(rawFolder / cases[index].m_file) };   // 이미지
+                        if (!frame.has_value()) continue;                         // 없으면 건너뜀
+                        isLoaded[index] = true;                                   // 읽음
+                        timers[index] = Vision::BossTimerDetector::Detect(*frame, recognizer);   // 시계
+                        const auto boss{ Vision::BossHealthDetector::Detect(*frame, recognizer) };   // 체력 숫자 줄 위치
+                        sizes[index] = Vision::BossTimerDetector::DetectRaidSize(*frame, recognizer, boss.has_value() ? boss->m_textBounds : std::nullopt);   // 인원
+                        combats[index] = Vision::CombatAnalyzerDetector::Detect(*frame, recognizer);   // 전투 분석기
+                    }
+                } };
+            worker.join();   // 기다림
+            for (std::size_t index{}; index < cases.size(); ++index)   // 결과 확인
+            {
+                const std::string name{ Core::TextEncoding::WideToUTF8(std::wstring{ cases[index].m_file }) };   // 보고용 이름
+                if (!isLoaded[index]) { reporter.Check(true, std::format("세르카 원본 OCR {} (건너뜀)", name), "파일 없음"); continue; }   // 없으면 건너뜀
+                const bool isTimer{ timers[index].has_value() && timers[index]->m_seconds == cases[index].m_seconds && timers[index]->m_isEnrage };   // 광폭화 시계
+                const bool isSize{ sizes[index].value_or(0) == cases[index].m_raidSize };   // 인원
+                const bool isCombat{ combats[index].has_value() && combats[index]->m_damage == cases[index].m_damage && combats[index]->m_dps == cases[index].m_dps };   // 피해량 · DPS
+                reporter.Check(isTimer && isSize && isCombat, std::format("세르카 원본 OCR {} (광폭화 시계 · 인원 · 피해량 · DPS)", name),
+                    std::format("시계 {} (광폭화 {}) · 인원 {} · 피해량 {} · DPS {}",
+                        timers[index].has_value() ? timers[index]->m_seconds : -1, timers[index].has_value() && timers[index]->m_isEnrage,
+                        sizes[index].value_or(-1), combats[index].has_value() ? combats[index]->m_damage.value_or(-1) : -1,
+                        combats[index].has_value() ? combats[index]->m_dps.value_or(-1) : -1));   // 실제 값
             }
         }
     }
@@ -2647,8 +2909,13 @@ namespace LostArkMultiTool::Core::SelfTest
             CheckScrollNames(reporter, reportPath);              // 2부 주문서 이름 해석 · 카테고리
             CheckScrollQuotes(reporter);                         // 2부 주문서 거래 횟수 구분 · 페이지
             CheckMaterialValue(reporter);                        // 귀속재료 재료 가치 = (상위 + 하위) × 단가
+            CheckArmoryPhaseTwo(reporter, reportPath);           // 2부 무기고 신규 부위 · 마력 주입 줄 · 능력치
+            CheckPhaseTables(reporter);                          // 2부 수치표
+            CheckPhaseModel(reporter, reportPath);               // 2부 상대 모델
             CheckBuffRows(reporter, reportPath);                 // 버프 2줄 배치
             CheckBuffRawSamples(reporter, reportPath);           // 버프 박스 없는 원본 (붙은 숫자 자르기)
+            CheckBuffRawDebuffs(reporter, reportPath);           // 보스 디버프 원본 (위치 · 글자)
+            CheckSerkaRaidSamples(reporter, reportPath);         // 세르카 원본 OCR (시계 · 인원 · 전투 분석기)
             CheckRefineBookSecondUpdate(reporter);               // 2부 강화책 정렬
             CheckParadiseManualInput(reporter);                  // 낙원력 손 입력
             CheckPanelUserBounds(reporter);                      // 오버레이 패널 사용자 위치

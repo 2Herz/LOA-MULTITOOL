@@ -4,6 +4,7 @@ import std;  // 표준 라이브러리 모듈 가져오기
 import LostArkMultiTool.Core.APPConstants;  // 앱 상수 모듈 가져오기
 import LostArkMultiTool.Models.CharacterArmory;  // 캐릭터 무기고 모델 모듈 가져오기
 import LostArkMultiTool.Models.CombatExtraState;  // 추가 장착 상태 모듈 가져오기
+import LostArkMultiTool.Models.CombatPhaseData;  // 2부 수치 데이터 모듈 가져오기 (위상 · 보석 · 기량 범위)
 import LostArkMultiTool.Services.JSONFileStore;  // JSON 파일 저장소 모듈 가져오기
 import LostArkMultiTool.Services.JSONValue;  // JSON 값 모듈 가져오기
 
@@ -70,6 +71,21 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
         constexpr int MAX_STORED_VALUE{ 100000 };                 // 손으로 고친 파일의 이상한 값을 막는 상한
         constexpr int MAX_AVATAR_GRADE{ static_cast<int>(Models::AvatarGrade::AVATAR_LEGENDARY) };  // 아바타 등급 최대값 (전설)
         constexpr int MAX_CORE_GRADE{ static_cast<int>(Models::ArkCoreGrade::CORE_ANCIENT) };  // 아크 코어 등급 최대값 (고대)
+
+        // ===== 2부("Phase2" 묶음) JSON 키 · 범위 =====
+        constexpr std::string_view KEY_PHASE2{ "Phase2" };     // 2부 목표 묶음 키
+        constexpr std::string_view KEY_PROWESS{ "Prowess" };   // 기량 목표 키
+        constexpr std::string_view KEY_SLOTS{ "Slots" };       // 마력 주입 슬롯 목표 배열 키
+        constexpr std::string_view KEY_PHASE{ "Phase" };       // 목표 위상 키
+        constexpr std::string_view KEY_LINES{ "Lines" };       // 줄 목표 배열 키
+        constexpr std::string_view KEY_KIND{ "Kind" };         // 옵션 종류 키
+        constexpr std::string_view KEY_POLISH{ "Polish" };     // 연마 부위 목표 배열 키
+        constexpr int PHASE_MAX_GEM_LEVEL{ Models::CombatPhaseData::MAX_GEM_LEVEL };   // 2부 보석 최대 레벨 (성휘 12)
+        constexpr int PHASE_MAX_PHASE{ Models::CombatPhaseData::MAX_PHASE };           // 2부 최고 위상
+        constexpr int PHASE_MAX_PROWESS{ Models::CombatPhaseData::MAX_PROWESS };       // 2부 기량 상한
+
+        // 이 저장소가 직접 읽고 쓰는 최상위 키 (이 밖의 키는 저장할 때 읽은 그대로 다시 씀 → 사용자 데이터를 지우지 않음)
+        constexpr std::array<std::string_view, 7> MANAGED_KEYS{ "CharacterName", "Targets", "WeaponQuality", "ArmorQuality", "GemTargets", "Extra", "Phase2" };
 
         [[nodiscard]] JSONValue MakeString(const std::string& value)  // 문자열을 JSON 문자열로 만들기
         {
@@ -237,6 +253,78 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
             }
             return Models::CombatExtra::Clamp(extra);  // 입력 범위에 맞춰 보정하고 반환
         }
+
+        // 2부 목표 묶음 읽기 (타입이 다른 칸 · 모르는 키는 건너뜀 → 예외 없음)
+        [[nodiscard]] CombatPhaseSettings ReadPhase(const JSONValue& root)
+        {
+            CombatPhaseSettings phase;  // 읽은 2부 목표
+            ReadString(root.FindMember(KEY_CHARACTER_NAME), phase.m_characterName);  // 목표를 만든 캐릭터
+            for (const JSONValue& level : root.FindMember(KEY_GEM_TARGETS).GetItems())  // 보석 목표 레벨마다
+            {
+                phase.m_gemTargets.push_back(ReadInt(level, PHASE_MAX_GEM_LEVEL).value_or(MIN_VALUE));  // 0 ~ 12 (0 = 현재 유지, 매니저가 거름)
+            }
+            phase.m_prowessTarget = ReadInt(root.FindMember(KEY_PROWESS), PHASE_MAX_PROWESS);  // 기량 목표 (숫자가 아니면 없음)
+            for (const JSONValue& slot : root.FindMember(KEY_SLOTS).GetItems())  // 마력 주입 슬롯 목표마다
+            {
+                CombatPhaseSlotTarget target;  // 슬롯 목표
+                ReadString(slot.FindMember(KEY_TYPE), target.m_type);  // 부위 Type
+                target.m_phase = ReadInt(slot.FindMember(KEY_PHASE), PHASE_MAX_PHASE).value_or(MIN_VALUE);  // 목표 위상 (없으면 0 = 현재 유지)
+                for (const JSONValue& line : slot.FindMember(KEY_LINES).GetItems())  // 줄 목표마다
+                {
+                    CombatPhaseLineTarget lineTarget;  // 줄 목표
+                    ReadString(line.FindMember(KEY_KIND), lineTarget.m_kind);  // 옵션 종류 이름
+                    ReadString(line.FindMember(KEY_GRADE), lineTarget.m_grade);  // 옵션 등급 이름
+                    target.m_lines.push_back(std::move(lineTarget));  // 줄 목표 추가
+                }
+                phase.m_slotTargets.push_back(std::move(target));  // 슬롯 목표 추가
+            }
+            for (const JSONValue& part : root.FindMember(KEY_POLISH).GetItems())  // 연마 부위 목표마다
+            {
+                CombatPolishPartTarget target;  // 부위 목표
+                ReadString(part.FindMember(KEY_TYPE), target.m_type);  // 부위 Type
+                for (const JSONValue& line : part.FindMember(KEY_LINES).GetItems())  // 줄 목표마다
+                {
+                    std::string key;  // 종류 키 (문자열이 아니면 빈 글자 = 현재 유지)
+                    ReadString(line, key);  // 종류 키 읽기
+                    target.m_lines.push_back(std::move(key));  // 줄 목표 추가
+                }
+                phase.m_polishTargets.push_back(std::move(target));  // 부위 목표 추가
+            }
+            return phase;  // 2부 목표 반환
+        }
+
+        // 2부 목표 묶음 쓰기
+        [[nodiscard]] JSONValue WritePhase(const CombatPhaseSettings& phase)
+        {
+            std::vector<JSONValue> slots;  // 슬롯 목표 JSON 목록
+            slots.reserve(phase.m_slotTargets.size());  // 개수만큼 메모리 미리 확보
+            for (const CombatPhaseSlotTarget& slot : phase.m_slotTargets)  // 슬롯 목표마다
+            {
+                std::vector<JSONValue> lines;  // 줄 목표 JSON 목록
+                lines.reserve(slot.m_lines.size());  // 개수만큼 메모리 미리 확보
+                for (const CombatPhaseLineTarget& line : slot.m_lines) lines.push_back(MakeObject({ { KEY_KIND, MakeString(line.m_kind) }, { KEY_GRADE, MakeString(line.m_grade) } }));  // 종류 · 등급 이름
+                slots.push_back(MakeObject({ { KEY_TYPE, MakeString(slot.m_type) }, { KEY_PHASE, MakeNumber(slot.m_phase) }, { KEY_LINES, JSONValue::CreateArray(std::move(lines)) } }));  // Type · 위상 · 줄
+            }
+            std::vector<JSONValue> polish;  // 연마 부위 목표 JSON 목록
+            polish.reserve(phase.m_polishTargets.size());  // 개수만큼 메모리 미리 확보
+            for (const CombatPolishPartTarget& part : phase.m_polishTargets)  // 부위 목표마다
+            {
+                polish.push_back(MakeObject({ { KEY_TYPE, MakeString(part.m_type) }, { KEY_LINES, MakeStrings(part.m_lines) } }));  // Type · 줄별 종류 키
+            }
+
+            std::vector<std::string> keys{ std::string{ KEY_CHARACTER_NAME }, std::string{ KEY_GEM_TARGETS } };  // 키 목록 (캐릭터 · 보석)
+            std::vector<JSONValue> values{ MakeString(phase.m_characterName), MakeNumbers(phase.m_gemTargets) };  // 값 목록
+            if (phase.m_prowessTarget.has_value())  // 기량 목표가 있으면
+            {
+                keys.emplace_back(KEY_PROWESS);  // 키 추가
+                values.push_back(MakeNumber(*phase.m_prowessTarget));  // 값 추가
+            }
+            keys.emplace_back(KEY_SLOTS);  // 슬롯 목표 키
+            values.push_back(JSONValue::CreateArray(std::move(slots)));  // 슬롯 목표 값
+            keys.emplace_back(KEY_POLISH);  // 연마 목표 키
+            values.push_back(JSONValue::CreateArray(std::move(polish)));  // 연마 목표 값
+            return JSONValue::CreateObject(std::move(keys), std::move(values));  // 2부 목표 객체 반환
+        }
     }
 
     CombatSimulatorStore::CombatSimulatorStore()  // 생성자: 저장 파일 이름으로 파일 저장소 초기화
@@ -249,7 +337,8 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
     {
         // 변환이 끝까지 성공한 파일만 반영 (실패하면 백업으로 다시 시도, 둘 다 없으면 기본값)
         std::optional<CombatSimulatorSettings> loaded;  // 변환에 성공한 설정을 담을 임시 값
-        JSONLoadResult result{ m_fileStore.Load([&loaded](const JSONValue& root)  // 파일 저장소가 읽어 준 루트를 변환
+        JSONValue loadedRoot;  // 변환에 성공한 파일 전체 (모르는 키 보관용)
+        JSONLoadResult result{ m_fileStore.Load([&loaded, &loadedRoot](const JSONValue& root)  // 파일 저장소가 읽어 준 루트를 변환
         {
             if (root.GetType() != JSONType::OBJECT_VALUE) throw std::runtime_error{ "전투력 시뮬레이터 저장 파일 형식이 올바르지 않습니다." };  // 루트가 객체가 아니면 예외 (백업으로 재시도)
 
@@ -271,11 +360,17 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
                 settings.m_gemTargets.push_back(ReadInt(level, MAX_GEM_LEVEL).value_or(MIN_VALUE));   // 0 ~ 10 (6 미만 = 현재 그대로 둔 보석, 매니저가 거름)
             }
             if (const JSONValue& extra{ root.FindMember(KEY_EXTRA) }; extra.GetType() == JSONType::OBJECT_VALUE) settings.m_extraTarget = ReadExtra(extra, Models::ExtraState{});  // 추가 시스템 목표가 객체이면 읽기
+            if (const JSONValue& phase{ root.FindMember(KEY_PHASE2) }; phase.GetType() == JSONType::OBJECT_VALUE) settings.m_phase = ReadPhase(phase);  // 2부 목표가 객체이면 읽기
+            loadedRoot = root;  // 파일 전체 보관 (모르는 키를 저장할 때 다시 씀)
             loaded = std::move(settings);  // 변환 성공 시 임시 값에 보관
         }) };
 
         m_loadWarning = std::move(result.m_warning);  // 경고 메시지 보관
-        if (loaded.has_value()) m_settings = std::move(*loaded);  // 성공했으면 설정 반영
+        if (loaded.has_value())  // 성공했으면
+        {
+            m_settings = std::move(*loaded);  // 설정 반영
+            m_loadedRoot = std::move(loadedRoot);  // 파일 전체 반영
+        }
     }
 
     const CombatSimulatorSettings& CombatSimulatorStore::GetSettings() const noexcept  // 설정 읽기 (const)
@@ -333,6 +428,21 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
         {
             keys.emplace_back(KEY_EXTRA);  // 키 추가
             values.push_back(WriteExtra(*m_settings.m_extraTarget));  // 값 추가
+        }
+        if (!m_settings.m_phase.m_characterName.empty())  // 2부 목표가 있으면 저장
+        {
+            keys.emplace_back(KEY_PHASE2);  // 키 추가
+            values.push_back(WritePhase(m_settings.m_phase));  // 값 추가
+        }
+
+        // 이 저장소가 모르는 최상위 키는 읽은 그대로 다시 씀 (다른 버전이 넣은 값 · 사용자 데이터를 지우지 않음)
+        const std::vector<std::string>& loadedKeys{ m_loadedRoot.GetKeys() };      // 불러온 파일의 키 목록
+        const std::vector<JSONValue>& loadedValues{ m_loadedRoot.GetValues() };    // 불러온 파일의 값 목록
+        for (std::size_t index{}; index < loadedKeys.size() && index < loadedValues.size(); ++index)  // 키마다
+        {
+            if (std::ranges::find(MANAGED_KEYS, std::string_view{ loadedKeys[index] }) != MANAGED_KEYS.end()) continue;  // 직접 쓰는 키는 건너뜀
+            keys.push_back(loadedKeys[index]);  // 모르는 키 그대로
+            values.push_back(loadedValues[index]);  // 모르는 값 그대로
         }
 
         m_fileStore.Save(WriteJSONText(JSONValue::CreateObject(std::move(keys), std::move(values))));  // JSON 텍스트로 만들어 파일 저장소에 저장

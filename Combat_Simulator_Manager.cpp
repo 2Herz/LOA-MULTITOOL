@@ -3,9 +3,7 @@ module LostArkMultiTool.Views.CombatSimulatorManager;  // 전투력 시뮬레이
 import std;  // 표준 라이브러리 모듈 가져오기
 import LostArkMultiTool.Core.APPExceptions;  // 앱 예외 모듈 가져오기
 import LostArkMultiTool.Core.BackgroundTask;  // 백그라운드 작업 모듈 가져오기
-import LostArkMultiTool.Core.CombatExtraComponent;  // 추가 장착 배율 요소 모듈 가져오기 (모르는 혼돈 코어 검사)
-import LostArkMultiTool.Core.CombatFactorComponent;  // 배율 요소 모듈 가져오기
-import LostArkMultiTool.Core.CombatPowerCalculator;  // 전투력 계산기 모듈 가져오기
+import LostArkMultiTool.Core.CombatPhaseModel;  // 2부 전투력 상대 모델 가져오기
 import LostArkMultiTool.Core.Input;  // 입력 모듈 가져오기
 import LostArkMultiTool.Core.LocalTime;  // 현지 시간 모듈 가져오기
 import LostArkMultiTool.Core.MarketAPI;  // 시장 API 모듈 가져오기
@@ -16,107 +14,86 @@ import LostArkMultiTool.Core.Renderer;  // 렌더러 모듈 가져오기
 import LostArkMultiTool.Core.TextEncoding;  // 글자 인코딩 모듈 가져오기
 import LostArkMultiTool.Core.ToolContext;  // 도구 문맥 모듈 가져오기
 import LostArkMultiTool.Models.CharacterArmory;  // 캐릭터 무기고 모델 가져오기
-import LostArkMultiTool.Models.CombatCoefficientData;  // 계수 데이터 모듈 가져오기
-import LostArkMultiTool.Models.CombatExtraState;  // 추가 장착 상태 모델 가져오기
-import LostArkMultiTool.Models.CombatState;  // 전투력 상태 모델 가져오기
+import LostArkMultiTool.Models.CombatExtraState;  // 역할(딜러 · 서포터) 가져오기
+import LostArkMultiTool.Models.CombatPhaseData;  // 2부 수치 데이터 가져오기 (위상 · 보석 · 기량 범위)
 import LostArkMultiTool.Models.RateLimitState;  // 호출 한도 상태 모델 가져오기
 import LostArkMultiTool.Services.CombatSimulatorStore;  // 전투력 시뮬레이터 저장소 가져오기
-import LostArkMultiTool.Views.CombatExtraEditor;  // 추가 장착 편집기 가져오기
+import LostArkMultiTool.Views.CombatPhaseEditor;  // 2부 목록형 카드 편집기 가져오기
 import LostArkMultiTool.Views.CombatSimulatorView;  // 전투력 시뮬레이터 화면 가져오기
 
 namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 {
     namespace  // 파일 내부 전용 상수 · 보조 함수 영역 시작
     {
+        namespace Data = Models::CombatPhaseData;  // 2부 수치 데이터 네임스페이스 별칭
+
         constexpr std::wstring_view TAB_TITLE{ L"전투력 시뮬레이터" };  // 탭 제목
 
+        // ===== 2부 카드 (CombatCard 이름은 1부 그대로, 쓰임새만 바뀜) =====
+        constexpr CombatCard CARD_ENCHANT{ CombatCard::CARD_ACCESSORY };   // 마력 주입 효과 카드
+        constexpr CombatCard CARD_POLISH{ CombatCard::CARD_ARK_GRID };     // 연마 효과 카드
+        constexpr CombatCard CARD_EXCLUDED{ CombatCard::CARD_BRACELET };   // 계산 제외 카드
+        constexpr CombatCard CARD_BREAKDOWN{ CombatCard::CARD_PASSIVE };   // 계산 내역 카드
+
+        // ===== 장비 표 =====
+        constexpr std::size_t REFINE_ROW_COUNT{ 8 };   // 슬롯 재련 부위 행 수 (무기 · 투구 · 견갑 · 상의 · 하의 · 장갑 · 완갑 · 허리띠, 그 뒤가 마력 주입 슬롯 행)
+        constexpr std::array<std::wstring_view, REFINE_ROW_COUNT> REFINE_PART_NAMES{ L"무기", L"투구", L"견갑", L"상의", L"하의", L"장갑", L"완갑", L"허리띠" };   // 장비가 없을 때 부위 이름
+        constexpr std::size_t VAMBRACE_ROW{ 6 };   // 완갑 행 번호
+        constexpr std::size_t BELT_ROW{ 7 };       // 허리띠 행 번호
+        static_assert(Models::GEAR_PART_COUNT == VAMBRACE_ROW && VAMBRACE_ROW + 1 == BELT_ROW && BELT_ROW + 1 == REFINE_ROW_COUNT, "장비 표 위 8행 = GearPart 6부위 + 완갑 + 허리띠");  // 행 번호 규칙 검사 (컴파일 시간)
+
         // ===== 입력 범위 =====
-        constexpr int MIN_QUALITY{ 0 };  // 무기 품질 최소값
-        constexpr int MAX_QUALITY{ 100 };  // 무기 품질 최대값
-        constexpr std::size_t GEM_KEEP_INDEX{ 0 };   // 보석 목표 0번 = 현재 유지, 1번부터 = 6레벨 ..., 마지막 = 개별 설정
+        constexpr std::size_t GEM_KEEP_INDEX{ 0 };          // 보석 목표 0번 = 현재 유지, 1번부터 = 1레벨 ..., 마지막 = 개별 설정
         constexpr std::size_t FIRST_GEM_LEVEL_INDEX{ 1 };   // 선택지 1번 = MIN_GEM_LEVEL
-        constexpr int MIN_GEM_LEVEL{ 6 };            // 보석 목표 레벨 범위 (계수 표와 같은 6 ~ 10, 낮은 레벨은 쓰지 않음)
-        constexpr int MAX_GEM_LEVEL{ 10 };  // 보석 최대 레벨
-        constexpr std::string_view ESTHER_GRADE_NAME{ "에스더" };  // 에스더 등급 이름 (API 등급 글자)
+        constexpr int MIN_GEM_LEVEL{ Data::MIN_GEM_LEVEL };   // 보석 목표 최저 레벨 (광휘 1)
+        constexpr int MAX_GEM_LEVEL{ Data::MAX_GEM_LEVEL };   // 보석 목표 최고 레벨 (성휘 12)
 
         // ===== 숫자 표시 =====
         constexpr int POWER_DECIMALS{ 2 };  // 전투력 표시 소수 자릿수
         constexpr int LEVEL_DECIMALS{ 2 };  // 아이템 레벨 표시 소수 자릿수
+        constexpr int INTEGER_DECIMALS{ 0 };   // 정수 표시 소수 자릿수
         constexpr double PERCENT_SCALE{ 100.0 };     // 비율 → 퍼센트
         constexpr double NO_CHANGE_FACTOR{ 1.0 };  // 변화 없음 배율
         constexpr double CHANGE_EPSILON{ 1e-9 };     // 이보다 작은 차이는 변화 없음
         constexpr double FACTOR_DISPLAY_EPSILON{ 5e-5 };   // 배율 내역에서 ×1.0000으로 보이는 요소는 숨김
-        constexpr int MAX_VAMBRACE_TARGET{ Models::MAX_VAMBRACE_LEVEL };  // 완갑 목표 최대 단계
-        constexpr std::string_view VAMBRACE_GRADE_NAME{ "유물" };  // 완갑을 장착하는 등급 이름
 
         // ===== 문구 =====
         constexpr std::wstring_view EMPTY_TEXT{ L"-" };  // 빈 칸 표시 글자
-        constexpr std::wstring_view ENHANCEMENT_FORMAT{ L"+{}" };  // 일반 재련 표시 서식
+        constexpr std::wstring_view ENHANCEMENT_FORMAT{ L"+{}" };  // 슬롯 재련 표시 서식
+        constexpr std::wstring_view POLISH_STAGE_FORMAT{ L"{}단계" };  // 연마 단계 표시 서식
         constexpr std::wstring_view GEM_KEEP_TEXT{ L"현재 유지" };  // 보석 현재 유지 선택지 글자
         constexpr std::wstring_view GEM_INDIVIDUAL_TEXT{ L"개별 설정" };   // 보석 표에서 하나씩 바꾼 상태
         constexpr std::wstring_view GEM_SLOT_FORMAT{ L"{}" };  // 보석 칸 번호 서식
         constexpr std::wstring_view GEM_LEVEL_FORMAT{ L"{}레벨" };  // 보석 레벨 서식
         constexpr std::wstring_view GEM_SUMMARY_FORMAT{ L"보석 {}개" };  // 보석 요약 서식
         constexpr std::wstring_view GEM_COUNT_FORMAT{ L" · {}레벨 {}개" };  // 레벨별 보석 개수 서식
+        constexpr std::wstring_view GEM_DAMAGE_SLOT_TEXT{ L"피해" };  // 피해 칸 보석 표시
+        constexpr std::wstring_view GEM_HASTE_SLOT_TEXT{ L"가속" };   // 가속 칸 보석 표시
         constexpr std::wstring_view NO_GEM_TEXT{ L"장착한 보석이 없어요." };  // 보석 없음 안내 글자
         constexpr std::wstring_view GEM_NOT_LOADED_TEXT{ L"보석: 조회 후 표시돼요." };  // 조회 전 보석 안내 글자
-        constexpr std::wstring_view QUALITY_FORMAT{ L"무기 품질   현재 {}   →   목표" };  // 무기 품질 안내 서식
-        constexpr std::wstring_view QUALITY_ESTHER_TEXT{ L"무기 품질   에스더 무기는 품질이 없어요" };  // 에스더 무기 품질 안내 글자
-        constexpr std::wstring_view QUALITY_UNKNOWN_TEXT{ L"무기 품질   정보 없음" };  // 무기 품질 정보 없음 안내 글자
-        constexpr std::wstring_view ARMOR_QUALITY_FORMAT{ L"방어구 품질 (서폿)   현재 평균 {}   →   목표 (5부위 공통)" };  // 서포터 방어구 품질 안내 서식
+        constexpr std::wstring_view PROWESS_FORMAT{ L"기량 (100당 +2.86%)   현재 {}   →   목표" };  // 기량 안내 서식 (1부 무기 품질 칸 자리)
+        constexpr std::wstring_view PROWESS_NOT_LOADED_TEXT{ L"기량   조회 후 입력할 수 있어요" };   // 조회 전 기량 안내
 
-        constexpr std::wstring_view STATUS_FORMAT{ L"{} · {} · 아이템 레벨 {} · API 전투력 {}" };  // 상태 줄 서식
+        constexpr std::wstring_view STATUS_FORMAT{ L"{} · {} · 아이템 레벨 {} · 실제 전투력 {}" };  // 상태 줄 서식
         constexpr std::wstring_view NO_POWER_TEXT{ L"정보 없음" };  // 전투력 정보 없음 글자
         constexpr std::wstring_view SEARCHING_FORMAT{ L"'{}' 무기고 조회 중..." };  // 조회 중 서식
         constexpr std::wstring_view NOT_SEARCHED_TEXT{ L"캐릭터 이름을 넣고 [조회]를 누르면 무기고를 불러와요." };  // 조회 전 안내 글자
         constexpr std::wstring_view SEARCH_ERROR_FORMAT{ L"조회하지 못했어요: {}" };  // 조회 실패 서식
 
-        constexpr std::wstring_view CURRENT_POWER_FORMAT{ L"{}" };  // 현재 전투력 서식
-        constexpr std::wstring_view PREDICTED_POWER_FORMAT{ L"{}" };  // 예상 전투력 서식
         constexpr std::wstring_view PREDICTED_FACTOR_FORMAT{ L"×{:.4f}" };  // 예상 배율 서식
         constexpr std::wstring_view CHANGE_FORMAT{ L"{}{} ({}{:.2f}%)" };  // 증감 서식
-        constexpr std::wstring_view PREDICTED_FACTOR_LABEL{ L"예상 배율" };  // 전투력 정보가 없을 때 예상 값 이름표
+        constexpr std::wstring_view PREDICTED_FACTOR_LABEL{ L"예상 배율 (추정)" };  // 전투력 정보가 없을 때 예상 값 이름표
         constexpr std::wstring_view SEARCH_DONE_FORMAT{ L"'{}' 조회를 마쳤어요." };  // 조회 완료 토스트 서식
-        constexpr std::wstring_view NO_POWER_CHANGE_TEXT{ L"API 전투력 정보가 없어서 배율만 보여 줘요." };  // 전투력 정보 없음 증감 안내
-        constexpr std::wstring_view ITEM_LEVEL_FORMAT{ L"{} → {}" };  // 예상 아이템 레벨 서식
-        constexpr std::wstring_view FACTOR_PREFIX{ L"배율  " };  // 배율 내역 머리글
+        constexpr std::wstring_view NO_POWER_CHANGE_TEXT{ L"실제 전투력 정보가 없어서 배율만 보여 줘요." };  // 전투력 정보 없음 증감 안내
+        constexpr std::wstring_view ESTIMATE_PREFIX{ L"추정 · 실제 전투력 기준 상대 계산   배율  " };  // 배율 내역 머리글 (추정 표시 + 기준)
         constexpr std::wstring_view FACTOR_ITEM_FORMAT{ L"{} ×{:.4f}" };  // 배율 항목 서식
         constexpr std::wstring_view FACTOR_SEPARATOR{ L" · " };  // 배율 항목 구분 글자
         constexpr std::wstring_view PLUS_TEXT{ L"+" };  // 양수 부호 글자
         constexpr std::wstring_view NO_SIGN_TEXT{ L"" };  // 부호 없음 글자
-        constexpr std::wstring_view FACTOR_GEAR_TEXT{ L"장비" };  // 장비 배율 이름
-        constexpr std::wstring_view FACTOR_QUALITY_TEXT{ L"무기 품질" };  // 무기 품질 배율 이름
-        constexpr std::wstring_view FACTOR_GEM_TEXT{ L"보석" };  // 보석 배율 이름
-        constexpr std::wstring_view FACTOR_VAMBRACE_TEXT{ L"완갑" };  // 완갑 배율 이름
-        constexpr std::wstring_view FACTOR_ACCESSORY_TEXT{ L"악세서리" };  // 악세서리 배율 이름
-        constexpr std::wstring_view FACTOR_BRACELET_TEXT{ L"팔찌" };  // 팔찌 배율 이름
-        constexpr std::wstring_view FACTOR_ENGRAVING_TEXT{ L"스톤 · 각인서" };  // 스톤 · 각인서 배율 이름
-        constexpr std::wstring_view FACTOR_AVATAR_TEXT{ L"아바타" };  // 아바타 배율 이름
-        constexpr std::wstring_view FACTOR_ARK_CORE_TEXT{ L"아크 코어" };  // 아크 코어 배율 이름
-        constexpr std::wstring_view FACTOR_ARK_GEM_TEXT{ L"아크 젬" };  // 아크 젬 배율 이름
-        constexpr std::wstring_view FACTOR_ARK_PASSIVE_TEXT{ L"아크 패시브" };  // 아크 패시브 배율 이름
         constexpr std::wstring_view NO_FACTOR_CHANGE_TEXT{ L"변화 없음" };  // 배율 변화 없음 글자
-        constexpr std::wstring_view ERROR_RANGE_FORMAT{ L"   오차 범위 약 ±{:.2f}%" };  // 오차 범위 서식 (퍼센트)
-        constexpr std::wstring_view ERROR_RANGE_POWER_FORMAT{ L" (±{})" };  // 오차 범위 전투력 서식 (전투력 정보가 있을 때만 덧붙임)
-        constexpr std::wstring_view CHAOS_FALLBACK_NOTE{ L"처음 보는 혼돈 코어 이름은 같은 종류 혼돈 코어의 평균값으로 계산해요." };  // 모르는 혼돈 코어 평균 대체 안내
-        constexpr std::string_view UNCERTAINTY_GEAR{ "GEAR" };  // 오차 표 키: 장비 재련
-        constexpr std::string_view UNCERTAINTY_WEAPON_QUALITY{ "WEAPON_QUALITY" };  // 오차 표 키: 무기 품질 (장비 재련에 가장 가까운 값)
-        constexpr std::string_view UNCERTAINTY_GEM{ "GEM" };  // 오차 표 키: 보석
-        constexpr std::string_view UNCERTAINTY_VAMBRACE{ "VAMBRACE" };  // 오차 표 키: 완갑
-        constexpr std::string_view UNCERTAINTY_ACCESSORY{ "ACCESSORY" };  // 오차 표 키: 악세서리
-        constexpr std::string_view UNCERTAINTY_BRACELET{ "BRACELET" };  // 오차 표 키: 팔찌
-        constexpr std::string_view UNCERTAINTY_BOOK{ "ENGRAVING_BOOK" };  // 오차 표 키: 각인서
-        constexpr std::string_view UNCERTAINTY_STONE{ "STONE" };  // 오차 표 키: 스톤
-        constexpr std::string_view UNCERTAINTY_AVATAR{ "AVATAR" };  // 오차 표 키: 아바타
-        constexpr std::string_view UNCERTAINTY_ARK_CORE{ "ARK_CORE" };  // 오차 표 키: 아크 그리드 코어
-        constexpr std::string_view UNCERTAINTY_ARK_GEM{ "ARK_GEM" };  // 오차 표 키: 아크 그리드 젬
-        constexpr std::string_view UNCERTAINTY_ARK_PASSIVE{ "ARK_PASSIVE" };  // 오차 표 키: 아크 패시브
-        constexpr std::string_view UNCERTAINTY_ARK_PASSIVE_PARTIAL{ "ARK_PASSIVE_PARTIAL" };  // 오차 표 키: 랭크가 모두 6이 아닌 아크 패시브
-        constexpr std::string_view UNCERTAINTY_COMBO{ "COMBO_SURCHARGE" };  // 오차 표 키: 각인서 · 스톤 동시 변경 가산
-        constexpr std::size_t COMBO_MIN_CHANGES{ 2 };  // 각인서 · 스톤이 이만큼 이상 동시에 바뀌면 가산 오차 적용
-        constexpr std::wstring_view VAMBRACE_PART_TEXT{ L"완갑" };  // 장비 표 완갑 부위 이름
-        constexpr std::wstring_view VAMBRACE_ITEM_FORMAT{ L"완갑 ({})" };  // 장비 표 완갑 아이템 이름 서식 (등급)
-        constexpr std::wstring_view VAMBRACE_ITEM_CHANGE_FORMAT{ L"완갑 ({} → {})" };  // 목표 등급이 다를 때 서식 (현재 → 목표)
+        constexpr std::array<std::wstring_view, Core::PHASE_FACTOR_COUNT> FACTOR_NAMES{ L"공격력", L"스킬", L"보석 피해", L"기량" };   // 배율 요소 화면 이름 (PhaseFactorKind 순서)
+        constexpr std::wstring_view SUPPORTER_NOTE{ L"서포터 전투력(십자가)은 딜 기준이 아니어서 이 추정과 많이 다를 수 있어요." };   // 서포터 안내
+        constexpr std::wstring_view NO_ATTACK_BASIS_NOTE{ L"장비 주스탯 · 무기 공격력을 읽지 못해 공격력 요소는 계산에서 뺐어요." };   // 공격력 요소를 못 잰 안내
 
         constexpr std::wstring_view NOTICE_TITLE{ L"알림" };  // 알림 제목
         constexpr std::wstring_view ERROR_TITLE{ L"오류" };  // 오류 제목
@@ -132,6 +109,10 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view UNKNOWN_ERROR_TEXT{ L"(알 수 없는 오류)" };  // 알 수 없는 오류 글자
         constexpr std::wstring_view TRIM_CHARACTERS{ L" 　" };   // 일반 공백 · 전각 공백
 
+        // 연마 목표 저장 키 (PolishKind 순서, 저장 파일 "Phase2.Polish[].Lines")
+        constexpr std::array<std::string_view, Data::POLISH_KIND_COUNT> POLISH_KIND_KEYS{
+            "WEAPON_ATTACK_PERCENT", "BASE_ATTACK", "MAIN_STAT", "MAX_MANA", "MAX_HEALTH", "STAGGER", "SPECIAL" };
+
         // 예외 메시지(UTF-8) → 화면 문구 (변환할 수 없으면 기본 문구)
         [[nodiscard]] std::wstring ToWideMessage(std::string_view message)  // UTF-8 메시지를 화면 글자로 변환
         {
@@ -143,16 +124,6 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             {
                 return std::wstring{ UNKNOWN_ERROR_TEXT };  // 알 수 없는 오류 글자 반환
             }
-        }
-
-        // 상태의 완갑 등급 이름 (계수 표 이름, 완갑이 없거나 모르면 빈 글자)
-        [[nodiscard]] std::string_view GetVambraceGradeName(const Models::ExtraState& extra) noexcept  // 완갑 등급 이름 조회
-        {
-            if (!extra.m_vambraceLevel.has_value()) return {};  // 완갑이 없으면 빈 글자
-            const Models::VambraceGrade grade{ extra.m_vambraceGrade.value_or(Models::CombatExtra::GetVambraceGradeForLevel(*extra.m_vambraceLevel)) };  // 등급 (없으면 단계의 기본 등급)
-            const std::span<const Models::CombatCoefficientData::VambraceGradeBonus> bonuses{ Models::CombatCoefficientData::GetVambraceGradeBonuses() };  // 등급 표 (이름)
-            const std::size_t index{ static_cast<std::size_t>(grade) };  // 등급 번호
-            return index < bonuses.size() ? bonuses[index].m_name : std::string_view{};  // 범위 안이면 이름, 아니면 빈 글자
         }
 
         [[nodiscard]] std::wstring_view TrimSpaces(std::wstring_view text) noexcept  // 양 끝 공백 제거
@@ -171,43 +142,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             return static_cast<int>(Core::NumberFormat::ParseNumber(text));  // 숫자로 변환해 반환
         }
 
-        // 서포터 상태인지 (서포터는 품질 칸이 방어구 품질)
-        [[nodiscard]] bool IsSupporterState(const Models::CombatState& state) noexcept
-        {
-            return state.m_extra.m_role == Models::CombatRole::ROLE_SUPPORTER;  // 역할이 서포터이면 참
-        }
-
-        // 품질을 아는 방어구 부위 모두를 같은 품질로
-        void SetArmorQualities(Models::CombatState& state, int quality) noexcept
-        {
-            for (std::optional<int>& armorQuality : state.m_armorQualities)  // 부위 순회
-            {
-                if (armorQuality.has_value()) armorQuality = quality;  // 아는 부위만 바꿈
-            }
-        }
-
-        // 방어구 평균 품질 (반올림, 아는 부위가 없으면 nullopt)
-        [[nodiscard]] std::optional<int> GetArmorQualityAverage(const Models::CombatState& state)
-        {
-            int sum{};  // 품질 합
-            int count{};  // 아는 부위 수
-            for (const std::optional<int>& armorQuality : state.m_armorQualities)  // 부위 순회
-            {
-                if (!armorQuality.has_value()) continue;  // 모르는 부위는 건너뜀
-                sum += *armorQuality;  // 합에 더함
-                ++count;  // 수 증가
-            }
-            if (count == 0) return std::nullopt;  // 아는 부위가 없으면 값 없음
-            return static_cast<int>(std::lround(static_cast<double>(sum) / count));  // 반올림한 평균
-        }
-
-        // 목표 방어구 품질 (모든 부위가 같으면 그 값, 아니면 평균)
-        [[nodiscard]] std::optional<int> GetArmorQualityTarget(const Models::CombatState& state)
-        {
-            return GetArmorQualityAverage(state);  // 공통 목표는 평균과 같음
-        }
-
-        // 선택지 번호 ↔ 보석 레벨 (1번 = 6레벨 ... 5번 = 10레벨)
+        // 선택지 번호 ↔ 보석 레벨 (1번 = 1레벨 ... 12번 = 12레벨)
         [[nodiscard]] int ToGemLevel(std::size_t index) noexcept  // 선택지 번호 → 보석 레벨
         {
             return MIN_GEM_LEVEL + static_cast<int>(index - FIRST_GEM_LEVEL_INDEX);  // 최소 레벨에 번호 차이를 더함
@@ -223,115 +158,10 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             return level >= MIN_GEM_LEVEL && level <= MAX_GEM_LEVEL;  // 최소 ~ 최대 레벨 안이면 true
         }
 
-        // 개별 설정 선택지 번호 (현재 유지 + 6 ~ 10레벨 다음)
+        // 개별 설정 선택지 번호 (현재 유지 + 1 ~ 12레벨 다음)
         [[nodiscard]] std::size_t GetGemIndividualIndex() noexcept  // "개별 설정" 선택지 번호
         {
             return ToGemIndex(MAX_GEM_LEVEL) + 1;  // 최대 레벨 선택지 바로 다음
-        }
-
-        // 계통 오차 표에서 키로 오차(%) 조회 (표에 없으면 0)
-        [[nodiscard]] double GetUncertainty(std::string_view key) noexcept  // 계통 오차(%) 조회
-        {
-            const Models::CombatCoefficientData::KeyedValue* found{ Models::CombatCoefficientData::FindKeyed(Models::CombatCoefficientData::GetUncertainties(), key) };  // 오차 표에서 키 검색
-            return found != nullptr ? found->m_value : 0.0;  // 찾았으면 값, 없으면 0
-        }
-
-        // 바뀐 각인서 · 스톤 줄 개수 (같은 칸끼리 비교)
-        [[nodiscard]] std::size_t CountEngravingChanges(const Models::ExtraState& current, const Models::ExtraState& target) noexcept  // 바뀐 각인서 · 스톤 줄 수 계산
-        {
-            std::size_t count{};  // 바뀐 줄 수
-            for (std::size_t index{}; index < Models::BOOK_COUNT; ++index) count += current.m_books[index] != target.m_books[index] ? 1U : 0U;  // 각인서 칸 비교
-            for (std::size_t index{}; index < Models::STONE_LINE_COUNT; ++index) count += current.m_stone[index] != target.m_stone[index] ? 1U : 0U;  // 스톤 줄 비교
-            return count;  // 바뀐 줄 수 반환
-        }
-
-        // 아크 패시브 세 트리의 랭크가 모두 최대(6)인지 (아니면 일부만 랭크가 찬 부캐)
-        [[nodiscard]] bool IsPassiveFullRank(const Models::ExtraState& state) noexcept  // 패시브 트리 랭크 만렙 여부
-        {
-            return std::ranges::all_of(state.m_passive.m_treeRanks, [](int rank) { return rank == Models::MAX_PASSIVE_RANK; });  // 모든 트리 랭크가 최대인지
-        }
-
-        // 바뀐 계통의 오차(%) 선형 합 (변화 없는 계통은 더하지 않음, 하나도 안 바뀌면 0)
-        [[nodiscard]] double EstimateErrorPercent(const Core::CombatPowerResult& result, const Models::CombatState& current, const Models::CombatState& target)  // 예상 오차(%) 계산
-        {
-            const Models::ExtraState& before{ current.m_extra };  // 현재 추가 장착 상태
-            const Models::ExtraState& after{ target.m_extra };  // 목표 추가 장착 상태
-            const bool bookChanged{ !std::ranges::equal(before.m_books, after.m_books) };  // 각인서가 바뀌었는지
-            const bool stoneChanged{ !std::ranges::equal(before.m_stone, after.m_stone) };  // 스톤이 바뀌었는지
-            double total{};  // 오차 합계 (%)
-            for (const Core::CombatFactorResult& factor : result.m_factors)  // 요소별 배율 순회
-            {
-                if (std::abs(factor.m_factor - NO_CHANGE_FACTOR) <= CHANGE_EPSILON) continue;  // 바뀌지 않은 계통은 건너뜀
-                switch (factor.m_kind)  // 계통별 오차 더하기
-                {
-                    case Core::CombatFactorKind::FACTOR_GEAR:
-                        total += GetUncertainty(UNCERTAINTY_GEAR);  // 장비 재련
-                        break;
-                    case Core::CombatFactorKind::FACTOR_WEAPON_QUALITY:
-                        total += GetUncertainty(UNCERTAINTY_WEAPON_QUALITY);  // 무기 품질
-                        break;
-                    case Core::CombatFactorKind::FACTOR_GEM:
-                        total += GetUncertainty(UNCERTAINTY_GEM);  // 보석
-                        break;
-                    case Core::CombatFactorKind::FACTOR_VAMBRACE:
-                        total += GetUncertainty(UNCERTAINTY_VAMBRACE);  // 완갑
-                        break;
-                    case Core::CombatFactorKind::FACTOR_ACCESSORY:
-                        total += GetUncertainty(UNCERTAINTY_ACCESSORY);  // 악세서리
-                        break;
-                    case Core::CombatFactorKind::FACTOR_BRACELET:
-                        total += GetUncertainty(UNCERTAINTY_BRACELET);  // 팔찌
-                        break;
-                    case Core::CombatFactorKind::FACTOR_ENGRAVING:
-                        if (stoneChanged) total += GetUncertainty(UNCERTAINTY_STONE);  // 스톤이 바뀌었으면 스톤 오차
-                        if (bookChanged || !stoneChanged) total += GetUncertainty(UNCERTAINTY_BOOK);  // 각인서가 바뀌었거나 원인을 모르면 각인서 오차
-                        break;
-                    case Core::CombatFactorKind::FACTOR_AVATAR:
-                        total += GetUncertainty(UNCERTAINTY_AVATAR);  // 아바타
-                        break;
-                    case Core::CombatFactorKind::FACTOR_ARK_CORE:
-                        total += GetUncertainty(UNCERTAINTY_ARK_CORE);  // 아크 그리드 코어
-                        break;
-                    case Core::CombatFactorKind::FACTOR_ARK_GEM:
-                        total += GetUncertainty(UNCERTAINTY_ARK_GEM);  // 아크 그리드 젬 (아크 그리드 오차 사용)
-                        break;
-                    case Core::CombatFactorKind::FACTOR_ARK_PASSIVE:
-                        total += GetUncertainty(IsPassiveFullRank(before) && IsPassiveFullRank(after) ? UNCERTAINTY_ARK_PASSIVE : UNCERTAINTY_ARK_PASSIVE_PARTIAL);  // 랭크가 모두 6이 아니면 큰 오차
-                        break;
-                }
-            }
-            if (CountEngravingChanges(before, after) >= COMBO_MIN_CHANGES) total += GetUncertainty(UNCERTAINTY_COMBO);  // 각인서 · 스톤을 두 줄 이상 함께 바꾸면 가산 오차
-            return total;  // 오차 합계 반환
-        }
-
-        [[nodiscard]] std::wstring_view GetFactorName(Core::CombatFactorKind kind) noexcept  // 배율 요소 종류 → 화면 이름
-        {
-            switch (kind)  // 종류별 분기
-            {
-                case Core::CombatFactorKind::FACTOR_GEAR:
-                    return FACTOR_GEAR_TEXT;  // 장비 이름 반환
-                case Core::CombatFactorKind::FACTOR_WEAPON_QUALITY:
-                    return FACTOR_QUALITY_TEXT;  // 무기 품질 이름 반환
-                case Core::CombatFactorKind::FACTOR_GEM:
-                    return FACTOR_GEM_TEXT;  // 보석 이름 반환
-                case Core::CombatFactorKind::FACTOR_VAMBRACE:
-                    return FACTOR_VAMBRACE_TEXT;  // 완갑 이름 반환
-                case Core::CombatFactorKind::FACTOR_ACCESSORY:
-                    return FACTOR_ACCESSORY_TEXT;  // 악세서리 이름 반환
-                case Core::CombatFactorKind::FACTOR_BRACELET:
-                    return FACTOR_BRACELET_TEXT;  // 팔찌 이름 반환
-                case Core::CombatFactorKind::FACTOR_ENGRAVING:
-                    return FACTOR_ENGRAVING_TEXT;  // 스톤 · 각인서 이름 반환
-                case Core::CombatFactorKind::FACTOR_AVATAR:
-                    return FACTOR_AVATAR_TEXT;  // 아바타 이름 반환
-                case Core::CombatFactorKind::FACTOR_ARK_CORE:
-                    return FACTOR_ARK_CORE_TEXT;  // 아크 코어 이름 반환
-                case Core::CombatFactorKind::FACTOR_ARK_GEM:
-                    return FACTOR_ARK_GEM_TEXT;  // 아크 젬 이름 반환
-                case Core::CombatFactorKind::FACTOR_ARK_PASSIVE:
-                    return FACTOR_ARK_PASSIVE_TEXT;  // 아크 패시브 이름 반환
-            }
-            return EMPTY_TEXT;  // 알 수 없는 종류는 빈 칸 글자 반환
         }
 
         // 부호를 붙인 글자 앞부분 (양수 = "+", 그 밖 = 없음 → 음수는 숫자에 '-'가 붙어 있음)
@@ -340,24 +170,65 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             return value > CHANGE_EPSILON ? PLUS_TEXT : NO_SIGN_TEXT;  // 양수이면 "+", 아니면 빈 글자
         }
 
-        [[nodiscard]] std::wstring FormatEnhancement(int enhancement)  // 일반 재련 단계 글자
+        // 슬롯 재련 부위 8개의 무기고 장비 (장비 표 위쪽 8행 순서)
+        [[nodiscard]] std::array<const std::optional<Models::GearItem>*, REFINE_ROW_COUNT> GetRefineItems(const Models::CharacterArmory& armory)
         {
-            return std::format(ENHANCEMENT_FORMAT, enhancement);  // "+단계" 서식으로 변환
+            std::array<const std::optional<Models::GearItem>*, REFINE_ROW_COUNT> items{};  // 행별 장비 포인터
+            for (std::size_t index{}; index < Models::GEAR_PART_COUNT; ++index) items[index] = &armory.m_gears[index];  // 무기 · 투구 · 견갑 · 상의 · 하의 · 장갑 (GearPart 순서)
+            items[VAMBRACE_ROW] = &armory.m_vambraceItem;  // 완갑
+            items[BELT_ROW] = &armory.m_beltItem;          // 허리띠
+            return items;  // 장비 포인터 반환
         }
 
-        // 상급 칸 글자 (상급 재련이 없는 분류 · 단계면 "-")
-        [[nodiscard]] std::wstring FormatAdvanced(const Models::GearState& gear)  // 상급 재련 단계 글자
+        // 연마 단계 글자 (0이면 "-")
+        [[nodiscard]] std::wstring FormatPolishStage(int stage)
         {
-            if (!gear.IsKnown() || (gear.m_advancedEnhancement <= 0 && !Models::CombatGear::CanAdvance(gear))) return std::wstring{ EMPTY_TEXT };  // 계수 표가 없거나 상급 불가 장비면 빈 칸 글자
-            return std::to_wstring(gear.m_advancedEnhancement);  // 상급 단계를 문자열로 변환
+            return stage > 0 ? std::format(POLISH_STAGE_FORMAT, stage) : std::wstring{ EMPTY_TEXT };  // "2단계" 또는 "-"
         }
 
-        // 무기고의 장비 하나 → 현재 상태 (계수 표에 없거나 지금 단계를 표에서 찾을 수 없으면 모르는 장비)
-        [[nodiscard]] Models::GearState MakeGearState(Models::GearPart part, const Models::GearItem& item)  // API 장비를 재련 상태로 변환
+        // 저장된 2부 목표를 목표 상태에 다시 넣음 (보석 개수 · 슬롯 부위가 지금과 같을 때만, 범위 밖 값은 맞추거나 건너뜀)
+        void RestoreTargets(const Services::CombatPhaseSettings& phase, Core::PhaseCombatState& target)
         {
-            Models::GearState gear{ Models::CombatGear::DetectTableKey(part, item.m_name, item.m_grade), item.m_enhancement, item.m_advancedEnhancement };  // 분류 키 · 일반 단계 · 상급 단계로 상태 생성
-            if (gear.IsKnown() && !Models::CombatGear::GetStat(gear).has_value()) gear.m_tableKey.clear();  // 능력치를 조회할 수 없는 표면 계산 대상에서 제외
-            return gear;  // 재련 상태 반환
+            // 보석: 저장된 개수가 지금 장착 개수와 같을 때만 (범위 밖 값 = 현재 그대로 둔 보석)
+            if (phase.m_gemTargets.size() == target.m_gemLevels.size())  // 개수가 같으면
+            {
+                for (std::size_t index{}; index < target.m_gemLevels.size(); ++index)  // 보석마다
+                {
+                    if (IsGemLevelInRange(phase.m_gemTargets[index])) target.m_gemLevels[index] = phase.m_gemTargets[index];  // 범위 안 값만 반영
+                }
+            }
+
+            // 기량
+            if (phase.m_prowessTarget.has_value()) target.m_prowess = std::clamp(*phase.m_prowessTarget, Data::MIN_PROWESS, Data::MAX_PROWESS);  // 범위로 맞춰 반영
+
+            // 마력 주입 슬롯: 같은 순서 · 같은 부위일 때만 위상 → 줄 순서로 반영
+            for (std::size_t index{}; index < phase.m_slotTargets.size() && index < target.m_slots.size(); ++index)  // 슬롯마다
+            {
+                const Services::CombatPhaseSlotTarget& saved{ phase.m_slotTargets[index] };  // 저장된 슬롯 목표
+                Core::PhaseSlot& slot{ target.m_slots[index] };  // 목표 슬롯
+                if (saved.m_type != slot.m_type) continue;  // 부위가 바뀌었으면 건너뜀
+                if (saved.m_phase >= Data::MIN_PHASE) Core::ApplySlotPhase(slot, saved.m_phase);  // 목표 위상 (0 = 현재 유지)
+                for (std::size_t line{}; line < saved.m_lines.size() && line < slot.m_lines.size(); ++line)  // 줄마다
+                {
+                    const std::optional<Data::EnchantKind> kind{ Data::ParseEnchantKind(saved.m_lines[line].m_kind) };     // 저장된 종류
+                    const std::optional<Data::EnchantGrade> grade{ Data::ParseEnchantGrade(saved.m_lines[line].m_grade) };  // 저장된 등급
+                    if (kind.has_value() && grade.has_value()) Core::ApplyEnchantLine(slot, line, *kind, *grade);  // 둘 다 읽혔을 때만 반영 (빈 종류 = 현재 유지)
+                }
+            }
+
+            // 연마 부위: 같은 순서 · 같은 부위일 때만 줄마다 번뜩임 종류 반영
+            for (std::size_t index{}; index < phase.m_polishTargets.size() && index < target.m_polishParts.size(); ++index)  // 부위마다
+            {
+                const Services::CombatPolishPartTarget& saved{ phase.m_polishTargets[index] };  // 저장된 부위 목표
+                Core::PhasePolishPart& part{ target.m_polishParts[index] };  // 목표 부위
+                if (saved.m_type != part.m_type) continue;  // 부위가 바뀌었으면 건너뜀
+                for (std::size_t line{}; line < saved.m_lines.size() && line < part.m_lines.size(); ++line)  // 줄마다
+                {
+                    const auto found{ std::ranges::find(POLISH_KIND_KEYS, std::string_view{ saved.m_lines[line] }) };  // 종류 키 찾기
+                    if (found == POLISH_KIND_KEYS.end()) continue;  // 빈 키 · 모르는 키 = 현재 유지
+                    (void)Core::ApplyPolishFlash(part, line, static_cast<Data::PolishKind>(std::distance(POLISH_KIND_KEYS.begin(), found)));  // 번뜩임 값으로 (그 줄에 나올 수 없으면 그대로)
+                }
+            }
         }
     }
 
@@ -374,33 +245,33 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
     {
         m_context = &context;  // 도구 문맥 보관
 
-        // 모델: 마지막 캐릭터 이름 · 목표 (CombatSimulatorData.json) + 배율 계산기
+        // 모델: 마지막 캐릭터 이름 · 목표 (CombatSimulatorData.json)
         m_store = std::make_unique<Services::CombatSimulatorStore>();  // 저장소 생성 (저장 파일 불러오기)
         if (const std::optional<std::string>& warning{ m_store->GetLoadWarning() }; warning.has_value())  // 불러올 때 경고가 있으면
         {
             context.m_notifier.ShowMessage(std::wstring{ LOAD_WARNING_TITLE }, ToWideMessage(*warning), Core::NoticeKind::NOTICE_WARNING, nullptr);  // 경고 알림 표시
         }
-        m_calculator = std::make_unique<Core::CombatPowerCalculator>();  // 계산기 생성
 
         // 화면: 사용자 동작을 매니저 함수로 연결
-        m_editor = std::make_unique<CombatExtraEditor>();  // 편집기 생성
         m_view = std::make_unique<CombatSimulatorView>(context.m_platform);  // 화면 생성
         m_view->SetOnSearch([this](const std::wstring& name) { RequestSearch(name); });  // 조회 알림 연결
         m_view->SetOnGearCellEdited([this](std::size_t row, CombatGearColumn column, const std::wstring& text) { OnGearCellEdited(row, column, text); });  // 장비 칸 편집 알림 연결
-        m_view->SetOnQualityChanged([this](const std::wstring& text) { OnQualityChanged(text); });  // 무기 품질 변경 알림 연결
+        m_view->SetOnQualityChanged([this](const std::wstring& text) { OnQualityChanged(text); });  // 기량 입력 알림 연결 (1부 무기 품질 칸 자리)
         m_view->SetOnGemTargetSelected([this](std::size_t index) { OnGemTargetSelected(index); });  // 보석 목표 선택 알림 연결
         m_view->SetOnGemCellEdited([this](std::size_t row, const std::wstring& text) { OnGemCellEdited(row, text); });  // 보석 칸 편집 알림 연결
         m_view->SetOnCardEdited([this](CombatCard card, std::size_t row, const std::wstring& text) { OnCardEdited(card, row, text); });  // 카드 편집 알림 연결
 
-        // 보석 목표 선택지: 현재 유지 + 6 ~ 10레벨 + 개별 설정 (보석 표에서 하나씩 바꾸면 이 항목이 표시됨)
+        // 보석 목표 선택지: 현재 유지 + 1 ~ 12레벨 + 개별 설정 (보석 표에서 하나씩 바꾸면 이 항목이 표시됨)
         std::vector<std::wstring> gemItems;  // 보석 전체 목표 선택지 목록
         gemItems.emplace_back(GEM_KEEP_TEXT);  // "현재 유지" 선택지
         for (int level{ MIN_GEM_LEVEL }; level <= MAX_GEM_LEVEL; ++level) gemItems.push_back(std::format(GEM_LEVEL_FORMAT, level));  // 최소 ~ 최대 레벨 선택지 추가
         gemItems.emplace_back(GEM_INDIVIDUAL_TEXT);  // "개별 설정" 선택지
         m_view->SetGemTargetItems(std::move(gemItems));  // 화면에 선택지 전달
 
-        // 마지막으로 조회한 이름을 넣어 둠 (조회는 사용자가 누를 때만 → 호출 한도 절약)
-        m_view->SetCharacterName(ToWideMessage(m_store->GetSettings().m_characterName));  // 저장된 캐릭터 이름 표시
+        // 마지막으로 조회한 이름을 넣어 둠 (2부 목표 이름이 있으면 그것, 없으면 예전 이름 · 조회는 사용자가 누를 때만 → 호출 한도 절약)
+        const Services::CombatSimulatorSettings& settings{ m_store->GetSettings() };  // 저장 설정
+        const std::string& lastName{ settings.m_phase.m_characterName.empty() ? settings.m_characterName : settings.m_phase.m_characterName };  // 보여 줄 이름
+        m_view->SetCharacterName(ToWideMessage(lastName));  // 저장된 캐릭터 이름 표시
         RefreshAll();  // 전체 화면 갱신
     }
 
@@ -410,8 +281,6 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         m_armoryTask.Wait();  // 진행 중인 백그라운드 조회가 끝날 때까지 대기
 
         m_view.reset();  // 화면 해제
-        m_editor.reset();  // 편집기 해제
-        m_calculator.reset();  // 계산기 해제
         m_store.reset();  // 저장소 해제
         m_context = nullptr;  // 도구 문맥 해제
     }
@@ -541,89 +410,18 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         });
     }
 
-    // 무기고 → 현재 상태, 목표 = 현재 (같은 캐릭터를 다시 조회했으면 저장된 목표를 범위 안으로 맞춰서 복원)
+    // 무기고 → 2부 현재 상태, 목표 = 현재 (같은 캐릭터를 다시 조회했으면 저장된 2부 목표를 범위 안으로 맞춰서 복원)
     void CombatSimulatorManager::ApplyArmory(Models::CharacterArmory armory)
     {
-        Models::CombatState current;  // 현재 상태
-        for (std::size_t index{}; index < Models::GEAR_PART_COUNT; ++index)  // 부위 개수만큼 순회
+        Core::PhaseCombatState current{ Core::BuildPhaseState(armory) };  // 현재 상태 (장비 기본 효과 · 보석 · 마력 주입 · 연마 · 기량)
+        Core::PhaseCombatState target{ current };  // 목표 상태는 현재 상태에서 시작
+
+        Services::CombatPhaseSettings& phase{ m_store->GetSettings().m_phase };  // 2부 저장 목표 (1부 목표는 건드리지 않음)
+        if (phase.m_characterName == armory.m_characterName) RestoreTargets(phase, target);  // 같은 캐릭터이면 저장한 목표 복원
+        else  // 다른 캐릭터이면 2부 목표만 초기화
         {
-            if (const std::optional<Models::GearItem>& item{ armory.m_gears[index] }; item.has_value())  // 장비가 있는 부위만
-            {
-                current.m_gears[index] = MakeGearState(Models::ToGearPart(index), *item);  // API 장비를 재련 상태로 변환
-            }
-        }
-
-        // 무기 품질: 에스더 무기는 품질이 없음
-        const std::optional<Models::GearItem>& weapon{ armory.m_gears[Models::ToGearIndex(Models::GearPart::PART_WEAPON)] };  // 무기 장비
-        const bool isEstherWeapon{ weapon.has_value() && (weapon->m_grade == ESTHER_GRADE_NAME  // 에스더 무기 여부 (등급이나 분류 키로 판별)
-            || Models::CombatGear::IsEsther(current.m_gears[Models::ToGearIndex(Models::GearPart::PART_WEAPON)].m_tableKey)) };
-        if (weapon.has_value() && !isEstherWeapon) current.m_weaponQuality = weapon->m_quality;  // 에스더가 아닌 무기는 품질 기록
-        for (std::size_t index{}; index < Models::GEAR_PART_COUNT; ++index)  // 방어구 품질 (서포터 전투력용)
-        {
-            const std::optional<Models::GearItem>& item{ armory.m_gears[index] };  // 부위 장비
-            if (Models::ToGearPart(index) != Models::GearPart::PART_WEAPON && item.has_value()) current.m_armorQualities[index] = item->m_quality;  // 무기가 아닌 부위 품질 기록
-        }
-
-        current.m_gemLevels = armory.m_gemLevels;  // 보석 레벨 복사
-        current.m_gemKinds = armory.m_gemKinds;  // 보석 종류 복사
-        current.m_totalMainStat = armory.m_totalMainStat * Models::CombatCoefficientData::GetMainStatCalibration();   // 로아랩 실측 보정
-        current.m_gemBaseAttackRate = armory.m_gemBaseAttackRate;  // 보석 기본 공격력 합 복사
-        current.m_weaponAttack = weapon.has_value() ? weapon->m_weaponAttack : 0.0;  // 무기 툴팁 공격력 기록
-        current.m_itemLevel = armory.m_itemAvgLevel;  // 평균 아이템 레벨 기록
-        current.m_combatPower = armory.m_combatPower.value_or(0.0);  // API 전투력 기록 (서포터 계수용)
-        current.m_extra = armory.m_extra;  // 추가 장착 상태 복사
-        current.m_extra.m_isEstherWeapon = isEstherWeapon;   // 완갑 표 · 무기 공격력 옵션 계수 선택
-
-        Models::CombatState target{ current };  // 목표 상태는 현재 상태에서 시작
-        Services::CombatSimulatorSettings& settings{ m_store->GetSettings() };  // 저장 설정
-        if (settings.m_characterName == armory.m_characterName)  // 같은 캐릭터이면 저장한 목표 복원
-        {
-            for (std::size_t index{}; index < Models::GEAR_PART_COUNT; ++index)  // 부위 순회
-            {
-                Models::GearState& gear{ target.m_gears[index] };  // 목표 부위 상태
-                const std::optional<Services::CombatGearTarget>& saved{ settings.m_gearTargets[index] };  // 저장된 부위 목표
-                if (!gear.IsKnown() || !saved.has_value()) continue;  // 표가 없거나 저장 값이 없으면 건너뜀
-                gear.m_enhancement = saved->m_enhancement;  // 저장한 일반 재련 단계 반영
-                gear.m_advancedEnhancement = saved->m_advancedEnhancement;  // 저장한 상급 재련 단계 반영
-                gear = Models::CombatGear::Clamp(gear);  // 입력 범위로 보정
-            }
-            if (target.m_weaponQuality.has_value() && settings.m_weaponQualityTarget.has_value())  // 무기 품질 목표가 저장되어 있으면
-            {
-                target.m_weaponQuality = std::clamp(*settings.m_weaponQualityTarget, MIN_QUALITY, MAX_QUALITY);  // 품질 범위로 보정해 반영
-            }
-            if (IsSupporterState(target) && settings.m_armorQualityTarget.has_value())  // 서포터 방어구 품질 목표가 저장되어 있으면
-            {
-                SetArmorQualities(target, std::clamp(*settings.m_armorQualityTarget, MIN_QUALITY, MAX_QUALITY));  // 5부위 공통 목표 반영
-            }
-
-            // 보석: 저장된 개수가 지금 장착 개수와 같을 때만 복원 (보석을 바꿔 끼웠으면 현재 유지)
-            if (settings.m_gemTargets.size() == target.m_gemLevels.size())  // 보석 개수가 같을 때만 복원
-            {
-                for (std::size_t index{}; index < target.m_gemLevels.size(); ++index)  // 보석마다
-                {
-                    // 6 ~ 10만 목표로 복원 (그 밖의 값 = 현재 그대로 둔 보석 → 현재 레벨 유지)
-                    if (IsGemLevelInRange(settings.m_gemTargets[index])) target.m_gemLevels[index] = settings.m_gemTargets[index];  // 허용 범위의 저장 레벨만 반영
-                }
-            }
-
-            // 악세서리 · 팔찌 · 스톤 · 각인서 · 아바타 · 아크 · 완갑: 저장된 목표 (완갑이 없어졌거나 새로 생겼으면 현재 기준)
-            if (settings.m_extraTarget.has_value())  // 추가 시스템 목표가 저장되어 있으면
-            {
-                Models::ExtraState saved{ *settings.m_extraTarget };  // 저장된 목표 복사
-                saved.m_isEstherWeapon = current.m_extra.m_isEstherWeapon;  // 에스더 여부는 현재 값 사용
-                for (std::size_t core{}; core < Models::ARK_CORE_COUNT; ++core) saved.m_cores[core].m_name = current.m_extra.m_cores[core].m_name;   // 코어 이름은 저장하지 않음 (현재 기준)
-                if (!current.m_extra.m_vambraceLevel.has_value()) saved.m_vambraceLevel.reset();  // 현재 완갑이 없으면 목표도 없음
-                else if (!saved.m_vambraceLevel.has_value()) saved.m_vambraceLevel = current.m_extra.m_vambraceLevel;  // 저장 목표에 완갑이 없으면 현재 값으로 채움
-                if (!saved.m_vambraceGrade.has_value()) saved.m_vambraceGrade = current.m_extra.m_vambraceGrade;  // 저장 목표에 완갑 등급이 없으면 현재 등급으로 채움 (단계와 안 맞으면 Clamp가 맞춤)
-                saved.m_vambraceGradeRate = current.m_extra.m_vambraceGradeRate;  // 추가 효과 툴팁 값은 저장하지 않음 (현재 기준)
-                target.m_extra = Models::CombatExtra::Clamp(saved);  // 범위 보정 후 목표에 반영
-            }
-        }
-        else
-        {  // 다른 캐릭터이면
-            // 다른 캐릭터: 목표 초기화
-            settings = Services::CombatSimulatorSettings{};  // 저장 설정 초기화
-            settings.m_characterName = armory.m_characterName;  // 새 캐릭터 이름 기록
+            phase = Services::CombatPhaseSettings{};  // 2부 목표 초기화
+            phase.m_characterName = armory.m_characterName;  // 새 캐릭터 이름 기록
         }
 
         m_current = std::move(current);  // 현재 상태 확정
@@ -635,60 +433,42 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 
     // ===================== 사용자 입력 =====================
 
-    // 목표 일반 · 상급 숫자 입력 → 표 범위 안으로 맞춰서 반영
+    // 장비 표: 마력 주입 슬롯 행의 목표 위상 입력 → 1 ~ 11로 맞춰서 반영 (슬롯 재련 행 · 다른 칸 · 숫자가 아니면 원래 값으로)
     void CombatSimulatorManager::OnGearCellEdited(std::size_t row, CombatGearColumn column, const std::wstring& text)
     {
-        if (row == Models::GEAR_PART_COUNT)  // 완갑 행이면
-        {
-            OnVambraceEdited(column, text);   // 마지막 행 = 완갑
-            return;  // 처리 끝
-        }
-        if (row > Models::GEAR_PART_COUNT) return;  // 부위 범위 밖 행이면 무시
-        Models::GearState& gear{ m_target.m_gears[row] };  // 목표 부위 상태
         const std::optional<int> value{ ParseInteger(text) };  // 입력 글자를 정수로 변환
-        if (!gear.IsKnown() || !value.has_value())  // 표가 없거나 숫자가 아니면
+        const bool isPhaseCell{ column == CombatGearColumn::COLUMN_TARGET_ENHANCEMENT && row >= REFINE_ROW_COUNT };  // 마력 주입 슬롯 행의 목표 위상 칸인지
+        const std::size_t slotIndex{ isPhaseCell ? row - REFINE_ROW_COUNT : 0 };  // 슬롯 번호
+        if (!isPhaseCell || !value.has_value() || slotIndex >= m_target.m_slots.size() || slotIndex >= m_current.m_slots.size()  // 위상 칸이 아니거나 숫자가 아니거나 범위 밖이면
+            || m_current.m_slots[slotIndex].m_phase < Data::MIN_PHASE)  // 위상 정보가 없는 슬롯이면
         {
-            RefreshGears();   // 숫자가 아니면 원래 값으로 되돌림
+            RefreshGears();  // 장비 표를 원래 값으로 되돌림
             return;  // 처리 끝
         }
 
-        Models::GearState edited{ gear };  // 편집 중인 복사본
-        if (column == CombatGearColumn::COLUMN_TARGET_ENHANCEMENT) edited.m_enhancement = *value;  // 목표 일반 재련 열이면 일반 단계 반영
-        else if (column == CombatGearColumn::COLUMN_TARGET_ADVANCED) edited.m_advancedEnhancement = *value;  // 목표 상급 재련 열이면 상급 단계 반영
-        else return;  // 그 밖의 열은 무시
-
-        gear = Models::CombatGear::Clamp(edited);   // 일반 단계가 내려가 상급을 못 넣게 되면 상급은 0
+        Core::ApplySlotPhase(m_target.m_slots[slotIndex], *value);  // 목표 위상 반영 (범위 맞춤 · 줄 수치 이동)
         StoreTargets();  // 목표 기록
         SaveData();  // 파일에 저장
         RefreshGears();  // 장비 표 갱신
+        RefreshCards();  // 마력 주입 카드(위상 · 줄 수치) 갱신
         RefreshResult();  // 결과 갱신
     }
 
-    // 무기 품질 목표: 숫자일 때만 반영 (0 ~ 100으로 맞추고, 넘으면 칸도 고침)
+    // 기량 목표: 숫자일 때만 반영 (0 ~ 9999로 맞추고, 넘으면 칸도 고침)
     void CombatSimulatorManager::OnQualityChanged(const std::wstring& text)
     {
-        const bool isSupporter{ IsSupporterState(m_target) };  // 서포터는 방어구 품질 칸
-        if (!isSupporter && !m_target.m_weaponQuality.has_value()) return;  // 딜러인데 무기 품질이 없으면 무시
+        if (!m_armory.has_value()) return;  // 조회 전이면 무시
         const std::optional<int> value{ ParseInteger(text) };  // 입력 글자를 정수로 변환
         if (!value.has_value()) return;  // 숫자가 아니면 무시
 
-        const int quality{ std::clamp(*value, MIN_QUALITY, MAX_QUALITY) };  // 품질 범위로 보정
-        if (quality != *value) m_view->SetQualityTarget(std::to_wstring(quality));  // 범위를 벗어났으면 입력 칸을 보정한 값으로 되돌림
-        if (isSupporter)  // 서포터: 방어구 5부위를 같은 목표로
-        {
-            if (GetArmorQualityTarget(m_target) == quality) return;  // 값이 그대로면 종료
-            SetArmorQualities(m_target, quality);  // 목표 방어구 품질 기록
-            StoreTargets();  // 목표를 저장 설정에 기록
-            SaveData();  // 파일에 저장
-            RefreshResult();  // 결과 갱신
-            return;
-        }
-        if (quality == *m_target.m_weaponQuality) return;  // 값이 그대로면 종료
+        const int prowess{ std::clamp(*value, Data::MIN_PROWESS, Data::MAX_PROWESS) };  // 기량 범위로 보정
+        if (prowess != *value) m_view->SetQualityTarget(std::to_wstring(prowess));  // 범위를 벗어났으면 입력 칸을 보정한 값으로 되돌림
+        if (std::abs(m_target.m_prowess - static_cast<double>(prowess)) <= CHANGE_EPSILON) return;  // 값이 그대로면 종료
 
-        m_target.m_weaponQuality = quality;  // 목표 품질 기록
+        m_target.m_prowess = static_cast<double>(prowess);  // 목표 기량 기록
         StoreTargets();  // 목표를 저장 설정에 기록
         SaveData();  // 파일에 저장
-        RefreshResult();  // 결과 갱신
+        RefreshResult();  // 결과 · 계산 내역 갱신
     }
 
     // 모든 보석 목표: 현재 유지 = 현재 레벨로 되돌림, N레벨 = 모두 N, 개별 설정 = 그대로 (표에서 고친 값 유지)
@@ -701,14 +481,14 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         }
 
         m_target.m_gemLevels = m_current.m_gemLevels;  // 목표 보석을 현재 레벨로 되돌림
-        if (index != GEM_KEEP_INDEX) std::ranges::fill(m_target.m_gemLevels, ToGemLevel(index));   // 6레벨 미만 보석도 고른 레벨로 (그 보석 배율은 1)
+        if (index != GEM_KEEP_INDEX) std::ranges::fill(m_target.m_gemLevels, ToGemLevel(index));   // 고른 레벨로 모두 바꿈
         StoreTargets();  // 목표를 저장 설정에 기록
         SaveData();  // 파일에 저장
         RefreshGems();  // 보석 표 갱신
         RefreshResult();  // 결과 갱신
     }
 
-    // 보석 하나 목표 레벨 입력 → 1 ~ 10으로 맞춰서 그 보석만 덮어씀
+    // 보석 하나 목표 레벨 입력 → 1 ~ 12로 맞춰서 그 보석만 덮어씀
     void CombatSimulatorManager::OnGemCellEdited(std::size_t row, const std::wstring& text)
     {
         const std::optional<int> value{ ParseInteger(text) };  // 입력 글자를 정수로 변환
@@ -718,43 +498,25 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             return;  // 처리 끝
         }
 
-        m_target.m_gemLevels[row] = std::clamp(*value, MIN_GEM_LEVEL, MAX_GEM_LEVEL);   // 6 ~ 10 (현재가 6 미만인 보석은 배율 1)
+        m_target.m_gemLevels[row] = std::clamp(*value, MIN_GEM_LEVEL, MAX_GEM_LEVEL);   // 1 ~ 12
         StoreTargets();  // 목표를 저장 설정에 기록
         SaveData();  // 파일에 저장
         RefreshGems();  // 보석 표 갱신
         RefreshResult();  // 결과 갱신
     }
 
-    // 완갑 목표 재련 입력 (0 ~ 25로 맞춤, 완갑이 없거나 숫자가 아니면 원래 값으로)
-    void CombatSimulatorManager::OnVambraceEdited(CombatGearColumn column, const std::wstring& text)
-    {
-        const std::optional<int> value{ ParseInteger(text) };  // 입력 글자를 정수로 변환
-        if (column != CombatGearColumn::COLUMN_TARGET_ENHANCEMENT || !m_target.m_extra.m_vambraceLevel.has_value() || !value.has_value())  // 목표 일반 재련 열이 아니거나 완갑이 없거나 숫자가 아니면
-        {
-            RefreshGears();  // 장비 표를 원래 값으로 되돌림
-            return;  // 처리 끝
-        }
-
-        m_target.m_extra.m_vambraceLevel = std::clamp(*value, Models::MIN_VALUE, MAX_VAMBRACE_TARGET);  // 완갑 목표 단계를 범위 안으로 보정해 기록
-        m_target.m_extra = Models::CombatExtra::Clamp(m_target.m_extra);  // 고른 등급과 맞지 않는 단계면 등급을 단계의 기본 등급으로 맞춤
-        StoreTargets();  // 목표를 저장 설정에 기록
-        SaveData();  // 파일에 저장
-        RefreshGears();  // 장비 표 갱신
-        RefreshCards();  // 완갑 등급 행이 있는 카드도 갱신
-        RefreshResult();  // 결과 갱신
-    }
-
-    // 목록형 카드 입력 (편집기가 목표 상태에 반영 → 범위 맞춤 → 저장 · 화면 갱신)
+    // 목록형 카드 선택 (마력 주입 줄 · 연마 줄만 고칠 수 있음, 편집기가 목표 상태에 반영 → 저장 · 화면 갱신)
     void CombatSimulatorManager::OnCardEdited(CombatCard card, std::size_t row, const std::wstring& text)
     {
-        if (!m_editor) return;  // 편집기가 없으면 무시
-        Models::ExtraState edited{ m_target.m_extra };  // 편집 중인 복사본
-        if (m_editor->Apply(card, row, text, edited)) m_target.m_extra = Models::CombatExtra::Clamp(edited);  // 편집을 반영하고 범위 보정
-
-        StoreTargets();  // 목표를 저장 설정에 기록
-        SaveData();  // 파일에 저장
-        RefreshGears();   // 완갑 표시는 장비 표에 있어서 함께 갱신
-        RefreshCards();  // 카드 갱신
+        bool isChanged{};  // 목표가 바뀌었는지
+        if (card == CARD_ENCHANT) isChanged = m_phaseEditor.ApplyEnchant(row, text, m_current, m_target);  // 마력 주입 줄
+        else if (card == CARD_POLISH) isChanged = m_phaseEditor.ApplyPolish(row, text, m_current, m_target);  // 연마 줄
+        if (isChanged)  // 바뀌었으면 저장
+        {
+            StoreTargets();  // 목표를 저장 설정에 기록
+            SaveData();  // 파일에 저장
+        }
+        RefreshCards();  // 카드 갱신 (안 바뀌었어도 선택 표시를 되돌림)
         RefreshResult();  // 결과 갱신
     }
 
@@ -764,9 +526,9 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
     {
         RefreshStatus();  // 상태 줄 갱신
         RefreshGears();  // 장비 표 갱신
-        RefreshOptions();  // 보석 · 품질 옵션 갱신
+        RefreshOptions();  // 보석 · 기량 갱신
         RefreshCards();  // 목록형 카드 갱신
-        RefreshResult();  // 결과 갱신
+        RefreshResult();  // 결과 · 계산 내역 갱신
     }
 
     // 상태 줄: 조회 중이면 그대로, 오류 · 조회 전 · 캐릭터 요약
@@ -785,105 +547,97 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             return;  // 처리 끝
         }
 
-        const std::wstring power{ m_armory->m_combatPower.has_value()  // API 전투력 글자 (없으면 정보 없음)
+        const std::wstring power{ m_armory->m_combatPower.has_value()  // 실제 전투력 글자 (없으면 정보 없음)
             ? Core::NumberFormat::FormatNumber(*m_armory->m_combatPower, POWER_DECIMALS) : std::wstring{ NO_POWER_TEXT } };
-        m_view->SetStatusText(std::format(STATUS_FORMAT, ToWideMessage(m_armory->m_characterName), ToWideMessage(m_armory->m_className),  // 캐릭터 · 직업 · 아이템 레벨 · 전투력 상태 글자 표시
+        m_view->SetStatusText(std::format(STATUS_FORMAT, ToWideMessage(m_armory->m_characterName), ToWideMessage(m_armory->m_className),  // 캐릭터 · 직업 · 아이템 레벨 · 실제 전투력 상태 글자 표시
             Core::NumberFormat::FormatNumber(m_armory->m_itemAvgLevel, LEVEL_DECIMALS), power), false);
     }
 
-    // 장비 표: 부위마다 한 행 (조회 전 · 안 낀 부위는 "-", 계수 표가 없는 장비는 목표 입력 잠금)
+    // 장비 표: 위 8행 = 슬롯 재련 부위(재련 · 연마, 계산 제외), 아래 = 마력 주입 슬롯(현재 · 목표 위상 · 연마)
     void CombatSimulatorManager::RefreshGears()
     {
         if (!m_view) return;  // 화면이 없으면 중단
 
         std::vector<CombatGearRow> rows;  // 장비 표 행 목록
-        rows.reserve(Models::GEAR_PART_COUNT);  // 부위 개수만큼 메모리 미리 확보
-        for (std::size_t index{}; index < Models::GEAR_PART_COUNT; ++index)  // 부위마다
+        rows.reserve(REFINE_ROW_COUNT + m_current.m_slots.size());  // 행 개수만큼 메모리 미리 확보
+
+        // 슬롯 재련 부위 8행 (조회 전 · 안 낀 부위는 "-")
+        std::array<const std::optional<Models::GearItem>*, REFINE_ROW_COUNT> refineItems{};  // 행별 장비 (조회 전이면 모두 빈 포인터)
+        if (m_armory.has_value()) refineItems = GetRefineItems(*m_armory);  // 조회했으면 무기고 장비
+        for (std::size_t index{}; index < REFINE_ROW_COUNT; ++index)  // 부위마다
         {
             CombatGearRow& row{ rows.emplace_back() };  // 새 행 추가
-            row.m_partName = ToWideMessage(Models::GetGearPartType(Models::ToGearPart(index)));  // 부위 이름 글자
-            row.m_itemName = std::wstring{ EMPTY_TEXT };  // 아이템 이름 기본값은 빈 칸 글자
-            row.m_currentEnhancement = row.m_currentAdvanced = row.m_targetEnhancement = row.m_targetAdvanced = std::wstring{ EMPTY_TEXT };  // 현재 · 목표 재련 칸 기본값은 빈 칸 글자
+            row.m_partName = std::wstring{ REFINE_PART_NAMES[index] };  // 부위 이름 (장비가 없을 때)
+            row.m_itemName = row.m_currentEnhancement = row.m_currentAdvanced = row.m_targetEnhancement = row.m_targetAdvanced = std::wstring{ EMPTY_TEXT };  // 기본값은 빈 칸 글자
 
-            const std::optional<Models::GearItem>* item{ m_armory.has_value() ? &m_armory->m_gears[index] : nullptr };  // 이 부위의 API 장비 (조회 전이면 없음)
+            const std::optional<Models::GearItem>* item{ refineItems[index] };  // 이 부위의 장비
             if (item == nullptr || !item->has_value()) continue;  // 장비가 없으면 다음 부위로
 
+            row.m_partName = ToWideMessage((*item)->m_type);  // API Type 그대로 (견갑 · 허리띠 …)
             row.m_itemName = ToWideMessage((*item)->m_name);  // 아이템 이름 글자
             row.m_gradeName = (*item)->m_grade;  // 등급 이름 (글자색용)
-            row.m_currentEnhancement = FormatEnhancement((*item)->m_enhancement);  // 현재 일반 재련 글자
-            row.m_currentAdvanced = (*item)->m_advancedEnhancement > 0 ? std::to_wstring((*item)->m_advancedEnhancement) : std::wstring{ EMPTY_TEXT };  // 현재 상급 재련 글자 (없으면 빈 칸 글자)
-
-            const Models::GearState& current{ m_current.m_gears[index] };  // 현재 부위 상태
-            const Models::GearState& target{ m_target.m_gears[index] };  // 목표 부위 상태
-            if (!target.IsKnown()) continue;   // 계수 표가 없는 장비: 목표 "-"
-
-            row.m_currentAdvanced = FormatAdvanced(current);  // 상급 재련 표시를 규칙에 맞게 갱신
-            row.m_targetEnhancement = FormatEnhancement(target.m_enhancement);  // 목표 일반 재련 글자
-            row.m_targetAdvanced = FormatAdvanced(target);  // 목표 상급 재련 글자
-            row.m_isTargetEditable = true;  // 표가 있으므로 목표 편집 가능
-            row.m_isTargetAdvancedEditable = Models::CombatGear::CanAdvance(target);  // 상급 재련 편집 가능 여부
-            row.m_hasChange = target != current;  // 목표가 현재와 다르면 강조
+            row.m_currentEnhancement = std::format(ENHANCEMENT_FORMAT, (*item)->m_enhancement);  // 슬롯 재련 단계 (계산 제외)
+            row.m_targetAdvanced = FormatPolishStage((*item)->m_polishStage);  // 연마 단계
         }
 
-        // 마지막 행: 완갑 재련 (주스탯이 장비 재련과 함께 계산됨, 상급 재련 없음)
-        CombatGearRow& vambrace{ rows.emplace_back() };  // 완갑 행 추가
-        vambrace.m_partName = std::wstring{ VAMBRACE_PART_TEXT };  // 부위 이름 글자
-        vambrace.m_itemName = std::wstring{ EMPTY_TEXT };  // 아이템 이름 기본값은 빈 칸 글자
-        vambrace.m_currentEnhancement = vambrace.m_currentAdvanced = vambrace.m_targetEnhancement = vambrace.m_targetAdvanced = std::wstring{ EMPTY_TEXT };  // 현재 · 목표 재련 칸 기본값은 빈 칸 글자
-        if (m_current.m_extra.m_vambraceLevel.has_value() && m_target.m_extra.m_vambraceLevel.has_value())  // 현재와 목표에 완갑이 모두 있으면
+        // 마력 주입 슬롯 행 (목표 위상만 입력)
+        for (std::size_t index{}; index < m_current.m_slots.size() && index < m_target.m_slots.size(); ++index)  // 슬롯마다
         {
-            const std::string_view currentGrade{ GetVambraceGradeName(m_current.m_extra) };  // 현재 완갑 등급 이름
-            const std::string_view targetGrade{ GetVambraceGradeName(m_target.m_extra) };  // 목표 완갑 등급 이름
-            vambrace.m_itemName = currentGrade == targetGrade  // 아이템 이름 글자 ("완갑 (유물)" 또는 "완갑 (유물 → 고대)")
-                ? std::format(VAMBRACE_ITEM_FORMAT, ToWideMessage(currentGrade))
-                : std::format(VAMBRACE_ITEM_CHANGE_FORMAT, ToWideMessage(currentGrade), ToWideMessage(targetGrade));
-            vambrace.m_gradeName = std::string{ currentGrade.empty() ? VAMBRACE_GRADE_NAME : currentGrade };  // 글자색용 등급 이름 (모르면 유물색)
-            vambrace.m_currentEnhancement = FormatEnhancement(*m_current.m_extra.m_vambraceLevel);  // 현재 완갑 단계 글자
-            vambrace.m_targetEnhancement = FormatEnhancement(*m_target.m_extra.m_vambraceLevel);  // 목표 완갑 단계 글자
-            vambrace.m_isTargetEditable = true;  // 목표 편집 가능
-            vambrace.m_hasChange = *m_target.m_extra.m_vambraceLevel != *m_current.m_extra.m_vambraceLevel || currentGrade != targetGrade;  // 단계나 등급이 현재와 다르면 강조
+            const Core::PhaseSlot& now{ m_current.m_slots[index] };   // 현재 슬롯
+            const Core::PhaseSlot& goal{ m_target.m_slots[index] };   // 목표 슬롯
+            const bool hasPhase{ now.m_phase >= Data::MIN_PHASE };    // 위상 정보가 있는지
+
+            CombatGearRow& row{ rows.emplace_back() };  // 새 행 추가
+            row.m_partName = ToWideMessage(now.m_type);  // 부위 이름
+            row.m_itemName = ToWideMessage(now.m_itemName);  // 아이템 이름
+            row.m_gradeName = now.m_gradeName;  // 등급 이름 (글자색용)
+            row.m_currentEnhancement = std::wstring{ EMPTY_TEXT };  // 슬롯 재련 없음
+            row.m_currentAdvanced = hasPhase ? std::to_wstring(now.m_phase) : std::wstring{ EMPTY_TEXT };  // 현재 위상
+            row.m_targetEnhancement = hasPhase ? std::to_wstring(goal.m_phase) : std::wstring{ EMPTY_TEXT };  // 목표 위상
+            row.m_targetAdvanced = FormatPolishStage(now.m_polishStage);  // 연마 단계
+            row.m_isTargetEditable = hasPhase;  // 위상이 있으면 목표 위상 입력 가능
+            row.m_hasChange = goal.m_phase != now.m_phase;  // 위상이 바뀌면 강조
         }
         m_view->ShowGears(rows);  // 장비 표 갱신
     }
 
-    // 악세서리 · 아크 그리드 · 팔찌/스톤/각인서 · 아크 패시브/아바타 카드 (행 글자는 편집기가 만듦)
+    // 마력 주입 · 연마 · 계산 제외 카드 (계산 내역 카드는 RefreshResult가 결과와 함께 갱신)
     void CombatSimulatorManager::RefreshCards()
     {
-        if (!m_view || !m_editor) return;  // 화면이나 편집기가 없으면 중단
+        if (!m_view) return;  // 화면이 없으면 중단
 
-        for (std::size_t index{}; index < static_cast<std::size_t>(CombatCard::CARD_COUNT); ++index)  // 카드마다
+        if (!m_armory.has_value())  // 조회 전이면 빈 카드
         {
-            const CombatCard card{ static_cast<CombatCard>(index) };  // 카드 종류
-            m_view->ShowCard(card, m_editor->BuildRows(card, m_current.m_extra, m_target.m_extra));  // 편집기가 만든 행으로 카드 표 갱신
+            m_view->ShowCard(CARD_ENCHANT, {});   // 마력 주입 카드 비움
+            m_view->ShowCard(CARD_POLISH, {});    // 연마 카드 비움
+            m_view->ShowCard(CARD_EXCLUDED, {});  // 계산 제외 카드 비움
+            return;  // 처리 끝
         }
+        m_view->ShowCard(CARD_ENCHANT, m_phaseEditor.BuildEnchantRows(m_current, m_target));  // 마력 주입 효과 카드
+        m_view->ShowCard(CARD_POLISH, m_phaseEditor.BuildPolishRows(m_current, m_target));    // 연마 효과 카드
+        m_view->ShowCard(CARD_EXCLUDED, m_phaseEditor.BuildExcludedRows(*m_armory, m_current));   // 계산 제외 카드
     }
 
-    // 무기 품질 · 보석 상자
+    // 기량 · 보석 상자
     void CombatSimulatorManager::RefreshOptions()
     {
         if (!m_view) return;  // 화면이 없으면 중단
 
-        // 품질: 에스더 · 모름 · 조회 전이면 입력 잠금
-        if (IsSupporterState(m_current))  // 서포터: 품질 칸 = 방어구 품질 (5부위 공통)
+        // 기량: 조회 전이면 입력 잠금 (1부 무기 품질 칸 자리)
+        if (m_armory.has_value())  // 조회했으면
         {
-            const std::optional<int> average{ GetArmorQualityAverage(m_current) };  // 현재 방어구 평균 품질
-            const std::optional<int> armorTarget{ GetArmorQualityTarget(m_target) };  // 목표 방어구 품질
-            m_view->SetQualityText(average.has_value() ? std::format(ARMOR_QUALITY_FORMAT, *average) : std::wstring{ QUALITY_UNKNOWN_TEXT });  // 안내 글자
-            m_view->SetQualityTarget(armorTarget.has_value() ? std::to_wstring(*armorTarget) : std::wstring{});  // 목표 칸 값
-            m_view->SetQualityEnabled(average.has_value());  // 품질을 알 때만 입력 가능
+            m_view->SetQualityText(std::format(PROWESS_FORMAT, Core::NumberFormat::FormatNumber(m_current.m_prowess, INTEGER_DECIMALS)));  // 현재 기량 안내
+            m_view->SetQualityTarget(std::to_wstring(std::lround(m_target.m_prowess)));  // 목표 기량 칸 값
+            m_view->SetQualityEnabled(true);  // 입력 가능
         }
-        else
+        else  // 조회 전이면
         {
-            const bool hasQuality{ m_current.m_weaponQuality.has_value() && m_target.m_weaponQuality.has_value() };  // 무기 품질이 현재와 목표 모두 있는지
-            const std::optional<Models::GearItem>* weapon{ m_armory.has_value() ? &m_armory->m_gears[Models::ToGearIndex(Models::GearPart::PART_WEAPON)] : nullptr };  // 무기 장비 (조회 전이면 없음)
-            const bool isEsther{ weapon != nullptr && weapon->has_value() && (*weapon)->m_grade == ESTHER_GRADE_NAME };  // 에스더 무기 여부
-            if (hasQuality) m_view->SetQualityText(std::format(QUALITY_FORMAT, *m_current.m_weaponQuality));  // 품질이 있으면 현재 품질 안내
-            else m_view->SetQualityText(std::wstring{ isEsther ? QUALITY_ESTHER_TEXT : QUALITY_UNKNOWN_TEXT });  // 없으면 에스더 / 정보 없음 안내
-            m_view->SetQualityTarget(hasQuality ? std::to_wstring(*m_target.m_weaponQuality) : std::wstring{});  // 품질 목표 칸 값 설정
-            m_view->SetQualityEnabled(hasQuality);  // 품질 입력 칸 활성 여부 설정
+            m_view->SetQualityText(std::wstring{ PROWESS_NOT_LOADED_TEXT });  // 조회 안내
+            m_view->SetQualityTarget(std::wstring{});  // 목표 칸 비움
+            m_view->SetQualityEnabled(false);  // 입력 잠금
         }
 
-        // 보석: "보석 11개 · 10레벨 5개 · 9레벨 6개" (높은 레벨부터)
+        // 보석: "보석 11개 · 8레벨 11개" (높은 레벨부터)
         if (!m_armory.has_value()) m_view->SetGemText(std::wstring{ GEM_NOT_LOADED_TEXT });  // 조회 전이면 안내 글자
         else if (m_current.m_gemLevels.empty()) m_view->SetGemText(std::wstring{ NO_GEM_TEXT });  // 보석이 없으면 안내 글자
         else
@@ -899,7 +653,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         RefreshGems();  // 보석 표 갱신
     }
 
-    // 보석 표: 장착 순서대로 슬롯 · 종류 · 현재 · 목표 (조회 전 · 보석 없음이면 빈 표)
+    // 보석 표: 장착 순서대로 슬롯 · 칸(피해 / 가속) · 현재 · 목표 (조회 전 · 보석 없음이면 빈 표)
     void CombatSimulatorManager::RefreshGems()
     {
         if (!m_view) return;  // 화면이 없으면 중단
@@ -909,8 +663,8 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         rows.reserve(count);  // 개수만큼 메모리 미리 확보
         for (std::size_t index{}; index < count; ++index)  // 보석마다
         {
-            const std::string_view kind{ index < m_armory->m_gemKinds.size() ? std::string_view{ m_armory->m_gemKinds[index] } : std::string_view{} };  // 보석 종류 (모르면 빈 글자)
-            rows.push_back(CombatGemRow{ std::format(GEM_SLOT_FORMAT, index + 1), kind.empty() ? std::wstring{ EMPTY_TEXT } : ToWideMessage(kind),  // 슬롯 · 종류 · 현재 레벨 · 목표 레벨 · 변경 여부로 행 추가
+            const bool isDamage{ index < m_current.m_gemSlots.size() && m_current.m_gemSlots[index] == Core::PhaseGemSlot::GEM_DAMAGE };  // 피해 칸인지
+            rows.push_back(CombatGemRow{ std::format(GEM_SLOT_FORMAT, index + 1), std::wstring{ isDamage ? GEM_DAMAGE_SLOT_TEXT : GEM_HASTE_SLOT_TEXT },  // 슬롯 · 칸 · 현재 레벨 · 목표 레벨 · 변경 여부로 행 추가
                 std::to_wstring(m_current.m_gemLevels[index]), std::to_wstring(m_target.m_gemLevels[index]),
                 m_target.m_gemLevels[index] != m_current.m_gemLevels[index] });
         }
@@ -930,7 +684,15 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         return GetGemIndividualIndex();  // 그 밖에는 "개별 설정"
     }
 
-    // 결과 상자: 현재 · 예상 전투력, 증감, 예상 아이템 레벨, 요소별 배율
+    // 현재 → 목표 상대 계산 (실제 전투력 = 조회한 무기고의 CombatPower)
+    Core::PhaseCombatResult CombatSimulatorManager::Calculate() const
+    {
+        std::optional<double> actualPower;  // 실제 전투력 (조회 전 · 정보 없음이면 nullopt)
+        if (m_armory.has_value()) actualPower = m_armory->m_combatPower;  // 조회한 무기고의 전투력
+        return Core::CalculatePhaseCombat(actualPower, m_current, m_target);  // 상대 계산
+    }
+
+    // 결과 상자: 실제 · 예상 전투력(추정), 증감, 아이템 레벨, 추정 기준 + 요소별 배율 / 계산 내역 카드
     void CombatSimulatorManager::RefreshResult()
     {
         if (!m_view) return;  // 화면이 없으면 중단
@@ -938,76 +700,98 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         CombatResultText text;  // 결과 글자 모음
         if (!m_armory.has_value())  // 조회 전이면
         {
-            text.m_currentPower = std::format(CURRENT_POWER_FORMAT, EMPTY_TEXT);  // 현재 전투력 빈 칸 표시
-            text.m_predictedPower = std::format(PREDICTED_POWER_FORMAT, EMPTY_TEXT);  // 예상 전투력 빈 칸 표시
+            text.m_currentPower = std::wstring{ EMPTY_TEXT };  // 실제 전투력 빈 칸 표시
+            text.m_predictedPower = std::wstring{ EMPTY_TEXT };  // 예상 전투력 빈 칸 표시
             m_view->ShowResult(text);  // 결과 반영
+            m_view->ShowCard(CARD_BREAKDOWN, {});  // 계산 내역 카드 비움
             return;  // 처리 끝
         }
 
-        const double currentPower{ m_armory->m_combatPower.value_or(0.0) };  // API 전투력 (없으면 0)
-        const Core::CombatPowerResult result{ m_calculator->Calculate(currentPower, m_current, m_target) };  // 예상 전투력 계산
-
-        if (m_armory->m_combatPower.has_value())  // API 전투력이 있으면
+        const Core::PhaseCombatResult result{ Calculate() };  // 상대 계산
+        if (result.m_actualPower.has_value() && result.m_predictedPower.has_value())  // 실제 전투력이 있으면
         {
-            text.m_currentPower = std::format(CURRENT_POWER_FORMAT, Core::NumberFormat::FormatNumber(currentPower, POWER_DECIMALS));  // 현재 전투력 글자
-            text.m_predictedPower = std::format(PREDICTED_POWER_FORMAT, Core::NumberFormat::FormatNumber(result.m_predictedPower, POWER_DECIMALS));  // 예상 전투력 글자
-            const double rate{ (result.m_totalFactor - NO_CHANGE_FACTOR) * PERCENT_SCALE };  // 증감 비율 (%)
-            text.m_change = std::format(CHANGE_FORMAT, GetSignText(result.m_delta), Core::NumberFormat::FormatNumber(result.m_delta, POWER_DECIMALS), GetSignText(rate), rate);  // 증감 글자 (부호 · 값 · 비율)
+            const double delta{ *result.m_predictedPower - *result.m_actualPower };  // 증감
+            const double rate{ (result.m_totalRatio - NO_CHANGE_FACTOR) * PERCENT_SCALE };  // 증감 비율 (%)
+            text.m_currentPower = Core::NumberFormat::FormatNumber(*result.m_actualPower, POWER_DECIMALS);  // 실제 전투력 글자
+            text.m_predictedPower = Core::NumberFormat::FormatNumber(*result.m_predictedPower, POWER_DECIMALS);  // 예상 전투력 글자
+            text.m_change = std::format(CHANGE_FORMAT, GetSignText(delta), Core::NumberFormat::FormatNumber(delta, POWER_DECIMALS), GetSignText(rate), rate);  // 증감 글자 (부호 · 값 · 비율)
         }
-        else  // API 전투력이 없으면
+        else  // 실제 전투력이 없으면
         {
-            text.m_currentPower = std::format(CURRENT_POWER_FORMAT, NO_POWER_TEXT);  // 현재 전투력 "정보 없음" 글자
-            text.m_predictedPower = std::format(PREDICTED_FACTOR_FORMAT, result.m_totalFactor);  // 예상 배율만 표시
-            text.m_predictedLabel = std::wstring{ PREDICTED_FACTOR_LABEL };  // 이름표도 "예상 배율"로
+            text.m_currentPower = std::wstring{ NO_POWER_TEXT };  // 실제 전투력 "정보 없음" 글자
+            text.m_predictedPower = std::format(PREDICTED_FACTOR_FORMAT, result.m_totalRatio);  // 예상 배율만 표시
+            text.m_predictedLabel = std::wstring{ PREDICTED_FACTOR_LABEL };  // 이름표도 "예상 배율 (추정)"으로
             text.m_change = std::wstring{ NO_POWER_CHANGE_TEXT };  // 배율만 보여 준다는 안내
         }
-        text.m_isUp = result.m_totalFactor > NO_CHANGE_FACTOR + CHANGE_EPSILON;  // 전체 배율이 올랐는지
-        text.m_isDown = result.m_totalFactor < NO_CHANGE_FACTOR - CHANGE_EPSILON;  // 전체 배율이 내렸는지
-        text.m_itemLevel = std::format(ITEM_LEVEL_FORMAT, Core::NumberFormat::FormatNumber(result.m_currentItemLevel, LEVEL_DECIMALS),  // 예상 아이템 레벨 글자
-            Core::NumberFormat::FormatNumber(result.m_predictedItemLevel, LEVEL_DECIMALS));
+        text.m_isUp = result.m_totalRatio > NO_CHANGE_FACTOR + CHANGE_EPSILON;  // 전체 배율이 올랐는지
+        text.m_isDown = result.m_totalRatio < NO_CHANGE_FACTOR - CHANGE_EPSILON;  // 전체 배율이 내렸는지
+        text.m_itemLevel = Core::NumberFormat::FormatNumber(m_armory->m_itemAvgLevel, LEVEL_DECIMALS);  // 아이템 레벨 (2부 화면은 연마 단계를 바꾸지 않음)
 
-        // 배율 내역: 1이 아닌 요소만 (모두 1이면 변화 없음)
-        text.m_factors = std::wstring{ FACTOR_PREFIX };  // 배율 내역 머리글
+        // 배율 내역: "추정 · 실제 전투력 기준 상대 계산  배율  공격력 ×1.0210 · …" (1이 아닌 요소만, 모두 1이면 변화 없음)
+        text.m_factors = std::wstring{ ESTIMATE_PREFIX };  // 추정 표시 + 기준
         bool hasFactor{};  // 배율 항목이 하나라도 있는지
-        for (const Core::CombatFactorResult& factor : result.m_factors)  // 요소별 배율 순회
+        for (std::size_t index{}; index < Core::PHASE_FACTOR_COUNT; ++index)  // 요소마다
         {
-            if (std::abs(factor.m_factor - NO_CHANGE_FACTOR) <= FACTOR_DISPLAY_EPSILON) continue;  // 변화가 거의 없는 요소는 건너뜀
+            const double ratio{ result.m_ratios[index] };  // 요소 배율
+            if (std::abs(ratio - NO_CHANGE_FACTOR) <= FACTOR_DISPLAY_EPSILON) continue;  // 변화가 거의 없는 요소는 건너뜀
             if (hasFactor) text.m_factors += FACTOR_SEPARATOR;  // 이미 항목이 있으면 구분 글자 추가
-            text.m_factors += std::format(FACTOR_ITEM_FORMAT, GetFactorName(factor.m_kind), factor.m_factor);  // "이름 ×배율" 항목 추가
+            text.m_factors += std::format(FACTOR_ITEM_FORMAT, FACTOR_NAMES[index], ratio);  // "이름 ×배율" 항목 추가
             hasFactor = true;  // 항목 있음 표시
         }
         if (!hasFactor) text.m_factors += NO_FACTOR_CHANGE_TEXT;  // 항목이 없으면 "변화 없음" 표시
 
-        // 오차 범위: 바뀐 계통의 오차를 더한 값 (하나도 안 바뀌었으면 숨김)
-        const double errorPercent{ EstimateErrorPercent(result, m_current, m_target) };  // 예상 오차 (%)
-        if (errorPercent > 0.0)  // 오차가 있을 때만 표시
-        {
-            text.m_factors += std::format(ERROR_RANGE_FORMAT, errorPercent);  // "오차 범위 약 ±N%" 덧붙임
-            if (m_armory->m_combatPower.has_value())  // API 전투력이 있으면 전투력 단위 오차도 표시
-            {
-                text.m_factors += std::format(ERROR_RANGE_POWER_FORMAT, Core::NumberFormat::FormatNumber(currentPower * errorPercent / PERCENT_SCALE, POWER_DECIMALS));  // "(±N)" 덧붙임
-            }
-        }
-
-        // 모르는 혼돈 코어 이름을 평균값으로 계산했으면 안내 (현재 또는 목표에 있을 때만)
-        if (Core::HasUnknownChaosCore(m_current.m_extra) || Core::HasUnknownChaosCore(m_target.m_extra)) text.m_note = std::wstring{ CHAOS_FALLBACK_NOTE };  // 평균 대체 안내 문구
+        // 추가 안내: 서포터 · 공격력 요소를 못 잰 경우
+        if (m_armory->m_extra.m_role == Models::CombatRole::ROLE_SUPPORTER) text.m_note = std::wstring{ SUPPORTER_NOTE };  // 서포터 안내
+        else if (!result.m_hasAttackBasis) text.m_note = std::wstring{ NO_ATTACK_BASIS_NOTE };  // 공격력 요소 제외 안내
         m_view->ShowResult(text);  // 결과 반영
+        m_view->ShowCard(CARD_BREAKDOWN, m_phaseEditor.BuildBreakdownRows(result));  // 계산 내역 카드
     }
 
-    // 목표 → 저장 설정 (계수 표가 있는 부위만)
+    // 목표 → 2부 저장 설정 (현재와 다른 값만 → 게임에서 올린 뒤 다시 조회해도 낮은 옛 목표로 덮지 않음)
     void CombatSimulatorManager::StoreTargets()
     {
-        Services::CombatSimulatorSettings& settings{ m_store->GetSettings() };  // 저장 설정
-        for (std::size_t index{}; index < Models::GEAR_PART_COUNT; ++index)  // 부위마다
+        Services::CombatPhaseSettings& phase{ m_store->GetSettings().m_phase };  // 2부 저장 목표 (이름은 ApplyArmory가 기록)
+        phase.m_gemTargets = m_target.m_gemLevels != m_current.m_gemLevels ? m_target.m_gemLevels : std::vector<int>{};   // 현재와 같으면 저장 안 함
+        phase.m_prowessTarget = std::abs(m_target.m_prowess - m_current.m_prowess) > CHANGE_EPSILON  // 현재와 다를 때만
+            ? std::optional<int>{ static_cast<int>(std::lround(m_target.m_prowess)) } : std::nullopt;
+
+        // 마력 주입 슬롯: 바뀐 위상 · 바뀐 줄만 (위상만 바꿔서 수치가 달라진 줄은 저장하지 않음)
+        phase.m_slotTargets.clear();  // 다시 만듦
+        for (std::size_t index{}; index < m_target.m_slots.size() && index < m_current.m_slots.size(); ++index)  // 슬롯마다
         {
-            const Models::GearState& gear{ m_target.m_gears[index] };  // 목표 부위 상태
-            settings.m_gearTargets[index] = gear.IsKnown()  // 표가 있는 부위만 목표 기록, 없으면 비움
-                ? std::optional<Services::CombatGearTarget>{ Services::CombatGearTarget{ gear.m_enhancement, gear.m_advancedEnhancement } } : std::nullopt;
+            const Core::PhaseSlot& now{ m_current.m_slots[index] };   // 현재 슬롯
+            const Core::PhaseSlot& goal{ m_target.m_slots[index] };   // 목표 슬롯
+            Core::PhaseSlot moved{ now };  // 현재 줄을 목표 위상으로 옮긴 비교용 슬롯
+            Core::ApplySlotPhase(moved, goal.m_phase);  // 목표 위상 수치로 옮김
+
+            Services::CombatPhaseSlotTarget saved{ goal.m_type, goal.m_phase != now.m_phase ? goal.m_phase : 0, {} };  // Type · 바뀐 위상 (0 = 현재 유지)
+            for (std::size_t line{}; line < goal.m_lines.size() && line < moved.m_lines.size(); ++line)  // 줄마다
+            {
+                const Core::PhaseEnchantLine& goalLine{ goal.m_lines[line] };  // 목표 줄
+                const bool isChanged{ goalLine != moved.m_lines[line] && goalLine.m_kind.has_value() && goalLine.m_grade.has_value() };  // 종류 · 등급을 바꾼 줄인지
+                saved.m_lines.push_back(isChanged  // 바뀐 줄은 종류 · 등급 이름, 아니면 빈 목표(현재 유지)
+                    ? Services::CombatPhaseLineTarget{ std::string{ Data::GetEnchantKindName(*goalLine.m_kind) }, std::string{ Data::GetEnchantGradeName(*goalLine.m_grade) } }
+                    : Services::CombatPhaseLineTarget{});
+            }
+            phase.m_slotTargets.push_back(std::move(saved));  // 슬롯 목표 추가
         }
-        settings.m_weaponQualityTarget = m_target.m_weaponQuality;  // 무기 품질 목표 기록
-        settings.m_armorQualityTarget = IsSupporterState(m_target) ? GetArmorQualityTarget(m_target) : std::nullopt;  // 서포터 방어구 품질 목표 기록
-        settings.m_gemTargets = m_target.m_gemLevels != m_current.m_gemLevels ? m_target.m_gemLevels : std::vector<int>{};   // 현재와 같으면 저장 안 함
-        settings.m_extraTarget = m_target.m_extra != m_current.m_extra ? std::optional<Models::ExtraState>{ m_target.m_extra } : std::nullopt;   // 현재와 같으면 저장 안 함
+
+        // 연마 부위: 바뀐 줄의 종류 키만
+        phase.m_polishTargets.clear();  // 다시 만듦
+        for (std::size_t index{}; index < m_target.m_polishParts.size() && index < m_current.m_polishParts.size(); ++index)  // 부위마다
+        {
+            const Core::PhasePolishPart& now{ m_current.m_polishParts[index] };   // 현재 부위
+            const Core::PhasePolishPart& goal{ m_target.m_polishParts[index] };   // 목표 부위
+            Services::CombatPolishPartTarget saved{ goal.m_type, {} };  // Type
+            for (std::size_t line{}; line < goal.m_lines.size() && line < now.m_lines.size(); ++line)  // 줄마다
+            {
+                const Core::PhasePolishLine& goalLine{ goal.m_lines[line] };  // 목표 줄
+                const bool isChanged{ goalLine != now.m_lines[line] && goalLine.m_kind.has_value() };  // 바뀐 줄인지
+                const std::size_t kindIndex{ isChanged ? static_cast<std::size_t>(*goalLine.m_kind) : POLISH_KIND_KEYS.size() };  // 종류 번호 (안 바뀌면 범위 밖)
+                saved.m_lines.emplace_back(kindIndex < POLISH_KIND_KEYS.size() ? POLISH_KIND_KEYS[kindIndex] : std::string_view{});  // 종류 키 또는 빈 글자
+            }
+            phase.m_polishTargets.push_back(std::move(saved));  // 부위 목표 추가
+        }
     }
 
     // 전투력 시뮬레이터 설정(마지막 캐릭터 · 목표값)을 사용자 데이터 폴더에 저장

@@ -4,6 +4,7 @@ import std;  // 표준 라이브러리 모듈 가져오기
 import LostArkMultiTool.Models.CharacterArmory;  // 캐릭터 무기고 모델 모듈 가져오기
 import LostArkMultiTool.Models.CombatExtraState;  // 추가 장착 상태 모듈 가져오기
 import LostArkMultiTool.Services.JSONFileStore;  // JSON 파일 저장소 모듈 가져오기
+import LostArkMultiTool.Services.JSONValue;  // JSON 값 모듈 가져오기 (불러온 파일 전체 보관)
 
 export namespace LostArkMultiTool::Services  // 서비스 네임스페이스 내보내기 시작
 {
@@ -14,7 +15,40 @@ export namespace LostArkMultiTool::Services  // 서비스 네임스페이스 내
         int m_advancedEnhancement{};  // 상급 재련 목표 단계
     };
 
+    // 2부: 마력 주입 줄 하나의 목표 (종류 · 등급 이름, 종류가 비어 있으면 현재 줄 유지)
+    struct CombatPhaseLineTarget
+    {
+        std::string m_kind;    // 옵션 종류 이름 ("스킬 위력" …, UTF-8)
+        std::string m_grade;   // 옵션 등급 이름 ("최상급" …, UTF-8)
+    };
+
+    // 2부: 마력 주입 슬롯 하나의 목표 (슬롯 순서 = 목걸이 · 귀걸이 · 귀걸이 · 반지 · 반지 · 팔찌 · 인장 · 성물 중 장착한 것)
+    struct CombatPhaseSlotTarget
+    {
+        std::string m_type;                          // 장비 Type (복원할 때 같은 부위인지 확인)
+        int m_phase{};                               // 목표 위상 (0 = 현재 유지)
+        std::vector<CombatPhaseLineTarget> m_lines;  // 줄별 목표 (모자라는 줄 · 빈 종류 = 현재 유지)
+    };
+
+    // 2부: 연마 부위 하나의 목표 (줄마다 번뜩임으로 바꿀 종류 키, 빈 글자 = 현재 유지)
+    struct CombatPolishPartTarget
+    {
+        std::string m_type;                 // 장비 Type (복원할 때 같은 부위인지 확인)
+        std::vector<std::string> m_lines;   // 줄별 종류 키 ("WEAPON_ATTACK_PERCENT" · "BASE_ATTACK" · "MAIN_STAT" · "SPECIAL", 빈 글자 = 현재 유지)
+    };
+
+    // 2부 전투력 시뮬레이터 목표 (저장 파일 "Phase2" 묶음, 1부 목표와 따로 보관)
+    struct CombatPhaseSettings
+    {
+        std::string m_characterName;                        // 목표를 만든 캐릭터 (UTF-8, 다른 캐릭터를 조회하면 목표 초기화)
+        std::vector<int> m_gemTargets;                      // 보석별 목표 레벨 (장착 순서, 비어 있으면 현재 유지)
+        std::optional<int> m_prowessTarget;                 // 기량 목표 (없으면 현재 유지)
+        std::vector<CombatPhaseSlotTarget> m_slotTargets;   // 마력 주입 슬롯 목표
+        std::vector<CombatPolishPartTarget> m_polishTargets;   // 연마 부위 목표
+    };
+
     // 전투력 시뮬레이터 설정 (마지막으로 조회한 캐릭터 + 그 캐릭터의 목표)
+    // 1부 목표(Targets · WeaponQuality · ArmorQuality · GemTargets · Extra)는 2부 화면이 쓰지 않지만 지우지 않고 읽은 그대로 다시 저장
     struct CombatSimulatorSettings
     {
         std::string m_characterName;                                                    // UTF-8
@@ -23,12 +57,17 @@ export namespace LostArkMultiTool::Services  // 서비스 네임스페이스 내
         std::optional<int> m_armorQualityTarget;                                        // 서포터 방어구 품질 목표 (5부위 공통)
         std::vector<int> m_gemTargets;                                                  // 보석별 목표 레벨 (장착 순서, 비어 있으면 현재 유지)
         std::optional<Models::ExtraState> m_extraTarget;                                // 악세서리 · 팔찌 · 스톤 · 각인서 · 아바타 · 아크 그리드 · 아크 패시브 · 완갑 목표 (없으면 현재 유지)
+        CombatPhaseSettings m_phase;                                                    // 2부 목표 ("Phase2" 묶음)
     };
 
     // 전투력 시뮬레이터 저장소 (CombatSimulatorData.json, 사용자 데이터 폴더)
     // 형식: { "CharacterName": "이름", "Targets": [ { "Part": "무기", "Enhancement": 20, "Advanced": 40 }, ... ],
-    //         "WeaponQuality": 100, "GemTargets": [ 10, 10, 9, ... ], "Extra": { "Accessories": [...], "BraceletStats": [...], ... } }
+    //         "WeaponQuality": 100, "GemTargets": [ 10, 10, 9, ... ], "Extra": { "Accessories": [...], "BraceletStats": [...], ... },
+    //         "Phase2": { "CharacterName": "이름", "GemTargets": [ 10, ... ], "Prowess": 120,
+    //                     "Slots": [ { "Type": "목걸이", "Phase": 5, "Lines": [ { "Kind": "스킬 위력", "Grade": "최상급" }, ... ] }, ... ],
+    //                     "Polish": [ { "Type": "무기", "Lines": [ "WEAPON_ATTACK_PERCENT", "", ... ] }, ... ] } }
     //         (WeaponQuality · GemTargets · Extra는 없으면 현재 유지, Extra의 빠진 칸은 현재 값 그대로)
+    //         (모르는 키 · 예전 키(팔찌 스탯 "제압" · "인내" · "숙련" 등)는 예외 없이 무시하고, 저장할 때 읽은 그대로 다시 씀)
     class CombatSimulatorStore
     {
     public:
@@ -46,5 +85,6 @@ export namespace LostArkMultiTool::Services  // 서비스 네임스페이스 내
         JSONFileStore m_fileStore;  // JSON 파일 저장소 (백업 · 원자적 저장 담당)
         CombatSimulatorSettings m_settings;  // 현재 설정
         std::optional<std::string> m_loadWarning;  // 불러오기 경고 메시지
+        JSONValue m_loadedRoot;  // 불러온 파일 전체 (모르는 키를 저장할 때 그대로 다시 쓰려고 보관, 파일이 없으면 null)
     };
 }

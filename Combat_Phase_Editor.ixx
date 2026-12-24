@@ -1,0 +1,37 @@
+export module LostArkMultiTool.Views.CombatPhaseEditor;  // 2부 목록형 카드 편집기 모듈 선언 (내보내기)
+
+import std;  // 표준 라이브러리 모듈 가져오기
+import LostArkMultiTool.Core.CombatPhaseModel;  // 2부 상대 모델 가져오기
+import LostArkMultiTool.Models.CharacterArmory;  // 캐릭터 무기고 모델 가져오기
+import LostArkMultiTool.Views.CombatSimulatorView;  // 전투력 시뮬레이터 화면 (카드 행 형식) 가져오기
+
+export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내기 시작
+{
+    // 2부 목록형 카드 4개의 행 만들기 + 사용자가 고른 선택지를 목표에 반영 (화면 부품을 모름 → 행 글자만 만들어 줌)
+    //   마력 주입 효과 카드: 슬롯마다 제목 행(위상 · 위상 기본 효과) + 줄 행(종류 · 등급 선택)
+    //   연마 효과 카드: 줄이 있는 부위마다 제목 행 + 줄 행(번뜩임 값으로 바꿔 보기)
+    //   계산 제외 카드: 수치가 공개되지 않아 계산에 넣지 않은 효과 목록 (읽기 전용)
+    //   계산 내역 카드: 주스탯 · 무기 공격력 · 기본 공격력 · 스킬 % · 보석 · 기량과 요소별 배율 (읽기 전용)
+    // 행 배치는 현재 상태 모양(슬롯 · 줄 수)으로만 정해짐 → 같은 상태를 넘기면 BuildRows와 Apply의 행 번호가 늘 같음
+    class CombatPhaseEditor
+    {
+    public:  // 공개 멤버 시작
+        // 마력 주입 효과 카드 행
+        [[nodiscard]] std::vector<CombatListRow> BuildEnchantRows(const Core::PhaseCombatState& current, const Core::PhaseCombatState& target) const;
+
+        // 연마 효과 카드 행 (줄이 있는 부위가 없으면 안내 행 하나)
+        [[nodiscard]] std::vector<CombatListRow> BuildPolishRows(const Core::PhaseCombatState& current, const Core::PhaseCombatState& target) const;
+
+        // 계산 제외 카드 행 (무기고 원본 값 + 현재 상태)
+        [[nodiscard]] std::vector<CombatListRow> BuildExcludedRows(const Models::CharacterArmory& armory, const Core::PhaseCombatState& current) const;
+
+        // 계산 내역 카드 행 (현재 → 목표 값 · 요소별 배율)
+        [[nodiscard]] std::vector<CombatListRow> BuildBreakdownRows(const Core::PhaseCombatResult& result) const;
+
+        // 마력 주입 줄 행에서 고른 선택지 글자 → 목표 반영 (바꿨으면 true, 제목 행 · 범위 밖 · 모르는 글자면 false)
+        [[nodiscard]] bool ApplyEnchant(std::size_t row, const std::wstring& text, const Core::PhaseCombatState& current, Core::PhaseCombatState& target) const;
+
+        // 연마 줄 행에서 고른 선택지 글자 → 목표 반영 (바꿨으면 true)
+        [[nodiscard]] bool ApplyPolish(std::size_t row, const std::wstring& text, const Core::PhaseCombatState& current, Core::PhaseCombatState& target) const;
+    };
+}

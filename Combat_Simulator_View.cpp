@@ -2,7 +2,6 @@ module LostArkMultiTool.Views.CombatSimulatorView;  // 전투력 시뮬레이터
 
 import std;  // 표준 라이브러리 모듈 가져오기
 import LostArkMultiTool.Core.Input;  // 입력 모듈 가져오기
-import LostArkMultiTool.Models.CombatCoefficientData;  // 계수 데이터 모듈 가져오기 (계수 기준 날짜)
 import LostArkMultiTool.Core.Platform;  // 플랫폼 모듈 가져오기
 import LostArkMultiTool.Core.Renderer;  // 렌더러 모듈 가져오기
 import LostArkMultiTool.Views.PageLayout;  // 새 디자인 공통 카드 가져오기
@@ -22,7 +21,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         // ===== 장비 표 =====
         constexpr std::size_t GEAR_COLUMN_COUNT{ static_cast<std::size_t>(CombatGearColumn::COLUMN_COUNT) };  // 장비 표 열 개수
         constexpr std::array<std::wstring_view, GEAR_COLUMN_COUNT> GEAR_HEADERS{  // 장비 표 머리글
-            L"부위", L"아이템", L"현재 일반", L"현재 상급", L"목표 일반", L"목표 상급" };
+            L"부위", L"아이템", L"슬롯 재련", L"현재 위상", L"목표 위상", L"연마" };   // 2부 열 이름 (CombatGearColumn 쓰임새와 같은 순서)
         constexpr std::array<float, GEAR_COLUMN_COUNT> GEAR_WEIGHTS{ 0.6f, 2.6f, 0.8f, 0.8f, 0.8f, 0.8f };  // 장비 표 열 너비 비율
 
         // ===== 보석 표 =====
@@ -38,10 +37,10 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::size_t LIST_TARGET_COLUMN{ 2 };  // 목표 열 번호
         constexpr std::array<std::wstring_view, LIST_COLUMN_COUNT> LIST_HEADERS{ L"항목", L"현재", L"목표" };  // 목록형 표 머리글
         constexpr std::array<float, LIST_COLUMN_COUNT> LIST_WEIGHTS{ 1.2f, 1.6f, 1.6f };  // 목록형 표 열 너비 비율
-        constexpr std::array<std::wstring_view, CARD_COUNT> CARD_TITLES{  // 카드 제목 목록
-            L"악세서리 연마 옵션", L"아크 그리드", L"팔찌 · 어빌리티 스톤 · 각인서", L"아크 패시브 · 아바타" };
-        constexpr std::array<std::wstring_view, CARD_COUNT> CARD_EYEBROWS{ L"ACCESSORY", L"ARK GRID", L"BRACELET", L"ARK PASSIVE" };  // 카드 영문 소제목 (악세서리 · 아크 그리드 · 팔찌 · 패시브)
-        constexpr std::array<std::wstring_view, CARD_COUNT> CARD_HINTS{ L"연마 옵션 5종", L"코어 6 · 젬 효과", L"현재 → 목표", L"현재 → 목표" };  // 카드 머리말 오른쪽 안내
+        constexpr std::array<std::wstring_view, CARD_COUNT> CARD_TITLES{  // 카드 제목 목록 (2부: 마력 주입 · 연마 · 계산 제외 · 계산 내역)
+            L"마력 주입 효과", L"연마 효과", L"계산 제외 (수치 미공개)", L"계산 내역" };
+        constexpr std::array<std::wstring_view, CARD_COUNT> CARD_EYEBROWS{ L"MAGIC INJECTION", L"POLISH", L"EXCLUDED", L"BREAKDOWN" };  // 카드 영문 소제목 (마력 주입 · 연마 · 계산 제외 · 계산 내역)
+        constexpr std::array<std::wstring_view, CARD_COUNT> CARD_HINTS{ L"줄을 고르면 위에서 변경", L"번뜩임 값으로 바꿔 보기", L"전투력 계산에 넣지 않음", L"현재 → 목표" };  // 카드 머리말 오른쪽 안내
 
         // 카드가 놓이는 칸 (열, 행) — 위 줄: 장비 재련 | 악세서리 | 아크 그리드, 아래 줄: 보석 · 품질 | 팔찌 · 스톤 · 각인서 | 아크 패시브 · 아바타
         struct CardCell  // 카드가 놓이는 칸 (열 · 행)
@@ -61,28 +60,26 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view SEARCH_TEXT{ L"조회" };  // 조회 버튼 글자
         constexpr std::wstring_view SEARCH_BUSY_TEXT{ L"조회 중..." };  // 조회 중 버튼 글자
         constexpr std::wstring_view INITIAL_STATUS_TEXT{ L"캐릭터 이름을 넣고 [조회]를 누르면 무기고를 불러와요." };  // 처음 상태 글자
-        constexpr std::wstring_view QUALITY_PLACEHOLDER{ L"100" };  // 무기 품질 입력 칸 안내 글자
+        constexpr std::wstring_view QUALITY_PLACEHOLDER{ L"0" };  // 2부 기량 입력 칸 안내 글자 (1부 무기 품질 칸 자리)
         constexpr std::wstring_view GEM_TARGET_TEXT{ L"모든 보석 목표 레벨" };  // 보석 전체 목표 안내 글자
         constexpr std::wstring_view GEAR_PANEL_EYEBROW{ L"EQUIPMENT" };  // 장비 재련 카드 영문 소제목
-        constexpr std::wstring_view GEAR_PANEL_TITLE{ L"장비 재련 · 완갑" };  // 장비 재련 상자 제목
-        constexpr std::wstring_view GEAR_PANEL_HINT{ L"목표 칸에 숫자 입력" };  // 장비 재련 머리말 오른쪽 안내
+        constexpr std::wstring_view GEAR_PANEL_TITLE{ L"장비 · 위상 · 연마 (16부위)" };  // 2부 장비 상자 제목
+        constexpr std::wstring_view GEAR_PANEL_HINT{ L"목표 위상 칸에 1 ~ 11 입력" };  // 장비 머리말 오른쪽 안내
         constexpr std::wstring_view OPTION_PANEL_EYEBROW{ L"GEMS" };  // 보석 카드 영문 소제목
-        constexpr std::wstring_view OPTION_PANEL_TITLE{ L"보석 · 무기 품질" };  // 보석 · 품질 상자 제목
+        constexpr std::wstring_view OPTION_PANEL_TITLE{ L"보석 · 기량" };  // 2부 보석 · 기량 상자 제목 (무기 품질은 2부에 없어서 숨김)
         constexpr std::wstring_view OPTION_PANEL_HINT{ L"현재 → 목표" };  // 보석 머리말 오른쪽 안내
-        constexpr std::wstring_view CAPTION_CURRENT{ L"현재 전투력 (API)" };  // 현재 전투력 이름표
-        constexpr std::wstring_view CAPTION_PREDICTED{ L"예상 전투력" };  // 예상 전투력 이름표
+        constexpr std::wstring_view CAPTION_CURRENT{ L"실제 전투력 (API)" };  // 실제 전투력 이름표 (프로필 CombatPower)
+        constexpr std::wstring_view CAPTION_PREDICTED{ L"예상 전투력 (추정)" };  // 예상 전투력 이름표 (실제 전투력 기준 상대 계산)
         constexpr std::wstring_view CAPTION_CHANGE{ L"증감" };  // 증감 이름표
-        constexpr std::wstring_view CAPTION_ITEM_LEVEL{ L"예상 아이템 레벨" };  // 예상 아이템 레벨 이름표
+        constexpr std::wstring_view CAPTION_ITEM_LEVEL{ L"아이템 레벨" };  // 아이템 레벨 이름표 (2부 화면은 연마 단계를 바꾸지 않아서 현재 값)
         constexpr std::wstring_view ARROW_TEXT{ L"→" };  // 현재 → 예상 화살표
-        constexpr std::wstring_view NOTE_TEXT{ L"※ lopec 측정 기반 추정치예요. 근사: 스톤 1번 줄 없음(불안정) · 스톤과 같은 이름의 각인서(약 ±4%) · 깨달음 포인트 구성(최대로 가정) · 완갑(에스더/일반 두 가지 표)" };  // 추정치 안내 문구
-        constexpr std::wstring_view COEFFICIENT_NOTE_FORMAT{ L" 계수 기준: {} · {}" };  // 계수 기준 안내 서식 (측정 날짜 · 측정 근거)
+        constexpr std::wstring_view NOTE_TEXT{ L"※ 추정치예요. 2부 전투력 공식은 공개되지 않아서 실제 전투력(API)에 '바꾼 뒤 피해 배율 ÷ 지금 피해 배율'을 곱해요. 수치가 공개된 효과(보석 · 위상 기본 효과 · 마력 주입 · 기량 · 연마)만 넣고, 나머지는 '계산 제외' 카드에 따로 보여 줘요." };  // 2부 추정치 안내 문구 (1부 lopec 계수는 쓰지 않음)
         constexpr std::wstring_view NOTE_EXTRA_SEPARATOR{ L" " };  // 안내 문구와 추가 안내 사이 구분 글자
 
-        // 안내 문구 전체 글자 (추정치 안내 + 계수 기준 + 필요할 때 추가 안내)
+        // 안내 문구 전체 글자 (추정치 안내 + 필요할 때 추가 안내)
         [[nodiscard]] std::wstring BuildNoteText(std::wstring_view extra)  // 안내 문구 만들기
         {
             std::wstring text{ NOTE_TEXT };  // 기본 추정치 안내
-            text += std::format(COEFFICIENT_NOTE_FORMAT, Models::CombatCoefficientData::GetCoefficientMeasuredAt(), Models::CombatCoefficientData::GetCoefficientBasis());  // 계수 기준 덧붙임
             if (!extra.empty())  // 추가 안내가 있으면
             {
                 text += NOTE_EXTRA_SEPARATOR;  // 구분 글자
@@ -95,7 +92,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view HINT_NUMBER_FORMAT{ L"{}   현재 {}  →  목표 {}   (목표 칸을 눌러 숫자를 입력)" };  // 숫자 항목 안내 서식
         constexpr std::wstring_view HINT_CHOICE_FORMAT{ L"{}   현재 {}  →  목표 {}" };  // 선택 항목 안내 서식
         constexpr std::size_t NAME_MAX_LENGTH{ 20 };  // 캐릭터 이름 최대 글자 수
-        constexpr std::size_t QUALITY_MAX_LENGTH{ 3 };  // 무기 품질 최대 글자 수
+        constexpr std::size_t QUALITY_MAX_LENGTH{ 4 };  // 2부 기량 최대 글자 수 (0 ~ 9999)
 
         // ===== 배치 (DIP) =====
         constexpr float PAGE_PADDING{ 16.0f };  // 화면 바깥 여백
@@ -105,7 +102,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr float NAME_LABEL_WIDTH{ 84.0f };  // 이름 안내 글자 너비
         constexpr float NAME_BOX_WIDTH{ 200.0f };  // 이름 입력 칸 너비
         constexpr float SEARCH_BUTTON_WIDTH{ 96.0f };  // 조회 버튼 너비
-        constexpr float QUALITY_LABEL_WIDTH{ 230.0f };  // 무기 품질 안내 글자 너비
+        constexpr float QUALITY_LABEL_WIDTH{ 230.0f };  // 기량 안내 글자 너비 (1부 무기 품질 칸 자리)
         constexpr float QUALITY_BOX_WIDTH{ 72.0f };  // 무기 품질 입력 칸 너비
         constexpr float GEM_TARGET_LABEL_WIDTH{ 140.0f };  // 보석 전체 목표 안내 글자 너비
         constexpr float GEM_TARGET_BOX_WIDTH{ 160.0f };  // 보석 전체 목표 선택 상자 너비
@@ -358,11 +355,11 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 
             setCell(CombatGearColumn::COLUMN_PART, gear.m_partName, UI::GridCellStyle{ Theme::LABEL_BACK_COLOR, Theme::HEADER_TEXT_COLOR, Core::FontWeight::BOLD }, false);  // 부위 이름 칸 (편집 불가)
             setCell(CombatGearColumn::COLUMN_ITEM, gear.m_itemName, UI::GridCellStyle{ Theme::CELL_BACK_COLOR, Theme::GetGradeColor(gear.m_gradeName), Core::FontWeight::BOLD }, false);  // 아이템 이름 칸 (등급 색, 편집 불가)
-            setCell(CombatGearColumn::COLUMN_CURRENT_ENHANCEMENT, gear.m_currentEnhancement, readonlyStyle, false);  // 현재 일반 재련 칸
-            setCell(CombatGearColumn::COLUMN_CURRENT_ADVANCED, gear.m_currentAdvanced, readonlyStyle, false);  // 현재 상급 재련 칸
-            setCell(CombatGearColumn::COLUMN_TARGET_ENHANCEMENT, gear.m_targetEnhancement, gear.m_isTargetEditable ? targetStyle : lockedStyle, gear.m_isTargetEditable);  // 목표 일반 재련 칸 (표가 있으면 편집 가능)
+            setCell(CombatGearColumn::COLUMN_CURRENT_ENHANCEMENT, gear.m_currentEnhancement, readonlyStyle, false);  // 2부 슬롯 재련 칸 (계산 제외)
+            setCell(CombatGearColumn::COLUMN_CURRENT_ADVANCED, gear.m_currentAdvanced, readonlyStyle, false);  // 2부 현재 위상 칸
+            setCell(CombatGearColumn::COLUMN_TARGET_ENHANCEMENT, gear.m_targetEnhancement, gear.m_isTargetEditable ? targetStyle : lockedStyle, gear.m_isTargetEditable);  // 2부 목표 위상 칸 (마력 주입 부위만 편집 가능)
             const bool isAdvancedEditable{ gear.m_isTargetEditable && gear.m_isTargetAdvancedEditable };  // 상급 재련 편집 가능 여부
-            setCell(CombatGearColumn::COLUMN_TARGET_ADVANCED, gear.m_targetAdvanced, isAdvancedEditable ? targetStyle : lockedStyle, isAdvancedEditable);  // 목표 상급 재련 칸
+            setCell(CombatGearColumn::COLUMN_TARGET_ADVANCED, gear.m_targetAdvanced, isAdvancedEditable ? targetStyle : readonlyStyle, isAdvancedEditable);  // 2부 연마 단계 칸 (입력 없음 → 읽기 전용 모양)
         }
     }
 
@@ -448,6 +445,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             const CombatListRow& item{ listCard.m_rows[row] };  // 이번 행
             const bool isHeader{ item.m_kind == CombatRowKind::ROW_HEADER };  // 구분 제목 행 여부
             const bool isNumber{ item.m_kind == CombatRowKind::ROW_NUMBER };  // 숫자 입력 행 여부
+            const bool isInfo{ item.m_kind == CombatRowKind::ROW_INFO };      // 읽기 전용 안내 행 여부
 
             const auto setCell{ [&grid, row](std::size_t column, const std::wstring& text, const UI::GridCellStyle& style, bool isEditable)  // 칸 하나를 채우는 람다
             {
@@ -461,7 +459,9 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 
             setCell(LIST_LABEL_COLUMN, item.m_label, isHeader ? headerStyle : labelStyle, false);  // 항목 이름 칸
             setCell(LIST_CURRENT_COLUMN, item.m_current, isHeader ? headerStyle : readonlyStyle, false);  // 현재 값 칸
-            setCell(LIST_TARGET_COLUMN, item.m_target, isHeader ? headerStyle : targetStyle, isNumber);  // 목표 값 칸 (숫자 행만 편집 가능)
+            const UI::GridCellStyle infoStyle{ Theme::READONLY_BACK_COLOR, item.m_hasChange ? Theme::UP_TEXT_COLOR : Theme::TEXT_COLOR,  // 안내 행 목표 칸 모양 (읽기 전용 바탕, 바뀌었으면 강조색 · 굵게)
+                item.m_hasChange ? Core::FontWeight::BOLD : Core::FontWeight::NORMAL };
+            setCell(LIST_TARGET_COLUMN, item.m_target, isHeader ? headerStyle : (isInfo ? infoStyle : targetStyle), isNumber);  // 목표 값 칸 (숫자 행만 편집 가능, 안내 행은 읽기 전용 모양)
         }
         SyncCardEditor(cardIndex);  // 선택 상자 · 안내 갱신
     }
@@ -478,6 +478,13 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             card.m_combo->SetItems({});  // 선택지 비움
             card.m_combo->SetEnabled(false);  // 선택 상자 비활성
             card.m_hint->SetText(std::wstring{ HINT_DEFAULT_TEXT });  // 기본 안내 글자 표시
+            return;  // 처리 끝
+        }
+        if (row->m_kind == CombatRowKind::ROW_INFO)  // 읽기 전용 안내 행이면 (표 칸이 좁아 잘린 글자를 안내 줄에 전부 보여 줌)
+        {
+            card.m_combo->SetItems({});  // 선택지 비움
+            card.m_combo->SetEnabled(false);  // 선택 상자 비활성
+            card.m_hint->SetText(std::format(HINT_CHOICE_FORMAT, row->m_label, row->m_current, row->m_target));  // 행 이름 · 현재 · 목표 글자 표시
             return;  // 처리 끝
         }
 

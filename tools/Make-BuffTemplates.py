@@ -292,10 +292,10 @@ def text_mask(img, rect, is_debuff=True):
         bits = (lum >= 125) & (low >= 90) & (local < lum - 60)
     else:                                          # 내 버프: 초록빛 흰 글자 · 서폿 노란 글자 (밝은 베이지 바닥은 빨강 > 초록이라 빠짐)
         r, g, b = area[..., 0], area[..., 1], area[..., 2]
-        greenish = (g >= r - 8) & (low >= 90)
+        greenish = (g >= r - 8) & (low >= 90) & (2 * g - r - b >= 18)   # 초록빛 흰 글자 (흰 · 하늘색 빛 바닥은 2G - R - B < 18이라 빠짐, serka_1, Buff_Detector와 같은 기준)
         yellow = (r >= 170) & (g >= 140) & (b * 10 <= g * 7)
-        if np.median(lum) < 100:                   # 어두운 바탕: 밝고 그림자 있는 픽셀이면 글자 (연한 노란 글자까지)
-            bits = (lum >= 125) & (low >= 60) & (local < lum - 60)
+        if np.median(lum) < 100:                   # 어두운 바탕: 밝고 그림자 있는 픽셀이면 글자 (연한 노란 글자까지, 파란 빛 잡음 B - G > 12는 뺌)
+            bits = (lum >= 125) & (low >= 60) & (b - g <= 12) & (local < lum - 60)
         else:                                      # 밝은 바탕: 글자 색만
             bits = (lum >= 125) & (greenish | yellow) & (local < lum - 60)
     best, best_top = -1, 0
@@ -373,6 +373,7 @@ def split_text(bits, center):
         group.append([cut + (0 if bits[:, cut].any() else 1), last[1]])
     unit = group.pop()
     digits = []
+    tops = []                                      # 글자마다 위쪽 줄 (소수점이 숫자 바닥선에 있는지 볼 때)
     queue = group
     while queue:
         l, r = queue.pop(0)
@@ -387,8 +388,13 @@ def split_text(bits, center):
         if r - l <= 2 and top >= TEXT_ROWS - DOT_ROWS:
             if digits:                             # 숫자 뒤에만 (맨 앞 점은 잡음)
                 digits.append(('dot', g))
+                tops.append(top)
         elif int(g.sum()) >= DIGIT_MIN_INK:
             digits.append(('digit', g))       # 잉크가 너무 적으면 바탕 잡음
+            tops.append(top)
+    # 소수점은 숫자 바닥선 위에 있어야 함 (숫자 바닥보다 아래 점은 글자 줄 아래 밝은 바닥 잡음, serka_1 디버프 "11초" → "1.1초", Buff_Detector와 같은 규칙)
+    bottom = max((t + g.shape[0] - 1 for (k, g), t in zip(digits, tops) if k == 'digit'), default=-1)
+    digits = [(k, g) for (k, g), t in zip(digits, tops) if k != 'dot' or t <= bottom]
     ug, _ = trim(bits, unit[0], unit[1])
     return digits + [('unit', ug)]
 

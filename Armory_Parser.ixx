@@ -23,6 +23,9 @@ export namespace LostArkMultiTool::Services  // 서비스 네임스페이스 내
     // 예전 경로 호환 (이미 JSONValue로 읽은 응답, Self_Test가 사용) → 내부에서 글자로 바꿔 위 함수와 같은 해석기로 처리
     [[nodiscard]] Models::CharacterArmory ParseArmory(const JSONValue& root);
 
-    // 장비 툴팁 하나에서 재련 · 품질 · 능력치 · 연마 · 마력 주입 위상 읽기 (isWeapon이면 무기 공격력도, item.m_type이 "팔찌"면 툴팁 전체의 주스탯 합)
+    // 장비 툴팁 하나에서 재련 · 품질 · 능력치 · 연마 · 마력 주입 위상 읽기
+    // 기본 효과의 무기 공격력은 늘 읽음 (V11 완갑 · 인장 · 성물), isWeapon이면 기본 효과가 없을 때 툴팁 전체에서 한 번 더 찾음
+    // item.m_type이 "팔찌"이고 1부 "팔찌 효과" 묶음이 있으면 툴팁 전체의 주스탯 합 (V11 팔찌는 기본 효과 값)
+    // V11: 마력 주입 효과 줄 · 연마 효과 줄 · 위상 기본 효과 · 공격 증폭력도 읽음
     void ParseGearTooltip(std::string_view tooltip, bool isWeapon, Models::GearItem& item);
 }
