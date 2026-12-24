@@ -2230,6 +2230,204 @@ namespace LostArkMultiTool::Core::SelfTest
             reporter.Check(grade.has_value() && *grade == Data::EnchantGrade::GRADE_HIGH, "2부 수치표 · 등급 찾기 (장신구 스킬 피해 1위상 0.37 = 상급)");   // 결과
         }
 
+        // 마력 주입 계산기 · 캐릭터 조회 기반 (축소본 무기고 → 부위 표 3줄 해석 → 부위별 계산 · 합계, 매니저와 같은 순수 함수)
+        void CheckInfusionCharacter(Reporter& reporter, const std::filesystem::path& reportPath)
+        {
+            namespace Calc = Services::InfusionCalculator;        // 계산 함수 묶음
+            namespace Table = Models::InfusionData;               // 표
+            namespace Data = Models::CombatPhaseData;             // 옵션 종류 · 등급
+            using Kind = Data::EnchantKind;                       // 종류 (짧게)
+            using Grade = Data::EnchantGrade;                     // 등급 (짧게)
+            constexpr double FOUR_DECIMAL_TOLERANCE{ 5e-5 };      // 소수 넷째 자리까지 받은 값의 허용 오차 (±0.00005)
+            constexpr double ONE_DECIMAL_TOLERANCE{ 0.05 };       // 소수 첫째 자리까지 받은 값의 허용 오차
+            constexpr double EXACT_TOLERANCE{ 1e-9 };             // 정확히 같아야 하는 값의 허용 오차
+            constexpr double RELIC_CORE_PRICE{ 100.0 };           // 보구 마력핵 시세 (시험값)
+            constexpr double ACCESSORY_CORE_PRICE{ 50.0 };        // 장신구 마력핵 시세 (시험값)
+            constexpr int TARGET_ALL{ 11 };                       // 목표 위상 11
+            constexpr int TARGET_FIVE{ 5 };                       // 목표 위상 5
+            constexpr int OWNED_ACCESSORY_CONTROLLERS{ 30 };      // 보유 장신구 제어기 (시험값)
+            constexpr std::size_t EXPECTED_PART_COUNT{ 8 };       // 성물 · 인장 · 장신구 5 · 팔찌
+            constexpr std::size_t RELIC_INDEX{ static_cast<std::size_t>(Data::EnchantGroup::GROUP_RELIC) };          // 보구 칸
+            constexpr std::size_t ACCESSORY_INDEX{ static_cast<std::size_t>(Data::EnchantGroup::GROUP_ACCESSORY) };  // 장신구 칸
+            const std::optional<std::filesystem::path> fixture{ SecondUpdateFixture::FindFixture(reportPath.parent_path(), SecondUpdateFixture::ARMORY_FILE) };   // 축소본
+            if (!fixture.has_value()) { reporter.Check(true, "마력 주입 · 캐릭터 기반 (건너뜀)", "축소본 없음"); return; }   // 데이터 없는 PC
+            const Models::CharacterArmory armory{ Services::ParseArmory(SecondUpdateFixture::ReadText(*fixture)) };   // 실제 앱 해석기
+
+            const auto isClose = [](double actual, double expected, double tolerance) { return std::abs(actual - expected) <= tolerance; };   // 절대 오차 비교
+            const auto isMatch = [&](std::optional<double> actual, double expected, double tolerance) { return actual.has_value() && isClose(*actual, expected, tolerance); };   // 값이 있고 같은지
+
+            // 부위 표 (성물 → 인장 → 목걸이 → 귀걸이 1 · 2 → 반지 1 · 2 → 팔찌, 매니저의 ApplyArmory와 같은 해석)
+            struct Part { std::string m_name; Data::EnchantGroup m_group{}; int m_phase{}; std::vector<Calc::CurrentLine> m_lines; };   // 부위 하나
+            std::vector<const std::optional<Models::GearItem>*> items{ &armory.m_relicItem, &armory.m_sigilItem };   // 보구 2
+            for (const std::optional<Models::GearItem>& item : armory.m_accessoryItems) items.push_back(&item);       // 목걸이 · 귀걸이 2 · 반지 2
+            items.push_back(&armory.m_braceletItem);                                                                  // 팔찌
+            std::vector<Part> parts;   // 해석한 부위
+            for (const std::optional<Models::GearItem>* slot : items)   // 칸마다
+            {
+                if (slot == nullptr || !slot->has_value()) continue;   // 안 낀 부위
+                const Models::GearItem& item{ **slot };                // 장비
+                const std::optional<Data::EnchantGroup> group{ Data::FindEnchantGroup(item.m_type) };   // 묶음
+                if (!group.has_value()) continue;                      // 마력 주입 부위가 아님
+                Part part{ item.m_type, *group, std::max(item.m_enchantLevel, Data::MIN_PHASE), {} };   // 부위 (위상 정보가 없으면 1)
+                for (const Models::GearEffectLine& effect : item.m_enchantLines)   // 툴팁 줄마다
+                {
+                    Calc::CurrentLine line;   // 줄
+                    line.m_kind = Data::ParseEnchantKind(effect.m_name);   // 이름 → 종류
+                    if (line.m_kind.has_value()) line.m_grade = Data::FindEnchantGrade(*group, *line.m_kind, part.m_phase, effect.m_value);   // 등급 찾기
+                    part.m_lines.push_back(line);   // 줄 추가
+                }
+                parts.push_back(std::move(part));   // 부위 추가
+            }
+            struct ExpectedLine { Kind m_kind; Grade m_grade; };   // 기대하는 줄
+            struct ExpectedPart { Data::EnchantGroup m_group; int m_phase; std::array<ExpectedLine, 3> m_lines; };   // 기대하는 부위
+            constexpr Data::EnchantGroup RELIC{ Data::EnchantGroup::GROUP_RELIC };           // 보구
+            constexpr Data::EnchantGroup ACCESSORY{ Data::EnchantGroup::GROUP_ACCESSORY };   // 장신구
+            const std::array<ExpectedPart, EXPECTED_PART_COUNT> expectedParts{ {
+                { RELIC, 1, { { { Kind::KIND_MAX_MANA, Grade::GRADE_LOWEST }, { Kind::KIND_BASE_ATTACK, Grade::GRADE_MIDDLE }, { Kind::KIND_MAIN_STAT, Grade::GRADE_MIDDLE } } } },          // 성물
+                { RELIC, 4, { { { Kind::KIND_SKILL_DAMAGE, Grade::GRADE_HIGH }, { Kind::KIND_SKILL_POWER, Grade::GRADE_MIDDLE }, { Kind::KIND_SKILL_POWER, Grade::GRADE_LOW } } } },       // 인장
+                { ACCESSORY, 1, { { { Kind::KIND_SKILL_DAMAGE, Grade::GRADE_HIGH }, { Kind::KIND_SKILL_DAMAGE, Grade::GRADE_MIDDLE }, { Kind::KIND_SKILL_DAMAGE, Grade::GRADE_LOW } } } },  // 목걸이
+                { ACCESSORY, 1, { { { Kind::KIND_SKILL_DAMAGE, Grade::GRADE_HIGH }, { Kind::KIND_SKILL_DAMAGE, Grade::GRADE_MIDDLE }, { Kind::KIND_SKILL_DAMAGE, Grade::GRADE_LOW } } } },  // 귀걸이 1
+                { ACCESSORY, 1, { { { Kind::KIND_SKILL_DAMAGE, Grade::GRADE_HIGH }, { Kind::KIND_SKILL_DAMAGE, Grade::GRADE_MIDDLE }, { Kind::KIND_SKILL_DAMAGE, Grade::GRADE_LOW } } } },  // 귀걸이 2
+                { ACCESSORY, 1, { { { Kind::KIND_SKILL_DAMAGE, Grade::GRADE_HIGH }, { Kind::KIND_SKILL_DAMAGE, Grade::GRADE_MIDDLE }, { Kind::KIND_SKILL_DAMAGE, Grade::GRADE_LOW } } } },  // 반지 1
+                { ACCESSORY, 1, { { { Kind::KIND_SKILL_DAMAGE, Grade::GRADE_HIGH }, { Kind::KIND_SKILL_DAMAGE, Grade::GRADE_MIDDLE }, { Kind::KIND_SKILL_DAMAGE, Grade::GRADE_LOW } } } },  // 반지 2
+                { ACCESSORY, 1, { { { Kind::KIND_BASE_ATTACK, Grade::GRADE_LOWEST }, { Kind::KIND_BASE_ATTACK, Grade::GRADE_HIGH }, { Kind::KIND_SKILL_DAMAGE, Grade::GRADE_MIDDLE } } } }   // 팔찌
+            } };   // 기대 부위 표
+            bool isTable{ parts.size() == EXPECTED_PART_COUNT };   // 부위 수
+            std::string tableDetail{ std::format("부위 {}개", parts.size()) };   // 세부
+            for (std::size_t index{}; isTable && index < parts.size(); ++index)   // 부위마다
+            {
+                const ExpectedPart& expected{ expectedParts[index] };   // 기대
+                bool isPart{ parts[index].m_group == expected.m_group && parts[index].m_phase == expected.m_phase && parts[index].m_lines.size() == expected.m_lines.size() };   // 묶음 · 위상 · 줄 수
+                for (std::size_t lineIndex{}; isPart && lineIndex < expected.m_lines.size(); ++lineIndex)   // 줄마다
+                {
+                    const Calc::CurrentLine& line{ parts[index].m_lines[lineIndex] };   // 해석한 줄
+                    isPart = line.m_kind == expected.m_lines[lineIndex].m_kind && line.m_grade == expected.m_lines[lineIndex].m_grade;   // 종류 · 등급
+                }
+                if (!isPart) { isTable = false; tableDetail = std::format("{}번째 {} 어긋남 (위상 {})", index + 1, parts[index].m_name, parts[index].m_phase); }   // 어긋난 부위
+            }
+            reporter.Check(isTable, "마력 주입 · 캐릭터 부위 표 (성물 1위상 · 인장 4위상 · 장신구 5 · 팔찌 각 3줄 종류 · 등급 해석)", tableDetail);   // 결과
+
+            // 부위별 계산 + 합계 (매니저의 Recalculate와 같은 순서)
+            struct Outcome { std::vector<Calc::PartPlan> m_plans; Calc::PartTotal m_total; std::vector<int> m_matched; };   // 계산 결과
+            const auto run = [&](const Calc::InfusionRequest& common, const std::array<std::optional<double>, Calc::GROUP_COUNT>& prices)   // 부위별 계산
+                {
+                    Outcome outcome;   // 결과
+                    const Calc::InfusionRequest normalized{ Calc::Normalize(common) };   // 공통 입력
+                    const Calc::OptionGoal goal{ normalized.m_kinds, normalized.m_minGrade, normalized.m_lineCount };   // 옵션 목표
+                    for (const Part& part : parts)   // 부위마다
+                    {
+                        const bool isReached{ Calc::IsOptionReached(goal, part.m_lines) };   // 이미 달성
+                        outcome.m_matched.push_back(Calc::CountGoalLines(goal, part.m_lines));   // 맞는 줄 수
+                        outcome.m_plans.push_back(Calc::CalculatePart(normalized, part.m_group, part.m_phase, isReached, prices[static_cast<std::size_t>(part.m_group)]));   // 부위 계산
+                    }
+                    outcome.m_total = Calc::SumParts(outcome.m_plans, normalized);   // 합계
+                    return outcome;   // 결과
+                };
+            const auto findKindIndex = [](Kind kind) -> std::size_t   // 확률표 칸 번호
+                {
+                    const std::span<const Kind> kinds{ Table::GetOptionKinds() };   // 확률표 순서
+                    return static_cast<std::size_t>(std::ranges::find(kinds, kind) - kinds.begin());   // 칸
+                };
+            const std::array<std::optional<double>, Calc::GROUP_COUNT> noPrices{};   // 시세 없음
+            std::array<std::optional<double>, Calc::GROUP_COUNT> prices{};           // 시세 있음
+            prices[RELIC_INDEX] = RELIC_CORE_PRICE;                                  // 보구 100
+            prices[ACCESSORY_INDEX] = ACCESSORY_CORE_PRICE;                          // 장신구 50
+            const bool isSix{ parts.size() == EXPECTED_PART_COUNT };                 // 부위 수가 맞아야 아래 번호를 쓸 수 있음
+
+            // 1) 스킬 피해 상급 이상 1줄 · 변성 · 목표 위상 11 · 시세 보구 100 / 장신구 50
+            Calc::InfusionRequest damageRequest;   // 공통 입력
+            damageRequest.m_kinds.fill(false);                                     // 종류 초기화
+            damageRequest.m_kinds[findKindIndex(Kind::KIND_SKILL_DAMAGE)] = true;  // 스킬 피해
+            damageRequest.m_minGrade = Grade::GRADE_HIGH;                          // 상급 이상
+            damageRequest.m_lineCount = 1;                                         // 1줄
+            damageRequest.m_useTransmute = true;                                   // 변성
+            damageRequest.m_targetPhase = TARGET_ALL;                              // 목표 11
+            const Outcome damage{ run(damageRequest, prices) };   // 계산
+            if (isSix)
+            {
+                const Calc::GroupTotal& relic{ damage.m_total.m_groups[RELIC_INDEX] };   // 보구 합
+                const Calc::GroupTotal& accessory{ damage.m_total.m_groups[ACCESSORY_INDEX] };   // 장신구 합
+                const int reachedCount{ static_cast<int>(std::ranges::count_if(damage.m_plans, [](const Calc::PartPlan& plan) { return plan.m_isOptionReached; })) };   // 달성 부위 수
+                const bool isReached{ reachedCount == 6 && damage.m_plans[0].m_isOptionReached == false && damage.m_plans[7].m_isOptionReached == false && damage.m_plans[1].m_isOptionReached
+                    && damage.m_matched[0] == 0 && damage.m_matched[7] == 0 };   // 인장 + 장신구 5 달성, 성물 · 팔찌 미달성
+                const bool isPerPart{ isClose(damage.m_plans[0].m_cost.m_controllers, 13.1360, FOUR_DECIMAL_TOLERANCE) && isClose(damage.m_plans[7].m_cost.m_controllers, 13.1360, FOUR_DECIMAL_TOLERANCE) };   // 미달성 부위당 제어기
+                reporter.Check(isReached && isPerPart, "마력 주입 · 캐릭터 목표 스킬 피해 상급 1줄 (달성 6 = 인장 + 장신구 5 · 성물 · 팔찌 미달성 · 부위당 제어기 13.1360)",
+                    std::format("달성 {} · 성물 {} · 인장 {} · 팔찌 {} · 제어기 {:.4f} · {:.4f}", reachedCount, damage.m_plans[0].m_isOptionReached, damage.m_plans[1].m_isOptionReached,
+                        damage.m_plans[7].m_isOptionReached, damage.m_plans[0].m_cost.m_controllers, damage.m_plans[7].m_cost.m_controllers));   // 세부
+                const bool isRelicSum{ isClose(relic.m_phaseMean, 941.7057, FOUR_DECIMAL_TOLERANCE) && relic.m_phaseCeiling == 2057 && isClose(relic.m_gold, 2'825'117.1, ONE_DECIMAL_TOLERANCE)
+                    && isClose(relic.m_cores, 9'417.1, ONE_DECIMAL_TOLERANCE) && isMatch(relic.m_coreGold, 941'705.7, ONE_DECIMAL_TOLERANCE) && isClose(relic.m_controllers, 13.136, FOUR_DECIMAL_TOLERANCE * 2) };   // 보구 합
+                reporter.Check(isRelicSum, "마력 주입 · 캐릭터 보구 합 (위상 평균 941.7057 · 천장 2057 · 골드 2,825,117.1 · 마력핵 9,417.1 · 환산 941,705.7 · 제어기 13.136)",
+                    std::format("{:.4f} · {} · {:.1f} · {:.1f} · {:.1f} · {:.4f}", relic.m_phaseMean, relic.m_phaseCeiling, relic.m_gold, relic.m_cores, relic.m_coreGold.value_or(-1.0), relic.m_controllers));   // 세부
+                const bool isAccessorySum{ isClose(accessory.m_phaseMean, 3'096.3442, FOUR_DECIMAL_TOLERANCE) && accessory.m_phaseCeiling == 6726 && isClose(accessory.m_gold, 3'096'344.2, ONE_DECIMAL_TOLERANCE)
+                    && isClose(accessory.m_cores, 30'963.4, ONE_DECIMAL_TOLERANCE) && isMatch(accessory.m_coreGold, 1'548'172.1, ONE_DECIMAL_TOLERANCE) };   // 장신구 합
+                reporter.Check(isAccessorySum, "마력 주입 · 캐릭터 장신구 합 (위상 평균 3,096.3442 · 천장 6726 · 골드 3,096,344.2 · 마력핵 30,963.4 · 환산 1,548,172.1)",
+                    std::format("{:.4f} · {} · {:.1f} · {:.1f} · {:.1f}", accessory.m_phaseMean, accessory.m_phaseCeiling, accessory.m_gold, accessory.m_cores, accessory.m_coreGold.value_or(-1.0)));   // 세부
+                const bool isTotal{ isMatch(damage.m_total.m_totalGold, 8'411'339.1, ONE_DECIMAL_TOLERANCE) && isClose(damage.m_total.m_packageMonths, 0.4379, FOUR_DECIMAL_TOLERANCE) && damage.m_total.m_reachedCount == 6 };   // 총합
+                reporter.Check(isTotal, "마력 주입 · 캐릭터 총 골드 8,411,339.1 · 기간 0.4379개월",
+                    std::format("{:.1f} · {:.4f} · 달성 {}", damage.m_total.m_totalGold.value_or(-1.0), damage.m_total.m_packageMonths, damage.m_total.m_reachedCount));   // 세부
+            }
+            else reporter.Check(false, "마력 주입 · 캐릭터 목표 스킬 피해 상급 1줄", "부위 수가 8이 아님");   // 부위 표가 틀리면 계산 검사 불가
+
+            // 2) 스킬 위력 + 스킬 피해 중급 이상 2줄 · 보유 장신구 제어기 30
+            Calc::InfusionRequest twoKindRequest;   // 공통 입력
+            twoKindRequest.m_kinds.fill(false);                                      // 종류 초기화
+            twoKindRequest.m_kinds[findKindIndex(Kind::KIND_SKILL_POWER)] = true;    // 스킬 위력
+            twoKindRequest.m_kinds[findKindIndex(Kind::KIND_SKILL_DAMAGE)] = true;   // 스킬 피해
+            twoKindRequest.m_minGrade = Grade::GRADE_MIDDLE;                         // 중급 이상
+            twoKindRequest.m_lineCount = 2;                                          // 2줄
+            twoKindRequest.m_useTransmute = true;                                    // 변성
+            twoKindRequest.m_targetPhase = TARGET_ALL;                               // 목표 11
+            twoKindRequest.m_ownedControllers[ACCESSORY_INDEX] = OWNED_ACCESSORY_CONTROLLERS;   // 보유 장신구 제어기
+            const Outcome twoKind{ run(twoKindRequest, noPrices) };   // 계산
+            if (isSix)
+            {
+                const Calc::GroupTotal& relic{ twoKind.m_total.m_groups[RELIC_INDEX] };   // 보구 합
+                const Calc::GroupTotal& accessory{ twoKind.m_total.m_groups[ACCESSORY_INDEX] };   // 장신구 합
+                const bool isMatched{ twoKind.m_matched[1] == 2 && twoKind.m_plans[1].m_isOptionReached && twoKind.m_matched[0] == 0 && !twoKind.m_plans[0].m_isOptionReached
+                    && twoKind.m_matched[7] == 1 && !twoKind.m_plans[7].m_isOptionReached && accessory.m_reachedCount == 5 };   // 인장 2/2 · 장신구 5 달성 · 성물 0/2 · 팔찌 1/2
+                const bool isPerPart{ isClose(twoKind.m_plans[0].m_cost.m_controllers, 20.4411, FOUR_DECIMAL_TOLERANCE) && isClose(twoKind.m_plans[7].m_cost.m_controllers, 20.4411, FOUR_DECIMAL_TOLERANCE) };   // 부위당 제어기
+                const bool isOwned{ isClose(accessory.m_controllerShortage, 0.0, EXACT_TOLERANCE) && isMatch(accessory.m_ownedCoverage, 1.4676, FOUR_DECIMAL_TOLERANCE)
+                    && isClose(relic.m_controllerShortage, 20.4411, FOUR_DECIMAL_TOLERANCE) && isClose(relic.m_packageMonths, 0.6814, FOUR_DECIMAL_TOLERANCE) };   // 부족분 · 보유 분량 · 기간
+                reporter.Check(isMatched && isPerPart && isOwned, "마력 주입 · 캐릭터 스킬 위력 + 피해 중급 2줄 · 보유 장신구 30 (인장 2/2 · 성물 0/2 · 팔찌 1/2 · 부위당 20.4411 · 장신구 부족 0 · 1.4676부위 · 보구 부족 20.4411 · 0.6814개월)",
+                    std::format("줄 {}·{}·{} · 제어기 {:.4f}·{:.4f} · 장신구 부족 {:.4f} · 분량 {:.4f} · 보구 부족 {:.4f} · {:.4f}개월", twoKind.m_matched[0], twoKind.m_matched[1], twoKind.m_matched[7],
+                        twoKind.m_plans[0].m_cost.m_controllers, twoKind.m_plans[7].m_cost.m_controllers, accessory.m_controllerShortage, accessory.m_ownedCoverage.value_or(-1.0),
+                        relic.m_controllerShortage, relic.m_packageMonths));   // 세부
+            }
+            else reporter.Check(false, "마력 주입 · 캐릭터 스킬 위력 + 피해 중급 2줄", "부위 수가 8이 아님");   // 부위 표가 틀리면 계산 검사 불가
+
+            // 3) 옵션 없음 · 목표 위상 5 · 시세 없음
+            Calc::InfusionRequest phaseOnlyRequest;   // 공통 입력
+            phaseOnlyRequest.m_kinds.fill(false);          // 옵션 없음
+            phaseOnlyRequest.m_targetPhase = TARGET_FIVE;  // 목표 5
+            const Outcome phaseOnly{ run(phaseOnlyRequest, noPrices) };   // 계산
+            if (isSix)
+            {
+                const Calc::GroupTotal& relic{ phaseOnly.m_total.m_groups[RELIC_INDEX] };   // 보구 합
+                const bool isPartValue{ isClose(phaseOnly.m_plans[0].m_plan.m_phase.m_mean, 122.4241, FOUR_DECIMAL_TOLERANCE) && phaseOnly.m_plans[0].m_plan.m_phase.m_ceiling == 258
+                    && isClose(phaseOnly.m_plans[2].m_plan.m_phase.m_mean, 122.4241, FOUR_DECIMAL_TOLERANCE) && phaseOnly.m_plans[2].m_plan.m_phase.m_ceiling == 258
+                    && isClose(phaseOnly.m_plans[1].m_plan.m_phase.m_mean, 32.0151, FOUR_DECIMAL_TOLERANCE) && phaseOnly.m_plans[1].m_plan.m_phase.m_ceiling == 73 };   // 성물 · 장신구 · 인장
+                const bool isSum{ isClose(phaseOnly.m_total.m_infusions, 888.9837, FOUR_DECIMAL_TOLERANCE * 2) && isClose(phaseOnly.m_total.m_gold, 1'197'862.0, ONE_DECIMAL_TOLERANCE)
+                    && !phaseOnly.m_total.m_totalGold.has_value() && relic.m_partCount == 2 };   // 합계 (시세 없으면 총 골드 없음)
+                reporter.Check(isPartValue && isSum, "마력 주입 · 캐릭터 옵션 없음 위상 5 (성물 · 장신구 122.4241 / 천장 258 · 인장 32.0151 / 73 · 주입 합 888.9837 · 골드 1,197,862.0 · 총 골드 없음)",
+                    std::format("성물 {:.4f}/{} · 장신구 {:.4f}/{} · 인장 {:.4f}/{} · 주입 {:.4f} · 골드 {:.1f} · 총 골드 {}", phaseOnly.m_plans[0].m_plan.m_phase.m_mean, phaseOnly.m_plans[0].m_plan.m_phase.m_ceiling,
+                        phaseOnly.m_plans[2].m_plan.m_phase.m_mean, phaseOnly.m_plans[2].m_plan.m_phase.m_ceiling, phaseOnly.m_plans[1].m_plan.m_phase.m_mean, phaseOnly.m_plans[1].m_plan.m_phase.m_ceiling,
+                        phaseOnly.m_total.m_infusions, phaseOnly.m_total.m_gold, phaseOnly.m_total.m_totalGold.has_value()));   // 세부
+            }
+            else reporter.Check(false, "마력 주입 · 캐릭터 옵션 없음 위상 5", "부위 수가 8이 아님");   // 부위 표가 틀리면 계산 검사 불가
+
+            // 4) 7종 최하급 이상 3줄 → 전부 달성 · 제어기 0
+            Calc::InfusionRequest allRequest;   // 공통 입력
+            allRequest.m_kinds.fill(true);                    // 7종 전부
+            allRequest.m_minGrade = Grade::GRADE_LOWEST;      // 최하급 이상
+            allRequest.m_lineCount = Table::LINE_COUNT;       // 3줄
+            allRequest.m_useTransmute = true;                 // 변성
+            allRequest.m_targetPhase = TARGET_ALL;            // 목표 11
+            const Outcome everything{ run(allRequest, noPrices) };   // 계산
+            reporter.Check(isSix && everything.m_total.m_reachedCount == static_cast<int>(EXPECTED_PART_COUNT) && isClose(everything.m_total.m_controllers, 0.0, EXACT_TOLERANCE),
+                "마력 주입 · 캐릭터 7종 최하급 3줄 (8부위 전부 달성 · 제어기 0)",
+                std::format("달성 {} · 제어기 {:.6f}", everything.m_total.m_reachedCount, everything.m_total.m_controllers));   // 세부
+        }
+
         // 2부 상대 모델 (V11 축소본 실측값 · 시나리오 배율 · 연마 배율)
         void CheckPhaseModel(Reporter& reporter, const std::filesystem::path& reportPath)
         {
@@ -2953,6 +3151,7 @@ namespace LostArkMultiTool::Core::SelfTest
             CheckArmoryPhaseTwo(reporter, reportPath);           // 2부 무기고 신규 부위 · 마력 주입 줄 · 능력치
             CheckPhaseTables(reporter);                          // 2부 수치표
             CheckPhaseModel(reporter, reportPath);               // 2부 상대 모델
+            CheckInfusionCharacter(reporter, reportPath);        // 마력 주입 계산기 캐릭터 조회 기반 (축소본)
             CheckBuffRows(reporter, reportPath);                 // 버프 2줄 배치
             CheckBuffRawSamples(reporter, reportPath);           // 버프 박스 없는 원본 (붙은 숫자 자르기)
             CheckBuffRawDebuffs(reporter, reportPath);           // 보스 디버프 원본 (위치 · 글자)

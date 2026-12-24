@@ -35,7 +35,17 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view GRADE_LABEL_TEXT{ L"최소 등급" };          // 최소 등급 이름표
         constexpr std::wstring_view LINE_LABEL_TEXT{ L"줄 수" };               // 줄 수 이름표
         constexpr std::wstring_view TRANSMUTE_TEXT{ L"변성 사용 (최대 3회)" }; // 변성 체크
-        constexpr std::wstring_view OWNED_LABEL_TEXT{ L"보유 제어기" };        // 보유 제어기 이름표
+        constexpr std::wstring_view OWNED_LABEL_TEXT{ L"보유 제어기 보구" };   // 보유 보구 제어기 이름표
+        constexpr std::wstring_view OWNED_ACCESSORY_LABEL_TEXT{ L"장신구" };   // 보유 장신구 제어기 이름표
+        constexpr std::wstring_view NAME_LABEL_TEXT{ L"캐릭터" };              // 캐릭터 이름표
+        constexpr std::wstring_view NAME_PLACEHOLDER{ L"캐릭터 이름" };        // 이름 칸 안내 글자
+        constexpr std::wstring_view LOOKUP_TEXT{ L"조회" };                    // 조회 버튼
+        constexpr std::wstring_view LOOKUP_BUSY_TEXT{ L"조회 중..." };         // 조회 중 버튼
+        constexpr std::wstring_view CHARACTER_MODE_TEXT{ L"조회한 캐릭터 부위로 계산" };   // 캐릭터 기준 체크
+        constexpr std::wstring_view LOOKUP_INITIAL_TEXT{ L"조회하면 성물 · 인장 · 장신구 6부위의 위상 · 지금 3줄을 불러와요. 조회 전에는 아래 수동 입력으로 계산해요." };   // 처음 상태 글자
+        constexpr std::wstring_view PART_EYEBROW{ L"CHARACTER PARTS" };        // 부위 카드 영문 소제목
+        constexpr std::wstring_view PART_TITLE{ L"부위별 목표" };              // 부위 카드 기본 제목
+        constexpr std::wstring_view SELECT_EMPTY_TEXT{};                       // 합계 행 선택 칸
         constexpr std::wstring_view REFRESH_TEXT{ L"시세 갱신" };              // 시세 갱신 버튼
         constexpr std::wstring_view REFRESH_BUSY_TEXT{ L"갱신 중..." };        // 시세 갱신 중 버튼
         constexpr std::wstring_view PART_PLACEHOLDER{ L"6" };                  // 부위 수 칸 안내 글자
@@ -62,11 +72,19 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         // ===== 표 =====
         constexpr std::array<std::wstring_view, 7> PHASE_HEADERS{ L"구간", L"필요 경험치", L"주입 경험치", L"즉시 상승", L"평균", L"천장", L"누적 평균" };   // 위상 표 머리글
         constexpr std::array<float, 7> PHASE_WEIGHTS{ 0.8f, 1.5f, 0.9f, 0.8f, 0.8f, 0.7f, 0.9f };   // 위상 표 열 너비 비율
-        constexpr std::array<std::wstring_view, 3> COST_HEADERS{ L"항목", L"부위당", L"합계" };     // 비용 표 기본 머리글 (합계 열은 부위 수가 붙음)
-        constexpr std::array<float, 3> COST_WEIGHTS{ 1.5f, 1.2f, 1.2f };                            // 비용 표 열 너비 비율
+        constexpr std::array<std::wstring_view, 3> COST_HEADERS{ L"항목", L"부위당", L"합계" };     // 비용 표 처음 머리글 (매니저가 값 열 머리글을 넘겨 다시 만듦)
+        constexpr std::array<float, 3> COST_WEIGHTS{ 1.5f, 1.2f, 1.2f };                            // 비용 표 처음 열 너비 비율
+        constexpr float COST_NAME_WEIGHT{ 1.5f };       // 비용 표 항목 열 비율
+        constexpr float COST_VALUE_WEIGHT{ 1.2f };      // 비용 표 값 열 하나의 비율
+        constexpr std::array<std::wstring_view, 9> PART_HEADERS{ L"선택", L"부위 · 아이템", L"위상", L"지금 마력 주입", L"목표", L"평균 주입", L"골드", L"마력핵", L"제어기" };   // 부위 표 머리글
+        constexpr std::array<float, 9> PART_WEIGHTS{ 0.55f, 1.6f, 0.65f, 2.3f, 0.6f, 0.85f, 1.0f, 0.8f, 0.75f };   // 부위 표 열 너비 비율
+        constexpr std::size_t PART_SELECT_COLUMN{ 0 };   // 부위 표 선택 열
+        constexpr std::size_t PART_NAME_COLUMN{ 1 };     // 부위 표 이름 열 (왼쪽 정렬)
+        constexpr std::size_t PART_LINES_COLUMN{ 3 };    // 부위 표 지금 3줄 열
+        constexpr std::size_t PART_GOAL_COLUMN{ 4 };     // 부위 표 목표 열
+        constexpr std::size_t PART_GOLD_COLUMN{ 6 };     // 부위 표 골드 열
         constexpr std::array<std::wstring_view, 4> VALUE_HEADERS{ L"옵션", L"최소 등급", L"최상급", L"줄 합" };   // 수치 표 기본 머리글 (줄 합 열은 줄 수가 붙음)
         constexpr std::array<float, 4> VALUE_WEIGHTS{ 1.4f, 0.9f, 0.9f, 1.0f };                     // 수치 표 열 너비 비율
-        constexpr std::size_t COST_TOTAL_COLUMN{ 2 };    // 비용 표 합계 열 번호
         constexpr std::size_t VALUE_LINES_COLUMN{ 3 };   // 수치 표 줄 합 열 번호
         constexpr std::size_t PHASE_STEP_COLUMN{ 0 };    // 위상 표 구간 열 (왼쪽 정렬)
         constexpr std::size_t PHASE_MEAN_COLUMN{ 4 };    // 위상 표 평균 열 (강조)
@@ -99,15 +117,22 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr float LINE_LABEL_WIDTH{ 36.0f };      // "줄 수"
         constexpr float LINE_BOX_WIDTH{ 110.0f };       // 줄 수 목록
         constexpr float TRANSMUTE_WIDTH{ 170.0f };      // 변성 체크
-        constexpr float OWNED_LABEL_WIDTH{ 72.0f };     // "보유 제어기"
-        constexpr float OWNED_BOX_WIDTH{ 80.0f };       // 보유 제어기 칸
+        constexpr float OWNED_LABEL_WIDTH{ 100.0f };    // "보유 제어기 보구"
+        constexpr float OWNED_BOX_WIDTH{ 70.0f };       // 보유 제어기 칸
         constexpr float REFRESH_BUTTON_WIDTH{ 100.0f }; // 시세 갱신 버튼 ("갱신 중..." 포함)
         constexpr float HEADER_RIGHT_LEFT_OFFSET{ 190.0f };   // 카드 머리말 오른쪽 글자가 시작할 수 있는 가장 왼쪽 (제목 오른쪽)
         constexpr float NOTICE_HEIGHT{ 24.0f };         // 안내 · 경고 한 줄 높이
         constexpr float MIN_BODY_HEIGHT{ 150.0f };      // 아래 카드 최소 높이
-        constexpr int SETUP_ROW_COUNT{ 3 };             // 입력 카드 줄 수
+        constexpr int SETUP_ROW_COUNT{ 4 };             // 입력 카드 줄 수 (조회 · 부위 · 옵션 · 등급)
+        constexpr float NAME_LABEL_WIDTH{ 44.0f };      // "캐릭터"
+        constexpr float NAME_BOX_WIDTH{ 170.0f };       // 캐릭터 이름 칸
+        constexpr float LOOKUP_BUTTON_WIDTH{ 84.0f };   // 조회 버튼 ("조회 중..." 포함)
+        constexpr float CHARACTER_MODE_WIDTH{ 210.0f }; // 캐릭터 기준 체크
+        constexpr float OWNED_ACCESSORY_LABEL_WIDTH{ 40.0f };   // "장신구"
+        constexpr std::size_t NAME_MAX_LENGTH{ 20 };    // 캐릭터 이름 최대 글자 수 (전투력 시뮬레이터와 같음)
         constexpr float TABLE_ROW_HEIGHT{ 32.0f };      // 결과 표 행 높이 (행이 많아 재련 시뮬레이터 슬롯 표처럼 조금 낮게)
         constexpr std::array<float, 3> BODY_WEIGHTS{ 1.35f, 1.1f, 1.0f };   // 아래 카드 너비 비율 (위상 · 비용 · 수치)
+        constexpr std::array<float, 3> CHARACTER_BODY_WEIGHTS{ 2.35f, 1.05f, 0.85f };   // 캐릭터 기준 아래 카드 비율 (부위 표 · 비용 · 수치)
 
         constexpr Core::TextStyle FIELD_LABEL_STYLE{ Theme::FONT_SIZE_NORMAL, Core::FontWeight::BOLD, Core::TextAlign::LEADING };     // 입력 이름표
         constexpr Core::TextStyle PRICE_TEXT_STYLE{ Theme::FONT_SIZE_NORMAL, Core::FontWeight::NORMAL, Core::TextAlign::LEADING };    // 시세 줄
@@ -166,7 +191,12 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 
     InfusionCalculatorView::InfusionCalculatorView(Core::Platform& platform, const std::array<std::wstring, INFUSION_KIND_BOX_COUNT>& kindNames,
         const std::array<std::wstring, INFUSION_SUPPORT_BOX_COUNT>& supportNames)
-        : m_groupLabel{ m_host.Emplace<UI::Label>(std::wstring{ GROUP_LABEL_TEXT }, FIELD_LABEL_STYLE, Theme::TEXT_COLOR) }         // "부위"
+        : m_nameLabel{ m_host.Emplace<UI::Label>(std::wstring{ NAME_LABEL_TEXT }, FIELD_LABEL_STYLE, Theme::TEXT_COLOR) }           // "캐릭터"
+        , m_nameBox{ m_host.Emplace<UI::TextBox>(platform, std::wstring{ NAME_PLACEHOLDER }) }                                        // 캐릭터 이름 칸
+        , m_lookupButton{ m_host.Emplace<UI::Button>(std::wstring{ LOOKUP_TEXT }, UI::ButtonStyle::BUTTON_PRIMARY, nullptr) }        // 조회
+        , m_characterModeBox{ m_host.Emplace<UI::CheckBox>(std::wstring{ CHARACTER_MODE_TEXT }, [this](bool) { NotifyInputChanged(); }) }   // 캐릭터 기준 계산
+        , m_lookupStatusLabel{ m_host.Emplace<UI::Label>(std::wstring{ LOOKUP_INITIAL_TEXT }, PRICE_TEXT_STYLE, Theme::MUTED_TEXT_COLOR) }   // 조회 상태
+        , m_groupLabel{ m_host.Emplace<UI::Label>(std::wstring{ GROUP_LABEL_TEXT }, FIELD_LABEL_STYLE, Theme::TEXT_COLOR) }         // "부위"
         , m_groupBox{ m_host.Emplace<UI::ComboBox>() }                                                                                // 부위 종류 목록
         , m_partLabel{ m_host.Emplace<UI::Label>(std::wstring{ PART_LABEL_TEXT }, FIELD_LABEL_STYLE, Theme::TEXT_COLOR) }           // "부위 수"
         , m_partBox{ m_host.Emplace<UI::TextBox>(platform, std::wstring{ PART_PLACEHOLDER }) }                                        // 부위 수 칸
@@ -200,7 +230,9 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         , m_lineBox{ m_host.Emplace<UI::ComboBox>() }                                                                                 // 줄 수 목록
         , m_transmuteBox{ m_host.Emplace<UI::CheckBox>(std::wstring{ TRANSMUTE_TEXT }, [this](bool) { NotifyInputChanged(); }) }     // 변성 사용
         , m_ownedLabel{ m_host.Emplace<UI::Label>(std::wstring{ OWNED_LABEL_TEXT }, FIELD_LABEL_STYLE, Theme::TEXT_COLOR) }         // "보유 제어기"
-        , m_ownedBox{ m_host.Emplace<UI::TextBox>(platform, std::wstring{ OWNED_PLACEHOLDER }) }                                      // 보유 제어기 칸
+        , m_ownedBox{ m_host.Emplace<UI::TextBox>(platform, std::wstring{ OWNED_PLACEHOLDER }) }                                      // 보유 보구 제어기 칸
+        , m_ownedAccessoryLabel{ m_host.Emplace<UI::Label>(std::wstring{ OWNED_ACCESSORY_LABEL_TEXT }, FIELD_LABEL_STYLE, Theme::TEXT_COLOR) }   // "장신구"
+        , m_ownedAccessoryBox{ m_host.Emplace<UI::TextBox>(platform, std::wstring{ OWNED_PLACEHOLDER }) }                             // 보유 장신구 제어기 칸
         , m_refreshButton{ m_host.Emplace<UI::Button>(std::wstring{ REFRESH_TEXT }, UI::ButtonStyle::BUTTON_SECONDARY, nullptr) }    // 시세 갱신
         , m_priceLabel{ m_host.Emplace<UI::Label>(std::wstring{}, PRICE_TEXT_STYLE, Theme::MUTED_TEXT_COLOR) }                       // 마력핵 시세
         , m_summaryLabel{ m_host.Emplace<UI::Label>(std::wstring{}, HEADER_RIGHT_STYLE, Theme::TEXT_COLOR) }                         // 머리말 오른쪽 요약
@@ -208,12 +240,12 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         , m_phaseGrid{ m_host.Emplace<UI::Grid>(platform, MakeColumns(PHASE_HEADERS, PHASE_WEIGHTS, PHASE_STEP_COLUMN), 0) }        // 위상 구간 표
         , m_costGrid{ m_host.Emplace<UI::Grid>(platform, MakeColumns(COST_HEADERS, COST_WEIGHTS, 0), 0) }                           // 비용 표 (항목 열 왼쪽 정렬)
         , m_valueGrid{ m_host.Emplace<UI::Grid>(platform, MakeColumns(VALUE_HEADERS, VALUE_WEIGHTS, 0), 0) }                        // 수치 표 (옵션 열 왼쪽 정렬)
+        , m_partGrid{ m_host.Emplace<UI::Grid>(platform, MakeColumns(PART_HEADERS, PART_WEIGHTS, PART_NAME_COLUMN), 0) }           // 부위 표 (이름 열 왼쪽 정렬)
         , m_setupPanel{ Core::RectF{}, std::wstring{ SETUP_EYEBROW }, std::wstring{ SETUP_TITLE }, std::wstring{} }                 // 입력 카드 (안내 줄 없음)
         , m_phasePanel{ Core::RectF{}, std::wstring{ PHASE_EYEBROW }, std::wstring{ PHASE_TITLE }, std::wstring{} }                 // 위상 구간 카드
         , m_costPanel{ Core::RectF{}, std::wstring{ COST_EYEBROW }, std::wstring{ COST_TITLE }, std::wstring{} }                    // 비용 카드
         , m_valuePanel{ Core::RectF{}, std::wstring{ VALUE_EYEBROW }, std::wstring{ VALUE_TITLE }, std::wstring{} }                 // 수치 카드
-        , m_goldStatLabel{ STAT_LABELS[static_cast<std::size_t>(InfusionStat::STAT_GOLD)] }                                         // 골드 카드 기본 이름
-        , m_controllerStatLabel{ STAT_LABELS[static_cast<std::size_t>(InfusionStat::STAT_CONTROLLER)] }                             // 제어기 카드 기본 이름
+        , m_partPanel{ Core::RectF{}, std::wstring{ PART_EYEBROW }, std::wstring{ PART_TITLE }, std::wstring{} }                    // 부위 카드
     {
         // 목록 항목 채우기
         m_groupBox.SetItems(MakeItems(GROUP_ITEMS));   // 보구 · 장신구
@@ -240,7 +272,22 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         setupNumberBox(m_currentBox, PHASE_MAX_LENGTH);  // 현재 위상
         setupNumberBox(m_expBox, EXP_MAX_LENGTH);        // 경험치
         setupNumberBox(m_targetBox, PHASE_MAX_LENGTH);   // 목표 위상
-        setupNumberBox(m_ownedBox, OWNED_MAX_LENGTH);    // 보유 제어기
+        setupNumberBox(m_ownedBox, OWNED_MAX_LENGTH);    // 보유 보구 제어기
+        setupNumberBox(m_ownedAccessoryBox, OWNED_MAX_LENGTH);   // 보유 장신구 제어기
+
+        // 캐릭터 조회: 이름 칸에서 Enter 또는 [조회]
+        m_nameBox.SetMaxLength(NAME_MAX_LENGTH);                 // 이름 최대 글자 수
+        m_nameBox.SetOnSubmit([this] { RequestLookup(); });       // Enter
+        m_lookupButton.SetOnClick([this] { RequestLookup(); });   // 버튼
+        m_characterModeBox.SetEnabled(false);                    // 조회에 성공하기 전에는 수동 입력만
+
+        // 부위 표: 선택 칸을 누르면 포함 ↔ 제외
+        m_partGrid.SetOnCellClicked([this](std::size_t row, std::size_t column)
+        {
+            if (column != PART_SELECT_COLUMN) return;   // 선택 칸만
+            if (const auto onPartClicked{ m_onPartClicked }) onPartClicked(row);   // 매니저에 알림
+        });
+        m_partGrid.SetVisible(false);   // 처음엔 수동 입력 (위상 표)
 
         m_refreshButton.SetOnClick([this]   // 시세 갱신
         {
@@ -248,7 +295,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         });
 
         // 결과 표: 읽기 전용, 행 단위 선택
-        for (UI::Grid* grid : { &m_phaseGrid, &m_costGrid, &m_valueGrid })   // 세 표
+        for (UI::Grid* grid : { &m_phaseGrid, &m_costGrid, &m_valueGrid, &m_partGrid })   // 네 표
         {
             grid->SetRowHeight(TABLE_ROW_HEIGHT);                            // 결과 표 행 높이
             grid->SetSelectionMode(UI::GridSelectionMode::SELECT_ROW);       // 행 단위 선택
@@ -274,6 +321,51 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         m_onRefreshPrice = std::move(onRefreshPrice);   // 시세 갱신 알림 연결
     }
 
+    void InfusionCalculatorView::SetOnLookup(std::function<void(const std::wstring& characterName)> onLookup)
+    {
+        m_onLookup = std::move(onLookup);   // 조회 알림 연결
+    }
+
+    void InfusionCalculatorView::SetOnPartClicked(std::function<void(std::size_t row)> onPartClicked)
+    {
+        m_onPartClicked = std::move(onPartClicked);   // 부위 선택 칸 알림 연결
+    }
+
+    void InfusionCalculatorView::SetCharacterName(std::wstring name)
+    {
+        m_nameBox.SetText(std::move(name));   // 이름 칸 (알림 없음)
+    }
+
+    void InfusionCalculatorView::SetLookupBusy(bool isBusy)
+    {
+        m_lookupButton.SetEnabled(!isBusy);   // 조회 중에는 잠금
+        m_lookupButton.SetText(std::wstring{ isBusy ? LOOKUP_BUSY_TEXT : LOOKUP_TEXT });   // "조회 중..."
+    }
+
+    void InfusionCalculatorView::SetLookupStatus(std::wstring text, bool isError)
+    {
+        m_lookupStatusLabel.SetText(std::move(text));                                              // 상태 글자
+        m_lookupStatusLabel.SetColor(isError ? Theme::ALERT_TEXT_COLOR : Theme::MUTED_TEXT_COLOR); // 오류면 빨간색
+    }
+
+    // 캐릭터 기준 ↔ 수동 입력: 수동 칸 잠금 · 위상 표 ↔ 부위 표 바꾸기 (배치도 다시)
+    void InfusionCalculatorView::SetCharacterMode(bool isAvailable, bool isOn)
+    {
+        const bool isCharacter{ isAvailable && isOn };   // 실제로 캐릭터 기준인지
+        m_characterModeBox.SetEnabled(isAvailable);     // 조회 성공 뒤에만 켤 수 있음
+        m_characterModeBox.SetChecked(isOn);            // 체크 상태 (알림 없음)
+        for (UI::Control* control : { static_cast<UI::Control*>(&m_groupBox), static_cast<UI::Control*>(&m_partBox),
+            static_cast<UI::Control*>(&m_currentBox), static_cast<UI::Control*>(&m_expBox) })   // 수동 입력 칸
+        {
+            control->SetEnabled(!isCharacter);   // 캐릭터 기준이면 부위 값을 쓰니 잠금
+        }
+        if (isCharacter == m_isCharacterMode) return;   // 표 바꿀 필요 없음
+        m_isCharacterMode = isCharacter;          // 기억
+        m_partGrid.SetVisible(isCharacter);       // 부위 표
+        m_phaseGrid.SetVisible(!isCharacter);     // 위상 표
+        m_hasLayout = false;                      // 아래 카드 비율이 바뀌니 다시 배치
+    }
+
     InfusionInputState InfusionCalculatorView::GetInput() const  // 지금 입력 상태
     {
         InfusionInputState input;   // 결과
@@ -286,8 +378,10 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         input.m_gradeIndex = m_gradeBox.GetSelectedIndex().value_or(0);       // 최소 등급 (선택 없으면 최상급)
         input.m_lineIndex = m_lineBox.GetSelectedIndex().value_or(0);         // 줄 수 (선택 없으면 1줄 이상)
         input.m_useTransmute = m_transmuteBox.IsChecked();                    // 변성 사용
-        input.m_ownedControllers = m_ownedBox.GetText();                      // 보유 제어기 글자
+        input.m_ownedRelic = m_ownedBox.GetText();                            // 보유 보구 제어기 글자
+        input.m_ownedAccessory = m_ownedAccessoryBox.GetText();               // 보유 장신구 제어기 글자
         input.m_isSupporter = m_supporterBox.IsChecked();                     // 서포터
+        input.m_useCharacter = m_characterModeBox.IsChecked();                // 캐릭터 기준 계산
         return input;   // 입력 상태
     }
 
@@ -303,7 +397,9 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         m_gradeBox.SetSelectedIndex(input.m_gradeIndex);          // 최소 등급
         m_lineBox.SetSelectedIndex(input.m_lineIndex);            // 줄 수
         m_transmuteBox.SetChecked(input.m_useTransmute);          // 변성 사용
-        m_ownedBox.SetText(input.m_ownedControllers);             // 보유 제어기
+        m_ownedBox.SetText(input.m_ownedRelic);                   // 보유 보구 제어기
+        m_ownedAccessoryBox.SetText(input.m_ownedAccessory);      // 보유 장신구 제어기
+        m_characterModeBox.SetChecked(input.m_useCharacter);      // 캐릭터 기준 계산
         m_supporterBox.SetChecked(input.m_isSupporter);           // 서포터
         SyncSupporterBoxes();                                     // 지원 이름 상자 맞추기
         m_isApplyingInput = false;  // 알림 다시 받기
@@ -331,11 +427,9 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         m_summaryLabel.SetText(std::move(text));   // 머리말 오른쪽 요약
     }
 
-    void InfusionCalculatorView::ShowStats(const std::array<InfusionStatText, INFUSION_STAT_COUNT>& stats, std::wstring goldLabel, std::wstring controllerLabel)
+    void InfusionCalculatorView::ShowStats(const std::array<InfusionStatText, INFUSION_STAT_COUNT>& stats)
     {
-        m_stats = stats;                                    // 카드 글자 (그릴 때 사용)
-        m_goldStatLabel = std::move(goldLabel);             // 골드 카드 이름
-        m_controllerStatLabel = std::move(controllerLabel); // 제어기 카드 이름
+        m_stats = stats;   // 카드 글자 (그릴 때 사용, 이름이 비면 기본 이름)
     }
 
     void InfusionCalculatorView::SetNotice(std::wstring text, bool isWarning)
@@ -366,13 +460,15 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         }
     }
 
-    // 비용 표 다시 채우기 (합계 열 머리글이 바뀌면 열부터 다시 만듦)
-    void InfusionCalculatorView::ShowCostRows(const std::vector<InfusionCostRow>& rows, std::wstring totalHeader, std::wstring footer)
+    // 비용 표 다시 채우기 (값 열 머리글 수만큼 열을 다시 만듦: 수동 = 부위당 · 합계, 캐릭터 = 보구 · 장신구 · 합계)
+    void InfusionCalculatorView::ShowCostRows(const std::vector<InfusionCostRow>& rows, const std::vector<std::wstring>& valueHeaders, std::wstring footer)
     {
         m_costPanel.m_footer = std::move(footer);   // 아래 안내 줄
-        std::vector<UI::GridColumn> columns{ MakeColumns(COST_HEADERS, COST_WEIGHTS, 0) };   // 기본 열
-        columns[COST_TOTAL_COLUMN].m_header = std::move(totalHeader);                        // 합계 열 머리글 ("합계 · 6부위")
-        m_costGrid.SetColumns(std::move(columns));                                           // 열 다시 만들기 (칸은 아래에서 다시 채움)
+        std::vector<UI::GridColumn> columns;        // 열 목록
+        columns.push_back(UI::GridColumn{ std::wstring{ COST_HEADERS.front() }, COST_NAME_WEIGHT, Core::TextAlign::LEADING });   // 항목 열
+        for (const std::wstring& header : valueHeaders) columns.push_back(UI::GridColumn{ header, COST_VALUE_WEIGHT, Core::TextAlign::CENTER });   // 값 열
+        const std::size_t columnCount{ columns.size() };   // 열 수
+        m_costGrid.SetColumns(std::move(columns));         // 열 다시 만들기 (칸은 아래에서 다시 채움)
 
         m_costGrid.SetRowCount(rows.size());   // 행 수
         for (std::size_t row{}; row < rows.size(); ++row)   // 행마다
@@ -380,12 +476,59 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             const InfusionCostRow& cost{ rows[row] };   // 행 내용
             const UI::GridCellStyle valueStyle{ MakeToneStyle(cost.m_tone) };   // 값 칸 모양
             const bool isHeader{ cost.m_tone == InfusionTone::TONE_HEADER };    // 구분 제목 행
-            m_costGrid.SetCellText(row, 0, cost.m_name);        // 항목
-            m_costGrid.SetCellText(row, 1, cost.m_perPart);     // 부위당
-            m_costGrid.SetCellText(row, COST_TOTAL_COLUMN, cost.m_total);   // 합계
+            m_costGrid.SetCellText(row, 0, cost.m_name);   // 항목
             m_costGrid.SetCellStyle(row, 0, isHeader ? valueStyle : UI::GridCellStyle{ Theme::LABEL_BACK_COLOR, Theme::HEADER_TEXT_COLOR });   // 항목 칸 (구분 열)
-            m_costGrid.SetCellStyle(row, 1, valueStyle);        // 부위당 칸
-            m_costGrid.SetCellStyle(row, COST_TOTAL_COLUMN, valueStyle);   // 합계 칸
+            for (std::size_t column{ 1 }; column < columnCount; ++column)   // 값 칸마다
+            {
+                const std::size_t valueIndex{ column - 1 };   // 값 번호
+                m_costGrid.SetCellText(row, column, valueIndex < cost.m_values.size() ? cost.m_values[valueIndex] : std::wstring{});   // 값 (모자라면 빈 칸)
+                m_costGrid.SetCellStyle(row, column, valueStyle);   // 값 칸 모양
+            }
+        }
+    }
+
+    // 부위 표 다시 채우기 (선택 칸 = 칩, 제외한 부위 = 흐린 글자, 달성 = 초록 칩, 합계 행 = 굵게)
+    void InfusionCalculatorView::ShowPartRows(const std::vector<InfusionPartRow>& rows, std::wstring title, std::wstring footer)
+    {
+        m_partPanel.m_title = std::move(title);     // 카드 제목 ("부위별 목표 · 캐릭터")
+        m_partPanel.m_footer = std::move(footer);   // 아래 안내 줄
+        m_partGrid.SetRowCount(rows.size());        // 행 수
+        for (std::size_t row{}; row < rows.size(); ++row)   // 행마다
+        {
+            const InfusionPartRow& part{ rows[row] };   // 행 내용
+            const std::array<const std::wstring*, PART_HEADERS.size()> texts{ &part.m_select, &part.m_name, &part.m_phase, &part.m_lines, &part.m_goal,
+                &part.m_mean, &part.m_gold, &part.m_cores, &part.m_controllers };   // 열 순서 글자
+            const Core::Color& backColor{ part.m_isTotal ? Theme::HEADER_BACK_COLOR : Theme::CELL_BACK_COLOR };   // 바탕
+            const bool isMuted{ !part.m_isTotal && !part.m_isSelected };   // 제외한 부위
+            for (std::size_t column{}; column < texts.size(); ++column)   // 열마다
+            {
+                m_partGrid.SetCellText(row, column, *texts[column]);   // 글자
+                const Core::Color& baseColor{ isMuted ? Theme::MUTED_TEXT_COLOR : (part.m_isTotal ? Theme::HEADER_TEXT_COLOR : Theme::TEXT_COLOR) };   // 기본 글자색
+                UI::GridCellStyle style{ backColor, baseColor, part.m_isTotal ? Core::FontWeight::BOLD : Core::FontWeight::NORMAL };   // 기본 칸 모양
+                if (column == PART_SELECT_COLUMN && !part.m_isTotal)   // 선택 칩
+                {
+                    const Core::Color& chipColor{ part.m_isSelected ? Theme::NOTICE_SUCCESS_COLOR : Theme::MUTED_TEXT_COLOR };   // 포함 = 초록
+                    style = UI::GridCellStyle{ Theme::CELL_BACK_COLOR, chipColor, Core::FontWeight::BOLD, UI::GridDecoration::DECORATION_CHIP, std::wstring{}, chipColor };   // 칩
+                }
+                else if (column == PART_NAME_COLUMN && !part.m_isTotal && !isMuted && !part.m_gradeName.empty())   // 아이템 등급 색
+                {
+                    style.m_textColor = Theme::GetGradeColor(part.m_gradeName);   // 유물 · 고대 색
+                    style.m_weight = Core::FontWeight::BOLD;                      // 굵게
+                }
+                else if (column == PART_GOAL_COLUMN && part.m_isReached && !isMuted)   // 달성 칩
+                {
+                    style = UI::GridCellStyle{ backColor, Theme::NOTICE_SUCCESS_COLOR, Core::FontWeight::BOLD, UI::GridDecoration::DECORATION_CHIP, std::wstring{}, Theme::NOTICE_SUCCESS_COLOR };   // 초록 칩
+                }
+                else if (column == PART_GOLD_COLUMN && !isMuted)   // 골드 열
+                {
+                    style.m_textColor = part.m_isPriceMissing ? Theme::CAUTION_TEXT_COLOR : Theme::HIGHLIGHT_TEXT_COLOR;   // 시세 없으면 주의 색
+                }
+                else if (column == PART_LINES_COLUMN && !isMuted && !part.m_isTotal)   // 지금 3줄
+                {
+                    style.m_textColor = Theme::TEXT_COLOR;   // 일반 글자
+                }
+                m_partGrid.SetCellStyle(row, column, style);   // 칸 모양
+            }
         }
     }
 
@@ -473,11 +616,19 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         m_setupPanel.m_bounds = Core::RectF{ left, top, right, top + setupHeight };   // 카드 영역
         const float innerLeft{ left + PageLayout::CARD_PADDING };                      // 카드 안쪽 왼쪽
         const float innerRight{ std::max(innerLeft, right - PageLayout::CARD_PADDING) };   // 카드 안쪽 오른쪽
-        const float firstRowTop{ top + PageLayout::CARD_HEADER_HEIGHT + GROUP_GAP };   // 첫 줄 위
+        const float lookupRowTop{ top + PageLayout::CARD_HEADER_HEIGHT + GROUP_GAP };     // 조회 줄 위
+        const float firstRowTop{ lookupRowTop + Theme::CONTROL_HEIGHT + GROUP_GAP };     // 첫 입력 줄 위
         const float secondRowTop{ firstRowTop + Theme::CONTROL_HEIGHT + GROUP_GAP };   // 둘째 줄 위
         const float thirdRowTop{ secondRowTop + Theme::CONTROL_HEIGHT + GROUP_GAP };   // 셋째 줄 위
 
-        float x{ innerLeft };   // 첫 줄: 부위 · 부위 수 · 현재 위상 · 경험치 · 목표 위상 · 서포터
+        float x{ innerLeft };   // 조회 줄: 캐릭터 · 이름 · [조회] · 캐릭터 기준 체크 · 상태
+        placeRow(x, lookupRowTop, m_nameLabel, NAME_LABEL_WIDTH, LABEL_GAP);                 // "캐릭터" 이름표
+        placeRow(x, lookupRowTop, m_nameBox, NAME_BOX_WIDTH, LABEL_GAP);                     // 이름 칸
+        placeRow(x, lookupRowTop, m_lookupButton, LOOKUP_BUTTON_WIDTH, SECTION_GAP);         // [조회]
+        placeRow(x, lookupRowTop, m_characterModeBox, CHARACTER_MODE_WIDTH, SECTION_GAP);    // 캐릭터 기준 체크
+        m_lookupStatusLabel.SetBounds(Core::RectF{ x, lookupRowTop, std::max(x, innerRight), lookupRowTop + Theme::CONTROL_HEIGHT });   // 상태 글자는 남은 너비
+
+        x = innerLeft;   // 첫 입력 줄: 부위 · 부위 수 · 현재 위상 · 경험치 · 목표 위상 · 서포터
         placeRow(x, firstRowTop, m_groupLabel, GROUP_LABEL_WIDTH, LABEL_GAP);   // "부위" 이름표
         placeRow(x, firstRowTop, m_groupBox, GROUP_BOX_WIDTH, SECTION_GAP);   // 보구 · 장신구 목록
         placeRow(x, firstRowTop, m_partLabel, PART_LABEL_WIDTH, LABEL_GAP);   // "부위 수" 이름표
@@ -509,7 +660,9 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         placeRow(x, thirdRowTop, m_lineBox, LINE_BOX_WIDTH, SECTION_GAP);   // 줄 수 목록
         placeRow(x, thirdRowTop, m_transmuteBox, TRANSMUTE_WIDTH, SECTION_GAP);   // 변성 사용 체크
         placeRow(x, thirdRowTop, m_ownedLabel, OWNED_LABEL_WIDTH, LABEL_GAP);   // "보유 제어기" 이름표
-        placeRow(x, thirdRowTop, m_ownedBox, OWNED_BOX_WIDTH, SECTION_GAP);   // 보유 제어기 칸
+        placeRow(x, thirdRowTop, m_ownedBox, OWNED_BOX_WIDTH, LABEL_GAP);   // 보유 보구 제어기 칸
+        placeRow(x, thirdRowTop, m_ownedAccessoryLabel, OWNED_ACCESSORY_LABEL_WIDTH, LABEL_GAP);   // "장신구" 이름표
+        placeRow(x, thirdRowTop, m_ownedAccessoryBox, OWNED_BOX_WIDTH, SECTION_GAP);   // 보유 장신구 제어기 칸
         placeRow(x, thirdRowTop, m_refreshButton, REFRESH_BUTTON_WIDTH, GROUP_GAP);   // [시세 갱신] 버튼
         m_priceLabel.SetBounds(Core::RectF{ x, thirdRowTop, std::max(x, innerRight), thirdRowTop + Theme::CONTROL_HEIGHT });   // 시세 글자는 남은 너비
         m_summaryLabel.SetBounds(Core::RectF{ std::min(innerRight, left + HEADER_RIGHT_LEFT_OFFSET), top, innerRight, top + PageLayout::CARD_HEADER_HEIGHT });   // 머리말 오른쪽 요약
@@ -524,9 +677,11 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         // ===== 아래 카드 3장 =====
         const float bodyTop{ noticeTop + NOTICE_HEIGHT + LABEL_GAP };   // 아래 카드 위
         const float bodyBottom{ std::max(bodyTop + MIN_BODY_HEIGHT, contentArea.m_bottom - PAGE_PADDING) };   // 아래 카드 아래 (최소 높이 보장)
-        const std::vector<Core::RectF> bodyBounds{ PageLayout::SplitColumns(Core::RectF{ left, bodyTop, right, bodyBottom }, BODY_WEIGHTS.size(), PageLayout::CARD_GAP, BODY_WEIGHTS) };   // 3칸 (비율)
-        if (bodyBounds.size() < BODY_WEIGHTS.size()) return;   // 나누지 못했으면 (방어)
-        m_phaseGrid.SetBounds(LayoutPanel(m_phasePanel, bodyBounds[0]));   // 위상 구간 표
+        const std::array<float, 3>& weights{ m_isCharacterMode ? CHARACTER_BODY_WEIGHTS : BODY_WEIGHTS };   // 캐릭터 기준이면 부위 표를 넓게
+        const std::vector<Core::RectF> bodyBounds{ PageLayout::SplitColumns(Core::RectF{ left, bodyTop, right, bodyBottom }, weights.size(), PageLayout::CARD_GAP, weights) };   // 3칸 (비율)
+        if (bodyBounds.size() < weights.size()) return;   // 나누지 못했으면 (방어)
+        m_phaseGrid.SetBounds(LayoutPanel(m_phasePanel, bodyBounds[0]));   // 위상 구간 표 (수동)
+        m_partGrid.SetBounds(LayoutPanel(m_partPanel, bodyBounds[0]));     // 부위 표 (캐릭터, 같은 자리)
         m_costGrid.SetBounds(LayoutPanel(m_costPanel, bodyBounds[1]));     // 비용 표
         m_valueGrid.SetBounds(LayoutPanel(m_valuePanel, bodyBounds[2]));   // 수치 표
     }
@@ -544,7 +699,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
     void InfusionCalculatorView::RenderPanels(Core::Renderer& renderer) const
     {
         PageLayout::DrawCardWithHeader(renderer, m_setupPanel.m_bounds, m_setupPanel.m_eyebrow, m_setupPanel.m_title);   // 입력 카드
-        for (const Panel* panel : { &m_phasePanel, &m_costPanel, &m_valuePanel })   // 아래 카드마다
+        for (const Panel* panel : { m_isCharacterMode ? &m_partPanel : &m_phasePanel, &m_costPanel, &m_valuePanel })   // 아래 카드마다 (첫 칸은 모드에 따라)
         {
             PageLayout::DrawCardWithHeader(renderer, panel->m_bounds, panel->m_eyebrow, panel->m_title);   // 카드 + 머리말
             if (panel->m_footer.empty()) continue;   // 안내 줄 없음
@@ -561,9 +716,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         for (std::size_t index{}; index < INFUSION_STAT_COUNT; ++index)   // 카드마다
         {
             const InfusionStatText& stat{ m_stats[index] };   // 카드 글자
-            std::wstring label{ STAT_LABELS[index] };          // 기본 이름
-            if (index == static_cast<std::size_t>(InfusionStat::STAT_GOLD)) label = m_goldStatLabel;               // 골드 카드 이름 (부위 수 포함)
-            if (index == static_cast<std::size_t>(InfusionStat::STAT_CONTROLLER)) label = m_controllerStatLabel;   // 제어기 카드 이름 (부위 수 포함)
+            std::wstring label{ stat.m_label.empty() ? std::wstring{ STAT_LABELS[index] } : stat.m_label };   // 이름 (비면 기본 이름)
             PageLayout::DrawStatCard(renderer, m_statBounds[index], PageLayout::StatCard{ std::wstring{ STAT_ICONS[index] }, iconColors[index], std::move(label),
                 stat.m_value.empty() ? std::wstring{ NO_VALUE_TEXT } : stat.m_value, stat.m_sub, stat.m_isCaution ? Theme::CAUTION_TEXT_COLOR : Theme::MUTED_TEXT_COLOR });   // 카드 그리기
         }
@@ -585,5 +738,11 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             m_supportBoxes[index]->SetVisible(isSupporter);                        // 서포터면 지원 이름
             m_kindBoxes[index]->SetVisible(!isSupporter);                          // 아니면 딜러 이름
         }
+    }
+
+    void InfusionCalculatorView::RequestLookup()
+    {
+        m_nameBox.CommitComposition();   // 조합 중인 한글 마지막 글자까지 포함
+        if (const auto onLookup{ m_onLookup }) onLookup(m_nameBox.GetText());   // 매니저에 이름 알림
     }
 }

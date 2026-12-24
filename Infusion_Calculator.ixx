@@ -17,6 +17,7 @@ export namespace LostArkMultiTool::Services::InfusionCalculator  // 마력 주�
     inline constexpr int MAX_OWNED_CONTROLLERS{ 999'999 };   // 보유 제어기 입력 상한 (입력 칸 6자리)
     inline constexpr double MEDIAN_PROBABILITY{ 0.5 };       // 절반 확률로 끝나는 지점
     inline constexpr double UNLUCKY_PROBABILITY{ 0.9 };      // 90% 확률로 끝나는 지점
+    inline constexpr std::size_t GROUP_COUNT{ static_cast<std::size_t>(Models::CombatPhaseData::EnchantGroup::GROUP_COUNT) };   // 묶음 수 (보구 · 장신구, 칸 번호 = EnchantGroup)
 
     // 계산 입력 (저장 파일에도 이 값 그대로 기록)
     struct InfusionRequest
@@ -30,7 +31,7 @@ export namespace LostArkMultiTool::Services::InfusionCalculator  // 마력 주�
         Models::CombatPhaseData::EnchantGrade m_minGrade{ Models::CombatPhaseData::EnchantGrade::GRADE_HIGH };   // 최소 등급 (기본 = 상급 이상)
         int m_lineCount{ MIN_LINE_COUNT };                          // 노릴 줄 수 (1 · 2 · 3줄 이상)
         bool m_useTransmute{ true };                                // 변성 사용 여부
-        int m_ownedControllers{};                                   // 보유 마력 제어기 (선택, 기본 0)
+        std::array<int, GROUP_COUNT> m_ownedControllers{};          // 보유 마력 제어기 (칸 번호 = EnchantGroup, 보구 · 장신구 제어기는 종류가 달라 따로, 기본 0)
         bool m_isSupporter{};                                       // 서포터 (지원 옵션 이름으로 표시만 바뀜, 확률은 같음)
     };
 
@@ -127,4 +128,69 @@ export namespace LostArkMultiTool::Services::InfusionCalculator  // 마력 주�
 
     // 입력을 범위 안으로 맞춤 (부위 수 · 위상 · 경험치 · 줄 수 · 보유 제어기)
     [[nodiscard]] InfusionRequest Normalize(const InfusionRequest& request);
+
+    // ===== 캐릭터 조회 기반 (부위마다 현재 위상 · 지금 3줄이 다름) =====
+
+    // 지금 장착한 마력 주입 줄 하나 (무기고 툴팁에서 읽은 종류 · 등급, 모르면 nullopt)
+    struct CurrentLine
+    {
+        std::optional<Models::CombatPhaseData::EnchantKind> m_kind;     // 옵션 종류 (지원 옵션도 그대로)
+        std::optional<Models::CombatPhaseData::EnchantGrade> m_grade;   // 옵션 등급 (표에 없는 수치면 nullopt)
+    };
+
+    // 부위 하나의 결과 (부위 수 1 기준)
+    struct PartPlan
+    {
+        Models::CombatPhaseData::EnchantGroup m_group{};   // 보구 / 장신구
+        int m_currentPhase{};                              // 현재 위상 (범위 안으로 맞춘 값)
+        bool m_isOptionReached{};                          // 지금 3줄이 이미 옵션 목표를 만족 (옵션 시도 · 제어기에서 뺌, 위상만 계산)
+        InfusionPlan m_plan;                               // 위상 · 옵션 결과
+        InfusionCost m_cost;                               // 비용 (부위 1개 · 그 묶음 마력핵 시세)
+    };
+
+    // 묶음 하나(보구 · 장신구)의 선택 부위 합계
+    struct GroupTotal
+    {
+        int m_partCount{};                     // 선택한 부위 수
+        int m_reachedCount{};                  // 그중 옵션 목표를 이미 만족한 부위 수
+        double m_phaseMean{};                  // 위상 평균 주입 합
+        int m_phaseCeiling{};                  // 위상 천장 합
+        double m_infusions{};                  // 비용 기준 주입 합 (부위마다 E[max] 또는 위상 평균)
+        double m_gold{};                       // 골드 합
+        double m_cores{};                      // 마력핵 합
+        std::optional<double> m_coreGold;      // 마력핵 골드 환산 합 (시세 없으면 nullopt)
+        double m_controllers{};                // 제어기 합
+        int m_ownedControllers{};              // 보유 제어기 (이 묶음 종류)
+        double m_controllerShortage{};         // 부족 제어기
+        double m_packageMonths{};              // 부족분을 월 30개로 모으는 개월
+        std::optional<double> m_ownedCoverage; // 보유 제어기로 몇 부위 분량인지 (미달성 부위 평균 기준, 제어기를 안 쓰면 nullopt)
+    };
+
+    // 선택 부위 전체 합계
+    struct PartTotal
+    {
+        std::array<GroupTotal, GROUP_COUNT> m_groups{};   // 묶음별 합계 (칸 번호 = EnchantGroup)
+        int m_partCount{};                     // 선택한 부위 수
+        int m_reachedCount{};                  // 옵션 목표를 이미 만족한 부위 수
+        double m_phaseMean{};                  // 위상 평균 주입 합
+        int m_phaseCeiling{};                  // 위상 천장 합
+        double m_infusions{};                  // 비용 기준 주입 합
+        double m_gold{};                       // 골드 합
+        double m_cores{};                      // 마력핵 합 (보구 · 장신구 마력핵은 종류가 다름, 개수만 더한 값)
+        std::optional<double> m_totalGold;     // 골드 + 마력핵 환산 (부위가 있는 묶음의 시세가 하나라도 없으면 nullopt)
+        double m_controllers{};                // 제어기 합 (종류가 다름, 개수만 더한 값)
+        double m_packageMonths{};              // 기간 (보구 · 장신구 패키지는 따로 사니까 두 묶음 중 긴 쪽)
+    };
+
+    // 지금 줄 중 옵션 목표(종류 · 최소 등급)를 만족하는 줄 수 (지원 옵션 = 원래 옵션, 등급을 모르면 맞지 않은 것으로 봄)
+    [[nodiscard]] int CountGoalLines(const OptionGoal& goal, std::span<const CurrentLine> lines);
+
+    // 지금 줄이 이미 옵션 목표를 만족하는지 (고른 종류가 없으면 false)
+    [[nodiscard]] bool IsOptionReached(const OptionGoal& goal, std::span<const CurrentLine> lines);
+
+    // 부위 하나 계산 (common의 옵션 목표 · 목표 위상 · 변성 · 서포터를 쓰고, 묶음 · 현재 위상은 부위 값, 경험치는 0, 부위 수 1)
+    [[nodiscard]] PartPlan CalculatePart(const InfusionRequest& common, Models::CombatPhaseData::EnchantGroup group, int currentPhase, bool isOptionReached, std::optional<double> corePrice);
+
+    // 선택 부위 합계 (보유 제어기는 common.m_ownedControllers의 묶음별 값)
+    [[nodiscard]] PartTotal SumParts(std::span<const PartPlan> parts, const InfusionRequest& common);
 }

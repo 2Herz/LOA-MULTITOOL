@@ -288,11 +288,12 @@ namespace LostArkMultiTool::Services::InfusionCalculator  // 마력 주입 계�
             cost.m_totalGold = cost.m_gold + *cost.m_coreGold;    // 골드 + 마력핵 환산
         }
         cost.m_controllers = plan.m_controllersPerPart * partCount;   // 합계 제어기
-        cost.m_controllerShortage = std::max(IMPOSSIBLE, cost.m_controllers - static_cast<double>(normalized.m_ownedControllers));   // 보유분을 뺀 부족분
+        const double owned{ static_cast<double>(normalized.m_ownedControllers[static_cast<std::size_t>(normalized.m_group)]) };   // 이 묶음 종류의 보유 제어기
+        cost.m_controllerShortage = std::max(IMPOSSIBLE, cost.m_controllers - owned);   // 보유분을 뺀 부족분
         cost.m_packageMonths = cost.m_controllerShortage / static_cast<double>(Data::MONTHLY_CONTROLLER_LIMIT);   // 부족분 ÷ 월 30개
         if (plan.m_controllersPerPart > IMPOSSIBLE && std::isfinite(plan.m_controllersPerPart))   // 부위당 제어기가 있으면
         {
-            cost.m_ownedCoverage = static_cast<double>(normalized.m_ownedControllers) / plan.m_controllersPerPart;   // 보유분 ÷ 부위당 제어기
+            cost.m_ownedCoverage = owned / plan.m_controllersPerPart;   // 보유분 ÷ 부위당 제어기
         }
         return cost;   // 비용
     }
@@ -308,7 +309,103 @@ namespace LostArkMultiTool::Services::InfusionCalculator  // 마력 주입 계�
         const std::optional<Data::PhaseStep> step{ Data::GetPhaseStep(result.m_currentPhase) };   // 현재 위상 구간 (최고 위상이면 없음)
         result.m_currentExp = step.has_value() ? std::clamp(result.m_currentExp, MIN_EXP, step->m_requiredExp - EXP_REMAINDER) : MIN_EXP;   // 경험치 0 ~ 필요 − 1
         result.m_lineCount = std::clamp(result.m_lineCount, MIN_LINE_COUNT, Data::LINE_COUNT);   // 줄 수 1 ~ 3
-        result.m_ownedControllers = std::clamp(result.m_ownedControllers, 0, MAX_OWNED_CONTROLLERS);   // 보유 제어기 0 ~ 999,999
+        for (int& owned : result.m_ownedControllers) owned = std::clamp(owned, 0, MAX_OWNED_CONTROLLERS);   // 묶음별 보유 제어기 0 ~ 999,999
         return result;   // 맞춘 입력
+    }
+
+    int CountGoalLines(const OptionGoal& goal, std::span<const CurrentLine> lines)  // 목표를 만족하는 줄 수
+    {
+        const std::span<const PhaseData::EnchantKind> kinds{ Data::GetOptionKinds() };   // 확률표 순서 종류
+        int count{};   // 맞는 줄 수
+        for (const CurrentLine& line : lines)   // 줄마다
+        {
+            if (!line.m_kind.has_value() || !line.m_grade.has_value()) continue;   // 종류 · 등급을 모르면 맞지 않은 것으로
+            if (static_cast<std::size_t>(*line.m_grade) < static_cast<std::size_t>(goal.m_minGrade)) continue;   // 최소 등급 미만
+            for (std::size_t index{}; index < kinds.size() && index < goal.m_kinds.size(); ++index)   // 고른 종류마다
+            {
+                if (!goal.m_kinds[index]) continue;   // 안 고른 종류
+                if (*line.m_kind == kinds[index] || *line.m_kind == Data::ToSupportKind(kinds[index])) { ++count; break; }   // 딜러 · 지원 이름 모두 같은 종류로
+            }
+        }
+        return count;   // 맞는 줄 수
+    }
+
+    bool IsOptionReached(const OptionGoal& goal, std::span<const CurrentLine> lines)  // 이미 목표를 만족하는지
+    {
+        if (!std::ranges::any_of(goal.m_kinds, std::identity{})) return false;   // 옵션 목표가 없으면 달성 판정 없음
+        return CountGoalLines(goal, lines) >= std::clamp(goal.m_lineCount, MIN_LINE_COUNT, Data::LINE_COUNT);   // 맞는 줄이 줄 수 이상
+    }
+
+    PartPlan CalculatePart(const InfusionRequest& common, PhaseData::EnchantGroup group, int currentPhase, bool isOptionReached, std::optional<double> corePrice)  // 부위 하나
+    {
+        InfusionRequest request{ common };   // 공통 입력에서 시작
+        request.m_group = group;               // 부위 묶음
+        request.m_partCount = MIN_PART_COUNT;  // 부위 1개
+        request.m_currentPhase = currentPhase; // 부위 현재 위상
+        request.m_currentExp = MIN_EXP;        // 위상 경험치는 API에 없음 → 0
+        if (isOptionReached) request.m_kinds.fill(false);   // 이미 달성 → 옵션 시도 없이 위상만
+        request = Normalize(request);          // 범위 안으로 (목표 위상 < 현재면 현재로)
+
+        PartPlan part;   // 결과
+        part.m_group = request.m_group;                       // 묶음
+        part.m_currentPhase = request.m_currentPhase;         // 현재 위상
+        part.m_isOptionReached = isOptionReached;             // 달성 여부
+        part.m_plan = Calculate(request);                     // 위상 · 옵션
+        part.m_cost = CalculateCost(request, part.m_plan, corePrice);   // 비용 (부위 1개)
+        return part;   // 부위 결과
+    }
+
+    PartTotal SumParts(std::span<const PartPlan> parts, const InfusionRequest& common)  // 선택 부위 합계
+    {
+        const InfusionRequest normalized{ Normalize(common) };   // 보유 제어기 범위 맞춤
+        PartTotal total;   // 결과
+        std::array<bool, GROUP_COUNT> isPriceMissing{};   // 묶음별 시세 없음
+        std::array<int, GROUP_COUNT> unreachedCounts{};   // 묶음별 옵션 미달성 부위 수 (보유 분량 계산용)
+        for (const PartPlan& part : parts)   // 부위마다
+        {
+            const std::size_t groupIndex{ static_cast<std::size_t>(part.m_group) };   // 묶음 칸
+            if (groupIndex >= GROUP_COUNT) continue;   // 잘못된 묶음은 건너뜀 (경계 검사)
+            GroupTotal& group{ total.m_groups[groupIndex] };   // 묶음 합계
+            ++group.m_partCount;                                            // 부위 수
+            if (part.m_isOptionReached) ++group.m_reachedCount;             // 달성 부위 수
+            else if (part.m_plan.m_hasOptionGoal) ++unreachedCounts[groupIndex];   // 옵션을 노리는 부위
+            group.m_phaseMean += part.m_plan.m_phase.m_mean;                // 위상 평균
+            group.m_phaseCeiling += part.m_plan.m_phase.m_ceiling;          // 위상 천장
+            group.m_infusions += part.m_cost.m_infusions;                   // 주입
+            group.m_gold += part.m_cost.m_gold;                             // 골드
+            group.m_cores += part.m_cost.m_cores;                           // 마력핵
+            group.m_controllers += part.m_cost.m_controllers;               // 제어기
+            if (part.m_cost.m_coreGold.has_value()) group.m_coreGold = group.m_coreGold.value_or(IMPOSSIBLE) + *part.m_cost.m_coreGold;   // 마력핵 환산
+            else isPriceMissing[groupIndex] = true;                         // 시세 없음
+        }
+
+        bool isTotalPriceMissing{};   // 부위가 있는 묶음 중 시세가 없는 묶음이 있는지
+        double coreGold{};            // 마력핵 환산 합
+        for (std::size_t groupIndex{}; groupIndex < GROUP_COUNT; ++groupIndex)   // 묶음마다
+        {
+            GroupTotal& group{ total.m_groups[groupIndex] };   // 묶음 합계
+            if (isPriceMissing[groupIndex]) group.m_coreGold.reset();   // 한 부위라도 시세가 없으면 환산 없음
+            group.m_ownedControllers = normalized.m_ownedControllers[groupIndex];   // 보유 제어기
+            group.m_controllerShortage = std::max(IMPOSSIBLE, group.m_controllers - static_cast<double>(group.m_ownedControllers));   // 부족분
+            group.m_packageMonths = group.m_controllerShortage / static_cast<double>(Data::MONTHLY_CONTROLLER_LIMIT);   // 월 30개 기준 개월
+            if (group.m_controllers > IMPOSSIBLE && unreachedCounts[groupIndex] > 0 && std::isfinite(group.m_controllers))   // 제어기를 쓰는 부위가 있으면
+            {
+                group.m_ownedCoverage = static_cast<double>(group.m_ownedControllers) / (group.m_controllers / static_cast<double>(unreachedCounts[groupIndex]));   // 보유분 ÷ 부위당 평균 제어기
+            }
+            if (group.m_partCount == 0) continue;   // 선택한 부위가 없는 묶음
+            total.m_partCount += group.m_partCount;          // 부위 수
+            total.m_reachedCount += group.m_reachedCount;    // 달성 부위 수
+            total.m_phaseMean += group.m_phaseMean;          // 위상 평균
+            total.m_phaseCeiling += group.m_phaseCeiling;    // 위상 천장
+            total.m_infusions += group.m_infusions;          // 주입
+            total.m_gold += group.m_gold;                    // 골드
+            total.m_cores += group.m_cores;                  // 마력핵 개수
+            total.m_controllers += group.m_controllers;      // 제어기 개수
+            total.m_packageMonths = std::max(total.m_packageMonths, group.m_packageMonths);   // 두 패키지는 따로 사니까 긴 쪽
+            if (group.m_coreGold.has_value()) coreGold += *group.m_coreGold;   // 환산 합
+            else isTotalPriceMissing = true;                 // 시세 없는 묶음
+        }
+        if (!isTotalPriceMissing && total.m_partCount > 0) total.m_totalGold = total.m_gold + coreGold;   // 시세가 다 있으면 총 골드
+        return total;   // 합계
     }
 }

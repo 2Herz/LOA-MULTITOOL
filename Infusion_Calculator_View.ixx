@@ -52,13 +52,16 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         std::size_t m_gradeIndex{};        // 최소 등급 (0 = 최상급, 1 = 상급 이상 …)
         std::size_t m_lineIndex{};         // 줄 수 (0 = 1줄 이상, 1 = 2줄 이상, 2 = 3줄)
         bool m_useTransmute{};             // 변성 사용
-        std::wstring m_ownedControllers;   // 보유 제어기 칸 (비우면 0)
+        std::wstring m_ownedRelic;         // 보유 보구 제어기 칸 (비우면 0)
+        std::wstring m_ownedAccessory;     // 보유 장신구 제어기 칸 (비우면 0)
         bool m_isSupporter{};              // 서포터 (지원 옵션 이름)
+        bool m_useCharacter{};             // 조회한 캐릭터 부위 기준으로 계산 (끄면 수동 입력)
     };
 
     // 통계 카드 하나의 글자
     struct InfusionStatText
     {
+        std::wstring m_label;   // 카드 이름 (비우면 기본 이름)
         std::wstring m_value;   // 큰 값
         std::wstring m_sub;     // 오른쪽 작은 글자
         bool m_isCaution{};     // 작은 글자를 주의 색으로
@@ -80,10 +83,28 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
     // 비용 표 한 행
     struct InfusionCostRow
     {
-        std::wstring m_name;      // 항목
-        std::wstring m_perPart;   // 부위당
-        std::wstring m_total;     // 합계 (부위 수 반영)
+        std::wstring m_name;                  // 항목
+        std::vector<std::wstring> m_values;   // 값 칸 (머리글 순서: 수동 = 부위당 · 합계, 캐릭터 = 보구 · 장신구 · 합계)
         InfusionTone m_tone{ InfusionTone::TONE_NORMAL };   // 글자 모양
+    };
+
+    // 캐릭터 부위 표 한 행 (부위마다 · 맨 아래 합계 행)
+    struct InfusionPartRow
+    {
+        std::wstring m_select;        // "포함" · "제외" (합계 행은 빈 칸)
+        bool m_isSelected{};          // 계산에 넣었는지 (칩 색 · 흐린 행)
+        std::wstring m_name;          // "성물 · 운명의 성물" · "선택 합계"
+        std::string m_gradeName;      // 아이템 등급 (글자색, UTF-8 "유물" · "고대", 합계 행은 빈 글자)
+        std::wstring m_phase;         // "4 → 11"
+        std::wstring m_lines;         // 지금 3줄 ("스위 최상급 · 마나 하급 · 물방 중급")
+        std::wstring m_goal;          // "달성" · "1/3줄" · "-"
+        bool m_isReached{};           // 옵션 목표를 이미 만족 (초록 칩)
+        std::wstring m_mean;          // 평균 주입
+        std::wstring m_gold;          // 골드
+        std::wstring m_cores;         // 마력핵
+        std::wstring m_controllers;   // 제어기
+        bool m_isTotal{};             // 합계 행 (굵게 · 머리글 바탕)
+        bool m_isPriceMissing{};      // 골드 칸이 마력핵 시세 없이 계산됨 (주의 색)
     };
 
     // 달성 시 수치 표 한 행
@@ -97,9 +118,10 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
     };
 
     // 마력 주입 계산기 화면 구성
-    // 위: 입력 카드 (부위 · 위상 줄 / 옵션 종류 줄 / 등급 · 줄 수 · 변성 · 제어기 · 시세 줄)
+    // 위: 입력 카드 (캐릭터 조회 줄 / 부위 · 위상 줄 / 옵션 종류 줄 / 등급 · 줄 수 · 변성 · 제어기 · 시세 줄)
     // 가운데: 결과 통계 카드 5장 + 안내 · 경고 한 줄
-    // 아래: 위상 구간 카드 | 비용 · 기간 카드 | 달성 시 수치 카드
+    // 아래: (수동) 위상 구간 카드 | 비용 · 기간 카드 | 달성 시 수치 카드
+    //       (캐릭터) 부위 표 카드 (넓게) | 비용 · 기간 카드 | 달성 시 수치 카드
     // 부품 배치 · 표시 형식만 알고, 계산 · 저장 · 시세는 InfusionCalculatorManager가 맡음
     class InfusionCalculatorView
     {
@@ -116,6 +138,14 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         void SetOnInputChanged(std::function<void()> onInputChanged);   // 입력이 바뀜 (글자 · 체크 · 목록)
         void SetOnGroupChanged(std::function<void()> onGroupChanged);   // 부위 종류가 바뀜 (부위 수 기본값을 바꿀 때)
         void SetOnRefreshPrice(std::function<void()> onRefreshPrice);   // [시세 갱신] 버튼
+        void SetOnLookup(std::function<void(const std::wstring& characterName)> onLookup);   // [조회] 버튼 · 이름 칸 Enter
+        void SetOnPartClicked(std::function<void(std::size_t row)> onPartClicked);          // 부위 표의 선택 칸을 누름 (포함 ↔ 제외)
+
+        // ===== 캐릭터 조회 =====
+        void SetCharacterName(std::wstring name);                 // 이름 칸 채우기 (저장된 마지막 조회 이름)
+        void SetLookupBusy(bool isBusy);                          // 조회 중이면 버튼을 "조회 중..."으로 잠금
+        void SetLookupStatus(std::wstring text, bool isError);    // 조회 줄 오른쪽 상태 글자 (오류면 빨간색)
+        void SetCharacterMode(bool isAvailable, bool isOn);       // 캐릭터 기준 계산 (조회 성공 = 사용 가능, 켜면 수동 입력 칸 잠금 · 부위 표 표시)
 
         // ===== 입력 =====
         [[nodiscard]] InfusionInputState GetInput() const;   // 지금 입력 상태
@@ -128,10 +158,11 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         void SetSetupSummary(std::wstring text);                // 입력 카드 머리말 오른쪽 요약
 
         // ===== 결과 =====
-        void ShowStats(const std::array<InfusionStatText, INFUSION_STAT_COUNT>& stats, std::wstring goldLabel, std::wstring controllerLabel);   // 통계 카드 (골드 · 제어기 이름에 부위 수 포함)
+        void ShowStats(const std::array<InfusionStatText, INFUSION_STAT_COUNT>& stats);   // 통계 카드 (이름이 비면 기본 이름)
         void SetNotice(std::wstring text, bool isWarning);       // 안내 · 경고 한 줄 (경고면 주의 색)
         void ShowPhaseRows(const std::vector<InfusionPhaseRow>& rows, std::wstring footer);   // 위상 구간 표 + 아래 안내
-        void ShowCostRows(const std::vector<InfusionCostRow>& rows, std::wstring totalHeader, std::wstring footer);   // 비용 표 (합계 열 머리글에 부위 수) + 아래 안내
+        void ShowCostRows(const std::vector<InfusionCostRow>& rows, const std::vector<std::wstring>& valueHeaders, std::wstring footer);   // 비용 표 (값 열 머리글) + 아래 안내
+        void ShowPartRows(const std::vector<InfusionPartRow>& rows, std::wstring title, std::wstring footer);   // 캐릭터 부위 표 (카드 제목에 캐릭터) + 아래 안내
         void ShowValueRows(const std::vector<InfusionValueRow>& rows, std::wstring title, std::wstring linesHeader, std::wstring footer);   // 달성 시 수치 표 (카드 제목에 위상) + 아래 안내
 
         // ===== 프레임 =====
@@ -158,10 +189,16 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         void RenderStats(Core::Renderer& renderer) const;    // 통계 카드 그리기
         void NotifyInputChanged();                           // 입력 변경 알림 (코드에서 채우는 중이면 무시)
         void SyncSupporterBoxes();                           // 서포터 체크에 맞춰 스킬 위력 · 스킬 피해 상자 바꿔 보이기
+        void RequestLookup();                                // 이름 칸 글자를 확정해서 조회 알림
 
         UI::ControlHost m_host;   // 부품 호스트 (부품 소유 · 포커스 관리)
 
         // 부품은 m_host가 소유 (선언 순서 = 생성 순서 = Tab 이동 순서)
+        UI::Label& m_nameLabel;           // "캐릭터" 이름표
+        UI::TextBox& m_nameBox;           // 캐릭터 이름 칸
+        UI::Button& m_lookupButton;       // [조회]
+        UI::CheckBox& m_characterModeBox; // 조회한 캐릭터 기준 계산
+        UI::Label& m_lookupStatusLabel;   // 조회 상태 글자
         UI::Label& m_groupLabel;          // "부위" 이름표
         UI::ComboBox& m_groupBox;         // 보구 · 장신구
         UI::Label& m_partLabel;           // "부위 수" 이름표
@@ -181,8 +218,10 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         UI::Label& m_lineLabel;           // "줄 수" 이름표
         UI::ComboBox& m_lineBox;          // 1줄 이상 · 2줄 이상 · 3줄
         UI::CheckBox& m_transmuteBox;     // 변성 사용
-        UI::Label& m_ownedLabel;          // "보유 제어기" 이름표
-        UI::TextBox& m_ownedBox;          // 보유 제어기 칸
+        UI::Label& m_ownedLabel;          // "보유 제어기 보구" 이름표
+        UI::TextBox& m_ownedBox;          // 보유 보구 제어기 칸
+        UI::Label& m_ownedAccessoryLabel; // "장신구" 이름표
+        UI::TextBox& m_ownedAccessoryBox; // 보유 장신구 제어기 칸
         UI::Button& m_refreshButton;      // [시세 갱신]
         UI::Label& m_priceLabel;          // 마력핵 시세 글자
         UI::Label& m_summaryLabel;        // 입력 카드 머리말 오른쪽 요약
@@ -190,15 +229,16 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         UI::Grid& m_phaseGrid;            // 위상 구간 표
         UI::Grid& m_costGrid;             // 비용 · 기간 표
         UI::Grid& m_valueGrid;            // 달성 시 수치 표
+        UI::Grid& m_partGrid;             // 캐릭터 부위 표 (캐릭터 기준일 때 위상 표 자리에)
 
         Panel m_setupPanel;               // 입력 카드
         Panel m_phasePanel;               // 위상 구간 카드
         Panel m_costPanel;                // 비용 · 기간 카드
         Panel m_valuePanel;               // 달성 시 수치 카드
+        Panel m_partPanel;                // 캐릭터 부위 카드
         std::array<Core::RectF, INFUSION_STAT_COUNT> m_statBounds{};          // 통계 카드 영역
         std::array<InfusionStatText, INFUSION_STAT_COUNT> m_stats{};           // 통계 카드 글자
-        std::wstring m_goldStatLabel;          // 골드 카드 이름 ("총 골드 · 6부위")
-        std::wstring m_controllerStatLabel;    // 제어기 카드 이름 ("마력 제어기 · 6부위")
+        bool m_isCharacterMode{};         // 캐릭터 기준 계산 중 (부위 표 · 수동 입력 칸 잠금)
         Core::RectF m_layoutArea;         // 배치 영역
         bool m_hasLayout{};               // 배치를 계산했는지
         bool m_isApplyingInput{};         // 코드에서 입력을 채우는 중 (알림 막기)
@@ -206,5 +246,7 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         std::function<void()> m_onInputChanged;   // 입력 변경 알림
         std::function<void()> m_onGroupChanged;   // 부위 종류 변경 알림
         std::function<void()> m_onRefreshPrice;   // 시세 갱신 알림
+        std::function<void(const std::wstring&)> m_onLookup;   // 조회 알림
+        std::function<void(std::size_t)> m_onPartClicked;      // 부위 선택 칸 알림
     };
 }
