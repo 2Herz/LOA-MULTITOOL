@@ -60,7 +60,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view SEARCH_TEXT{ L"조회" };  // 조회 버튼 글자
         constexpr std::wstring_view SEARCH_BUSY_TEXT{ L"조회 중..." };  // 조회 중 버튼 글자
         constexpr std::wstring_view INITIAL_STATUS_TEXT{ L"캐릭터 이름을 넣고 [조회]를 누르면 무기고를 불러와요." };  // 처음 상태 글자
-        constexpr std::wstring_view QUALITY_PLACEHOLDER{ L"0" };  // 2부 기량 입력 칸 안내 글자 (1부 무기 품질 칸 자리)
+        constexpr std::wstring_view QUALITY_PLACEHOLDER{ L"0" };  // 2부 기량 칸 안내 글자 (1부 무기 품질 칸 자리, 계산 제외라 현재 값만 표시)
         constexpr std::wstring_view GEM_TARGET_TEXT{ L"모든 보석 목표 레벨" };  // 보석 전체 목표 안내 글자
         constexpr std::wstring_view GEAR_PANEL_EYEBROW{ L"EQUIPMENT" };  // 장비 재련 카드 영문 소제목
         constexpr std::wstring_view GEAR_PANEL_TITLE{ L"장비 · 위상 · 연마 (16부위)" };  // 2부 장비 상자 제목
@@ -73,7 +73,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view CAPTION_CHANGE{ L"증감" };  // 증감 이름표
         constexpr std::wstring_view CAPTION_ITEM_LEVEL{ L"아이템 레벨" };  // 아이템 레벨 이름표 (2부 화면은 연마 단계를 바꾸지 않아서 현재 값)
         constexpr std::wstring_view ARROW_TEXT{ L"→" };  // 현재 → 예상 화살표
-        constexpr std::wstring_view NOTE_TEXT{ L"※ 추정치예요. 2부 전투력 공식은 공개되지 않아서 실제 전투력(API)에 '바꾼 뒤 피해 배율 ÷ 지금 피해 배율'을 곱해요. 수치가 공개된 효과(보석 · 위상 기본 효과 · 마력 주입 · 기량 · 연마)만 넣고, 나머지는 '계산 제외' 카드에 따로 보여 줘요." };  // 2부 추정치 안내 문구 (1부 lopec 계수는 쓰지 않음)
+        constexpr std::wstring_view NOTE_TEXT{ L"※ 추정치예요. 2부 전투력 공식은 공개되지 않아서 실제 전투력(API)에 '바꾼 뒤 피해 배율 ÷ 지금 피해 배율'을 곱해요. 수치가 공개된 효과(보석 · 위상 기본 효과 · 마력 주입 · 연마)만 넣고, 나머지는 '계산 제외' 카드에 따로 보여 줘요." };  // 2부 추정치 안내 문구 (1부 lopec 계수는 쓰지 않음)
         constexpr std::wstring_view NOTE_EXTRA_SEPARATOR{ L" " };  // 안내 문구와 추가 안내 사이 구분 글자
 
         // 안내 문구 전체 글자 (추정치 안내 + 필요할 때 추가 안내)

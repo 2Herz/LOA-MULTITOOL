@@ -134,7 +134,7 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
 
         // ===== 장비 · 품질 · 보석 =====
         void ShowGears(const std::vector<CombatGearRow>& rows);  // 장비 표 채우기
-        void SetQualityText(std::wstring currentText);     // 2부: "기량  현재 71  →  목표" (1부 무기 품질 칸 자리를 그대로 씀)
+        void SetQualityText(std::wstring currentText);     // 2부: "기량 (계산 제외)  현재" (1부 무기 품질 칸 자리, 옆 칸은 현재 값 · 잠금)
         void SetQualityTarget(std::wstring text);          // 코드에서 바꿈 (알림 없음)
         void SetQualityEnabled(bool isEnabled) noexcept;   // 조회 전이면 비활성
         void SetGemText(std::wstring text);                // "보석 11개 · 10레벨 5개 · 9레벨 6개"

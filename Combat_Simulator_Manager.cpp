@@ -15,7 +15,7 @@ import LostArkMultiTool.Core.TextEncoding;  // 글자 인코딩 모듈 가져오
 import LostArkMultiTool.Core.ToolContext;  // 도구 문맥 모듈 가져오기
 import LostArkMultiTool.Models.CharacterArmory;  // 캐릭터 무기고 모델 가져오기
 import LostArkMultiTool.Models.CombatExtraState;  // 역할(딜러 · 서포터) 가져오기
-import LostArkMultiTool.Models.CombatPhaseData;  // 2부 수치 데이터 가져오기 (위상 · 보석 · 기량 범위)
+import LostArkMultiTool.Models.CombatPhaseData;  // 2부 수치 데이터 가져오기 (위상 · 보석 범위)
 import LostArkMultiTool.Models.RateLimitState;  // 호출 한도 상태 모델 가져오기
 import LostArkMultiTool.Services.CombatSimulatorStore;  // 전투력 시뮬레이터 저장소 가져오기
 import LostArkMultiTool.Views.CombatPhaseEditor;  // 2부 목록형 카드 편집기 가져오기
@@ -51,7 +51,6 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         // ===== 숫자 표시 =====
         constexpr int POWER_DECIMALS{ 2 };  // 전투력 표시 소수 자릿수
         constexpr int LEVEL_DECIMALS{ 2 };  // 아이템 레벨 표시 소수 자릿수
-        constexpr int INTEGER_DECIMALS{ 0 };   // 정수 표시 소수 자릿수
         constexpr double PERCENT_SCALE{ 100.0 };     // 비율 → 퍼센트
         constexpr double NO_CHANGE_FACTOR{ 1.0 };  // 변화 없음 배율
         constexpr double CHANGE_EPSILON{ 1e-9 };     // 이보다 작은 차이는 변화 없음
@@ -71,8 +70,8 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view GEM_HASTE_SLOT_TEXT{ L"가속" };   // 가속 칸 보석 표시
         constexpr std::wstring_view NO_GEM_TEXT{ L"장착한 보석이 없어요." };  // 보석 없음 안내 글자
         constexpr std::wstring_view GEM_NOT_LOADED_TEXT{ L"보석: 조회 후 표시돼요." };  // 조회 전 보석 안내 글자
-        constexpr std::wstring_view PROWESS_FORMAT{ L"기량 (100당 +2.86%)   현재 {}   →   목표" };  // 기량 안내 서식 (1부 무기 품질 칸 자리)
-        constexpr std::wstring_view PROWESS_NOT_LOADED_TEXT{ L"기량   조회 후 입력할 수 있어요" };   // 조회 전 기량 안내
+        constexpr std::wstring_view PROWESS_FORMAT{ L"기량 (계산 제외)   현재" };  // 기량 안내 글자 (1부 무기 품질 칸 자리, 옆 칸에 현재 값만 표시 · 입력 잠금)
+        constexpr std::wstring_view PROWESS_NOT_LOADED_TEXT{ L"기량 (계산 제외)   조회 후 표시돼요" };   // 조회 전 기량 안내
 
         constexpr std::wstring_view STATUS_FORMAT{ L"{} · {} · 아이템 레벨 {} · 실제 전투력 {}" };  // 상태 줄 서식
         constexpr std::wstring_view NO_POWER_TEXT{ L"정보 없음" };  // 전투력 정보 없음 글자
@@ -91,7 +90,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view PLUS_TEXT{ L"+" };  // 양수 부호 글자
         constexpr std::wstring_view NO_SIGN_TEXT{ L"" };  // 부호 없음 글자
         constexpr std::wstring_view NO_FACTOR_CHANGE_TEXT{ L"변화 없음" };  // 배율 변화 없음 글자
-        constexpr std::array<std::wstring_view, Core::PHASE_FACTOR_COUNT> FACTOR_NAMES{ L"공격력", L"스킬", L"보석 피해", L"기량" };   // 배율 요소 화면 이름 (PhaseFactorKind 순서)
+        constexpr std::array<std::wstring_view, Core::PHASE_FACTOR_COUNT> FACTOR_NAMES{ L"공격력", L"스킬", L"보석 피해" };   // 배율 요소 화면 이름 (PhaseFactorKind 순서)
         constexpr std::wstring_view SUPPORTER_NOTE{ L"서포터 전투력(십자가)은 딜 기준이 아니어서 이 추정과 많이 다를 수 있어요." };   // 서포터 안내
         constexpr std::wstring_view NO_ATTACK_BASIS_NOTE{ L"장비 주스탯 · 무기 공격력을 읽지 못해 공격력 요소는 계산에서 뺐어요." };   // 공격력 요소를 못 잰 안내
 
@@ -198,8 +197,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
                 }
             }
 
-            // 기량
-            if (phase.m_prowessTarget.has_value()) target.m_prowess = std::clamp(*phase.m_prowessTarget, Data::MIN_PROWESS, Data::MAX_PROWESS);  // 범위로 맞춰 반영
+            // 기량: 계산 제외라 저장된 목표(Phase2.Prowess)는 읽기만 하고 반영하지 않음 (저장소가 값을 그대로 보존)
 
             // 마력 주입 슬롯: 같은 순서 · 같은 부위일 때만 위상 → 줄 순서로 반영
             for (std::size_t index{}; index < phase.m_slotTargets.size() && index < target.m_slots.size(); ++index)  // 슬롯마다
@@ -413,15 +411,17 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
     // 무기고 → 2부 현재 상태, 목표 = 현재 (같은 캐릭터를 다시 조회했으면 저장된 2부 목표를 범위 안으로 맞춰서 복원)
     void CombatSimulatorManager::ApplyArmory(Models::CharacterArmory armory)
     {
-        Core::PhaseCombatState current{ Core::BuildPhaseState(armory) };  // 현재 상태 (장비 기본 효과 · 보석 · 마력 주입 · 연마 · 기량)
+        Core::PhaseCombatState current{ Core::BuildPhaseState(armory) };  // 현재 상태 (장비 기본 효과 · 보석 · 마력 주입 · 연마, 기량은 표시용)
         Core::PhaseCombatState target{ current };  // 목표 상태는 현재 상태에서 시작
 
         Services::CombatPhaseSettings& phase{ m_store->GetSettings().m_phase };  // 2부 저장 목표 (1부 목표는 건드리지 않음)
         if (phase.m_characterName == armory.m_characterName) RestoreTargets(phase, target);  // 같은 캐릭터이면 저장한 목표 복원
         else  // 다른 캐릭터이면 2부 목표만 초기화
         {
+            const std::optional<int> keptProwess{ phase.m_prowessTarget };  // 예전 기량 목표 (계산에 안 쓰지만 지우지 않음)
             phase = Services::CombatPhaseSettings{};  // 2부 목표 초기화
             phase.m_characterName = armory.m_characterName;  // 새 캐릭터 이름 기록
+            phase.m_prowessTarget = keptProwess;  // 예전 기량 목표 보존
         }
 
         m_current = std::move(current);  // 현재 상태 확정
@@ -454,21 +454,11 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         RefreshResult();  // 결과 갱신
     }
 
-    // 기량 목표: 숫자일 때만 반영 (0 ~ 9999로 맞추고, 넘으면 칸도 고침)
-    void CombatSimulatorManager::OnQualityChanged(const std::wstring& text)
+    // 기량 칸: 계산 제외라 입력을 잠가 둠 (혹시 알림이 와도 현재 값으로 되돌리기만 함, 목표 · 저장은 바꾸지 않음)
+    void CombatSimulatorManager::OnQualityChanged([[maybe_unused]] const std::wstring& text)
     {
-        if (!m_armory.has_value()) return;  // 조회 전이면 무시
-        const std::optional<int> value{ ParseInteger(text) };  // 입력 글자를 정수로 변환
-        if (!value.has_value()) return;  // 숫자가 아니면 무시
-
-        const int prowess{ std::clamp(*value, Data::MIN_PROWESS, Data::MAX_PROWESS) };  // 기량 범위로 보정
-        if (prowess != *value) m_view->SetQualityTarget(std::to_wstring(prowess));  // 범위를 벗어났으면 입력 칸을 보정한 값으로 되돌림
-        if (std::abs(m_target.m_prowess - static_cast<double>(prowess)) <= CHANGE_EPSILON) return;  // 값이 그대로면 종료
-
-        m_target.m_prowess = static_cast<double>(prowess);  // 목표 기량 기록
-        StoreTargets();  // 목표를 저장 설정에 기록
-        SaveData();  // 파일에 저장
-        RefreshResult();  // 결과 · 계산 내역 갱신
+        if (!m_view || !m_armory.has_value()) return;  // 화면이 없거나 조회 전이면 무시
+        m_view->SetQualityTarget(std::to_wstring(std::lround(m_current.m_prowess)));  // 칸을 현재 기량으로 되돌림 (알림 없음)
     }
 
     // 모든 보석 목표: 현재 유지 = 현재 레벨로 되돌림, N레벨 = 모두 N, 개별 설정 = 그대로 (표에서 고친 값 유지)
@@ -623,12 +613,12 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
     {
         if (!m_view) return;  // 화면이 없으면 중단
 
-        // 기량: 조회 전이면 입력 잠금 (1부 무기 품질 칸 자리)
+        // 기량: 계산 제외 → 현재 값만 보여 주고 입력은 늘 잠금 (1부 무기 품질 칸 자리)
         if (m_armory.has_value())  // 조회했으면
         {
-            m_view->SetQualityText(std::format(PROWESS_FORMAT, Core::NumberFormat::FormatNumber(m_current.m_prowess, INTEGER_DECIMALS)));  // 현재 기량 안내
-            m_view->SetQualityTarget(std::to_wstring(std::lround(m_target.m_prowess)));  // 목표 기량 칸 값
-            m_view->SetQualityEnabled(true);  // 입력 가능
+            m_view->SetQualityText(std::wstring{ PROWESS_FORMAT });  // "기량 (계산 제외)   현재"
+            m_view->SetQualityTarget(std::to_wstring(std::lround(m_current.m_prowess)));  // 옆 칸에 현재 기량
+            m_view->SetQualityEnabled(false);  // 입력 잠금
         }
         else  // 조회 전이면
         {
@@ -752,8 +742,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
     {
         Services::CombatPhaseSettings& phase{ m_store->GetSettings().m_phase };  // 2부 저장 목표 (이름은 ApplyArmory가 기록)
         phase.m_gemTargets = m_target.m_gemLevels != m_current.m_gemLevels ? m_target.m_gemLevels : std::vector<int>{};   // 현재와 같으면 저장 안 함
-        phase.m_prowessTarget = std::abs(m_target.m_prowess - m_current.m_prowess) > CHANGE_EPSILON  // 현재와 다를 때만
-            ? std::optional<int>{ static_cast<int>(std::lround(m_target.m_prowess)) } : std::nullopt;
+        // phase.m_prowessTarget은 건드리지 않음 (기량은 계산 제외, 저장 파일에 있던 값을 그대로 다시 씀)
 
         // 마력 주입 슬롯: 바뀐 위상 · 바뀐 줄만 (위상만 바꿔서 수치가 달라진 줄은 저장하지 않음)
         phase.m_slotTargets.clear();  // 다시 만듦

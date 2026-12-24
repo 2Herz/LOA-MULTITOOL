@@ -6,14 +6,14 @@ import LostArkMultiTool.Models.CombatPhaseData;  // 2부 수치 데이터 가져
 
 // 2부 전투력 시뮬레이터의 상대 모델 (2부 전투력 공식이 공개되지 않아서 절대값을 만들지 않음)
 //   예상 전투력 = 실제 전투력(API) × (바꾼 뒤 피해 배율 ÷ 지금 피해 배율)
-//   피해 배율 = 공격력 요소 × 스킬 요소 × 보석 피해 요소 × 기량 요소 (서로 곱함, 수치가 공개된 효과만 넣음)
+//   피해 배율 = 공격력 요소 × 스킬 요소 × 보석 피해 요소 (서로 곱함, 수치가 공개된 효과만 넣음)
 //     공격력 = (√(주스탯 × 무기 공격력 ÷ 6) + 기본 공격력 합) × (1 + 기본 공격력 % 합)
 //       주스탯 = 장비 기본 효과 힘 · 민첩 · 지능 합 + 마력 주입 · 연마 힘민지 줄
 //       무기 공격력 = 기본 효과 무기 공격력 합(무기 · 완갑 · 인장 · 성물) × (1 + 연마 무기 공격력 % 합)
 //       기본 공격력 합 = 마력 주입 · 연마 기본 공격력 줄 / 기본 공격력 % 합 = 보석 슬롯 공용 효과 + 위상 기본 효과
 //     스킬 = 1 + (마력 주입 스킬 위력 + 스킬 피해 %) 합
 //     보석 피해 = 피해 칸 보석들의 (1 + 피해량 %) 평균 (스킬마다 피해 비중이 같다고 가정)
-//     기량 = 1 + 기량 × 2.86% ÷ 100
+//     기량은 넣지 않음 (2부 전투력 회귀 1,200명에서 영향 확인 안 됨, v1.17.2)
 // 화면 · API를 모르는 순수 계산 (CombatSimulatorManager가 상태를 만들어 넘김)
 export namespace LostArkMultiTool::Core  // 코어 네임스페이스 내보내기 시작
 {
@@ -81,7 +81,7 @@ export namespace LostArkMultiTool::Core  // 코어 네임스페이스 내보내�
         std::vector<PhaseGemSlot> m_gemSlots;     // 보석 칸 (m_gemLevels와 같은 순서)
         std::vector<PhaseSlot> m_slots;           // 마력 주입 슬롯
         std::vector<PhasePolishPart> m_polishParts;   // 연마 부위
-        double m_prowess{};                       // 기량 (프로필 Stats)
+        double m_prowess{};                       // 기량 (프로필 Stats, 화면 표시용 · 계산에 쓰지 않음)
 
         [[nodiscard]] bool operator==(const PhaseCombatState& other) const = default;  // 모든 멤버가 같으면 같은 상태 (기본 비교 연산)
     };
@@ -97,7 +97,7 @@ export namespace LostArkMultiTool::Core  // 코어 네임스페이스 내보내�
         double m_attack{};               // 공격력 요소 값 (주스탯 · 무기 공격력이 없으면 0)
         double m_skillPercent{};         // 스킬 위력 + 스킬 피해 % 합
         double m_gemDamageMean{ 1.0 };   // 피해 칸 보석 (1 + 피해량 %) 평균 (피해 칸 보석이 없으면 1)
-        double m_prowessFactor{ 1.0 };   // 1 + 기량 × 2.86% ÷ 100
+        double m_prowessFactor{ 1.0 };   // 기량 배율: 늘 1 (1,200명 회귀에서 전투력 영향이 확인 안 돼 계산에서 뺌, 예전 검사 호환으로 칸만 남김)
     };
 
     // 피해 배율 요소 (화면 배율 내역 순서)
@@ -105,8 +105,7 @@ export namespace LostArkMultiTool::Core  // 코어 네임스페이스 내보내�
     {
         FACTOR_ATTACK,      // 공격력 (주스탯 · 무기 공격력 · 기본 공격력)
         FACTOR_SKILL,       // 스킬 위력 · 스킬 피해
-        FACTOR_GEM_DAMAGE,  // 보석 피해량
-        FACTOR_PROWESS,     // 기량
+        FACTOR_GEM_DAMAGE,  // 보석 피해량 (기량 요소는 회귀 결과로 뺌)
         FACTOR_COUNT        // 요소 개수 (끝 표식)
     };
     inline constexpr std::size_t PHASE_FACTOR_COUNT{ static_cast<std::size_t>(PhaseFactorKind::FACTOR_COUNT) };  // 요소 개수

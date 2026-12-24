@@ -42,7 +42,7 @@ export namespace LostArkMultiTool::Services  // 서비스 네임스페이스 내
     {
         std::string m_characterName;                        // 목표를 만든 캐릭터 (UTF-8, 다른 캐릭터를 조회하면 목표 초기화)
         std::vector<int> m_gemTargets;                      // 보석별 목표 레벨 (장착 순서, 비어 있으면 현재 유지)
-        std::optional<int> m_prowessTarget;                 // 기량 목표 (없으면 현재 유지)
+        std::optional<int> m_prowessTarget;                 // 예전 기량 목표 (기량은 계산 제외 → 읽은 값을 그대로 다시 저장만 함)
         std::vector<CombatPhaseSlotTarget> m_slotTargets;   // 마력 주입 슬롯 목표
         std::vector<CombatPolishPartTarget> m_polishTargets;   // 연마 부위 목표
     };

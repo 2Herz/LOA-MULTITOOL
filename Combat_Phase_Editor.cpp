@@ -72,13 +72,13 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view BASE_FLAT_LABEL{ L"기본 공격력 + (마력 주입 · 연마)" };   // 기본 공격력 합 행
         constexpr std::wstring_view SKILL_LABEL{ L"스킬 위력 · 스킬 피해" };       // 스킬 % 행
         constexpr std::wstring_view GEM_DAMAGE_LABEL{ L"보석 피해량 (피해 칸 평균)" };   // 보석 피해 행
-        constexpr std::wstring_view PROWESS_LABEL{ L"기량 피해 (100당 2.86%)" };   // 기량 행
+        constexpr std::wstring_view PROWESS_EXCLUDED_TARGET{ L"계산 제외 (1,200명 회귀에서 영향 확인 안 됨 · 치명 · 특화 · 신속과 총합이 거의 같아 맞바꾸는 구조)" };   // 기량 행 목표 칸
         constexpr std::wstring_view TOTAL_LABEL{ L"합계 (예상 ÷ 실제)" };           // 배율 합계 행
         constexpr std::wstring_view SIGNED_PERCENT_FORMAT{ L"+{}%" };              // "+9.50%"
         constexpr std::wstring_view SIGNED_NUMBER_FORMAT{ L"+{}" };                // "+1,600"
         constexpr std::wstring_view RATIO_FORMAT{ L"×{:.4f}" };                    // "×1.0123"
         constexpr std::wstring_view NO_BASIS_TEXT{ L"계산 못 함 (주스탯 · 무기 공격력 없음)" };   // 공격력 요소를 못 잴 때
-        constexpr std::array<std::wstring_view, Core::PHASE_FACTOR_COUNT> FACTOR_LABELS{ L"공격력", L"스킬 위력 · 피해", L"보석 피해량", L"기량" };   // 요소 이름 (PhaseFactorKind 순서)
+        constexpr std::array<std::wstring_view, Core::PHASE_FACTOR_COUNT> FACTOR_LABELS{ L"공격력", L"스킬 위력 · 피해", L"보석 피해량" };   // 요소 이름 (PhaseFactorKind 순서)
 
         // ===== 선택지 종류 =====
         constexpr std::array<Data::EnchantKind, 4> ENCHANT_CHOICE_KINDS{   // 마력 주입 선택지에 넣는 종류 (계산에 들어가는 것만)
@@ -372,12 +372,12 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         amplify += armory.m_beltItem.has_value() ? armory.m_beltItem->m_attackAmplify : 0.0;  // 허리띠
         rows.push_back(MakeInfoRow(std::wstring{ AMPLIFY_LABEL }, Core::NumberFormat::FormatNumber(amplify, INTEGER_DECIMALS), std::wstring{ EXCLUDED_TARGET }, false));  // 슬롯 재련 행
 
-        // 2부 능력치 중 기량을 뺀 것 (치명 · 특화 · 신속, 2부 환산 수치 미공개 → 기량만 보석 · 기량 상자에서 계산)
+        // 2부 능력치 전부 (치명 · 특화 · 신속 = 2부 환산 수치 미공개, 기량 = 회귀에서 영향 확인 안 됨)
         for (const std::string_view type : Data::GetStatTypes())  // 2부 능력치마다
         {
-            if (type == Data::PROWESS_STAT_TYPE) continue;  // 기량은 계산에 넣으므로 건너뜀
             const std::optional<double> value{ Models::FindCharacterStat(armory, type) };  // 프로필 값
-            rows.push_back(MakeInfoRow(ToWide(type), value.has_value() ? Core::NumberFormat::FormatNumber(*value, INTEGER_DECIMALS) : std::wstring{ EMPTY_TEXT }, std::wstring{ STAT_EXCLUDED_TARGET }, false));  // 능력치 행
+            const std::wstring_view reason{ type == Data::PROWESS_STAT_TYPE ? PROWESS_EXCLUDED_TARGET : STAT_EXCLUDED_TARGET };  // 제외 이유 (기량은 회귀 결과)
+            rows.push_back(MakeInfoRow(ToWide(type), value.has_value() ? Core::NumberFormat::FormatNumber(*value, INTEGER_DECIMALS) : std::wstring{ EMPTY_TEXT }, std::wstring{ reason }, false));  // 능력치 행
         }
 
         // 보석 가속 칸 개수
@@ -418,7 +418,6 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             std::format(SIGNED_NUMBER_FORMAT, Core::NumberFormat::FormatNumber(goal.m_flatBaseAttack, INTEGER_DECIMALS))));
         rows.push_back(MakeValueRow(SKILL_LABEL, FormatSignedPercent(now.m_skillPercent), FormatSignedPercent(goal.m_skillPercent)));  // 스킬 %
         rows.push_back(MakeValueRow(GEM_DAMAGE_LABEL, FormatSignedPercent((now.m_gemDamageMean - NO_CHANGE_RATIO) * PERCENT_SCALE), FormatSignedPercent((goal.m_gemDamageMean - NO_CHANGE_RATIO) * PERCENT_SCALE)));  // 보석 피해량
-        rows.push_back(MakeValueRow(PROWESS_LABEL, FormatSignedPercent((now.m_prowessFactor - NO_CHANGE_RATIO) * PERCENT_SCALE), FormatSignedPercent((goal.m_prowessFactor - NO_CHANGE_RATIO) * PERCENT_SCALE)));  // 기량
 
         // 요소별 배율 (현재 칸은 늘 ×1.0000)
         rows.push_back(MakeHeaderRow(std::wstring{ RATIO_HEADER }, std::wstring{ CURRENT_HEADER }, std::wstring{ TARGET_HEADER }));  // 제목 행

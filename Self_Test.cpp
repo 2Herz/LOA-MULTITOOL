@@ -2444,7 +2444,7 @@ namespace LostArkMultiTool::Core::SelfTest
             const bool isMeasure{ isNear(measure.m_mainStat, 1960221.0, MEASURE_TOLERANCE) && isNear(measure.m_weaponAttack, 469294.0, MEASURE_TOLERANCE)
                 && isNear(measure.m_flatBaseAttack, 1600.0, MEASURE_TOLERANCE) && isNear(measure.m_baseAttackPercent, 9.50, RATIO_TOLERANCE)
                 && isNear(measure.m_skillPercent, 6.30, RATIO_TOLERANCE) && isNear(measure.m_gemDamageMean, 1.36, RATIO_TOLERANCE)
-                && isNear(measure.m_prowessFactor, 1.020306, RATIO_TOLERANCE) && isNear(measure.m_attack, 430511.26, MEASURE_TOLERANCE) };   // 측정값
+                && isNear(measure.m_prowessFactor, 1.0, RATIO_TOLERANCE) && isNear(measure.m_attack, 430511.26, MEASURE_TOLERANCE) };   // 측정값
             reporter.Check(isMeasure, "2부 상대 모델 · 축소본 측정값 (주스탯 · 무기 공격력 · 기본 공격력 · 스킬 % · 보석 평균 · 기량 · 공격력)",
                 std::format("주스탯 {} · 무기 {} · 기본 {} · 기본% {} · 스킬% {} · 보석 {} · 기량 {:.6f} · 공격력 {:.2f}", measure.m_mainStat, measure.m_weaponAttack,
                     measure.m_flatBaseAttack, measure.m_baseAttackPercent, measure.m_skillPercent, measure.m_gemDamageMean, measure.m_prowessFactor, measure.m_attack));   // 실제 값
@@ -2465,7 +2465,7 @@ namespace LostArkMultiTool::Core::SelfTest
             Core::PhaseCombatState necklace{ current };                                             // 목걸이 1줄 → 스킬 위력 최상급
             if (Core::PhaseSlot* slot{ findSlot(necklace, "목걸이") }) Core::ApplyEnchantLine(*slot, 0, Data::EnchantKind::KIND_SKILL_POWER, Data::EnchantGrade::GRADE_HIGHEST);   // 첫 줄
             const std::array<Scenario, 5> scenarios{ {
-                { "바꾼 것 없음", 1.0, 6205.77, unchanged }, { "보석 전부 10레벨", 1.101370, 6834.85, gemsTen }, { "기량 171", 1.028031, 6379.72, prowess },
+                { "바꾼 것 없음", 1.0, 6205.77, unchanged }, { "보석 전부 10레벨", 1.101370, 6834.85, gemsTen }, { "기량 171 (계산 제외 · 배율 1.0)", 1.0, 6205.77, prowess },
                 { "인장 위상 5", 1.005117, 6237.53, sigil }, { "목걸이 1줄 스킬 위력 최상급", 1.001223, 6213.36, necklace } } };   // 기대값
             for (const Scenario& scenario : scenarios)   // 시나리오마다
             {
@@ -2474,6 +2474,19 @@ namespace LostArkMultiTool::Core::SelfTest
                 reporter.Check(isPassed, std::format("2부 상대 모델 · {} (배율 {:.6f} · 전투력 {:.2f})", scenario.m_name, scenario.m_ratio, scenario.m_power),
                     std::format("배율 {:.6f} · 전투력 {:.2f}", result.m_totalRatio, result.m_predictedPower.value_or(-1.0)));   // 실제 값
             }
+
+            // 기량은 계산에서 제외: 목표를 크게 바꿔도 기량 배율은 늘 1.0
+            constexpr double HUGE_PROWESS{ 5000.0 };                   // 매우 큰 기량 목표
+            Core::PhaseCombatState hugeProwess{ current };             // 기량만 바꾼 목표
+            hugeProwess.m_prowess = HUGE_PROWESS;                      // 큰 값
+            Core::PhaseCombatState zeroProwess{ current };             // 기량 0 목표
+            zeroProwess.m_prowess = 0.0;                               // 0
+            const Core::PhaseMeasure hugeMeasure{ Core::MeasurePhaseState(hugeProwess) };   // 큰 값 측정
+            const Core::PhaseMeasure zeroMeasure{ Core::MeasurePhaseState(zeroProwess) };   // 0 측정
+            const Core::PhaseCombatResult hugeResult{ Core::CalculatePhaseCombat(armory.m_combatPower, current, hugeProwess) };   // 큰 값 계산
+            reporter.Check(isNear(hugeMeasure.m_prowessFactor, 1.0, RATIO_TOLERANCE) && isNear(zeroMeasure.m_prowessFactor, 1.0, RATIO_TOLERANCE) && isNear(hugeResult.m_totalRatio, 1.0, RATIO_TOLERANCE),
+                "2부 상대 모델 · 기량 목표를 바꿔도 배율 1.0 (계산 제외)",
+                std::format("큰 값 {:.6f} · 0 {:.6f} · 총 배율 {:.6f}", hugeMeasure.m_prowessFactor, zeroMeasure.m_prowessFactor, hugeResult.m_totalRatio));   // 실제 값
 
             // 연마 배율: 직접 만든 상태 (주스탯 1,000,000 · 무기 공격력 100,000 · 무기 줄 하나)
             constexpr double POLISH_MAIN_STAT{ 1000000.0 };    // 주스탯

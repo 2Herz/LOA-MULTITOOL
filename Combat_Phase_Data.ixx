@@ -14,10 +14,8 @@ export namespace LostArkMultiTool::Models::CombatPhaseData  // 2부 수치 데�
     inline constexpr int MAX_PHASE{ 11 };    // 지금 열린 최고 위상 (업데이트로 늘어나면 이 값과 위상 기본 효과 표를 함께 늘림)
     inline constexpr int MIN_GEM_LEVEL{ 1 };   // 보석 최저 레벨 (광휘 1)
     inline constexpr int MAX_GEM_LEVEL{ 12 };  // 보석 최고 레벨 (성휘 12)
-    inline constexpr int MIN_PROWESS{ 0 };     // 기량 입력 하한
-    inline constexpr int MAX_PROWESS{ 9999 };  // 기량 입력 상한 (입력 칸 4자리)
-    inline constexpr double PROWESS_DAMAGE_PERCENT_PER_100{ 2.86 };   // 기량 100당 적에게 주는 피해 +2.86% (공식 안내)
-    inline constexpr double PROWESS_POINT_UNIT{ 100.0 };              // 기량 효과 기준 포인트 (100당)
+    inline constexpr int MAX_PROWESS{ 9999 };  // 저장 파일 기량 목표(Phase2.Prowess)를 읽을 때 상한 (값은 보존만 하고 계산에 쓰지 않음)
+    inline constexpr double PROWESS_DAMAGE_PERCENT_PER_100{ 2.86 };   // 기량 100당 적에게 주는 피해 +2.86% (공식 안내) — 계산에 쓰지 않음 (1,200명 회귀에서 전투력 영향 확인 안 됨)
     inline constexpr std::string_view PROWESS_STAT_TYPE{ "기량" };     // API Stats Type의 기량 이름
 
     // 마력 주입 슬롯 묶음 (보구 = 인장 · 성물, 장신구 = 목걸이 · 귀걸이 · 반지 · 팔찌)

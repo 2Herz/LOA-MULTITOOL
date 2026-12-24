@@ -51,7 +51,7 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
 
         // ===== 사용자 입력 =====
         void OnGearCellEdited(std::size_t row, CombatGearColumn column, const std::wstring& text);  // 장비 칸 편집 처리 (2부: 목표 위상)
-        void OnQualityChanged(const std::wstring& text);  // 2부: 기량 목표 입력 처리 (1부 무기 품질 칸 자리)
+        void OnQualityChanged(const std::wstring& text);  // 2부: 기량 칸 (계산 제외 · 입력 잠금, 알림이 오면 현재 값으로 되돌림)
         void OnGemTargetSelected(std::size_t index);                       // 모든 보석 목표 (한꺼번에)
         void OnGemCellEdited(std::size_t row, const std::wstring& text);   // 보석 하나 목표 (개별로 덮어씀)
         void OnCardEdited(CombatCard card, std::size_t row, const std::wstring& text);   // 목록형 카드의 선택 (2부: 마력 주입 줄 · 연마 줄)
@@ -60,7 +60,7 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         void RefreshAll();  // 전체 화면 갱신
         void RefreshGears();  // 장비 표 갱신
         void RefreshCards();     // 마력 주입 · 연마 · 계산 제외 카드 (계산 내역 카드는 RefreshResult가 함께 갱신)
-        void RefreshOptions();  // 보석 · 기량 갱신
+        void RefreshOptions();  // 보석 · 기량(현재 값만) 갱신
         void RefreshResult();  // 결과 상자 · 계산 내역 카드 갱신
         [[nodiscard]] Core::PhaseCombatResult Calculate() const;   // 현재 → 목표 상대 계산 (조회한 무기고의 실제 전투력 기준)
         void RefreshStatus();  // 상태 줄 갱신

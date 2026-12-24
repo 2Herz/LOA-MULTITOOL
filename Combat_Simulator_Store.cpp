@@ -263,7 +263,7 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
             {
                 phase.m_gemTargets.push_back(ReadInt(level, PHASE_MAX_GEM_LEVEL).value_or(MIN_VALUE));  // 0 ~ 12 (0 = 현재 유지, 매니저가 거름)
             }
-            phase.m_prowessTarget = ReadInt(root.FindMember(KEY_PROWESS), PHASE_MAX_PROWESS);  // 기량 목표 (숫자가 아니면 없음)
+            phase.m_prowessTarget = ReadInt(root.FindMember(KEY_PROWESS), PHASE_MAX_PROWESS);  // 예전 기량 목표 (계산에 안 쓰고 보존만, 숫자가 아니면 없음)
             for (const JSONValue& slot : root.FindMember(KEY_SLOTS).GetItems())  // 마력 주입 슬롯 목표마다
             {
                 CombatPhaseSlotTarget target;  // 슬롯 목표

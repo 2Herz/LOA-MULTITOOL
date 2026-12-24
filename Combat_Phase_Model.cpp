@@ -93,7 +93,7 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
         AddPolishPart(armory.m_sigilItem, state.m_polishParts);     // 인장
         AddPolishPart(armory.m_relicItem, state.m_polishParts);     // 성물
 
-        state.m_prowess = Models::FindCharacterStat(armory, Data::PROWESS_STAT_TYPE).value_or(0.0);  // 기량 (없으면 0)
+        state.m_prowess = Models::FindCharacterStat(armory, Data::PROWESS_STAT_TYPE).value_or(0.0);  // 기량 (없으면 0, 화면 표시용 · 계산에 쓰지 않음)
         return state;  // 결과 상태 반환
     }
 
@@ -172,8 +172,7 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
             measure.m_attack = (statAttack + measure.m_flatBaseAttack) * (NO_CHANGE_RATIO + measure.m_baseAttackPercent / PERCENT_SCALE);  // (… + 기본 공격력) × (1 + 기본 공격력 %)
         }
 
-        // 기량: 100당 +2.86%
-        measure.m_prowessFactor = NO_CHANGE_RATIO + state.m_prowess / Data::PROWESS_POINT_UNIT * Data::PROWESS_DAMAGE_PERCENT_PER_100 / PERCENT_SCALE;  // 1 + 기량 ÷ 100 × 2.86%
+        measure.m_prowessFactor = NO_CHANGE_RATIO;  // 기량은 계산 제외 (1,200명 전투력 회귀에서 영향 확인 안 됨 · 치명 · 특화 · 신속과 맞바꾸는 구조) → 늘 1
         return measure;  // 잰 값 반환
     }
 
@@ -189,7 +188,6 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
         result.m_ratios[ratioOf(PhaseFactorKind::FACTOR_ATTACK)] = result.m_hasAttackBasis ? result.m_target.m_attack / result.m_current.m_attack : NO_CHANGE_RATIO;  // 공격력 (못 재면 1)
         result.m_ratios[ratioOf(PhaseFactorKind::FACTOR_SKILL)] = (NO_CHANGE_RATIO + result.m_target.m_skillPercent / PERCENT_SCALE) / (NO_CHANGE_RATIO + result.m_current.m_skillPercent / PERCENT_SCALE);  // 스킬 위력 · 스킬 피해
         result.m_ratios[ratioOf(PhaseFactorKind::FACTOR_GEM_DAMAGE)] = result.m_target.m_gemDamageMean / result.m_current.m_gemDamageMean;  // 보석 피해량 (평균은 늘 1 이상)
-        result.m_ratios[ratioOf(PhaseFactorKind::FACTOR_PROWESS)] = result.m_target.m_prowessFactor / result.m_current.m_prowessFactor;  // 기량 (기량은 0 이상 → 1 이상)
 
         result.m_totalRatio = std::ranges::fold_left(result.m_ratios, NO_CHANGE_RATIO, std::multiplies<>{});  // 요소 배율을 모두 곱함
         if (actualPower.has_value()) result.m_predictedPower = *actualPower * result.m_totalRatio;  // 실제 전투력이 있으면 예상 전투력
