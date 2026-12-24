@@ -140,7 +140,7 @@ namespace LostArkMultiTool::Views
         , m_accessoryFinderManager{ std::make_unique<AccessoryFinderManager>() }       // 악세 검색기
         , m_refineBookFinderManager{ std::make_unique<RefineBookFinderManager>() }     // 강화책 검색기
         , m_arkGemFinderManager{ std::make_unique<ArkGemFinderManager>() }             // 젬 시세 검색기
-        , m_combatSimulatorManager{ std::make_unique<CombatSimulatorManager>() }       // 전투력 시뮬레이터
+        , m_combatSimulatorManager{ std::make_unique<CombatSimulatorManager>(*m_calculatorManager) }       // 전투력 시뮬레이터 (마력핵 시세를 귀속재료 계산기에서 빌림)
         , m_refineSimulatorManager{ std::make_unique<RefineSimulatorManager>() }       // 재련 시뮬레이터
         , m_infusionCalculatorManager{ std::make_unique<InfusionCalculatorManager>(*m_calculatorManager) }   // 마력 주입 계산기 ← 계산기 마력핵 시세 (MaterialPriceProvider)
         , m_visionManager{ std::make_unique<VisionManager>(*m_calculatorManager) }     // 화면 인식 ← 계산기 원정대 목록 (RosterProvider)

@@ -42,17 +42,39 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::array<std::wstring_view, CARD_COUNT> CARD_EYEBROWS{ L"MAGIC INJECTION", L"POLISH", L"EXCLUDED", L"BREAKDOWN" };  // 카드 영문 소제목 (마력 주입 · 연마 · 계산 제외 · 계산 내역)
         constexpr std::array<std::wstring_view, CARD_COUNT> CARD_HINTS{ L"줄을 고르면 위에서 변경", L"번뜩임 값으로 바꿔 보기", L"전투력 계산에 넣지 않음", L"현재 → 목표" };  // 카드 머리말 오른쪽 안내
 
-        // 카드가 놓이는 칸 (열, 행) — 위 줄: 장비 재련 | 악세서리 | 아크 그리드, 아래 줄: 보석 · 품질 | 팔찌 · 스톤 · 각인서 | 아크 패시브 · 아바타
+        // 카드가 놓이는 칸 (열, 행) — 위 줄: 장비 | 마력 주입 효과 | 연마 효과, 아래 줄: 보석 · 기량 | 골드당 전투력 순위 | 계산 내역(위 반) + 계산 제외(아래 반)
         struct CardCell  // 카드가 놓이는 칸 (열 · 행)
         {
             std::size_t m_column{};  // 칸의 열 번호
             std::size_t m_row{};  // 칸의 행 번호
         };
-        constexpr std::array<CardCell, CARD_COUNT> CARD_CELLS{ { { 1, 0 }, { 2, 0 }, { 1, 1 }, { 2, 1 } } };  // 카드별 칸 위치 (악세서리 · 아크 그리드 · 팔찌 · 패시브)
+        constexpr std::array<CardCell, CARD_COUNT> CARD_CELLS{ { { 1, 0 }, { 2, 0 }, { 2, 1 }, { 2, 1 } } };  // 카드별 칸 위치 (마력 주입 · 연마 · 계산 제외 · 계산 내역, 뒤 둘은 한 칸을 반씩)
+        constexpr std::array<bool, CARD_COUNT> IS_COMPACT_CARD{ false, false, true, true };  // 한 칸을 위아래 반으로 나눠 쓰는 읽기 전용 카드인지
+        constexpr std::array<std::size_t, CARD_COUNT> COMPACT_HALF{ 0, 0, 1, 0 };  // 반 칸 카드의 자리 (0 = 위 반, 1 = 아래 반)
         constexpr CardCell GEAR_CELL{ 0, 0 };  // 장비 재련 칸 위치
         constexpr CardCell GEM_CELL{ 0, 1 };  // 보석 · 품질 칸 위치
+        constexpr CardCell EFFICIENCY_CELL{ 1, 1 };  // 골드당 전투력 순위 칸 위치
         constexpr std::size_t GRID_COLUMN_COUNT{ 3 };  // 전체 칸 열 개수
         constexpr std::size_t GRID_ROW_COUNT{ 2 };  // 전체 칸 행 개수
+
+        // ===== 골드당 전투력 순위 표 =====
+        constexpr std::size_t EFFICIENCY_NAME_COLUMN{ static_cast<std::size_t>(CombatEfficiencyColumn::COLUMN_NAME) };  // 올릴 것 열 번호 (남는 너비를 가져감)
+        constexpr std::array<std::wstring_view, EFFICIENCY_COLUMN_COUNT> EFFICIENCY_HEADERS{ L"순위", L"올릴 것", L"전투력", L"골드", L"1%당 골드" };  // 머리글 (넓을 때)
+        constexpr std::array<std::wstring_view, EFFICIENCY_COLUMN_COUNT> EFFICIENCY_SHORT_HEADERS{ L"순위", L"올릴 것", L"전투력", L"골드", L"1%당\n골드" };  // 머리글 (좁을 때 두 줄)
+        constexpr std::array<Core::TextAlign, EFFICIENCY_COLUMN_COUNT> EFFICIENCY_ALIGNS{  // 열 정렬 (순위 가운데 · 이름 왼쪽 · 숫자 오른쪽)
+            Core::TextAlign::CENTER, Core::TextAlign::LEADING, Core::TextAlign::TRAILING, Core::TextAlign::TRAILING, Core::TextAlign::TRAILING };
+        constexpr std::array<Core::FontWeight, EFFICIENCY_COLUMN_COUNT> EFFICIENCY_WEIGHTS{  // 열 글자 굵기 (1%당 골드가 정렬 기준이라 굵게)
+            Core::FontWeight::NORMAL, Core::FontWeight::NORMAL, Core::FontWeight::NORMAL, Core::FontWeight::NORMAL, Core::FontWeight::BOLD };
+        constexpr float EFFICIENCY_CELL_MARGIN{ 17.0f };   // 칸 글자 양옆 여백 (Grid 칸 안쪽 여백 8 × 2 + 열 경계 반올림 1)
+        constexpr float EFFICIENCY_HEADER_MARGIN{ 8.0f };  // 머리글 양옆 여백 (머리글은 칸 안쪽 여백이 없음)
+        constexpr float EFFICIENCY_SHORT_ROW_HEIGHT{ 38.0f };  // 두 줄 이름일 때 행 높이
+        constexpr float EFFICIENCY_CARD_MIN_WIDTH{ 340.0f };   // 순위 카드 최소 너비 (두 줄 이름 표의 가장 넓은 글자 합 + 안쪽 여백, 가장 좁은 창에서 옆 카드보다 조금 넓어짐)
+        constexpr float MEASURE_WIDTH{ 1000.0f };              // 글자 폭을 잴 때 넘기는 너비 (한 줄 글자라 제한 없음)
+        constexpr wchar_t LINE_BREAK{ L'\n' };                 // 줄바꿈 글자
+        constexpr std::wstring_view EFFICIENCY_EYEBROW{ L"EFFICIENCY" };        // 순위 카드 영문 소제목
+        constexpr std::wstring_view EFFICIENCY_TITLE{ L"골드당 전투력 순위" };  // 순위 카드 제목
+        constexpr std::wstring_view PRICE_REFRESH_TEXT{ L"시세 갱신" };         // 시세 갱신 버튼 글자
+        constexpr std::wstring_view PRICE_BUSY_TEXT{ L"갱신 중..." };           // 갱신 중 버튼 글자
 
         // ===== 글자 =====
         constexpr std::wstring_view NAME_TEXT{ L"캐릭터 이름" };  // 이름 안내 글자
@@ -110,6 +132,11 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr float PANEL_TITLE_LEFT{ 12.0f };  // 상자 제목의 왼쪽 위치
         constexpr float BAR_PADDING{ 10.0f };  // 결과 바 안쪽 여백
         constexpr float MIN_CARD_HEIGHT{ 230.0f };  // 카드 최소 높이 (머리말이 커져서 키움)
+        constexpr float PRICE_BUTTON_WIDTH{ 84.0f };  // 시세 갱신 버튼 너비
+        constexpr float COMPACT_HEADER_HEIGHT{ 28.0f };  // 반 칸 카드 머리말 높이 (영문 소제목 · 제목 · 안내를 한 줄로)
+        constexpr float COMPACT_EYEBROW_WIDTH{ 72.0f };  // 반 칸 카드 영문 소제목 칸 너비 ("BREAKDOWN" 65)
+        constexpr float COMPACT_ROW_HEIGHT{ 22.0f };     // 반 칸 카드 표의 머리글 · 행 높이
+        constexpr float COMPACT_CARD_COUNT{ 2.0f };      // 한 칸을 나눠 쓰는 카드 수
         constexpr float CAPTION_HEIGHT{ 16.0f };  // 결과 이름표 줄 높이
         constexpr float VALUE_HEIGHT{ 32.0f };  // 결과 큰 값 줄 높이
         constexpr float FACTOR_LINE_HEIGHT{ 20.0f };  // 배율 내역 줄 높이
@@ -131,6 +158,8 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr Core::TextStyle SUB_VALUE_STYLE{ Theme::FONT_SIZE_CHART_TITLE, Core::FontWeight::BOLD, Core::TextAlign::LEADING };  // 증감 · 아이템 레벨 글자 모양 (중간)
         constexpr Core::TextStyle CAPTION_STYLE{ Theme::FONT_SIZE_SMALL, Core::FontWeight::NORMAL, Core::TextAlign::LEADING };  // 결과 이름표 글자 모양 (작은 회색)
         constexpr Core::TextStyle ARROW_STYLE{ Theme::FONT_SIZE_TITLE, Core::FontWeight::BOLD, Core::TextAlign::CENTER };  // 화살표 글자 모양
+        constexpr Core::TextStyle COMPACT_EYEBROW_STYLE{ Theme::FONT_SIZE_EYEBROW, Core::FontWeight::BOLD, Core::TextAlign::LEADING };  // 반 칸 카드 영문 소제목 모양
+        constexpr Core::TextStyle COMPACT_HINT_STYLE{ Theme::FONT_SIZE_SMALL, Core::FontWeight::NORMAL, Core::TextAlign::TRAILING };  // 반 칸 카드 오른쪽 안내 모양
         constexpr Core::TextStyle NOTE_TEXT_STYLE{ Theme::FONT_SIZE_SMALL, Core::FontWeight::NORMAL, Core::TextAlign::LEADING, Core::VerticalAlign::ALIGN_MIDDLE, Core::TextWrap::WORD_WRAP };  // 안내 문구 글자 모양 (작게, 자리 너비에 맞춰 두 줄로 줄바꿈)
 
         // 재련 · 품질 · 목록 숫자 칸: 숫자만
@@ -186,14 +215,49 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             return columns;  // 열 목록 반환
         }
 
-        // 3 x 2 칸 중 (열, 행) 칸의 영역
+        // 순위 표 열 (비율 = 잰 글자 폭 그대로라 표 너비가 합과 같으면 칸마다 잰 만큼 나옴)
+        [[nodiscard]] std::vector<UI::GridColumn> MakeEfficiencyColumns(std::span<const float> widths, bool isShort)  // 순위 표 열 만들기
+        {
+            const auto& headers{ isShort ? EFFICIENCY_SHORT_HEADERS : EFFICIENCY_HEADERS };  // 너비에 맞는 머리글
+            std::vector<UI::GridColumn> columns;  // 열 목록
+            columns.reserve(EFFICIENCY_COLUMN_COUNT);  // 열 개수만큼 메모리 미리 확보
+            for (std::size_t column{}; column < EFFICIENCY_COLUMN_COUNT; ++column)  // 열마다
+            {
+                columns.push_back(UI::GridColumn{ std::wstring{ headers[column] }, widths[column], EFFICIENCY_ALIGNS[column] });  // 머리글 · 너비 · 정렬로 열 추가
+            }
+            return columns;  // 열 목록 반환
+        }
+
+        // 순위 행의 열 글자 (좁으면 두 줄 이름, "시세 없음"도 두 줄로)
+        [[nodiscard]] std::array<std::wstring, EFFICIENCY_COLUMN_COUNT> GetEfficiencyTexts(const CombatEfficiencyRow& row, bool isShort)  // 행 → 열 글자
+        {
+            std::wstring perPercent{ row.m_goldPerPercent };  // 1%당 골드 글자
+            if (isShort) std::ranges::replace(perPercent, L' ', LINE_BREAK);  // 좁으면 띄어쓰기에서 줄바꿈 ("시세 없음"만 띄어쓰기가 있음)
+            return { row.m_rank, isShort ? row.m_shortName : row.m_name, row.m_gain, row.m_gold, std::move(perPercent) };  // 열 순서대로
+        }
+
+        // 3 x 2 칸 중 (열, 행) 칸의 영역 (아래 줄 가운데 = 순위 카드는 최소 너비를 지키고, 모자란 만큼 양옆 칸이 똑같이 줄어듦)
         [[nodiscard]] Core::RectF GetCellBounds(const Core::RectF& area, const CardCell& cell) noexcept  // 칸의 영역 계산
         {
-            const float width{ (area.GetWidth() - SECTION_GAP * static_cast<float>(GRID_COLUMN_COUNT - 1)) / static_cast<float>(GRID_COLUMN_COUNT) };  // 칸 너비 = (전체 너비 - 간격 합) ÷ 열 개수
+            const float usable{ std::max(area.GetWidth() - SECTION_GAP * static_cast<float>(GRID_COLUMN_COUNT - 1), 0.0f) };  // 간격을 뺀 너비
+            const float equalWidth{ usable / static_cast<float>(GRID_COLUMN_COUNT) };  // 똑같이 나눈 칸 너비
+            const bool isEfficiencyRow{ cell.m_row == EFFICIENCY_CELL.m_row };  // 순위 카드가 있는 줄인지
+            const float middleWidth{ isEfficiencyRow ? std::min(std::max(equalWidth, EFFICIENCY_CARD_MIN_WIDTH), usable) : equalWidth };  // 가운데 칸 너비
+            const float sideWidth{ (usable - middleWidth) / static_cast<float>(GRID_COLUMN_COUNT - 1) };  // 양옆 칸 너비
+            const float width{ cell.m_column == EFFICIENCY_CELL.m_column ? middleWidth : sideWidth };  // 이 칸 너비
+            const float previousWidth{ (cell.m_column > EFFICIENCY_CELL.m_column ? middleWidth + sideWidth : (cell.m_column == EFFICIENCY_CELL.m_column ? sideWidth : 0.0f)) };  // 왼쪽 칸 너비 합
             const float height{ (area.GetHeight() - SECTION_GAP * static_cast<float>(GRID_ROW_COUNT - 1)) / static_cast<float>(GRID_ROW_COUNT) };  // 칸 높이 = (전체 높이 - 간격 합) ÷ 행 개수
-            const float left{ area.m_left + static_cast<float>(cell.m_column) * (width + SECTION_GAP) };  // 칸 왼쪽 위치
+            const float left{ area.m_left + previousWidth + static_cast<float>(cell.m_column) * SECTION_GAP };  // 칸 왼쪽 위치
             const float top{ area.m_top + static_cast<float>(cell.m_row) * (height + SECTION_GAP) };  // 칸 위쪽 위치
             return Core::RectF{ left, top, left + width, top + std::max(height, 0.0f) };  // 높이가 음수가 되지 않게 해 영역 반환
+        }
+
+        // 칸을 위아래 반으로 나눈 영역 (half 0 = 위, 1 = 아래)
+        [[nodiscard]] Core::RectF GetHalfBounds(const Core::RectF& cell, std::size_t half) noexcept  // 반 칸 영역 계산
+        {
+            const float height{ std::max((cell.GetHeight() - SECTION_GAP) / COMPACT_CARD_COUNT, 0.0f) };  // 반 칸 높이 (사이 간격을 뺀 반)
+            const float top{ cell.m_top + static_cast<float>(half) * (height + SECTION_GAP) };  // 반 칸 위쪽
+            return Core::RectF{ cell.m_left, top, cell.m_right, top + height };  // 반 칸 영역 반환
         }
     }
 
@@ -209,6 +273,9 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         , m_gemTargetLabel{ m_host.Emplace<UI::Label>(std::wstring{ GEM_TARGET_TEXT }, SETTING_LABEL_STYLE, Theme::TEXT_COLOR) }  // 보석 전체 목표 안내 글자 생성
         , m_gemTargetBox{ m_host.Emplace<UI::ComboBox>() }  // 보석 전체 목표 선택 상자 생성
         , m_gemGrid{ m_host.Emplace<UI::Grid>(platform, MakeGemColumns(), 0) }  // 보석 표 생성
+        , m_priceButton{ m_host.Emplace<UI::Button>(std::wstring{ PRICE_REFRESH_TEXT }, UI::ButtonStyle::BUTTON_SECONDARY, nullptr) }  // 시세 갱신 버튼 생성
+        , m_efficiencyNote{ m_host.Emplace<UI::Label>(std::wstring{}, NOTE_TEXT_STYLE, Theme::MUTED_TEXT_COLOR) }  // 순위 카드 안내 글자 생성
+        , m_efficiencyGrid{ m_host.Emplace<UI::Grid>(platform, MakeEfficiencyColumns(EfficiencyWidths{ 1.0f, 1.0f, 1.0f, 1.0f, 1.0f }, false), 0) }  // 순위 표 생성 (너비는 그릴 때 글자 폭으로 맞춤)
         , m_currentPowerLabel{ m_host.Emplace<UI::Label>(std::wstring{}, POWER_TEXT_STYLE, Theme::HEADER_TEXT_COLOR) }  // 현재 전투력 글자 생성 (크게)
         , m_predictedPowerLabel{ m_host.Emplace<UI::Label>(std::wstring{}, POWER_TEXT_STYLE, Theme::HIGHLIGHT_TEXT_COLOR) }  // 예상 전투력 글자 생성 (금색 강조)
         , m_changeLabel{ m_host.Emplace<UI::Label>(std::wstring{}, SUB_VALUE_STYLE, Theme::TEXT_COLOR) }  // 증감 글자 생성
@@ -219,6 +286,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         , m_barPanel{ Core::RectF{}, std::wstring{} }  // 결과 바 상자 초기화
         , m_gearPanel{ Core::RectF{}, std::wstring{ GEAR_PANEL_TITLE }, std::wstring{ GEAR_PANEL_EYEBROW }, std::wstring{ GEAR_PANEL_HINT } }  // 장비 재련 상자 초기화
         , m_optionPanel{ Core::RectF{}, std::wstring{ OPTION_PANEL_TITLE }, std::wstring{ OPTION_PANEL_EYEBROW }, std::wstring{ OPTION_PANEL_HINT } }  // 보석 · 품질 상자 초기화
+        , m_efficiencyPanel{ Core::RectF{}, std::wstring{ EFFICIENCY_TITLE }, std::wstring{ EFFICIENCY_EYEBROW }, std::wstring{} }  // 순위 카드 상자 초기화 (오른쪽 안내 자리는 버튼)
     {
         // 조회: 버튼 · 이름 칸 Enter (이름 정리 · 요청은 매니저가)
         m_nameBox.SetMaxLength(NAME_MAX_LENGTH);  // 이름 입력 칸 최대 글자 수 설정
@@ -261,6 +329,15 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             if (const auto onGemTargetSelected{ m_onGemTargetSelected }; index.has_value() && onGemTargetSelected) onGemTargetSelected(*index);  // 콜백이 있고 번호가 있으면 알림
         });
 
+        // 순위 카드: 행 단위로 고르고 (편집 없음), 조회 전에는 버튼 잠금
+        m_efficiencyGrid.SetSelectionMode(UI::GridSelectionMode::SELECT_ROW);  // 행 전체 선택
+        m_efficiencyGrid.SetVisible(false);  // 행이 없으면 빈 상태 문구를 보여 줌
+        m_priceButton.SetEnabled(false);  // 조회 전이면 비활성
+        m_priceButton.SetOnClick([this]  // 시세 갱신 버튼을 누르면
+        {
+            if (const auto onPriceRefresh{ m_onPriceRefresh }) onPriceRefresh();  // 등록된 콜백이 있으면 알림
+        });
+
         // 목록형 카드: 선택 상자 · 안내 · 표 (Tab 순서 = 카드 순서)
         for (std::size_t index{}; index < CARD_COUNT; ++index)  // 카드마다 부품 만들기
         {
@@ -272,6 +349,14 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 
             card.m_grid->SetShowVerticalLines(true);  // 목록 표 세로선
             card.m_combo->SetEnabled(false);  // 처음에는 선택 상자 비활성
+            card.m_isCompact = IS_COMPACT_CARD[index];  // 반 칸 카드 여부
+            if (card.m_isCompact)  // 반 칸 카드는 고칠 것이 없어서 선택 상자 · 안내를 숨기고 표를 촘촘하게
+            {
+                card.m_combo->SetVisible(false);  // 선택 상자 숨김
+                card.m_hint->SetVisible(false);  // 안내는 행을 고르면 보임
+                card.m_grid->SetHeaderHeight(COMPACT_ROW_HEIGHT);  // 낮은 머리글
+                card.m_grid->SetRowHeight(COMPACT_ROW_HEIGHT);  // 낮은 행
+            }
             card.m_combo->SetOnSelectionChanged([this, index] { OnCardChoice(index); });  // 선택 상자에서 고르면 카드 선택 처리
 
             card.m_grid->SetEditInput(false, IsDigitCharacter);  // 목록 표는 숫자만 입력 받음
@@ -314,6 +399,11 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
     void CombatSimulatorView::SetOnCardEdited(std::function<void(CombatCard card, std::size_t row, const std::wstring& text)> onCardEdited)  // 목록형 카드 편집 알림 연결
     {
         m_onCardEdited = std::move(onCardEdited);  // 콜백 보관
+    }
+
+    void CombatSimulatorView::SetOnPriceRefresh(std::function<void()> onPriceRefresh)  // 시세 갱신 알림 연결
+    {
+        m_onPriceRefresh = std::move(onPriceRefresh);  // 콜백 보관
     }
 
     void CombatSimulatorView::SetCharacterName(std::wstring name)  // 캐릭터 이름 칸 글자 설정
@@ -466,12 +556,92 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         SyncCardEditor(cardIndex);  // 선택 상자 · 안내 갱신
     }
 
+    // 순위 행 보관 (열 너비를 글자 폭으로 재야 해서 표는 다음 그리기에서 채움)
+    void CombatSimulatorView::ShowEfficiency(std::vector<CombatEfficiencyRow> rows, std::wstring emptyTitle, std::wstring emptyHint)
+    {
+        m_efficiencyRows = std::move(rows);  // 행 목록 보관
+        m_efficiencyEmptyTitle = std::move(emptyTitle);  // 빈 상태 제목
+        m_efficiencyEmptyHint = std::move(emptyHint);  // 빈 상태 안내
+        m_efficiencyGrid.SetVisible(!m_efficiencyRows.empty());  // 행이 있을 때만 표를 보임
+        m_isEfficiencyDirty = true;  // 다음 그리기에서 다시 채움
+    }
+
+    void CombatSimulatorView::SetEfficiencyNote(std::wstring text, bool isError)  // 순위 카드 안내 글자 설정
+    {
+        m_efficiencyNote.SetText(std::move(text));  // 글자 반영
+        m_efficiencyNote.SetColor(isError ? Theme::ALERT_TEXT_COLOR : Theme::MUTED_TEXT_COLOR);  // 오류면 경고색, 아니면 흐린 색
+    }
+
+    void CombatSimulatorView::SetPriceRefresh(bool isBusy, bool isEnabled)  // 시세 갱신 버튼 상태 설정
+    {
+        m_priceButton.SetEnabled(isEnabled && !isBusy);  // 갱신 중 · 조회 전에는 비활성
+        m_priceButton.SetText(std::wstring{ isBusy ? PRICE_BUSY_TEXT : PRICE_REFRESH_TEXT });  // 갱신 중이면 글자를 바꿈
+    }
+
+    // 열마다 가장 넓은 글자 + 여백 (이 너비면 어느 칸도 잘리지 않음)
+    CombatSimulatorView::EfficiencyWidths CombatSimulatorView::MeasureEfficiency(Core::Renderer& renderer, bool isShort) const
+    {
+        const auto& headers{ isShort ? EFFICIENCY_SHORT_HEADERS : EFFICIENCY_HEADERS };  // 너비에 맞는 머리글
+        constexpr Core::TextStyle HEADER_STYLE{ Theme::FONT_SIZE_NORMAL, Core::FontWeight::BOLD, Core::TextAlign::CENTER };  // 표 머리글과 같은 글자 모양
+        EfficiencyWidths widths{};  // 열 너비
+        for (std::size_t column{}; column < EFFICIENCY_COLUMN_COUNT; ++column)  // 머리글 너비부터
+        {
+            widths[column] = renderer.MeasureString(headers[column], HEADER_STYLE, MEASURE_WIDTH).m_width + EFFICIENCY_HEADER_MARGIN;  // 머리글 + 여백
+        }
+        for (const CombatEfficiencyRow& row : m_efficiencyRows)  // 행마다
+        {
+            const std::array<std::wstring, EFFICIENCY_COLUMN_COUNT> texts{ GetEfficiencyTexts(row, isShort) };  // 열 글자
+            for (std::size_t column{}; column < EFFICIENCY_COLUMN_COUNT; ++column)  // 열마다
+            {
+                const Core::TextStyle style{ Theme::FONT_SIZE_NORMAL, EFFICIENCY_WEIGHTS[column], EFFICIENCY_ALIGNS[column] };  // 칸 글자 모양
+                widths[column] = std::max(widths[column], renderer.MeasureString(texts[column], style, MEASURE_WIDTH).m_width + EFFICIENCY_CELL_MARGIN);  // 더 넓은 쪽
+            }
+        }
+        for (float& width : widths) width = std::ceil(width);  // 소수점 올림 (경계가 정수로 맞춰짐)
+        return widths;  // 열 너비 반환
+    }
+
+    // 순위 표 채우기: 한 줄 이름이 다 들어가면 한 줄, 모자라면 두 줄 이름 (내용 · 배치가 바뀐 프레임에만)
+    void CombatSimulatorView::FillEfficiencyGrid(Core::Renderer& renderer)
+    {
+        if (!m_isEfficiencyDirty) return;  // 바뀐 게 없으면 건너뜀
+        m_isEfficiencyDirty = false;  // 처리 표시
+        m_efficiencyGrid.SetRowCount(m_efficiencyRows.size());  // 행 개수 맞추기
+        if (m_efficiencyRows.empty()) return;  // 빈 상태 문구는 RenderPanels가 그림
+
+        const float gridWidth{ m_efficiencyGrid.GetBounds().GetWidth() };  // 표 너비
+        const auto sum{ [](const EfficiencyWidths& values) { return std::accumulate(values.begin(), values.end(), 0.0f); } };  // 너비 합
+        EfficiencyWidths widths{ MeasureEfficiency(renderer, false) };  // 한 줄 이름 너비
+        const bool isShort{ sum(widths) > gridWidth };  // 모자라면 두 줄 이름으로
+        if (isShort) widths = MeasureEfficiency(renderer, true);  // 두 줄 이름 너비
+        widths[EFFICIENCY_NAME_COLUMN] += std::max(gridWidth - sum(widths), 0.0f);  // 남는 너비는 이름 열로
+
+        m_efficiencyGrid.SetColumns(MakeEfficiencyColumns(widths, isShort));  // 열 너비 반영 (모든 칸이 비워짐)
+        m_efficiencyGrid.SetRowHeight(isShort ? EFFICIENCY_SHORT_ROW_HEIGHT : Theme::GRID_ROW_HEIGHT);  // 줄 수에 맞는 행 높이
+        for (std::size_t row{}; row < m_efficiencyRows.size(); ++row)  // 행마다
+        {
+            const CombatEfficiencyRow& item{ m_efficiencyRows[row] };  // 이번 행
+            const Core::Color& valueColor{ item.m_isProfit ? Theme::HIGHLIGHT_TEXT_COLOR : (item.m_isPriceMissing ? Theme::MUTED_TEXT_COLOR : Theme::TEXT_COLOR) };  // 이득 = 금색, 시세 없음 = 흐린 색
+            const std::array<std::wstring, EFFICIENCY_COLUMN_COUNT> texts{ GetEfficiencyTexts(item, isShort) };  // 열 글자
+            for (std::size_t column{}; column < EFFICIENCY_COLUMN_COUNT; ++column)  // 열마다
+            {
+                m_efficiencyGrid.SetCellText(row, column, texts[column]);  // 칸 글자
+                m_efficiencyGrid.SetCellStyle(row, column, UI::GridCellStyle{ Theme::READONLY_BACK_COLOR, valueColor, EFFICIENCY_WEIGHTS[column] });  // 읽기 전용 칸 모양
+            }
+        }
+    }
+
     // 선택한 행에 맞춰 선택 상자 · 안내 갱신 (선택지가 있는 행이면 상자를 켜고 목표를 표시)
     void CombatSimulatorView::SyncCardEditor(std::size_t cardIndex)
     {
         ListCard& card{ m_cards[cardIndex] };  // 카드 참조
         const std::optional<std::size_t> selected{ card.m_grid->GetSelectedRow() };  // 표에서 선택한 행 번호
         const CombatListRow* row{ selected.has_value() && *selected < card.m_rows.size() ? &card.m_rows[*selected] : nullptr };  // 선택한 행의 내용 (없으면 빈 포인터)
+        if (card.m_isCompact)  // 반 칸 카드는 고른 행이 있을 때만 아래에 전체 글자를 보여 줌 (없으면 표가 전부 씀)
+        {
+            card.m_hint->SetVisible(row != nullptr && row->m_kind == CombatRowKind::ROW_INFO);  // 제목 행은 보여 줄 글자가 없음
+            if (m_hasLayout) LayoutCompactCard(card, card.m_panel.m_bounds);  // 표 높이를 다시 맞춤
+        }
 
         if (row == nullptr || row->m_kind == CombatRowKind::ROW_HEADER)  // 선택한 행이 없거나 구분 제목이면
         {
@@ -532,6 +702,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
     void CombatSimulatorView::Render(Core::Renderer& renderer, const Core::RectF& contentArea)  // 화면 그리기
     {
         Layout(contentArea);  // 배치 계산 (영역이 같으면 건너뜀)
+        FillEfficiencyGrid(renderer);  // 순위 표 채우기 (바뀐 게 없으면 건너뜀)
         RenderPanels(renderer);  // 상자 테두리 · 제목 그리기
         RenderCaptions(renderer);  // 결과 이름표 · 화살표 그리기
         m_host.Render(renderer);  // 부품 그리기
@@ -649,12 +820,49 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         rowTop += Theme::CONTROL_HEIGHT + ROW_GAP;  // 다음 줄로 이동
         x = optionInner.m_left;  // 가로 위치 시작
         placeRow(x, rowTop, m_gemTargetLabel, GEM_TARGET_LABEL_WIDTH, LABEL_GAP);  // 보석 전체 목표 안내 글자 배치
-        placeRow(x, rowTop, m_gemTargetBox, GEM_TARGET_BOX_WIDTH, GROUP_GAP);  // 보석 전체 목표 선택 상자 배치
+        placeRow(x, rowTop, m_gemTargetBox, std::clamp(optionInner.m_right - x, 0.0f, GEM_TARGET_BOX_WIDTH), GROUP_GAP);  // 보석 전체 목표 선택 상자 배치 (좁은 창에서 카드 밖으로 나가지 않게)
         rowTop += Theme::CONTROL_HEIGHT + ROW_GAP;  // 다음 줄로 이동
         m_gemGrid.SetBounds(Core::RectF{ optionInner.m_left, rowTop, optionInner.m_right, std::max(rowTop, optionInner.m_bottom) });   // 남은 높이 전부 (넘치면 표가 스크롤)
 
-        // 목록형 카드 4개
-        for (std::size_t index{}; index < CARD_COUNT; ++index) LayoutListCard(m_cards[index], GetCellBounds(cardsArea, CARD_CELLS[index]));  // 목록형 카드 배치
+        // 골드당 전투력 순위 카드
+        LayoutEfficiencyCard(GetCellBounds(cardsArea, EFFICIENCY_CELL));  // 순위 카드 배치
+
+        // 목록형 카드 4개 (계산 내역 · 계산 제외는 한 칸을 위아래 반씩)
+        for (std::size_t index{}; index < CARD_COUNT; ++index)  // 카드마다
+        {
+            const Core::RectF cell{ GetCellBounds(cardsArea, CARD_CELLS[index]) };  // 카드 칸
+            if (m_cards[index].m_isCompact) LayoutCompactCard(m_cards[index], GetHalfBounds(cell, COMPACT_HALF[index]));  // 반 칸 카드 배치
+            else LayoutListCard(m_cards[index], cell);  // 목록형 카드 배치
+        }
+    }
+
+    // 순위 카드: 머리말 오른쪽 [시세 갱신] / 안내 두 줄 / 표
+    void CombatSimulatorView::LayoutEfficiencyCard(const Core::RectF& bounds)
+    {
+        const Core::RectF inner{ LayoutPanel(m_efficiencyPanel, bounds) };  // 카드 안쪽 영역
+        const float buttonTop{ bounds.m_top + (PageLayout::CARD_HEADER_HEIGHT - Theme::CONTROL_HEIGHT) * HALF };  // 버튼 위쪽 (머리말 세로 가운데)
+        const float buttonRight{ bounds.m_right - PageLayout::CARD_PADDING };  // 버튼 오른쪽
+        m_priceButton.SetBounds(Core::RectF{ buttonRight - PRICE_BUTTON_WIDTH, buttonTop, buttonRight, buttonTop + Theme::CONTROL_HEIGHT });  // 시세 갱신 버튼 배치
+
+        const float noteBottom{ inner.m_top + HINT_LINE_HEIGHT * HINT_LINE_COUNT };  // 안내 줄 아래쪽
+        m_efficiencyNote.SetBounds(Core::RectF{ inner.m_left, inner.m_top, inner.m_right, noteBottom });  // 안내 글자 배치
+        const float gridTop{ noteBottom + ROW_GAP };  // 표 위쪽
+        m_efficiencyGrid.SetBounds(Core::RectF{ inner.m_left, gridTop, inner.m_right, std::max(gridTop, inner.m_bottom) });  // 표 배치 (넘치면 스크롤)
+        m_isEfficiencyDirty = true;  // 표 너비가 바뀌었을 수 있으니 열 너비를 다시 맞춤
+    }
+
+    // 반 칸 카드: 한 줄 머리말 / 표 / (행을 고르면) 아래에 전체 글자 두 줄
+    void CombatSimulatorView::LayoutCompactCard(ListCard& card, const Core::RectF& bounds)
+    {
+        card.m_panel.m_bounds = bounds;  // 카드 영역 기록
+        const float left{ bounds.m_left + PANEL_PADDING };  // 안쪽 왼쪽
+        const float right{ std::max(bounds.m_right - PANEL_PADDING, left) };  // 안쪽 오른쪽
+        const float top{ bounds.m_top + COMPACT_HEADER_HEIGHT };  // 머리말 아래
+        const float bottom{ std::max(bounds.m_bottom - PANEL_PADDING, top) };  // 안쪽 아래
+        const float hintHeight{ card.m_hint->IsVisible() ? HINT_LINE_HEIGHT * HINT_LINE_COUNT : 0.0f };  // 전체 글자 자리 (고른 행이 있을 때만)
+        const float gridBottom{ std::max(bottom - hintHeight, top) };  // 표 아래쪽
+        card.m_grid->SetBounds(Core::RectF{ left, top, right, gridBottom });  // 표 배치
+        card.m_hint->SetBounds(Core::RectF{ left, gridBottom, right, bottom });  // 전체 글자 배치
     }
 
     // 목록형 카드: 위 선택 상자 / 선택한 행 안내 / 아래 표 (펼친 목록이 표 위에 덮이도록 선택 상자를 맨 위에 둠)
@@ -681,14 +889,34 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
     // 카드: 결과 카드는 바탕만, 나머지는 청록 영문 소제목 + 제목 + 오른쪽 안내 머리말
     void CombatSimulatorView::RenderPanels(Core::Renderer& renderer) const
     {
-        std::vector<const Panel*> panels{ &m_barPanel, &m_gearPanel, &m_optionPanel };  // 그릴 상자 목록 (결과 카드 · 장비 · 보석 상자)
-        for (const ListCard& card : m_cards) panels.push_back(&card.m_panel);  // 목록형 카드 상자 추가
+        std::vector<const Panel*> panels{ &m_barPanel, &m_gearPanel, &m_optionPanel, &m_efficiencyPanel };  // 그릴 상자 목록 (결과 카드 · 장비 · 보석 · 순위 상자)
+        for (const ListCard& card : m_cards)  // 목록형 카드마다
+        {
+            if (!card.m_isCompact) panels.push_back(&card.m_panel);  // 보통 머리말 카드는 아래에서 함께 그림
+        }
 
         for (const Panel* panel : panels)  // 상자마다
         {
             if (panel->m_title.empty()) PageLayout::DrawCard(renderer, panel->m_bounds);  // 제목이 없으면 바탕 · 테두리만
             else PageLayout::DrawCardWithHeader(renderer, panel->m_bounds, panel->m_eyebrow, panel->m_title, panel->m_hint);  // 머리말이 있는 카드
         }
+
+        // 반 칸 카드: 영문 소제목 · 제목 · 안내를 한 줄로
+        for (const ListCard& card : m_cards)  // 목록형 카드마다
+        {
+            if (!card.m_isCompact) continue;  // 반 칸 카드만
+            const Core::RectF& bounds{ card.m_panel.m_bounds };  // 카드 영역
+            const float headerBottom{ bounds.m_top + COMPACT_HEADER_HEIGHT };  // 머리말 아래쪽
+            const float left{ bounds.m_left + PANEL_PADDING };  // 글자 왼쪽
+            const float right{ bounds.m_right - PANEL_PADDING };  // 글자 오른쪽
+            PageLayout::DrawCard(renderer, bounds);  // 바탕 · 테두리
+            renderer.DrawString(card.m_panel.m_eyebrow, Core::RectF{ left, bounds.m_top, left + COMPACT_EYEBROW_WIDTH, headerBottom }, Theme::ACCENT_COLOR, COMPACT_EYEBROW_STYLE);  // 청록 영문 소제목
+            renderer.DrawString(card.m_panel.m_title, Core::RectF{ left + COMPACT_EYEBROW_WIDTH, bounds.m_top, right, headerBottom }, Theme::HEADER_TEXT_COLOR, SETTING_LABEL_STYLE);  // 제목
+            renderer.DrawString(card.m_panel.m_hint, Core::RectF{ left + COMPACT_EYEBROW_WIDTH, bounds.m_top, right, headerBottom }, Theme::MUTED_TEXT_COLOR, COMPACT_HINT_STYLE);  // 오른쪽 안내
+        }
+
+        // 순위가 없으면 표 자리에 빈 상태 문구
+        if (m_efficiencyRows.empty()) PageLayout::DrawEmptyState(renderer, m_efficiencyGrid.GetBounds(), m_efficiencyEmptyTitle, m_efficiencyEmptyHint);  // 제목 + 해결 방법
     }
 
     // 결과 이름표(작은 회색)와 현재 → 예상 화살표

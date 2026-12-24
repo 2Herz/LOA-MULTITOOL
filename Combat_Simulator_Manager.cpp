@@ -3,6 +3,8 @@ module LostArkMultiTool.Views.CombatSimulatorManager;  // 전투력 시뮬레이
 import std;  // 표준 라이브러리 모듈 가져오기
 import LostArkMultiTool.Core.APPExceptions;  // 앱 예외 모듈 가져오기
 import LostArkMultiTool.Core.BackgroundTask;  // 백그라운드 작업 모듈 가져오기
+import LostArkMultiTool.Core.APPConstants;  // 보석 티어 · 광휘 최고 레벨 상수 가져오기
+import LostArkMultiTool.Core.CombatEfficiency;  // 골드당 전투력 순위 계산 가져오기
 import LostArkMultiTool.Core.CombatPhaseModel;  // 2부 전투력 상대 모델 가져오기
 import LostArkMultiTool.Core.Input;  // 입력 모듈 가져오기
 import LostArkMultiTool.Core.LocalTime;  // 현지 시간 모듈 가져오기
@@ -16,10 +18,13 @@ import LostArkMultiTool.Core.ToolContext;  // 도구 문맥 모듈 가져오기
 import LostArkMultiTool.Models.CharacterArmory;  // 캐릭터 무기고 모델 가져오기
 import LostArkMultiTool.Models.CombatExtraState;  // 역할(딜러 · 서포터) 가져오기
 import LostArkMultiTool.Models.CombatPhaseData;  // 2부 수치 데이터 가져오기 (위상 · 보석 범위)
+import LostArkMultiTool.Models.GemCatalog;  // 거래소 보석 이름 가져오기
+import LostArkMultiTool.Models.InfusionData;  // 마력핵 시세 키 가져오기
 import LostArkMultiTool.Models.RateLimitState;  // 호출 한도 상태 모델 가져오기
 import LostArkMultiTool.Services.CombatSimulatorStore;  // 전투력 시뮬레이터 저장소 가져오기
 import LostArkMultiTool.Views.CombatPhaseEditor;  // 2부 목록형 카드 편집기 가져오기
 import LostArkMultiTool.Views.CombatSimulatorView;  // 전투력 시뮬레이터 화면 가져오기
+import LostArkMultiTool.Views.MaterialPriceProvider;  // 재료 시세 제공 인터페이스 가져오기
 
 namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 {
@@ -71,7 +76,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view NO_GEM_TEXT{ L"장착한 보석이 없어요." };  // 보석 없음 안내 글자
         constexpr std::wstring_view GEM_NOT_LOADED_TEXT{ L"보석: 조회 후 표시돼요." };  // 조회 전 보석 안내 글자
         constexpr std::wstring_view PROWESS_FORMAT{ L"기량 (계산 제외)   현재" };  // 기량 안내 글자 (1부 무기 품질 칸 자리, 옆 칸에 현재 값만 표시 · 입력 잠금)
-        constexpr std::wstring_view PROWESS_NOT_LOADED_TEXT{ L"기량 (계산 제외)   조회 후 표시돼요" };   // 조회 전 기량 안내
+        constexpr std::wstring_view PROWESS_NOT_LOADED_TEXT{ L"기량 (계산 제외)   조회 후 표시" };   // 조회 전 기량 안내 (가장 좁은 창의 칸 너비 184에 들어가게 짧게)
 
         constexpr std::wstring_view STATUS_FORMAT{ L"{} · {} · 아이템 레벨 {} · 실제 전투력 {}" };  // 상태 줄 서식
         constexpr std::wstring_view NO_POWER_TEXT{ L"정보 없음" };  // 전투력 정보 없음 글자
@@ -107,6 +112,48 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view SAVE_ERROR_TEXT{ L"전투력 시뮬레이터 설정을 저장하지 못했어요.\n" };  // 저장 오류 안내
         constexpr std::wstring_view UNKNOWN_ERROR_TEXT{ L"(알 수 없는 오류)" };  // 알 수 없는 오류 글자
         constexpr std::wstring_view TRIM_CHARACTERS{ L" 　" };   // 일반 공백 · 전각 공백
+
+        // ===== 골드당 전투력 순위 카드 =====
+        constexpr std::int64_t GEM_PRICE_KEEP_SECONDS{ 600 };   // 같은 레벨 보석 시세를 다시 부르지 않는 시간 (10분)
+        constexpr std::string_view RADIANT_GEM_TYPE{ "광휘" };   // 1 ~ 10레벨 보석 종류 이름 (GemCatalog)
+        constexpr std::string_view STELLAR_GEM_TYPE{ "성휘" };   // 11 · 12레벨 보석 종류 이름 (GemCatalog)
+        constexpr std::wstring_view GEM_ITEM_FORMAT{ L"{} 보석 {} → {}{}{}" };   // 한 줄 이름 "피해 보석 8 → 9 ×4 귀속"
+        constexpr std::wstring_view GEM_ITEM_SHORT_FORMAT{ L"{} 보석{}\n{} → {}{}" };   // 두 줄 이름 "피해 보석 ×4 / 8 → 9 귀속"
+        constexpr std::wstring_view GEM_ITEM_COUNT_FORMAT{ L" ×{}" };   // 같은 보석이 둘 이상일 때 개수
+        constexpr std::wstring_view GEM_BOUND_SUFFIX{ L" 귀속" };       // 귀속 보석 표시
+        constexpr std::wstring_view PHASE_ITEM_FORMAT{ L"{} 위상 {} → {}" };        // 한 줄 이름 "목걸이 위상 7 → 8"
+        constexpr std::wstring_view PHASE_ITEM_SHORT_FORMAT{ L"{} 위상\n{} → {}" };  // 두 줄 이름
+        constexpr std::wstring_view REROLL_ITEM_FORMAT{ L"{} 옵션 다시 뽑기 (평균)" };      // 한 줄 이름 "반지 1 옵션 다시 뽑기 (평균)"
+        constexpr std::wstring_view REROLL_ITEM_SHORT_FORMAT{ L"{} 옵션\n다시 뽑기 평균" };  // 두 줄 이름
+        constexpr std::wstring_view GAIN_FORMAT{ L"+{}%" };             // 오르는 전투력 서식
+        constexpr int GAIN_DECIMALS{ 2 };                               // 오르는 전투력 소수 자릿수
+        constexpr double MIN_SHOWN_GAIN{ 0.005 };                       // 이보다 작으면 "+0.00%"로 보이는 경계
+        constexpr std::wstring_view TINY_GAIN_TEXT{ L"<0.01%" };        // 아주 작은 오름 글자
+        constexpr std::wstring_view PROFIT_TEXT{ L"이득" };             // 골드 차이가 0 이하
+        constexpr std::wstring_view NO_PRICE_TEXT{ L"시세 없음" };      // 시세를 모르는 항목
+        constexpr std::wstring_view MINUS_TEXT{ L"-" };                 // 음수 부호 글자
+        constexpr std::wstring_view EFFICIENCY_NOTE{ L"추정치 · 현재 최저가 기준 · 수수료 제외" };   // 안내 첫 줄
+        constexpr std::wstring_view PRICE_TIME_FORMAT{ L" · 시세 {}" };                                // 시세 시각 (순위에 쓴 보석 시세 중 가장 오래된 것)
+        constexpr std::wstring_view PRICE_BUSY_NOTE{ L" · 시세 조회 중" };                             // 보석 시세를 받는 중
+        constexpr std::wstring_view PRICE_ERROR_FORMAT{ L"\n보석 시세를 못 받았어요: {}" };            // 안내 둘째 줄: 보석 시세 오류
+        constexpr std::wstring_view PRICE_LIMIT_FORMAT{ L"호출 한도 부족, {} 이후 다시" };             // 호출 한도 때문에 건너뜀
+        constexpr std::wstring_view NO_CORE_PRICE_NOTE{ L"\n마력핵 시세 없음 · [시세 갱신]을 눌러 주세요" };   // 안내 둘째 줄: 마력핵 시세 없음
+        constexpr std::wstring_view EFFICIENCY_NOT_SEARCHED_TITLE{ L"아직 순위가 없어요" };            // 빈 상태 제목 (조회 전)
+        constexpr std::wstring_view EFFICIENCY_NOT_SEARCHED_HINT{ L"캐릭터를 조회하면 무엇부터 올릴지 보여 줘요." };   // 빈 상태 안내 (조회 전)
+        constexpr std::wstring_view EFFICIENCY_EMPTY_TITLE{ L"올릴 항목이 없어요" };                   // 빈 상태 제목 (항목 없음)
+        constexpr std::wstring_view EFFICIENCY_EMPTY_HINT{ L"보석 · 마력 주입 정보가 없거나 모두 최고 단계예요." };   // 빈 상태 안내 (항목 없음)
+
+        // 골드 짧은 글자 단위 (큰 단위부터)
+        struct GoldUnit
+        {
+            double m_value{};                // 단위 크기
+            std::wstring_view m_suffix;      // 단위 글자
+        };
+        constexpr std::array<GoldUnit, 3> GOLD_UNITS{ { { 1e12, L"조" }, { 1e8, L"억" }, { 1e4, L"만" } } };   // 조 · 억 · 만
+        constexpr double UNIT_ROUND_LIMIT{ 0.99995 };     // 반올림하면 윗단위가 되는 경계 (9,999.6만 → 1.0억)
+        constexpr double DECIMAL_LIMIT{ 100.0 };          // 단위 값이 이보다 작으면 소수 한 자리 (28.3만 · 118만)
+        constexpr int SHORT_DECIMALS{ 1 };                // 짧은 글자 소수 자릿수
+        constexpr int NO_DECIMALS{ 0 };                   // 정수 표시
 
         // 연마 목표 저장 키 (PolishKind 순서, 저장 파일 "Phase2.Polish[].Lines")
         constexpr std::array<std::string_view, Data::POLISH_KIND_COUNT> POLISH_KIND_KEYS{
@@ -183,6 +230,63 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         [[nodiscard]] std::wstring_view GetSignText(double value) noexcept  // 값의 부호 글자
         {
             return value > CHANGE_EPSILON ? PLUS_TEXT : NO_SIGN_TEXT;  // 양수이면 "+", 아니면 빈 글자
+        }
+
+        // 골드 짧게 "8,250" · "28.3만" · "118만" · "1.2억" · "3.4조" (음수는 앞에 '-')
+        [[nodiscard]] std::wstring FormatShortGold(double gold)
+        {
+            const double size{ std::abs(gold) };  // 부호를 뺀 크기
+            const std::wstring sign{ gold < 0.0 ? MINUS_TEXT : NO_SIGN_TEXT };  // 부호
+            for (const GoldUnit& unit : GOLD_UNITS)  // 큰 단위부터
+            {
+                const double scaled{ size / unit.m_value };  // 단위로 나눈 값
+                if (scaled < UNIT_ROUND_LIMIT) continue;  // 이 단위보다 작으면 다음 단위
+                return sign + Core::NumberFormat::FormatNumber(scaled, scaled < DECIMAL_LIMIT ? SHORT_DECIMALS : NO_DECIMALS) + std::wstring{ unit.m_suffix };  // 숫자 + 단위
+            }
+            return sign + Core::NumberFormat::FormatNumber(size, NO_DECIMALS);  // 1만 미만은 그대로
+        }
+
+        // 보석 레벨 → 거래소 이름 ("8레벨 광휘의 보석" · "11레벨 성휘의 보석", 조회 범위 7 ~ 12와 상관없이 1레벨부터)
+        [[nodiscard]] std::string MakeGemItemName(int level)
+        {
+            const Models::GemType* type{ Models::GemCatalog::FindType(level <= Core::APPConstants::RADIANT_GEM_MAX_LEVEL ? RADIANT_GEM_TYPE : STELLAR_GEM_TYPE) };  // 레벨에 맞는 종류
+            return type != nullptr ? Models::GemCatalog::MakeItemName(*type, level) : std::string{};  // 이름 (종류 표가 바뀌어 못 찾으면 빈 글자)
+        }
+
+        // 순위 항목 → 화면 행 (순위 글자는 부르는 쪽이 채움)
+        [[nodiscard]] CombatEfficiencyRow MakeEfficiencyRow(const Core::EfficiencyItem& item)
+        {
+            CombatEfficiencyRow row;  // 새 행
+            const std::wstring slotName{ ToWideMessage(item.m_slotName) };  // 부위 이름 (보석이면 빈 글자)
+            switch (item.m_kind)  // 항목 종류별 이름
+            {
+                case Core::EfficiencyKind::EFFICIENCY_GEM:  // 보석
+                {
+                    const std::wstring_view slot{ item.m_gemSlot == Core::PhaseGemSlot::GEM_DAMAGE ? GEM_DAMAGE_SLOT_TEXT : GEM_HASTE_SLOT_TEXT };  // 피해 · 가속
+                    const std::wstring count{ item.m_count > 1 ? std::format(GEM_ITEM_COUNT_FORMAT, item.m_count) : std::wstring{} };  // " ×4" (하나면 없음)
+                    const std::wstring_view bound{ item.m_isBound ? GEM_BOUND_SUFFIX : NO_SIGN_TEXT };  // " 귀속"
+                    row.m_name = std::format(GEM_ITEM_FORMAT, slot, item.m_from, item.m_to, count, bound);  // 한 줄 이름
+                    row.m_shortName = std::format(GEM_ITEM_SHORT_FORMAT, slot, count, item.m_from, item.m_to, bound);  // 두 줄 이름
+                    break;  // 이름 끝
+                }
+                case Core::EfficiencyKind::EFFICIENCY_PHASE:  // 위상
+                    row.m_name = std::format(PHASE_ITEM_FORMAT, slotName, item.m_from, item.m_to);  // 한 줄 이름
+                    row.m_shortName = std::format(PHASE_ITEM_SHORT_FORMAT, slotName, item.m_from, item.m_to);  // 두 줄 이름
+                    break;  // 이름 끝
+                case Core::EfficiencyKind::EFFICIENCY_REROLL:  // 옵션 다시 뽑기
+                    row.m_name = std::format(REROLL_ITEM_FORMAT, slotName);  // 한 줄 이름
+                    row.m_shortName = std::format(REROLL_ITEM_SHORT_FORMAT, slotName);  // 두 줄 이름
+                    break;  // 이름 끝
+            }
+
+            row.m_gain = item.m_gainPercent < MIN_SHOWN_GAIN ? std::wstring{ TINY_GAIN_TEXT }  // 아주 작으면 "<0.01%"
+                : std::format(GAIN_FORMAT, Core::NumberFormat::FormatNumber(item.m_gainPercent, GAIN_DECIMALS));  // "+0.46%"
+            row.m_gold = item.m_gold.has_value() ? FormatShortGold(*item.m_gold) : std::wstring{ EMPTY_TEXT };  // 골드 (모르면 "-")
+            row.m_isProfit = item.m_priceState == Core::EfficiencyPriceState::PRICE_PROFIT;  // 이득
+            row.m_isPriceMissing = item.m_priceState == Core::EfficiencyPriceState::PRICE_UNKNOWN;  // 시세 없음
+            if (item.m_goldPerPercent.has_value()) row.m_goldPerPercent = FormatShortGold(*item.m_goldPerPercent);  // 1%당 골드
+            else row.m_goldPerPercent = std::wstring{ row.m_isProfit ? PROFIT_TEXT : NO_PRICE_TEXT };  // "이득" · "시세 없음"
+            return row;  // 행 반환
         }
 
         // 슬롯 재련 부위 8개의 무기고 장비 (장비 표 위쪽 8행 순서)
@@ -264,7 +368,11 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         }
     }
 
-    CombatSimulatorManager::CombatSimulatorManager() = default;  // 생성자 기본 구현 (Application이 소유)
+    CombatSimulatorManager::CombatSimulatorManager() = default;  // 시세 연결 없이 생성 (헤드리스 검사)
+
+    CombatSimulatorManager::CombatSimulatorManager(MaterialPriceProvider& priceProvider)  // 생성자: 마력핵 시세 제공자 연결
+        : m_priceProvider{ &priceProvider }  // 시세 제공자 (Application이 소유, 이 매니저보다 늦게 해제)
+    {}
 
     CombatSimulatorManager::~CombatSimulatorManager() = default;  // 소멸자 기본 구현
 
@@ -292,6 +400,12 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         m_view->SetOnGemTargetSelected([this](std::size_t index) { OnGemTargetSelected(index); });  // 보석 목표 선택 알림 연결
         m_view->SetOnGemCellEdited([this](std::size_t row, const std::wstring& text) { OnGemCellEdited(row, text); });  // 보석 칸 편집 알림 연결
         m_view->SetOnCardEdited([this](CombatCard card, std::size_t row, const std::wstring& text) { OnCardEdited(card, row, text); });  // 카드 편집 알림 연결
+        m_view->SetOnPriceRefresh([this]  // 시세 갱신 버튼 연결
+        {
+            RequestGemPrices(true);  // 보석: 10분이 안 지났어도 다시 조회
+            if (m_priceProvider != nullptr && !m_priceProvider->IsPriceRefreshing()) m_priceProvider->RefreshPrices();  // 마력핵: 귀속재료 계산기의 시세 갱신을 빌려 씀 (끝나면 번호가 바뀌어 순위를 다시 계산)
+        });
+        m_gemPriceStop = std::stop_source{};  // 새 중단 신호 (정리 뒤 다시 초기화해도 조회할 수 있게)
 
         // 보석 목표 선택지: 현재 유지 + 1 ~ 12레벨 + 개별 설정 (보석 표에서 하나씩 바꾸면 이 항목이 표시됨)
         std::vector<std::wstring> gemItems;  // 보석 전체 목표 선택지 목록
@@ -310,7 +424,9 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
     void CombatSimulatorManager::Shutdown()  // 종료
     {
         // 진행 중인 요청이 끝날 때까지 기다린 뒤 정리 (Application이 공용 API를 지우기 전에)
+        m_gemPriceStop.request_stop();  // 남은 보석 시세 요청 중단
         m_armoryTask.Wait();  // 진행 중인 백그라운드 조회가 끝날 때까지 대기
+        m_gemPriceTask.Wait();  // 진행 중인 보석 시세 조회가 끝날 때까지 대기
 
         m_view.reset();  // 화면 해제
         m_store.reset();  // 저장소 해제
@@ -333,6 +449,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 
         m_view->Update(deltaSeconds);  // 화면 갱신
         UpdateBackground(deltaSeconds);  // 백그라운드 작업은 안 보는 탭과 같은 흐름
+        if (m_isEfficiencyDirty) RefreshEfficiency();  // 조회 · 시세가 바뀌었으면 순위 다시 계산 (이 탭을 볼 때만 → 다른 탭이 멈칫하지 않게)
     }
 
     void CombatSimulatorManager::UpdateBackground([[maybe_unused]] double deltaSeconds)  // 안 보는 탭의 가벼운 갱신 (화면 갱신 없음)
@@ -340,6 +457,12 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         if (!m_view) return;  // 화면이 없으면 중단 (초기화 전 · 정리 뒤)
 
         if (m_armoryTask.IsReady()) FinishSearch();  // 백그라운드 조회가 끝났으면 결과 처리 (결과는 화면 부품에 바로 채워 둠)
+        if (m_gemPriceTask.IsReady()) FinishGemPrices();  // 보석 시세 조회가 끝났으면 반영
+        if (m_priceProvider != nullptr && m_priceProvider->GetPriceRevision() != m_corePriceRevision)  // 마력핵 시세가 새로 들어왔으면
+        {
+            m_corePriceRevision = m_priceProvider->GetPriceRevision();  // 시세 번호 기억
+            m_isEfficiencyDirty = true;  // 순위 다시 계산
+        }
     }
 
     void CombatSimulatorManager::Render(Core::Renderer& renderer, const Core::RectF& contentArea)  // 화면 그리기
@@ -396,6 +519,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         try  // 조회 결과 적용 시도
         {
             ApplyArmory(m_armoryTask.TakeResult());   // 백그라운드에서 난 예외는 여기서 다시 던져짐
+            RequestGemPrices(false);  // 순위에 필요한 보석 시세 (10분 안에 받은 레벨은 다시 부르지 않음)
             if (m_armory.has_value()) m_context->m_notifier.ShowToast(std::format(SEARCH_DONE_FORMAT, ToWideMessage(m_armory->m_characterName)), Core::NoticeKind::NOTICE_SUCCESS);  // 조회 완료 토스트
         }
         catch (const Core::APIKeyInvalidException& error)  // API 키 오류
@@ -463,6 +587,140 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         m_armory = std::move(armory);  // 무기고 보관
         StoreTargets();  // 목표를 저장 설정에 기록
         SaveData();  // 파일에 저장
+    }
+
+    // ===================== 골드당 전투력 순위 =====================
+
+    // 지금 보석 레벨 · 한 단계 위 레벨의 최저가만 백그라운드로 조회 (오류는 카드 안내 줄에만)
+    void CombatSimulatorManager::RequestGemPrices(bool isForced)
+    {
+        if (!m_view || !m_armory.has_value()) return;  // 화면이 없거나 조회 전이면 무시
+        if (m_gemPriceTask.IsRunning())  // 이미 조회 중이면
+        {
+            m_isGemPricePending = true;  // 끝난 뒤 모자란 레벨만 한 번 더
+            return;  // 겹치지 않게 종료
+        }
+
+        const std::int64_t now{ Core::LocalTime::GetUnixSeconds() };  // 현재 시각(초)
+        std::vector<int> levels{ Core::GetNeededGemLevels(m_current, m_armory->m_gemBounds) };  // 필요한 레벨 (중복 없음, 최대 12개)
+        if (!isForced)  // 자동 조회면 최근에 받은 레벨은 뺌
+        {
+            std::erase_if(levels, [this, now](int level)  // 레벨마다
+            {
+                const auto found{ m_gemPrices.find(level) };  // 받아 둔 시세
+                return found != m_gemPrices.end() && now - found->second.m_fetchedAt < GEM_PRICE_KEEP_SECONDS;  // 10분이 안 지났으면 뺌
+            });
+        }
+
+        m_gemPriceError.reset();  // 이전 오류 지움
+        if (!levels.empty())  // 부를 레벨이 있으면
+        {
+            const Models::RateLimitState rate{ m_context->m_marketAPI.GetRateLimit() };  // API 호출 한도 상태
+            if (rate.CanAfford(static_cast<int>(levels.size()), now))  // 남은 호출이 충분하면
+            {
+                Core::MarketAPI* marketAPI{ &m_context->m_marketAPI };  // 시장 API 포인터 (백그라운드에서 사용)
+                m_gemPriceTask.Start([marketAPI, levels = std::move(levels), stopToken = m_gemPriceStop.get_token()]  // 백그라운드로 하나씩 조회
+                {
+                    GemPriceFetch fetch;  // 조회 결과
+                    try  // 조회 시도
+                    {
+                        for (const int level : levels)  // 레벨마다
+                        {
+                            const std::optional<std::int64_t> price{ marketAPI->GetLowestBuyPrice(MakeGemItemName(level), Core::APPConstants::GEM_TIER_4, stopToken) };  // 거래소 최저가
+                            fetch.m_entries.insert_or_assign(level, GemPriceEntry{ price, Core::LocalTime::GetUnixSeconds() });  // 받은 값 · 시각
+                        }
+                    }
+                    catch (const std::exception& error)  // 통신 · 키 · 한도 · 중단 오류
+                    {
+                        fetch.m_error = error.what();  // 이유만 넘김 (그전까지 받은 값은 그대로 씀)
+                    }
+                    return fetch;  // 결과 반환
+                });
+            }
+            else m_gemPriceError = std::format(PRICE_LIMIT_FORMAT, Core::LocalTime::FormatClock(rate.GetResetAtLocal().value_or(now)));  // 한도가 모자라면 안내만
+        }
+        RefreshEfficiencyNote();  // 안내 줄 · 버튼 상태 갱신
+    }
+
+    // 보석 시세 조회가 끝남 → 받은 값만 덮어씀 (못 받은 레벨은 이전 값 유지)
+    void CombatSimulatorManager::FinishGemPrices()
+    {
+        GemPriceFetch fetch{ m_gemPriceTask.TakeResult() };  // 조회 결과 (예외는 안에서 글자로 바꿔 둠)
+        for (const auto& [level, entry] : fetch.m_entries) m_gemPrices.insert_or_assign(level, entry);  // 받은 레벨 반영
+        if (fetch.m_error.has_value()) m_gemPriceError = ToWideMessage(*fetch.m_error);  // 오류는 카드 안내 줄에
+        m_isEfficiencyDirty = true;  // 순위 다시 계산
+
+        if (m_isGemPricePending && !fetch.m_error.has_value())  // 조회 중에 다른 캐릭터를 조회했으면 (오류였으면 이어서 부르지 않음)
+        {
+            RequestGemPrices(false);  // 모자란 레벨만 더 조회
+        }
+        m_isGemPricePending = false;  // 처리 표시
+    }
+
+    // 순위 다시 계산: 현재 상태(목표 아님) + 보석 최저가 + 마력핵 시세 → 카드 행
+    void CombatSimulatorManager::RefreshEfficiency()
+    {
+        m_isEfficiencyDirty = false;  // 처리 표시
+        if (!m_view) return;  // 화면이 없으면 중단
+
+        RefreshEfficiencyNote();  // 안내 줄 · 버튼 상태
+        if (!m_armory.has_value())  // 조회 전이면
+        {
+            m_view->ShowEfficiency({}, std::wstring{ EFFICIENCY_NOT_SEARCHED_TITLE }, std::wstring{ EFFICIENCY_NOT_SEARCHED_HINT });  // 조회 안내
+            return;  // 처리 끝
+        }
+
+        Core::EfficiencyPrices prices;  // 계산에 쓸 시세
+        for (const auto& [level, entry] : m_gemPrices)  // 받아 둔 보석 시세마다
+        {
+            if (entry.m_price.has_value()) prices.m_gemPrices.emplace(level, *entry.m_price);  // 매물이 있던 레벨만
+        }
+        for (std::size_t group{}; m_priceProvider != nullptr && group < prices.m_corePrices.size(); ++group)  // 보구 · 장신구 마력핵 (읽기만)
+        {
+            prices.m_corePrices[group] = m_priceProvider->FindMaterialPrice(Models::InfusionData::GetCoreMaterialKey(static_cast<Data::EnchantGroup>(group)));  // 묶음 마력핵 시세
+        }
+
+        std::vector<CombatEfficiencyRow> rows;  // 화면 행
+        for (const Core::EfficiencyItem& item : Core::BuildEfficiencyItems(m_current, m_armory->m_gemBounds, prices))  // 순위대로
+        {
+            CombatEfficiencyRow row{ MakeEfficiencyRow(item) };  // 항목 → 행
+            row.m_rank = row.m_isPriceMissing ? std::wstring{ EMPTY_TEXT } : std::to_wstring(rows.size() + 1);  // 순위 (시세 없음은 늘 맨 아래라 번호가 끊기지 않음)
+            rows.push_back(std::move(row));  // 행 추가
+        }
+        m_view->ShowEfficiency(std::move(rows), std::wstring{ EFFICIENCY_EMPTY_TITLE }, std::wstring{ EFFICIENCY_EMPTY_HINT });  // 카드 채우기 (행이 없으면 빈 상태 문구)
+    }
+
+    // 안내 줄: "추정치 · 현재 최저가 기준 · 수수료 제외 · 시세 14:20:31" + 둘째 줄에 오류 또는 마력핵 시세 안내
+    void CombatSimulatorManager::RefreshEfficiencyNote()
+    {
+        if (!m_view) return;  // 화면이 없으면 중단
+
+        const bool isBusy{ m_gemPriceTask.IsRunning() };  // 보석 시세를 받는 중인지
+        m_view->SetPriceRefresh(isBusy, m_armory.has_value());  // 버튼 상태 (조회 전이면 잠금)
+
+        std::wstring text{ EFFICIENCY_NOTE };  // 기준 안내
+        if (!m_armory.has_value())  // 조회 전이면
+        {
+            m_view->SetEfficiencyNote(std::move(text), false);  // 기준만 표시
+            return;  // 처리 끝
+        }
+
+        std::optional<std::int64_t> oldest;  // 순위에 쓰는 보석 시세 중 가장 오래된 시각
+        for (const int level : Core::GetNeededGemLevels(m_current, m_armory->m_gemBounds))  // 필요한 레벨마다
+        {
+            const auto found{ m_gemPrices.find(level) };  // 받아 둔 시세
+            if (found != m_gemPrices.end()) oldest = std::min(oldest.value_or(found->second.m_fetchedAt), found->second.m_fetchedAt);  // 더 오래된 시각
+        }
+        if (isBusy) text += PRICE_BUSY_NOTE;  // 조회 중 표시
+        else if (oldest.has_value()) text += std::format(PRICE_TIME_FORMAT, Core::LocalTime::FormatClock(*oldest));  // 시세 시각
+
+        const bool isCoreMissing{ m_priceProvider == nullptr || std::ranges::any_of(m_current.m_slots, [this](const Core::PhaseSlot& slot)  // 낀 부위의 마력핵 시세가 하나라도 없는지
+        {
+            return !m_priceProvider->FindMaterialPrice(Models::InfusionData::GetCoreMaterialKey(slot.m_group)).has_value();  // 묶음 시세 확인
+        }) };
+        if (m_gemPriceError.has_value()) text += std::format(PRICE_ERROR_FORMAT, *m_gemPriceError);  // 오류를 먼저 알림
+        else if (isCoreMissing) text += NO_CORE_PRICE_NOTE;  // 마력핵 시세를 받는 방법
+        m_view->SetEfficiencyNote(std::move(text), m_gemPriceError.has_value());  // 안내 줄 반영
     }
 
     // ===================== 사용자 입력 =====================
@@ -579,6 +837,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         RefreshOptions();  // 보석 · 기량 갱신
         RefreshCards();  // 목록형 카드 갱신
         RefreshResult();  // 결과 · 계산 내역 갱신
+        m_isEfficiencyDirty = true;  // 순위는 다음 Update에서 한 번만 계산 (현재 상태는 조회할 때만 바뀜)
     }
 
     // 상태 줄: 조회 중이면 그대로, 오류 · 조회 전 · 캐릭터 요약

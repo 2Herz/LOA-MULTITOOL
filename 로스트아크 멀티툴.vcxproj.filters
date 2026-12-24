@@ -1321,6 +1321,12 @@
     <ClCompile Include="Combat_Phase_Model.cpp">
       <Filter>1. 코어\12. 전투력\1. 계산기</Filter>
     </ClCompile>
+    <ClCompile Include="Combat_Efficiency.ixx">
+      <Filter>1. 코어\12. 전투력\1. 계산기</Filter>
+    </ClCompile>
+    <ClCompile Include="Combat_Efficiency.cpp">
+      <Filter>1. 코어\12. 전투력\1. 계산기</Filter>
+    </ClCompile>
     <ClCompile Include="Combat_Phase_Editor.ixx">
       <Filter>4. 뷰\13. 전투력시뮬레이터</Filter>
     </ClCompile>

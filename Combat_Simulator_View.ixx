@@ -66,8 +66,8 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
     {
         CARD_ACCESSORY,  // 2부: 마력 주입 효과 카드 (1부: 악세서리)
         CARD_ARK_GRID,  // 2부: 연마 효과 카드 (1부: 아크 그리드)
-        CARD_BRACELET,  // 2부: 계산 제외 (수치 미공개) 카드 (1부: 팔찌 · 스톤 · 각인서)
-        CARD_PASSIVE,  // 2부: 계산 내역 카드 (1부: 아크 패시브 · 아바타)
+        CARD_BRACELET,  // 2부: 계산 제외 카드 (오른쪽 아래 칸의 아래 반, 1부: 팔찌 · 스톤 · 각인서)
+        CARD_PASSIVE,  // 2부: 계산 내역 카드 (오른쪽 아래 칸의 위 반, 1부: 아크 패시브 · 아바타)
         CARD_COUNT  // 카드 개수 (끝 표식)
     };
 
@@ -92,6 +92,31 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         bool m_hasChange{};                           // 목표가 현재와 다름 (목표 칸 강조)
     };
 
+    // 골드당 전투력 순위 표 열
+    enum class CombatEfficiencyColumn : std::size_t
+    {
+        COLUMN_RANK,        // 순위
+        COLUMN_NAME,        // 올릴 것
+        COLUMN_GAIN,        // 전투력 (오르는 %)
+        COLUMN_GOLD,        // 드는 골드
+        COLUMN_PER_PERCENT, // 전투력 1%당 골드
+        COLUMN_COUNT        // 열 개수 (끝 표식)
+    };
+    inline constexpr std::size_t EFFICIENCY_COLUMN_COUNT{ static_cast<std::size_t>(CombatEfficiencyColumn::COLUMN_COUNT) };  // 순위 표 열 개수
+
+    // 골드당 전투력 순위 표 한 행 (글자는 매니저가 만들어 넘김)
+    struct CombatEfficiencyRow
+    {
+        std::wstring m_rank;             // "1" (시세를 모르면 "-")
+        std::wstring m_name;             // 한 줄 이름 "피해 보석 8 → 9 ×4"
+        std::wstring m_shortName;        // 카드가 좁을 때 두 줄 이름 "피해 보석 ×4\n8 → 9"
+        std::wstring m_gain;             // "+0.46%"
+        std::wstring m_gold;             // "54.7만"
+        std::wstring m_goldPerPercent;   // "118만" · "이득" · "시세 없음"
+        bool m_isProfit{};               // 골드 차이가 0 이하 (강조색)
+        bool m_isPriceMissing{};         // 시세를 모름 (흐린 색)
+    };
+
     // 결과 상자 글자 (2부: 현재 = 실제 전투력(API), 예상 = 실제 × 배율 추정, m_factors = 추정 기준 + 요소별 배율)
     struct CombatResultText
     {
@@ -108,7 +133,7 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
 
     // 전투력 시뮬레이터 화면 구성 (로펙형)
     // 위 결과 바: 캐릭터 이름 + [조회] + 상태 / 현재 → 예상 전투력 · 증감 · 아이템 레벨 / 배율 내역
-    // 아래 3 x 2 카드: 장비 재련 · 악세서리 · 아크 그리드 / 보석 · 무기 품질 · 팔찌 스톤 각인서 · 아크 패시브 아바타
+    // 아래 3 x 2 카드: 장비 · 마력 주입 효과 · 연마 효과 / 보석 · 기량, 골드당 전투력 순위, 계산 내역(위 반) + 계산 제외(아래 반)
     // 부품 배치 · 표시 형식만 알고, 조회 · 계산 · 저장은 CombatSimulatorManager가 맡음
     class CombatSimulatorView
     {
@@ -126,6 +151,7 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         void SetOnGemTargetSelected(std::function<void(std::size_t index)> onGemTargetSelected);  // 보석 목표 선택 알림 연결
         void SetOnGemCellEdited(std::function<void(std::size_t row, const std::wstring& text)> onGemCellEdited);   // 목표 레벨 칸만
         void SetOnCardEdited(std::function<void(CombatCard card, std::size_t row, const std::wstring& text)> onCardEdited);   // 숫자 입력 또는 선택한 선택지 글자
+        void SetOnPriceRefresh(std::function<void()> onPriceRefresh);  // 순위 카드의 [시세 갱신] 알림 연결
 
         // ===== 상단 바 =====
         void SetCharacterName(std::wstring name);  // 캐릭터 이름 입력 칸 설정
@@ -145,6 +171,11 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
 
         // ===== 목록형 카드 =====
         void ShowCard(CombatCard card, std::vector<CombatListRow> rows);  // 목록형 카드 채우기
+
+        // ===== 골드당 전투력 순위 카드 =====
+        void ShowEfficiency(std::vector<CombatEfficiencyRow> rows, std::wstring emptyTitle, std::wstring emptyHint);  // 순위 표 채우기 (행이 없으면 빈 상태 문구)
+        void SetEfficiencyNote(std::wstring text, bool isError);  // 카드 안내 줄 (두 줄까지, 오류면 빨간색)
+        void SetPriceRefresh(bool isBusy, bool isEnabled);  // [시세 갱신] 버튼 상태 (조회 중이면 "갱신 중..." · 잠금)
 
         // ===== 결과 =====
         void ShowResult(const CombatResultText& result);  // 결과 상자 채우기
@@ -175,10 +206,17 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
             UI::Label* m_hint{};  // 선택한 행 안내
             UI::Grid* m_grid{};  // 행 표
             std::vector<CombatListRow> m_rows;  // 행 목록
+            bool m_isCompact{};  // 읽기 전용 반 칸 카드 (선택 상자 없음 · 낮은 머리말 · 행을 고르면 아래에 전체 글자)
         };
+
+        using EfficiencyWidths = std::array<float, EFFICIENCY_COLUMN_COUNT>;  // 순위 표 열 너비 (DIP)
 
         void Layout(const Core::RectF& contentArea);  // 전체 배치 계산
         void LayoutListCard(ListCard& card, const Core::RectF& bounds);  // 목록형 카드 하나 배치
+        void LayoutCompactCard(ListCard& card, const Core::RectF& bounds);  // 읽기 전용 반 칸 카드 배치
+        void LayoutEfficiencyCard(const Core::RectF& bounds);  // 순위 카드 배치
+        void FillEfficiencyGrid(Core::Renderer& renderer);  // 순위 표 열 너비 맞춤 + 칸 채우기 (내용 · 배치가 바뀐 프레임에만)
+        [[nodiscard]] EfficiencyWidths MeasureEfficiency(Core::Renderer& renderer, bool isShort) const;  // 글자가 잘리지 않는 열 너비 (실제 글자 폭)
         void SyncCardEditor(std::size_t cardIndex);   // 선택한 행에 맞춰 선택 상자 · 안내 갱신
         void OnCardChoice(std::size_t cardIndex);     // 선택 상자에서 고름
         [[nodiscard]] Core::RectF LayoutPanel(Panel& panel, const Core::RectF& bounds) const;   // 테두리 · 제목 자리를 뺀 안쪽 영역
@@ -200,6 +238,9 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         UI::Label& m_gemTargetLabel;  // 보석 전체 목표 안내 글자
         UI::ComboBox& m_gemTargetBox;  // 보석 전체 목표 선택 상자
         UI::Grid& m_gemGrid;  // 보석 표
+        UI::Button& m_priceButton;  // 순위 카드의 시세 갱신 버튼
+        UI::Label& m_efficiencyNote;  // 순위 카드 안내 줄
+        UI::Grid& m_efficiencyGrid;  // 순위 표
         std::array<ListCard, static_cast<std::size_t>(CombatCard::CARD_COUNT)> m_cards;  // 목록형 카드 배열
         UI::Label& m_currentPowerLabel;  // 현재 전투력 글자
         UI::Label& m_predictedPowerLabel;  // 예상 전투력 글자
@@ -217,6 +258,11 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         Panel m_barPanel;      // 맨 위 결과 바
         Panel m_gearPanel;
         Panel m_optionPanel;
+        Panel m_efficiencyPanel;  // 골드당 전투력 순위 카드
+        std::vector<CombatEfficiencyRow> m_efficiencyRows;  // 순위 행 목록
+        std::wstring m_efficiencyEmptyTitle;  // 순위가 없을 때 제목
+        std::wstring m_efficiencyEmptyHint;   // 순위가 없을 때 안내
+        bool m_isEfficiencyDirty{ true };     // 순위 표를 다시 채워야 하는지 (내용 · 배치가 바뀜)
         Core::RectF m_layoutArea;  // 배치 영역
         bool m_hasLayout{};  // 배치를 계산했는지 여부
         bool m_isUpdatingQualityText{};   // 코드에서 품질 칸을 바꾸는 중 (알림 막기)
@@ -227,5 +273,6 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         std::function<void(std::size_t)> m_onGemTargetSelected;  // 보석 목표 선택 알림 콜백
         std::function<void(std::size_t, const std::wstring&)> m_onGemCellEdited;  // 보석 칸 편집 알림 콜백
         std::function<void(CombatCard, std::size_t, const std::wstring&)> m_onCardEdited;  // 목록형 카드 편집 알림 콜백
+        std::function<void()> m_onPriceRefresh;  // 시세 갱신 알림 콜백
     };
 }

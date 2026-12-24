@@ -19,6 +19,7 @@ import LostArkMultiTool.Models.RefineData;
 import LostArkMultiTool.Models.CharacterArmory;
 import LostArkMultiTool.Models.CombatPhaseData;  // 2부 수치표 검사
 import LostArkMultiTool.Core.CombatPhaseModel;  // 2부 상대 모델 검사
+import LostArkMultiTool.Core.CombatEfficiency;  // 골드당 전투력 순위 검사
 import LostArkMultiTool.Services.ArmoryParser;
 import LostArkMultiTool.Services.JSONValue;
 import LostArkMultiTool.Core.TextEncoding;
@@ -2931,6 +2932,227 @@ namespace LostArkMultiTool::Core::SelfTest
                 std::format("단계 {} · 배율 {:.6f} · 전투력 {:.2f}", weapon->m_stage, upResult.m_totalRatio, upResult.m_predictedPower.value_or(-1.0)));   // 실제 값
         }
 
+        // 옵션 다시 뽑기를 가장 단순하게 다시 계산 (35 × 35 × 35를 순서대로 전부, 합치기 · 순열 묶기 없음)
+        [[nodiscard]] Core::RerollOutcome CalculateRerollNaive(const Core::PhaseCombatState& current, std::size_t slotIndex)   // 검산용 전수 계산
+        {
+            namespace Data = Models::CombatPhaseData;       // 2부 수치 데이터
+            namespace Infusion = Models::InfusionData;      // 마력 주입 확률
+            constexpr double GAIN_LIMIT{ 1e-9 };            // 이보다 커야 오른 것으로 봄
+            struct Option { Data::EnchantKind m_kind; Data::EnchantGrade m_grade; double m_chance; };   // 줄 하나의 결과
+            std::vector<Option> options;                    // 종류 7 × 등급 5
+            for (const Data::EnchantKind kind : Infusion::GetOptionKinds())   // 종류마다
+            {
+                for (std::size_t grade{}; grade < Data::ENCHANT_GRADE_COUNT; ++grade)   // 등급마다
+                {
+                    const Data::EnchantGrade enchantGrade{ static_cast<Data::EnchantGrade>(grade) };   // 등급 값
+                    const double chance{ static_cast<double>(Infusion::GetKindChance(kind)) / Infusion::PROBABILITY_SCALE
+                        * static_cast<double>(Infusion::GetGradeChance(enchantGrade)) / Infusion::PROBABILITY_SCALE };   // 줄 확률
+                    options.push_back(Option{ current.m_isSupporter ? Infusion::ToSupportKind(kind) : kind, enchantGrade, chance });   // 서포터는 지원 종류
+                }
+            }
+            Core::PhaseCombatState target{ current };       // 목표 상태
+            Core::PhaseSlot& slot{ target.m_slots.at(slotIndex) };   // 다시 뽑을 부위
+            slot.m_lines.resize(static_cast<std::size_t>(Infusion::LINE_COUNT));   // 주입 결과는 3줄
+            Core::RerollOutcome outcome;                    // 합계
+            for (const Option& first : options)             // 첫 줄
+            {
+                Data::EnchantKind kind{ first.m_kind };     // 첫 줄 종류
+                Core::ApplyEnchantLine(slot, 0, kind, first.m_grade);   // 첫 줄 반영
+                for (const Option& second : options)        // 둘째 줄
+                {
+                    Core::ApplyEnchantLine(slot, 1, second.m_kind, second.m_grade);   // 둘째 줄 반영
+                    for (const Option& third : options)     // 셋째 줄
+                    {
+                        Core::ApplyEnchantLine(slot, 2, third.m_kind, third.m_grade);   // 셋째 줄 반영
+                        const double gain{ Core::CalculatePhaseCombat(std::nullopt, current, target).m_totalRatio - 1.0 };   // 오른 비율
+                        if (gain <= GAIN_LIMIT) continue;   // 안 오르면 제외
+                        const double chance{ first.m_chance * second.m_chance * third.m_chance };   // 이 결과의 확률
+                        outcome.m_successChance += chance;  // 성공 확률
+                        outcome.m_expectedGain += gain * chance;   // 기대 상승
+                    }
+                }
+            }
+            return outcome;                                 // 검산 결과
+        }
+
+        // 골드당 전투력 순위: 보석 · 위상 · 옵션 다시 뽑기 항목, 정렬과 경계
+        void CheckCombatEfficiency(Reporter& reporter, const std::filesystem::path& reportPath)   // 순위 검사 본체
+        {
+            namespace Data = Models::CombatPhaseData;       // 2부 수치 데이터
+            const std::optional<std::filesystem::path> fixture{ SecondUpdateFixture::FindFixture(reportPath.parent_path(), SecondUpdateFixture::ARMORY_FILE) };   // 축소본
+            if (!fixture.has_value()) { reporter.Check(true, "골드당 전투력 순위 · 축소본 (건너뜀)", "축소본 없음"); return; }   // 데이터 없는 PC
+            const Models::CharacterArmory armory{ Services::ParseArmory(SecondUpdateFixture::ReadText(*fixture)) };   // 실제 앱 해석기
+            const Core::PhaseCombatState current{ Core::BuildPhaseState(armory) };   // 현재 상태
+            const std::vector<bool>& bounds{ armory.m_gemBounds };   // 귀속 여부
+
+            // 귀속 보석 해석
+            constexpr std::size_t GEM_COUNT{ 11 };          // 장착 보석 수
+            constexpr std::ptrdiff_t BOUND_COUNT{ 8 };      // 귀속 수
+            constexpr std::ptrdiff_t TRADABLE_COUNT{ 3 };   // 거래 가능 수
+            const std::ptrdiff_t boundCount{ std::ranges::count(bounds, true) };       // 실제 귀속 수
+            const std::ptrdiff_t tradableCount{ std::ranges::count(bounds, false) };   // 실제 거래 가능 수
+            reporter.Check(bounds.size() == GEM_COUNT && boundCount == BOUND_COUNT && tradableCount == TRADABLE_COUNT, "골드당 순위 · 축소본 귀속 보석 (11개 중 귀속 8 · 거래 가능 3)",
+                std::format("크기 {} · 귀속 {} · 거래 가능 {}", bounds.size(), boundCount, tradableCount));   // 실제 값
+
+            constexpr int LOWER_GEM_LEVEL{ 8 };                   // 낀 보석 레벨
+            constexpr int UPPER_GEM_LEVEL{ 9 };                  // 올릴 레벨
+            constexpr std::int64_t LOW_PRICE{ 282'990 };    // 8레벨 최저가
+            constexpr std::int64_t HIGH_PRICE{ 829'999 };   // 9레벨 최저가
+            constexpr double RELIC_CORE_PRICE{ 1066.0 };    // 보구 마력핵 시세
+            constexpr double ACCESSORY_CORE_PRICE{ 592.0 };   // 장신구 마력핵 시세
+            Core::EfficiencyPrices prices;                  // 시세
+            prices.m_gemPrices = { { LOWER_GEM_LEVEL, LOW_PRICE }, { UPPER_GEM_LEVEL, HIGH_PRICE } };   // 보석 시세
+            prices.m_corePrices.at(static_cast<std::size_t>(Data::EnchantGroup::GROUP_RELIC)) = RELIC_CORE_PRICE;           // 보구
+            prices.m_corePrices.at(static_cast<std::size_t>(Data::EnchantGroup::GROUP_ACCESSORY)) = ACCESSORY_CORE_PRICE;   // 장신구
+
+            const std::vector<Core::EfficiencyItem> items{ Core::BuildEfficiencyItems(current, bounds, prices) };   // 전체 순위
+            const auto findItem{ [](const std::vector<Core::EfficiencyItem>& list, auto condition) -> const Core::EfficiencyItem* {   // 조건에 맞는 첫 항목
+                const auto found{ std::ranges::find_if(list, condition) };   // 찾기
+                return found == list.end() ? nullptr : &*found;              // 없으면 빈 포인터
+            } };
+
+            // 보석 항목 4묶음
+            constexpr double GAIN_TOLERANCE{ 5e-5 };        // % 표기 오차 (소수 넷째 자리)
+            constexpr double PER_PERCENT_TOLERANCE{ 1.0 };  // 1%당 골드 오차
+            struct GemCase { Core::PhaseGemSlot m_slot; bool m_isBound; std::size_t m_count; double m_gain; double m_gold; std::optional<double> m_perPercent; };   // 기대값
+            const std::array<GemCase, 4> gemCases{ {
+                { Core::PhaseGemSlot::GEM_DAMAGE, false, 2, 0.4470, static_cast<double>(HIGH_PRICE - LOW_PRICE), 1'223'731.0 },   // 피해 거래 가능
+                { Core::PhaseGemSlot::GEM_DAMAGE, true, 4, 0.4470, static_cast<double>(HIGH_PRICE), std::nullopt },                // 피해 귀속
+                { Core::PhaseGemSlot::GEM_HASTE, false, 1, 0.4829, static_cast<double>(HIGH_PRICE - LOW_PRICE), 1'132'866.0 },    // 가속 거래 가능
+                { Core::PhaseGemSlot::GEM_HASTE, true, 4, 0.4829, static_cast<double>(HIGH_PRICE), std::nullopt } } };             // 가속 귀속
+            bool isGemItems{ true };                        // 모두 일치
+            std::string gemDetail;                          // 실제 값
+            for (const GemCase& testCase : gemCases)        // 묶음마다
+            {
+                const Core::EfficiencyItem* item{ findItem(items, [&testCase](const Core::EfficiencyItem& entry) {   // 칸 · 귀속이 같은 보석 항목
+                    return entry.m_kind == Core::EfficiencyKind::EFFICIENCY_GEM && entry.m_gemSlot == testCase.m_slot && entry.m_isBound == testCase.m_isBound; }) };
+                if (item == nullptr || !item->m_gold.has_value() || !item->m_goldPerPercent.has_value()) { isGemItems = false; gemDetail += "없음 / "; continue; }   // 항목 없음
+                const double perPercent{ testCase.m_perPercent.value_or(testCase.m_gold / item->m_gainPercent) };   // 귀속은 골드 ÷ 상승
+                isGemItems = isGemItems && item->m_from == LOWER_GEM_LEVEL && item->m_to == UPPER_GEM_LEVEL && item->m_count == testCase.m_count
+                    && std::abs(item->m_gainPercent - testCase.m_gain) < GAIN_TOLERANCE && std::abs(*item->m_gold - testCase.m_gold) < PER_PERCENT_TOLERANCE
+                    && std::abs(*item->m_goldPerPercent - perPercent) < PER_PERCENT_TOLERANCE;   // 값 비교
+                gemDetail += std::format("×{} +{:.4f}% {:.0f}G 1%당 {:.0f} / ", item->m_count, item->m_gainPercent, *item->m_gold, *item->m_goldPerPercent);   // 실제 값
+            }
+            reporter.Check(isGemItems, "골드당 순위 · 보석 8 → 9 (피해 +0.4470% 1,223,731 G · 가속 +0.4829% 1,132,866 G · 귀속 829,999 G · 묶음 2/4/1/4)", gemDetail);   // 결과
+            const std::vector<int> levels{ Core::GetNeededGemLevels(current, bounds) };   // 조회할 레벨
+            reporter.Check(levels == std::vector<int>{ LOWER_GEM_LEVEL, UPPER_GEM_LEVEL }, "골드당 순위 · 조회할 보석 레벨 {8, 9}", std::format("개수 {}", levels.size()));   // 결과
+
+            // 옵션 다시 뽑기: 기대값 3부위
+            constexpr double CHANCE_TOLERANCE{ 5e-7 };      // 확률 오차 (소수 여섯째 자리)
+            constexpr double EXPECTED_TOLERANCE{ 5e-9 };    // 기대 상승 오차 (소수 여덟째 자리)
+            const auto findSlot{ [&current](std::string_view type) {   // 종류로 부위 번호 찾기
+                return static_cast<std::size_t>(std::ranges::distance(current.m_slots.begin(), std::ranges::find(current.m_slots, type, &Core::PhaseSlot::m_type))); } };
+            struct RerollCase { std::string_view m_type; double m_chance; double m_gain; };   // 기대값
+            constexpr std::array<RerollCase, 3> REROLL_CASES{ { { "팔찌", 0.073425, 0.00011502 }, { "목걸이", 0.013384, 0.00001423 }, { "성물", 0.339554, 0.00141671 } } };   // 세라 파이썬 값
+            bool isReroll{ true };                          // 모두 일치
+            std::string rerollDetail;                       // 실제 값
+            for (const RerollCase& testCase : REROLL_CASES)   // 부위마다
+            {
+                const std::size_t index{ findSlot(testCase.m_type) };   // 부위 번호
+                const Core::RerollOutcome outcome{ Core::CalculateReroll(current, index) };   // 앱 계산
+                isReroll = isReroll && index < current.m_slots.size() && std::abs(outcome.m_successChance - testCase.m_chance) < CHANCE_TOLERANCE
+                    && std::abs(outcome.m_expectedGain - testCase.m_gain) < EXPECTED_TOLERANCE;   // 값 비교
+                rerollDetail += std::format("{} P {:.6f} G {:.8f} / ", testCase.m_type, outcome.m_successChance, outcome.m_expectedGain);   // 실제 값
+            }
+            reporter.Check(isReroll, "골드당 순위 · 옵션 다시 뽑기 (팔찌 · 목걸이 · 성물 성공 확률 · 기대 상승)", rerollDetail);   // 결과
+
+            // 전수 계산으로 검산 (딜러 성물, 서포터 목걸이)
+            constexpr double NAIVE_TOLERANCE{ 1e-9 };       // 두 계산의 허용 차이
+            const auto compareNaive{ [&reporter, NAIVE_TOLERANCE](const Core::PhaseCombatState& state, std::size_t index, std::string_view name) {   // 앱 ↔ 전수 비교
+                const Core::RerollOutcome fast{ Core::CalculateReroll(state, index) };    // 앱 계산
+                const Core::RerollOutcome naive{ CalculateRerollNaive(state, index) };    // 전수 계산
+                reporter.Check(fast.m_successChance > 0.0 && std::abs(fast.m_successChance - naive.m_successChance) < NAIVE_TOLERANCE
+                    && std::abs(fast.m_expectedGain - naive.m_expectedGain) < NAIVE_TOLERANCE, name,
+                    std::format("앱 P {:.9f} G {:.11f} · 전수 P {:.9f} G {:.11f}", fast.m_successChance, fast.m_expectedGain, naive.m_successChance, naive.m_expectedGain));   // 실제 값
+            } };
+            compareNaive(current, findSlot("성물"), "골드당 순위 · 다시 뽑기 = 35×35×35 전수 계산 (딜러 성물)");   // 딜러
+            Core::PhaseCombatState supporter{ current };    // 같은 장비의 서포터
+            supporter.m_isSupporter = true;                 // 역할만 바꿈
+            compareNaive(supporter, findSlot("목걸이"), "골드당 순위 · 서포터는 지원 줄로 다시 뽑기 (전수 계산과 같음)");   // 서포터
+
+            // 위상 비용
+            constexpr double PHASE_GOLD_TOLERANCE{ 0.1 };   // 골드 오차
+            struct PhaseCase { std::string_view m_type; int m_from; double m_gold; };   // 기대값
+            constexpr std::array<PhaseCase, 2> PHASE_CASES{ { { "목걸이", 1, 200'953.5 }, { "인장", 4, 437'325.9 } } };   // 평균 비용
+            bool isPhaseGold{ true };                       // 모두 일치
+            std::string phaseDetail;                        // 실제 값
+            for (const PhaseCase& testCase : PHASE_CASES)   // 부위마다
+            {
+                const Core::EfficiencyItem* item{ findItem(items, [&testCase](const Core::EfficiencyItem& entry) {   // 그 부위의 위상 항목
+                    return entry.m_kind == Core::EfficiencyKind::EFFICIENCY_PHASE && entry.m_slotName == testCase.m_type; }) };
+                const double gold{ item != nullptr ? item->m_gold.value_or(0.0) : 0.0 };   // 실제 비용
+                isPhaseGold = isPhaseGold && item != nullptr && item->m_from == testCase.m_from && item->m_to == testCase.m_from + 1 && std::abs(gold - testCase.m_gold) < PHASE_GOLD_TOLERANCE;   // 비교
+                phaseDetail += std::format("{} {:.1f} G / ", testCase.m_type, gold);   // 실제 값
+            }
+            reporter.Check(isPhaseGold, "골드당 순위 · 위상 평균 비용 (목걸이 1 → 2 200,953.5 G · 인장 4 → 5 437,325.9 G)", phaseDetail);   // 결과
+
+            // 정렬: 상태(이득 → 시세 있음 → 시세 없음) 순, 시세가 있으면 1%당 골드 오름차순
+            const auto isSorted{ [](const std::vector<Core::EfficiencyItem>& list) {   // 순서 확인
+                return std::ranges::is_sorted(list, [](const Core::EfficiencyItem& left, const Core::EfficiencyItem& right) {   // 앞뒤 비교
+                    if (left.m_priceState != right.m_priceState) return left.m_priceState < right.m_priceState;   // 상태 순
+                    return left.m_priceState == Core::EfficiencyPriceState::PRICE_KNOWN && *left.m_goldPerPercent < *right.m_goldPerPercent;   // 1%당 골드 순
+                });
+            } };
+            const auto countState{ [](const std::vector<Core::EfficiencyItem>& list, Core::EfficiencyPriceState state) {   // 상태별 개수
+                return std::ranges::count(list, state, &Core::EfficiencyItem::m_priceState); } };
+            reporter.Check(!items.empty() && isSorted(items) && countState(items, Core::EfficiencyPriceState::PRICE_KNOWN) == std::ssize(items),
+                "골드당 순위 · 1%당 골드 오름차순", std::format("항목 {}", items.size()));   // 결과
+
+            Core::EfficiencyPrices profitPrices{ prices };  // 9레벨이 8레벨보다 싼 시세
+            profitPrices.m_gemPrices = { { LOWER_GEM_LEVEL, HIGH_PRICE }, { UPPER_GEM_LEVEL, LOW_PRICE } };   // 뒤바꿈
+            const std::vector<Core::EfficiencyItem> profitItems{ Core::BuildEfficiencyItems(current, bounds, profitPrices) };   // 순위
+            constexpr std::ptrdiff_t PROFIT_COUNT{ 2 };     // 거래 가능 묶음 수 (피해 · 가속)
+            reporter.Check(profitItems.size() > 1 && isSorted(profitItems) && countState(profitItems, Core::EfficiencyPriceState::PRICE_PROFIT) == PROFIT_COUNT
+                && profitItems[0].m_priceState == Core::EfficiencyPriceState::PRICE_PROFIT && !profitItems[0].m_isBound && !profitItems[0].m_goldPerPercent.has_value()
+                && profitItems[1].m_priceState == Core::EfficiencyPriceState::PRICE_PROFIT && !profitItems[1].m_isBound,
+                "골드당 순위 · 윗 레벨이 더 싸면 이득으로 맨 위", std::format("이득 {}", countState(profitItems, Core::EfficiencyPriceState::PRICE_PROFIT)));   // 결과
+
+            Core::EfficiencyPrices gemOnly;                 // 마력핵 시세 없음
+            gemOnly.m_gemPrices = prices.m_gemPrices;       // 보석만
+            const std::vector<Core::EfficiencyItem> gemOnlyItems{ Core::BuildEfficiencyItems(current, bounds, gemOnly) };   // 순위
+            const std::vector<Core::EfficiencyItem> noPriceItems{ Core::BuildEfficiencyItems(current, bounds, Core::EfficiencyPrices{}) };   // 시세가 아예 없음
+            constexpr std::ptrdiff_t GEM_ITEM_KINDS{ 4 };   // 보석 묶음 수
+            reporter.Check(isSorted(gemOnlyItems) && countState(gemOnlyItems, Core::EfficiencyPriceState::PRICE_KNOWN) == GEM_ITEM_KINDS
+                && !gemOnlyItems.empty() && gemOnlyItems.back().m_priceState == Core::EfficiencyPriceState::PRICE_UNKNOWN && !gemOnlyItems.back().m_gold.has_value()
+                && !noPriceItems.empty() && countState(noPriceItems, Core::EfficiencyPriceState::PRICE_UNKNOWN) == std::ssize(noPriceItems),
+                "골드당 순위 · 시세 없는 항목은 맨 아래", std::format("보석만 {} 중 시세 있음 {}", gemOnlyItems.size(), countState(gemOnlyItems, Core::EfficiencyPriceState::PRICE_KNOWN)));   // 결과
+
+            // 최고 단계 · 위상 정보 없음 · 빈 상태
+            const auto countKind{ [](const std::vector<Core::EfficiencyItem>& list, Core::EfficiencyKind kind) {   // 종류별 개수
+                return std::ranges::count(list, kind, &Core::EfficiencyItem::m_kind); } };
+            Core::PhaseCombatState maxState{ current };     // 최고 단계 상태
+            std::ranges::fill(maxState.m_gemLevels, Data::MAX_GEM_LEVEL);   // 보석 12레벨
+            for (Core::PhaseSlot& slot : maxState.m_slots) Core::ApplySlotPhase(slot, Data::MAX_PHASE);   // 11위상
+            const std::vector<Core::EfficiencyItem> maxItems{ Core::BuildEfficiencyItems(maxState, bounds, prices) };   // 순위
+            reporter.Check(countKind(maxItems, Core::EfficiencyKind::EFFICIENCY_GEM) == 0 && countKind(maxItems, Core::EfficiencyKind::EFFICIENCY_PHASE) == 0
+                && countKind(maxItems, Core::EfficiencyKind::EFFICIENCY_REROLL) > 0 && Core::GetNeededGemLevels(maxState, bounds).empty(),
+                "골드당 순위 · 12레벨 보석 · 11위상은 보석 · 위상 항목 없음 (다시 뽑기는 있음)", std::format("남은 항목 {}", maxItems.size()));   // 결과
+
+            Core::PhaseCombatState unknownState{ current };   // 위상 정보 없는 상태
+            for (Core::PhaseSlot& slot : unknownState.m_slots) slot.m_phase = 0;   // 위상 0
+            const std::vector<Core::EfficiencyItem> unknownItems{ Core::BuildEfficiencyItems(unknownState, bounds, prices) };   // 순위
+            reporter.Check(!unknownItems.empty() && countKind(unknownItems, Core::EfficiencyKind::EFFICIENCY_GEM) == std::ssize(unknownItems),
+                "골드당 순위 · 위상 0 부위는 빠짐", std::format("남은 항목 {}", unknownItems.size()));   // 결과
+            const Core::PhaseCombatState emptyState;        // 빈 상태
+            reporter.Check(Core::BuildEfficiencyItems(emptyState, {}, prices).empty() && Core::GetNeededGemLevels(emptyState, {}).empty(), "골드당 순위 · 빈 상태면 빈 목록");   // 결과
+
+            // 걸린 시간 (화면 스레드에서 도는 계산이라 기록만, 판정하지 않음)
+            using Clock = std::chrono::steady_clock;        // 시계
+            constexpr int TIMING_RUNS{ 5 };                 // 반복 횟수
+            double slowest{};                               // 가장 느린 시간
+            double total{};                                 // 합
+            for (int run{}; run < TIMING_RUNS; ++run)       // 반복
+            {
+                const Clock::time_point start{ Clock::now() };   // 시작
+                const std::size_t count{ Core::BuildEfficiencyItems(current, bounds, prices).size() };   // 계산
+                const double elapsed{ std::chrono::duration<double, std::milli>(Clock::now() - start).count() };   // 걸린 ms
+                if (count == 0) return;                     // 결과를 써서 계산이 지워지지 않게 함
+                slowest = std::max(slowest, elapsed);       // 최대
+                total += elapsed;                           // 합
+            }
+            reporter.Note(std::format("골드당 순위 계산 시간 (부위 {}개, {}회): 평균 {:.1f} ms · 최대 {:.1f} ms", current.m_slots.size(), TIMING_RUNS, total / TIMING_RUNS, slowest));   // 기록
+        }
+
         // 4. 자산 계산: 재료 7종만 · 묶음 아님 · 한 재료 실패는 나머지 반영 · API 오류는 위로
         void CheckAssetFetch(Reporter& reporter)
         {
@@ -3582,6 +3804,7 @@ namespace LostArkMultiTool::Core::SelfTest
             CheckPhaseTables(reporter);                          // 2부 수치표
             CheckPhaseModel(reporter, reportPath);               // 2부 상대 모델
             CheckPhaseRefine(reporter, reportPath);              // 2부 추정 계수 · 슬롯 재련 · 역할별 식
+            CheckCombatEfficiency(reporter, reportPath);         // 골드당 전투력 순위 (보석 · 위상 · 다시 뽑기)
             CheckInfusionCharacter(reporter, reportPath);        // 마력 주입 계산기 캐릭터 조회 기반 (축소본)
             CheckBuffRows(reporter, reportPath);                 // 버프 2줄 배치
             CheckBuffRawSamples(reporter, reportPath);           // 버프 박스 없는 원본 (붙은 숫자 자르기)

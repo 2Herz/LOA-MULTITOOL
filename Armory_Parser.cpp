@@ -55,6 +55,7 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
         constexpr std::string_view ENCHANT_PHASE_TEXT{ "위상" };           // 마력 주입 줄의 위상 글자
         constexpr std::string_view GEM_SHARED_EFFECT_HEADER{ "슬롯 공용 효과" };   // 보석 툴팁의 공용 효과 상자 제목 ("기본 공격력 0.8% 증가")
         constexpr std::string_view GEM_BASE_ATTACK_TEXT{ "기본 공격력" };          // 보석 공용 효과 줄의 글자
+        constexpr std::string_view GEM_BOUND_TEXT{ "거래 불가" };                  // 귀속 보석 툴팁의 거래 줄 글자 (거래 가능한 보석은 "거래가능")
         constexpr std::string_view ITEM_LEVEL_TIER_MARKER{ "(티어" };              // V11 장비 툴팁 "아이템 레벨 1785 (티어 4)"의 티어 표시 (예전 "아이템 티어 4"가 없을 때)
         constexpr std::string_view ENCHANT_EFFECT_HEADER{ "마력 주입 효과" };      // V11 툴팁의 마력 주입 효과 줄 상자 제목 (인장처럼 위상 기본 효과와 상자가 나뉘어도 같은 제목)
         constexpr std::string_view PHASE_BASE_HEADER{ "위상 기본 효과" };          // V11 툴팁의 위상 기본 효과 상자 제목 (위상 2 이상, 본문 "기본 공격력 +0.70%")
@@ -857,7 +858,13 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
             return ParseDecimal(std::string_view{ text }.substr(begin, percent - begin)).value_or(0.0);   // "0.8" → 0.8 (읽지 못하면 0)
         }
 
-        // V11 보석: 스킬마다 피해 · 가속 칸의 보석 레벨 · 종류 + 기본 공격력 합 (스킬 순서 → 피해 → 가속 순)
+        // 귀속 보석인지 (툴팁에 "거래 불가"가 있으면 되팔 수 없음, 툴팁이 없으면 귀속 아님)
+        [[nodiscard]] bool IsGemBound(const OrderedJSON& gem)
+        {
+            return GetString(FindMember(gem, KEY_TOOLTIP)).contains(GEM_BOUND_TEXT);   // 글자 사이에 태그가 끼지 않아서 원문에서 바로 찾음
+        }
+
+        // V11 보석: 스킬마다 피해 · 가속 칸의 보석 레벨 · 종류 · 귀속 + 기본 공격력 합 (스킬 순서 → 피해 → 가속 순)
         void ParseSkillGems(const OrderedJSON& root, Models::CharacterArmory& armory)
         {
             double baseAttackPercent{};   // 보석 기본 공격력 합 (퍼센트)
@@ -871,6 +878,7 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
                     if (!level.has_value()) continue;                          // 레벨을 못 읽은 보석은 건너뜀
                     armory.m_gemLevels.push_back(*level);                      // 레벨 기록
                     armory.m_gemKinds.emplace_back(slot.m_kind);               // 종류 기록 (같은 순서)
+                    armory.m_gemBounds.push_back(IsGemBound(gem));             // 귀속 기록 (같은 순서)
                     baseAttackPercent += ReadGemBaseAttackPercent(GetString(FindMember(gem, KEY_TOOLTIP)));   // 기본 공격력 더함
                 }
             }
@@ -959,6 +967,7 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
             for (const OrderedJSON& gem : GetItems(FindMember(FindMember(root, KEY_GEM), KEY_GEMS)))  // 보석 목록을 순회
             {
                 armory.m_gemLevels.push_back(static_cast<int>(GetNumber(FindMember(gem, KEY_LEVEL))));  // 보석 레벨 기록
+                armory.m_gemBounds.push_back(IsGemBound(gem));  // 귀속 기록 (같은 순서)
 
                 // 종류: 이름("10레벨 겁화의 보석", 태그 포함 가능)에 들어 있는 종류 글자 (없으면 빈 문자열)
                 const std::string gemName{ StripTags(GetString(FindMember(gem, KEY_NAME))) };  // 보석 이름 (태그 제거)

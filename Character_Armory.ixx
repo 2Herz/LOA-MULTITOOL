@@ -70,6 +70,7 @@ export namespace LostArkMultiTool::Models  // 모델 네임스페이스 내보�
         std::vector<int> m_gemLevels;                                // 장착한 보석 레벨들
         double m_gemBaseAttackRate{};                                // 보석 기본 공격력 총합 ("기본 공격력 총합 : 6.60%" → 0.066, 없으면 0)
         std::vector<std::string> m_gemKinds;                         // 보석 종류 ("겁화" · "작열" ..., 모르면 빈 문자열, m_gemLevels와 같은 순서)
+        std::vector<bool> m_gemBounds;                               // 보석 귀속 여부 (툴팁 "거래 불가" = 되팔 수 없음, m_gemLevels와 같은 순서)
         ExtraState m_extra;                                          // 악세서리 · 팔찌 · 스톤 · 각인서 · 아바타 · 아크 그리드 · 아크 패시브 · 완갑 (API 현재 값)
         std::array<std::optional<GearItem>, ACCESSORY_SLOT_COUNT> m_accessoryItems;   // 장신구 장비 정보 (등급 · 품질 · 티어, 슬롯 순서 = m_extra.m_accessories)
         std::optional<GearItem> m_braceletItem;                      // 팔찌 장비 정보 (등급 · 티어, 없으면 nullopt)

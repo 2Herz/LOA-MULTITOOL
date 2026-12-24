@@ -11,6 +11,7 @@ import LostArkMultiTool.Models.CharacterArmory;  // 캐릭터 무기고 모델 �
 import LostArkMultiTool.Services.CombatSimulatorStore;  // 전투력 시뮬레이터 저장소 가져오기
 import LostArkMultiTool.Views.CombatPhaseEditor;  // 2부 목록형 카드 편집기 가져오기
 import LostArkMultiTool.Views.CombatSimulatorView;  // 전투력 시뮬레이터 화면 가져오기
+import LostArkMultiTool.Views.MaterialPriceProvider;  // 재료 시세 제공 인터페이스 가져오기 (마력핵 시세)
 
 export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내기 시작
 {
@@ -18,11 +19,13 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
     // ToolManager(탭으로 동작) 상속 (Application이 하나만 만들어 소유)
     // 화면구성 · 렌더링 = CombatSimulatorView, 카드 행 = CombatPhaseEditor,
     // 계산 = CombatPhaseModel (실제 전투력 기준 상대 모델: 예상 = 실제 × 목표 피해 배율 ÷ 현재 피해 배율, 1부 계수는 쓰지 않음),
+    // 골드당 전투력 순위 = CombatEfficiency (보석 시세는 여기서 백그라운드 조회 · 10분 메모리 보관, 마력핵 시세는 MaterialPriceProvider에서 읽고 [시세 갱신] 때 그쪽 갱신을 요청, 순위는 저장하지 않음),
     // 저장 = CombatSimulatorStore (마지막 캐릭터 이름 + 2부 목표 "Phase2", 1부 목표는 지우지 않고 그대로 둠), 조회 = MarketAPI::GetArmory (백그라운드)
     class CombatSimulatorManager final : public Core::ToolManager
     {
     public:  // 공개 멤버 시작
-        CombatSimulatorManager();                                        // 생성 (Application이 소유)
+        CombatSimulatorManager();                                        // 시세 연결 없이 생성 (헤드리스 검사용, 마력핵 시세 없음)
+        explicit CombatSimulatorManager(MaterialPriceProvider& priceProvider);   // 생성 (시세 제공자는 Application이 소유 · 이 매니저보다 늦게 해제)
         ~CombatSimulatorManager() override;                              // 소멸
         CombatSimulatorManager(const CombatSimulatorManager&) = delete;            // 복사 금지 (하나만 존재)
         CombatSimulatorManager& operator=(const CombatSimulatorManager&) = delete;   // 복사 대입 금지
@@ -48,6 +51,26 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         void FinishSearch();   // 백그라운드 조회가 끝났을 때 (화면 스레드에서)
         void HandleAPIKeyError(const std::string& message);  // API 키 오류 처리
         void ApplyArmory(Models::CharacterArmory armory);   // 무기고 → 현재 상태 + 목표 (같은 캐릭터면 저장된 목표 복원)
+
+        // ===== 골드당 전투력 순위 =====
+        // 보석 레벨 하나의 최저가 (조회 시각은 10분 보관 · 화면 표시용)
+        struct GemPriceEntry
+        {
+            std::optional<std::int64_t> m_price;   // 최저가 (매물이 없으면 nullopt)
+            std::int64_t m_fetchedAt{};            // 받은 시각 (UTC 초)
+        };
+
+        // 백그라운드 조회 한 번의 결과 (중간에 실패해도 그전까지 받은 값은 씀)
+        struct GemPriceFetch
+        {
+            std::map<int, GemPriceEntry> m_entries;   // 레벨 → 최저가
+            std::optional<std::string> m_error;       // 실패 이유 (UTF-8, 성공이면 nullopt)
+        };
+
+        void RequestGemPrices(bool isForced);  // 순위에 필요한 보석 시세 조회 (isForced = 10분이 안 지났어도 다시)
+        void FinishGemPrices();  // 보석 시세 조회가 끝났을 때 (화면 스레드에서)
+        void RefreshEfficiency();  // 순위 다시 계산 + 카드 채우기 (조회 · 시세가 바뀐 프레임에만)
+        void RefreshEfficiencyNote();  // 순위 카드 안내 줄 · 시세 갱신 버튼 상태
 
         // ===== 사용자 입력 =====
         void OnGearCellEdited(std::size_t row, CombatGearColumn column, const std::wstring& text);  // 장비 칸 편집 처리 (2부: 위 8행 = 목표 재련, 그 아래 = 목표 위상)
@@ -82,5 +105,15 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         Core::PhaseCombatState m_current;                             // API 기준 현재 상태 (2부)
         Core::PhaseCombatState m_target;                              // 사용자가 고친 목표 상태 (2부)
         std::optional<std::wstring> m_searchError;                    // 마지막 조회 오류 (상태 줄에 표시)
+
+        // 골드당 전투력 순위 (저장하지 않음)
+        MaterialPriceProvider* m_priceProvider{};       // 마력핵 시세 제공자 (Application 소유, 없으면 빈 포인터)
+        std::uint64_t m_corePriceRevision{};            // 마지막으로 반영한 마력핵 시세 번호
+        std::map<int, GemPriceEntry> m_gemPrices;       // 보석 레벨 → 최저가 (메모리에만 보관)
+        std::optional<std::wstring> m_gemPriceError;    // 마지막 보석 시세 오류 (카드 안내 줄에만 표시)
+        bool m_isGemPricePending{};                     // 조회 중에 다른 캐릭터를 조회함 → 끝나면 한 번 더
+        bool m_isEfficiencyDirty{};                     // 순위를 다시 계산해야 하는지
+        std::stop_source m_gemPriceStop;                // 종료할 때 남은 보석 시세 요청 중단
+        Core::BackgroundTask<GemPriceFetch> m_gemPriceTask;   // 보석 시세 조회
     };
 }
