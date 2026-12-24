@@ -1,28 +1,27 @@
 # Graph Report - 로스트아크 멀티툴  (2026-12-25)
 
 ## Corpus Check
-- 403 files · ~486,786 words
+- 403 files · ~487,093 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 11 file(s) not represented in the graph (top: (none) 3, .bat 2, .ico 1)
 
 ## Summary
-- 6717 nodes · 11740 edges · 996 communities (211 shown, 785 thin omitted)
-- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 217 edges (avg confidence: 0.85)
+- 6719 nodes · 11750 edges · 1012 communities (209 shown, 803 thin omitted)
+- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 218 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `1a63fdc8`
+- Built from commit: `f651f012`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- Overlay_Manager.cpp
 - Combat_Supporter_Data.cpp
 - Combat_Simulator_Manager.cpp
 - Refine_Simulator_View.cpp
 - Ark_Gem_Finder_View.cpp
 - Accessory_Finder_View.cpp
-- LostArkMultiTool.Views.TrackerManager
+- LostArkMultiTool.Models.GrowthData
 - Combat_Phase_Editor.cpp
 - Tracker_View.cpp
 - Application.cpp
@@ -44,7 +43,7 @@
 - Export CombatData
 - json
 - Refine_Book_Finder_View.cpp
-- JSON_Value.cpp
+- end
 - DX11_Renderer.cpp
 - Market_Refine_Simulation_Service.cpp
 - Combat_State.cpp
@@ -71,7 +70,7 @@
 - Dialog
 - Vision_Manager.cpp
 - Combat_Regression.cpp
-- AuctionGemPriceService::FetchPrices
+- WinHTTP_Client.cpp
 - Local_Time.cpp
 - Season
 - DPAPI_Key_Store.cpp
@@ -90,7 +89,7 @@
 - Mini_Tool_Panel.cpp
 - MarketRefineBookPriceService::ApplyQuotes
 - Calculate
-- DX11Renderer::Impl::Resize
+- TransmuteSolver
 - Gem_Catalog.cpp
 - Refine_Book_Finder_Manager.cpp
 - Price Alarm
@@ -98,7 +97,7 @@
 - Load
 - Buff_Panel.cpp
 - Combat_Extra_State.cpp
-- Work-Dashboard.py
+- json
 - Gem Quote
 - Label
 - WinHTTP_Market_API.cpp
@@ -116,7 +115,7 @@
 - size_t
 - Page_Layout.cpp
 - Ark_Gem_Finder_Manager.cpp
-- Gem_Finder_Manager.cpp
+- LostArkMultiTool.Core.ServerConfigChecker
 - Bound_Gem_Data.cpp
 - JSONValue
 - CompactWithMap
@@ -128,11 +127,11 @@
 - Update_Installer.cpp
 - KeyedValue
 - Main_Window_Clipboard.cpp
-- CountingTool
+- OverlayManager::Initialize
 - Refine_Simulator_Manager_Lookup.cpp
-- ParseDigits
+- Boss_Health_Detector.cpp
 - Overlay_Panel.cpp
-- Number_Format.cpp
+- FindKind
 - json_sax_dom_parser
 - Main_Window_IME.cpp
 - Bound_Gem_Roster_Data.cpp
@@ -145,16 +144,16 @@
 - Boss_Timer_Detector.cpp
 - Infusion_Calculator_Manager.cpp
 - Application_Server_Check.cpp
-- Check-Phase2Pairs.py
+- OverlayNotifier::AskDateRange
 - Make-Structure.py
 - Character_Armory.cpp
 - ScreenCaptureService::Impl
 - Text_Recognizer.cpp
 - Application_Shell_Render.cpp
 - App_Logger.cpp
-- LostArkMultiTool.Core.APIKeyStore
+- ResultWriter
 - InfoRow
-- vector
+- string_view
 - GetArkCorePoints
 - Overlay_Settings.cpp
 - data
@@ -174,15 +173,14 @@
 - LostArkMultiTool::Core
 - TakePendingNotice
 - vector
-- FormatAmount
 - LostArkMultiTool::Core::CrashReporter
 - LostArkMultiTool::Services
-- Make-Icon.py
+- CursorShape
 - Infusion_Calculator.cpp
 - Paradise_Panel.cpp
 - Character_Panel.cpp
 - API_Key_Dialog.cpp
-- Refine_Data.cpp
+- MarketEngravingPriceService::FetchQuotes
 - Crash_Reporter.cpp
 - Server_Config_Checker.cpp
 - wstring
@@ -199,15 +197,15 @@
 - LostArkMultiTool::Models
 - LostArkMultiTool::Core
 - LostArkMultiTool::Models::CombatSupporterData
-- LostArkMultiTool.Services.JSONFileStore
+- LostArkMultiTool.Models.BoundGemRosterData
 - GlyphPart
 - Combat_Simulator_View.cpp
 - Main_Window_Icon.cpp
 - Application_Tool_Navigation.cpp
 - Tool_Manager.cpp
-- Server_Config.ixx
-- Character.cpp
-- SortRows
+- MessageDialog::MessageDialog
+- string
+- Application::Run
 - PopupMenu
 - LostArkMultiTool::Core::SelfTest
 - size_t
@@ -218,12 +216,12 @@
 - ParseScore
 - COMPtr
 - Roster_Change_Service.cpp
-- GemFinderView::Render
+- DX11_Renderer.ixx
 - loa-feature-ui.md
 - NameplateMemory::FindOwnNameplate
 - LostArkMultiTool::Services
 - wstring
-- RowResult
+- map
 - Grid.cpp
 - GetQuantity
 - LostArkMultiTool::Models::CombatPhaseData
@@ -245,9 +243,9 @@
 - LostArkMultiTool::Core::CombatRegression
 - LostArkMultiTool::Views::MainWindowClipboard
 - LostArkMultiTool::Views
-- LostArkMultiTool.Core.Notifier
+- Toast_Host.cpp
 - FindEquipmentTable
-- uint8_t
+- FrameImage::FromRows
 - RectF
 - LostArkMultiTool::Views::MainWindowIME
 - LostArkMultiTool::Views::MainWindowInput
@@ -276,7 +274,7 @@
 - GetBraceletWeaponLines
 - Character_Info.ixx
 - Number_Format.ixx
-- string
+- Growth_Data_Repository.ixx
 - Gem_Finder_View.cpp
 - LostArkMultiTool::Services
 - Renderer.ixx
@@ -295,7 +293,7 @@
 - LostArkMultiTool::Vision
 - LostArkMultiTool::Views
 - LostArkMultiTool::Vision
-- Refresh_Settings.ixx
+- Market_Item.ixx
 - LostArkMultiTool::Views
 - LostArkMultiTool::Views
 - LostArkMultiTool::Views
@@ -305,17 +303,16 @@
 - TextBox::Render
 - GetVambraceGradeBonuses
 - LostArkMultiTool::Views
-- LostArkMultiTool::Models
+- Notifier.ixx
 - namespace
-- LostArkMultiTool::Models
+- function
 - LostArkMultiTool::Vision
 - LostArkMultiTool::Vision
 - LostArkMultiTool::Views
 - APIKeyDialog::APIKeyDialog
 - .SetCursor
-- InfusionCalculatorManager::Render
 - LostArkMultiTool::Views
-- LostArkMultiTool::Views
+- InputEvent
 - OverlaySetupView::FindElement
 - LostArkMultiTool::Views
 - LostArkMultiTool::Views
@@ -355,9 +352,11 @@
 - Rate_Limit_State.ixx
 - Singleton.ixx
 - Text_Encoding.ixx
-- Weekly_Record.ixx
+- LostArkMultiTool.Models.WeeklyRecord
 - WinHTTP_Client.ixx
-- InfusionCalculatorManager::InfusionCalculatorManager
+- OverlayNotifier::Render
+- OverlayManager::GetOverlayArea
+- OverlayManager::RenderToolbar
 - OverlaySetupView::GetCursor
 - OverlaySetupView::HandleInput
 - OverlaySetupView::OverlaySetupView
@@ -384,8 +383,8 @@
   Finder_Manager_Base.cpp → ThirdParty/nlohmann/json.hpp
 - `RefineSimulatorManager::HandleAPIKeyError()` --references--> `string`  [EXTRACTED]
   Refine_Simulator_Manager.cpp → ThirdParty/nlohmann/json.hpp
-- `Reporter` --references--> `string`  [EXTRACTED]
-  Self_Test.cpp → ThirdParty/nlohmann/json.hpp
+- `GetKindName()` --references--> `data`  [EXTRACTED]
+  Infusion_Calculator_Manager.cpp → ThirdParty/nlohmann/json.hpp
 
 ## Import Cycles
 - None detected.
@@ -393,11 +392,7 @@
 ## Hyperedges (group relationships)
 - **멀티툴 시세/기록 탭 묶음** — readme_bound_calc, readme_gem_finder, readme_paradise_tracker, readme_relic_book, readme_accessory_finder, readme_enhance_book, readme_gem_price [EXTRACTED 1.00]
 
-## Communities (996 total, 785 thin omitted)
-
-### Community 0 - "Overlay_Manager.cpp"
-Cohesion: 0.06
-Nodes (11): OverlayManager::FindPanel(), OverlayManager::GetOverlayArea(), OverlayManager::HandleInput(), OverlayManager::HandleToolbarInput(), OverlayManager::RenderToolbar(), OverlayManager::ResetElementPosition(), OverlayManager::SetElementAlpha(), OverlayManager::SetElementVisible() (+3 more)
+## Communities (1012 total, 803 thin omitted)
 
 ### Community 1 - "Combat_Supporter_Data.cpp"
 Cohesion: 0.09
@@ -419,9 +414,9 @@ Nodes (19): ArkGemFinderView::ArkGemFinderView(), ArkGemFinderView::DrawStatCard
 Cohesion: 0.08
 Nodes (21): AccessoryFinderView::AccessoryFinderView(), AccessoryFinderView::GetScrollGrade(), AccessoryFinderView::GetScrollPart(), AccessoryFinderView::Layout(), AccessoryFinderView::MakeOptionSlots(), AccessoryFinderView::Render(), AccessoryFinderView::RenderCards(), AccessoryFinderView::RenderEmptyState() (+13 more)
 
-### Community 6 - "LostArkMultiTool.Views.TrackerManager"
-Cohesion: 0.12
-Nodes (17): LostArkMultiTool::Services(), LostArkMultiTool::Core(), LostArkMultiTool::Core(), LostArkMultiTool::Services(), LostArkMultiTool.Core.GrowthCalculator, LostArkMultiTool.Core.GrowthDataRepository, LostArkMultiTool.Core.RosterService, LostArkMultiTool.Models.CharacterInfo (+9 more)
+### Community 6 - "LostArkMultiTool.Models.GrowthData"
+Cohesion: 0.22
+Nodes (7): LostArkMultiTool::Models(), LostArkMultiTool.Core.RosterService, LostArkMultiTool.Models.GrowthData, LostArkMultiTool.Models.Season, LostArkMultiTool.Services.RosterChangeService, LostArkMultiTool::Services(), LostArkMultiTool::Core()
 
 ### Community 7 - "Combat_Phase_Editor.cpp"
 Cohesion: 0.12
@@ -432,8 +427,8 @@ Cohesion: 0.12
 Nodes (11): TrackerView::GetCursor(), TrackerView::HandleInput(), TrackerView::SetOnAddSeason(), TrackerView::SetOnAddWeek(), TrackerView::SetOnChartRangeChanged(), TrackerView::SetOnEditPeriod(), TrackerView::SetOnScoreEdited(), TrackerView::SetOnSeasonSelected() (+3 more)
 
 ### Community 9 - "Application.cpp"
-Cohesion: 0.11
-Nodes (11): Application::Application(), Application::OnInput(), Application::OnTrayCommand(), Application::Run(), Application::SaveAPIKey(), Application::SyncWindowTitle(), BuildWindowTitle(), Clock (+3 more)
+Cohesion: 0.13
+Nodes (8): Application::Application(), Application::OnInput(), Application::OnTrayCommand(), Application::SaveAPIKey(), Application::SyncWindowTitle(), BuildWindowTitle(), Clock, ToWideMessage()
 
 ### Community 10 - "Tracker_Manager.cpp"
 Cohesion: 0.06
@@ -444,16 +439,16 @@ Cohesion: 0.09
 Nodes (10): FindVambraceStep(), GetAdvancedBonuses(), GetArkCoreAncientGains(), GetCoefficientBasis(), GetCoefficientMeasuredAt(), GetGemFactors(), GetPassiveRankRatios(), GetPassiveRankTreeShares() (+2 more)
 
 ### Community 13 - "Crawl LopecSimulator"
-Cohesion: 0.06
-Nodes (37): apply(), crawl_character(), even_core_points(), group_of(), is_skipped(), measured_today(), number_values(), open_simulator() (+29 more)
+Cohesion: 0.07
+Nodes (33): apply(), crawl_character(), even_core_points(), group_of(), is_skipped(), measured_today(), number_values(), open_simulator() (+25 more)
 
 ### Community 14 - "Accessory_Finder_Manager.cpp"
 Cohesion: 0.09
-Nodes (7): AccessoryFinderManager::ApplyFilter(), AccessoryFinderManager::GetFinderView(), AccessoryFinderManager::GetTabTitle(), AccessoryFinderManager::Initialize(), AccessoryFinderManager::RequestSearch(), AccessoryFinderManager::ShowRequestError(), IsCovered()
+Nodes (6): AccessoryFinderManager::ApplyFilter(), AccessoryFinderManager::GetFinderView(), AccessoryFinderManager::GetTabTitle(), AccessoryFinderManager::Initialize(), AccessoryFinderManager::RequestSearch(), IsCovered()
 
 ### Community 15 - "Self_Test.cpp"
-Cohesion: 0.05
-Nodes (84): GetUnitPrice(), AuctionGemPriceService::AuctionGemPriceService(), CheckAPIKeyErrorMessage(), CheckAPIKeyNormalize(), CheckArmoryParsePaths(), CheckArmoryPhaseTwo(), CheckArmoryV11(), CheckAssetFetch() (+76 more)
+Cohesion: 0.06
+Nodes (79): GetUnitPrice(), AuctionGemPriceService::AuctionGemPriceService(), CheckAPIKeyErrorMessage(), CheckAPIKeyNormalize(), CheckArmoryParsePaths(), CheckArmoryPhaseTwo(), CheckArmoryV11(), CheckAssetFetch() (+71 more)
 
 ### Community 16 - "Combat Extra Component"
 Cohesion: 0.09
@@ -485,7 +480,7 @@ Nodes (16): BuildCharacter(), BuildCharacters(), BuildHistory(), BuildItem(), Bu
 
 ### Community 23 - "DX11 Renderer"
 Cohesion: 0.03
-Nodes (39): DX11Renderer::BeginFrame(), DX11Renderer::DrawImage(), DX11Renderer::EndFrame(), DX11Renderer::GetHeight(), DX11Renderer::GetTextLayoutCacheStats(), DX11Renderer::GetWidth(), DX11Renderer::Impl, DX11Renderer::Impl::GetTextLayoutCacheStats() (+31 more)
+Nodes (42): DX11Renderer::BeginFrame(), DX11Renderer::DrawImage(), DX11Renderer::EndFrame(), DX11Renderer::GetHeight(), DX11Renderer::GetTextLayoutCacheStats(), DX11Renderer::GetWidth(), DX11Renderer::Impl, DX11Renderer::Impl::EndFrame() (+34 more)
 
 ### Community 24 - "Engraving_Finder_View.cpp"
 Cohesion: 0.09
@@ -496,24 +491,24 @@ Cohesion: 0.06
 Nodes (11): Control::GetCursor(), Control::OnComposition(), Control::OnKeyDown(), Control::OnMouseDown(), Control::OnMouseDrag(), Control::OnMouseMove(), Control::OnMouseUp(), Control::OnMouseWheel() (+3 more)
 
 ### Community 26 - "Export CombatData"
-Cohesion: 0.10
-Nodes (16): build_extra(), build_source(), build_special_functions(), cpp_string(), find_component(), find_min_advanced(), format_array(), format_int_array() (+8 more)
+Cohesion: 0.09
+Nodes (19): build_extra(), build_source(), build_special_functions(), cpp_string(), find_component(), find_min_advanced(), format_array(), format_int_array() (+11 more)
 
 ### Community 27 - "json"
 Cohesion: 0.07
-Nodes (31): combat_power(), fetch_armory(), fingerprint(), main(), collect_supporters(), count_supporters(), item_level(), load_key_tool() (+23 more)
+Nodes (28): attack_log(), check(), load_fit(), main(), percent_log(), previous_log(), robust_fit(), summarize() (+20 more)
 
 ### Community 28 - "Refine_Book_Finder_View.cpp"
 Cohesion: 0.13
 Nodes (9): MakeColumns(), RefineBookFinderView::DrawStatCards(), RefineBookFinderView::FillGrid(), RefineBookFinderView::Layout(), RefineBookFinderView::RefineBookFinderView(), RefineBookFinderView::Render(), RefineBookFinderView::SetStatusText(), RefineBookFinderView::ShowMetallurgy() (+1 more)
 
-### Community 29 - "JSON_Value.cpp"
-Cohesion: 0.17
-Nodes (12): JSONValue::CreateArray(), JSONValue::CreateBool(), JSONValue::CreateNumber(), JSONValue::CreateObject(), JSONValue::CreateString(), JSONValue::GetType(), NodeKind, OrderedJSON (+4 more)
+### Community 29 - "end"
+Cohesion: 0.12
+Nodes (23): begin(), cbegin(), cend(), contains(), crbegin(), crend(), diff(), dump_float() (+15 more)
 
 ### Community 30 - "DX11_Renderer.cpp"
 Cohesion: 0.09
-Nodes (29): DX11Renderer::Clear(), DX11Renderer::DrawDashedLine(), DX11Renderer::DrawEllipse(), DX11Renderer::DrawLine(), DX11Renderer::DrawRect(), DX11Renderer::DrawRoundedRect(), DX11Renderer::FillEllipse(), DX11Renderer::FillRect() (+21 more)
+Nodes (22): DX11Renderer::DrawLine(), DX11Renderer::DrawRect(), DX11Renderer::DrawRoundedRect(), DX11Renderer::FillRect(), DX11Renderer::FillRoundedRect(), DX11Renderer::Impl::BeginFrame(), DX11Renderer::Impl::DrawDashedLine(), DX11Renderer::Impl::DrawLine() (+14 more)
 
 ### Community 31 - "Market_Refine_Simulation_Service.cpp"
 Cohesion: 0.10
@@ -552,8 +547,8 @@ Cohesion: 0.13
 Nodes (30): 로스트아크 멀티툴 README, 악세 검색기, 로스트아크 Open API 키, 5분마다 자동 갱신, 귀속재료 계산기, 전투력 시뮬레이터, 사용자 데이터 폴더 저장 (LocalAppData), 개발 환경 (C++23, Win32, D3D11, D2D) (+22 more)
 
 ### Community 41 - "Graphify ModuleEdges"
-Cohesion: 0.12
-Nodes (10): apply_module_edges(), find_file_nodes(), iter_sources(), make_edge(), module_node_id(), primary_name(), resolve_import(), run() (+2 more)
+Cohesion: 0.10
+Nodes (11): apply_module_edges(), find_file_nodes(), iter_sources(), make_edge(), module_node_id(), primary_name(), resolve_import(), run() (+3 more)
 
 ### Community 42 - "Buff_Detector.cpp"
 Cohesion: 0.29
@@ -568,12 +563,12 @@ Cohesion: 0.09
 Nodes (16): ApplyMaterialValues(), AssetCalculationService::AddAssetCalculatedListener(), AssetCalculationService::ApplyAllCharacterValues(), AssetCalculationService::AssetCalculationService(), AssetCalculationService::CalculateCharacterAssets(), AssetCalculationService::FetchMarketPrices(), AssetCalculationService::GetTopPrices(), GetCurrentPrice() (+8 more)
 
 ### Community 45 - "PointF"
-Cohesion: 0.20
-Nodes (4): DX11Renderer::DrawCurve(), DX11Renderer::FillCurveArea(), DX11Renderer::Impl::CreateCurveGeometry(), DX11Renderer::Impl::DrawCurve()
+Cohesion: 0.13
+Nodes (9): DX11Renderer::DrawCurve(), DX11Renderer::DrawEllipse(), DX11Renderer::FillCurveArea(), DX11Renderer::FillEllipse(), DX11Renderer::Impl::CreateCurveGeometry(), DX11Renderer::Impl::DrawCurve(), DX11Renderer::Impl::DrawEllipse(), DX11Renderer::Impl::FillEllipse() (+1 more)
 
 ### Community 46 - "LayoutProbeRenderer"
-Cohesion: 0.11
-Nodes (10): Application::OnResize(), LayoutProbeRenderer, m_marks, PROBE_CHARACTER_WIDTH, PROBE_LINE_HEIGHT, PROBE_SIZE, Mark, m_isRounded (+2 more)
+Cohesion: 0.09
+Nodes (14): Application::OnResize(), DX11Renderer::Clear(), DX11Renderer::DrawDashedLine(), DX11Renderer::Impl::Clear(), OverlayPanel::Render(), LayoutProbeRenderer, m_marks, PROBE_CHARACTER_WIDTH (+6 more)
 
 ### Community 47 - "size_t"
 Cohesion: 0.06
@@ -612,12 +607,12 @@ Cohesion: 0.05
 Nodes (12): ToWideMessage(), VisionManager::ApplyScanResults(), VisionManager::GetBossHealth(), VisionManager::GetBuffs(), VisionManager::GetCombatStats(), VisionManager::GetCurrentCharacter(), VisionManager::GetRosterCount(), VisionManager::GetVisionStatus() (+4 more)
 
 ### Community 59 - "Combat_Regression.cpp"
-Cohesion: 0.16
-Nodes (25): ApplyControl(), ApplyRow(), CharacterMeasure, m_columns, m_measure, m_rows, CheckCharacter(), CsvRow (+17 more)
+Cohesion: 0.15
+Nodes (30): ApplyControl(), ApplyRow(), CharacterMeasure, m_columns, m_measure, m_rows, CheckCharacter(), CsvRow (+22 more)
 
-### Community 60 - "AuctionGemPriceService::FetchPrices"
-Cohesion: 0.16
-Nodes (8): AuctionGemPriceService::ApplyPrice(), AuctionGemPriceService::ApplyPrices(), AuctionGemPriceService::EvaluateAlarms(), AuctionGemPriceService::FetchPrices(), AuctionGemPriceService::GetAllTargets(), AuctionGemPriceService::GetWatchedTargets(), AuctionGemPriceService::RecordDailyLowest(), AuctionGemPriceService::SetAlarm()
+### Community 60 - "WinHTTP_Client.cpp"
+Cohesion: 0.12
+Nodes (19): DateRangeDialog::Cancel(), MessageDialog::Answer(), EqualsIgnoreCase(), FindHeader(), HTTPNetworkError::HTTPNetworkError(), MakeHandle(), ReadRawHeaders(), ReadServerTime() (+11 more)
 
 ### Community 62 - "Local_Time.cpp"
 Cohesion: 0.19
@@ -628,20 +623,20 @@ Cohesion: 0.13
 Nodes (6): Season::FindWeekIndex(), Season::GetDisplayName(), Season::GetPeriodWeekCount(), Season::GetWeekStartDate(), Season::SetPeriod(), Season::SetRecords()
 
 ### Community 64 - "DPAPI_Key_Store.cpp"
-Cohesion: 0.19
-Nodes (6): DPAPIKeyStore::Load(), DPAPIKeyStore::Save(), LocalBlob, m_blob, MakeInputBlob(), WriteBinaryFile()
+Cohesion: 0.11
+Nodes (10): LostArkMultiTool::Core(), DPAPIKeyStore::Load(), DPAPIKeyStore::Save(), LocalBlob, m_blob, LostArkMultiTool::Services(), MakeInputBlob(), WriteBinaryFile() (+2 more)
 
 ### Community 65 - "JSON_Gem_Data_Repository.cpp"
 Cohesion: 0.22
-Nodes (18): IsNullOrMissing(), JSONGemDataRepository::BuildJSONText(), JSONGemDataRepository::ReadGemData(), MakeNumber(), ReadAlarms(), ReadBool(), ReadHistory(), ReadLastPrices() (+10 more)
+Nodes (19): CombatSimulatorStore::Load(), IsNullOrMissing(), JSONGemDataRepository::BuildJSONText(), JSONGemDataRepository::ReadGemData(), MakeNumber(), ReadAlarms(), ReadBool(), ReadHistory() (+11 more)
 
 ### Community 66 - "value_t"
 Cohesion: 0.20
 Nodes (10): type(), value_t, binary, boolean, discarded, null, number_float, number_integer (+2 more)
 
 ### Community 67 - "Frame_Image.cpp"
-Cohesion: 0.15
-Nodes (8): ClampRect(), FrameImage::Crop(), FrameImage::ToGray(), GrayImage::Crop(), GrayImage::FindInkBounds(), GrayImage::Invert(), GrayImage::Resize(), GrayImage::Threshold()
+Cohesion: 0.11
+Nodes (13): ClampRect(), FrameImage::Crop(), FrameImage::ToGray(), GrayImage::At(), GrayImage::Crop(), GrayImage::FindInkBounds(), GrayImage::GetOtsuLevel(), GrayImage::GrayImage() (+5 more)
 
 ### Community 70 - "FormatRate"
 Cohesion: 0.35
@@ -668,8 +663,8 @@ Cohesion: 0.17
 Nodes (8): DamagePanel::Calculate(), DamagePanel::DamagePanel(), DamagePanel::FormatShort(), DamagePanel::GetSizeButtonRect(), DamagePanel::GetTitleText(), DamagePanel::RenderContent(), FormatAmount(), GetStageColor()
 
 ### Community 80 - "Slider.cpp"
-Cohesion: 0.08
-Nodes (11): Grid::OnMouseDrag(), Grid::OnMouseMove(), LineChart::OnMouseMove(), Slider::GetCursor(), Slider::OnKeyDown(), Slider::OnMouseDown(), Slider::OnMouseDrag(), Slider::OnMouseUp() (+3 more)
+Cohesion: 0.11
+Nodes (6): Slider::GetCursor(), Slider::OnKeyDown(), Slider::OnMouseDown(), Slider::OnMouseUp(), Slider::Render(), Slider::Slider()
 
 ### Community 81 - "wstring"
 Cohesion: 0.15
@@ -688,12 +683,12 @@ Cohesion: 0.23
 Nodes (6): FindKind(), GetKeyword(), GetOrderIndex(), MarketRefineBookPriceService::ApplyQuotes(), MarketRefineBookPriceService::FetchQuotes(), RemoveSpaces()
 
 ### Community 85 - "Calculate"
-Cohesion: 0.15
-Nodes (11): Calculate(), CalculateExpectedTries(), CalculateMaxTries(), GetUnitCost(), IsPriceMissing(), MakeDistribution(), PickPercentile(), SimulateSlot() (+3 more)
+Cohesion: 0.06
+Nodes (25): LostArkMultiTool::Services(), LostArkMultiTool.Core.RefineSimulationService, LostArkMultiTool.Models.RefineData, LostArkMultiTool.Models.RefinePlan, LostArkMultiTool.Services.RefineCalculator, Calculate(), CalculateExpectedTries(), CalculateMaxTries() (+17 more)
 
-### Community 86 - "DX11Renderer::Impl::Resize"
-Cohesion: 0.38
-Nodes (4): DX11Renderer::Impl::EndFrame(), DX11Renderer::Impl::Resize(), DX11Renderer::Impl::SetDPI(), IsDeviceLost()
+### Community 86 - "TransmuteSolver"
+Cohesion: 0.13
+Nodes (13): LineState, m_bothWrong, m_gradeWrong, m_kindWrong, m_ok, StateValue, m_chance, m_transmutes (+5 more)
 
 ### Community 87 - "Gem_Catalog.cpp"
 Cohesion: 0.26
@@ -723,9 +718,9 @@ Nodes (7): BuffPanel::BuffPanel(), BuffPanel::GetRemaining(), BuffPanel::GetTitl
 Cohesion: 0.18
 Nodes (13): Clamp(), GetMainStatGain(), GetVambraceGain(), GetVambraceGradeForLevel(), GetVambraceGradeRate(), IsIn(), IsNone(), IsSpace() (+5 more)
 
-### Community 96 - "Work-Dashboard.py"
-Cohesion: 0.12
-Nodes (12): build_state(), describe_tool(), git(), Handler, main(), now_text(), read_agent(), read_changes() (+4 more)
+### Community 96 - "json"
+Cohesion: 0.07
+Nodes (25): operator "" _json(), combat_power(), fetch_armory(), fingerprint(), main(), collect_supporters(), count_supporters(), item_level() (+17 more)
 
 ### Community 97 - "Gem Quote"
 Cohesion: 0.29
@@ -736,8 +731,8 @@ Cohesion: 0.24
 Nodes (5): Label::Label(), Label::MeasureHeight(), Label::Render(), Label::SetColor(), Label::SetText()
 
 ### Community 99 - "WinHTTP_Market_API.cpp"
-Cohesion: 0.05
-Nodes (60): DateRangeDialog::Cancel(), ParseJSONText(), MessageDialog::Answer(), EqualsIgnoreCase(), FindHeader(), HTTPNetworkError::HTTPNetworkError(), MakeHandle(), ReadRawHeaders() (+52 more)
+Cohesion: 0.06
+Nodes (53): JSONValue::CreateArray(), JSONValue::CreateBool(), JSONValue::CreateNumber(), JSONValue::CreateObject(), JSONValue::CreateString(), JSONValue::GetType(), NodeKind, OrderedJSON (+45 more)
 
 ### Community 101 - "Overlay_Setup_View.cpp"
 Cohesion: 0.26
@@ -745,7 +740,7 @@ Nodes (8): GetCardContent(), MapRect(), OverlaySetupView::Layout(), OverlaySetup
 
 ### Community 102 - "RectF"
 Cohesion: 0.06
-Nodes (29): BossPanel::BossPanel(), BossPanel::FormatDamageLine(), BossPanel::GetTitleText(), BossPanel::HandleInput(), BossPanel::Render(), BossPanel::RenderContent(), DrawGameText(), CombatSimulatorView::HandleInput() (+21 more)
+Nodes (30): BossPanel::BossPanel(), BossPanel::FormatDamageLine(), BossPanel::GetDamagePerSecond(), BossPanel::GetTitleText(), BossPanel::HandleInput(), BossPanel::Render(), BossPanel::RenderContent(), DrawGameText() (+22 more)
 
 ### Community 103 - "Rate Limit State"
 Cohesion: 0.33
@@ -760,8 +755,8 @@ Cohesion: 0.33
 Nodes (5): Clock, GetClockTicks(), IntervalTimer::Poll(), IntervalTimer::Start(), MillisecondsToTicks()
 
 ### Community 107 - "Make-BuffTemplates.py"
-Cohesion: 0.18
-Nodes (23): classify(), column_runs(), cut_column(), dice(), find_icons(), is_cream(), is_gold(), is_green() (+15 more)
+Cohesion: 0.13
+Nodes (26): classify(), column_runs(), cut_column(), dice(), find_icons(), is_cream(), is_gold(), is_green() (+18 more)
 
 ### Community 109 - "Enchant_Scroll_Search_Service.cpp"
 Cohesion: 0.18
@@ -772,8 +767,8 @@ Cohesion: 0.19
 Nodes (11): GearFactorComponent::GetFactor(), GearFactorComponent::GetKind(), GemFactorComponent::GetFactor(), GemFactorComponent::GetKind(), GetGemValue(), GetQualityValue(), GetRatio(), GetStatGain() (+3 more)
 
 ### Community 114 - "LostArkMultiTool.Views.CombatSimulatorManager"
-Cohesion: 0.10
-Nodes (20): LostArkMultiTool::Services(), LostArkMultiTool::Models::CombatCoefficientData(), LostArkMultiTool::Core(), LostArkMultiTool::Views(), LostArkMultiTool::Core(), CombatPowerCalculator::Calculate(), LostArkMultiTool::Core(), LostArkMultiTool::Views() (+12 more)
+Cohesion: 0.08
+Nodes (26): LostArkMultiTool::Services(), LostArkMultiTool::Models::CombatCoefficientData(), LostArkMultiTool::Core(), LostArkMultiTool::Views(), LostArkMultiTool::Core(), CombatPowerCalculator::AddComponent(), CombatPowerCalculator::Calculate(), LostArkMultiTool::Core() (+18 more)
 
 ### Community 115 - "Overlay_Setup_Manager.cpp"
 Cohesion: 0.08
@@ -791,13 +786,13 @@ Nodes (8): DrawCard(), DrawCardWithHeader(), DrawEmptyState(), DrawStatCard(), D
 Cohesion: 0.05
 Nodes (28): ArkGemFinderManager::ApplyQuotes(), ArkGemFinderManager::ChangeQuantity(), ArkGemFinderManager::FinishRosterSync(), ArkGemFinderManager::GetMarketView(), ArkGemFinderManager::GetSelectedCharacter(), ArkGemFinderManager::GetTabTitle(), ArkGemFinderManager::Initialize(), ArkGemFinderManager::LoadCharacterList() (+20 more)
 
-### Community 120 - "Gem_Finder_Manager.cpp"
-Cohesion: 0.06
-Nodes (52): LostArkMultiTool::Views(), LostArkMultiTool::Views(), AuctionGemPriceService::GetSettings(), AuctionGemPriceService::RemoveAlarm(), AuctionGemPriceService::UpdateAlarmState(), AuctionGemPriceService::UpdateSettings(), LostArkMultiTool::Models(), LostArkMultiTool::Core() (+44 more)
+### Community 120 - "LostArkMultiTool.Core.ServerConfigChecker"
+Cohesion: 0.23
+Nodes (6): LostArkMultiTool::Services(), LostArkMultiTool.Core.ServerConfigChecker, LostArkMultiTool.Models.ServerConfig, LostArkMultiTool.Services.GistServerConfigChecker, LostArkMultiTool::Core(), LostArkMultiTool::Models()
 
 ### Community 122 - "JSONValue"
-Cohesion: 0.20
-Nodes (16): CombatSimulatorStore::BuildJSONText(), CombatSimulatorStore::Load(), CombatSimulatorStore::ReadSettings(), MakeNumber(), MakeNumbers(), MakeObject(), MakeString(), MakeStrings() (+8 more)
+Cohesion: 0.22
+Nodes (15): CombatSimulatorStore::BuildJSONText(), CombatSimulatorStore::ReadSettings(), MakeNumber(), MakeNumbers(), MakeObject(), MakeString(), MakeStrings(), ReadArray() (+7 more)
 
 ### Community 123 - "CompactWithMap"
 Cohesion: 0.35
@@ -831,25 +826,25 @@ Nodes (13): FindKeyed(), GetAccessoryOptions(), GetArkGemPerLevel(), GetAvatarPe
 Cohesion: 0.13
 Nodes (9): ClipboardSession, m_isOpen, GetText(), GlobalLockGuard, m_data, m_memory, GlobalMemory, m_memory (+1 more)
 
-### Community 137 - "CountingTool"
-Cohesion: 0.11
-Nodes (3): OverlayManager::Initialize(), CountingTool, m_updateCount
-
 ### Community 138 - "Refine_Simulator_Manager_Lookup.cpp"
 Cohesion: 0.13
 Nodes (14): ArmorySource, SOURCE_GEAR, SOURCE_NONE, SOURCE_VAMBRACE, ReadSlotStage(), RefineSimulatorManager::ApplyArmory(), RefineSimulatorManager::LoadRosterHoldings(), RefineSimulatorManager::RequestLookup() (+6 more)
 
-### Community 139 - "ParseDigits"
-Cohesion: 0.13
-Nodes (9): FormatCurrentLines(), InfusionCalculatorManager::ApplyArmory(), InfusionCalculatorManager::FindCorePrice(), InfusionCalculatorManager::GetTabTitle(), InfusionCalculatorManager::OnInputChanged(), ParseDigits(), ToInputState(), ToOptionalText() (+1 more)
+### Community 139 - "Boss_Health_Detector.cpp"
+Cohesion: 0.20
+Nodes (9): BossHealthDetector::Detect(), BossHealthDetector::GetBarArea(), BossHealthDetector::MakeTextMask(), BossHealthDetector::Parse(), BossHealthDetector::ParseDigits(), BossHealthDetector::RepairCommaDigits(), BossHealthTracker::Feed(), BossPanel::DrawBarReplica() (+1 more)
 
 ### Community 140 - "Overlay_Panel.cpp"
-Cohesion: 0.09
-Nodes (17): CombatSimulatorView::GetCursor(), Grid::GetCursor(), InfusionCalculatorView::GetCursor(), ClampRect(), IsValidArea(), OverlayPanel::ClampInto(), OverlayPanel::GetCloseRect(), OverlayPanel::GetContentRect() (+9 more)
+Cohesion: 0.13
+Nodes (12): ClampRect(), IsValidArea(), OverlayPanel::ClampInto(), OverlayPanel::GetCloseRect(), OverlayPanel::GetContentRect(), OverlayPanel::GetGripRect(), OverlayPanel::GetHeaderRect(), OverlayPanel::GetTitleText() (+4 more)
+
+### Community 142 - "FindKind"
+Cohesion: 0.18
+Nodes (4): FindKind(), GetOrderIndex(), MarketArkGemPriceService::ApplyQuotes(), MarketArkGemPriceService::FetchQuotes()
 
 ### Community 143 - "json_sax_dom_parser"
 Cohesion: 0.06
-Nodes (33): back(), empty(), end_pos(), get_number_float(), get_number_unsigned(), get_position(), handle_diagnostic_positions_for_json_value(), handle_value() (+25 more)
+Nodes (32): back(), empty(), end_pos(), get_number_float(), get_number_unsigned(), get_position(), handle_diagnostic_positions_for_json_value(), handle_value() (+24 more)
 
 ### Community 144 - "Main_Window_IME.cpp"
 Cohesion: 0.17
@@ -860,12 +855,12 @@ Cohesion: 0.16
 Nodes (8): AddQuantities(), BoundGemRosterData::AddCharacter(), BoundGemRosterData::FindCharacter(), BoundGemRosterData::GetTotal(), BoundGemRosterData::HasUnassigned(), BoundGemRosterData::RecordHistory(), BoundGemRosterData::SetRoster(), HasAnyQuantity()
 
 ### Community 147 - "JSON_Bound_Gem_Repository.cpp"
-Cohesion: 0.18
-Nodes (8): BuildJSONText(), BuildQuantities(), FindIndex(), JSONBoundGemRepository::JSONBoundGemRepository(), JSONBoundGemRepository::Save(), ReadData(), ReadQuantities(), WriteJSONText()
+Cohesion: 0.20
+Nodes (7): BuildJSONText(), BuildQuantities(), FindIndex(), JSONBoundGemRepository::JSONBoundGemRepository(), JSONBoundGemRepository::Save(), ReadData(), ReadQuantities()
 
 ### Community 148 - "json.hpp"
 Cohesion: 0.03
-Nodes (27): adl_serializer, cend(), clear(), crbegin(), crend(), dump_integer(), from_json(), get_error_message() (+19 more)
+Nodes (28): adl_serializer, clear(), compares_unordered(), convert(), dump_integer(), from_json(), get_error_message(), get_impl_ptr() (+20 more)
 
 ### Community 149 - "Engraving_Quote.cpp"
 Cohesion: 0.24
@@ -876,28 +871,28 @@ Cohesion: 0.19
 Nodes (14): AppendSuffix(), JSONFileStore::JSONFileStore(), JSONFileStore::Load(), JSONFileStore::Save(), JSONFileStore::TryImport(), LoadStatus, CORRUPTED, LOADED (+6 more)
 
 ### Community 153 - "LostArkMultiTool.Core.Renderer"
-Cohesion: 0.07
-Nodes (50): LostArkMultiTool::Views(), LostArkMultiTool::Views(), LostArkMultiTool::Views::UI(), LostArkMultiTool::Views(), LostArkMultiTool::Views::UI(), LostArkMultiTool::Views(), LostArkMultiTool::Views::UI(), LostArkMultiTool::Views::UI() (+42 more)
+Cohesion: 0.05
+Nodes (66): LostArkMultiTool::Views(), LostArkMultiTool::Views(), LostArkMultiTool::Views::UI(), LostArkMultiTool::Views(), LostArkMultiTool::Views::UI(), LostArkMultiTool::Views(), LostArkMultiTool::Views::UI(), LostArkMultiTool::Views::UI() (+58 more)
 
 ### Community 154 - "Boss_Timer_Detector.cpp"
-Cohesion: 0.05
-Nodes (45): BossHealthDetector::Detect(), BossHealthDetector::GetBarArea(), BossHealthDetector::MakeTextMask(), BossHealthDetector::Parse(), BossHealthDetector::ParseDigits(), BossHealthDetector::RepairCommaDigits(), BossHealthTracker::Feed(), BossPanel::DrawBarReplica() (+37 more)
+Cohesion: 0.07
+Nodes (37): BossTimerDetector::Detect(), BossTimerDetector::DetectRaidSize(), BossTimerDetector::FindEnrageSeconds(), BossTimerDetector::FindRaidSize(), BossTimerDetector::GetEnrageArea(), BossTimerDetector::GetGuardianArea(), BossTimerDetector::IsGuardianStage(), BossTimerDetector::ParseClock() (+29 more)
 
 ### Community 155 - "Infusion_Calculator_Manager.cpp"
-Cohesion: 0.08
-Nodes (36): FormatCompact(), FormatCompactCount(), FormatCompactGold(), FormatCount(), FormatEnchantValue(), FormatGold(), FormatGrade(), FormatLines() (+28 more)
+Cohesion: 0.07
+Nodes (44): FormatCompact(), FormatCompactCount(), FormatCompactGold(), FormatCount(), FormatCurrentLines(), FormatEnchantValue(), FormatGold(), FormatGrade() (+36 more)
 
 ### Community 156 - "Application_Server_Check.cpp"
 Cohesion: 0.13
 Nodes (12): Application::AskOpenDownloadPage(), Application::LockForMaintenance(), Application::ShowStartupNotices(), Application::StartAutoUpdate(), IsWebURL(), ToTrimmedText(), GistServerConfigChecker::Fetch(), LoadCachedConfig() (+4 more)
 
-### Community 157 - "Check-Phase2Pairs.py"
-Cohesion: 0.22
-Nodes (10): attack_log(), check(), load_fit(), main(), percent_log(), previous_log(), robust_fit(), summarize() (+2 more)
+### Community 157 - "OverlayNotifier::AskDateRange"
+Cohesion: 0.27
+Nodes (5): OverlayNotifier::AskDateRange(), OverlayNotifier::AskYesNo(), OverlayNotifier::SetToastListener(), OverlayNotifier::ShowMessage(), OverlayNotifier::ShowToast()
 
 ### Community 159 - "Make-Structure.py"
-Cohesion: 0.15
-Nodes (18): clean_comment(), detect_tech(), func_name(), guess(), load_filters(), looks_func(), main(), name_desc() (+10 more)
+Cohesion: 0.14
+Nodes (19): render(), clean_comment(), detect_tech(), func_name(), guess(), load_filters(), looks_func(), main() (+11 more)
 
 ### Community 163 - "Character_Armory.cpp"
 Cohesion: 0.33
@@ -919,17 +914,13 @@ Nodes (4): Application::FindTabAt(), Application::GetContentRect(), Application:
 Cohesion: 0.24
 Nodes (10): AppLogger::Error(), AppLogger::GetLogDirectory(), AppLogger::Info(), AppLogger::RotateIfNeeded(), AppLogger::Warning(), AppLogger::Write(), GetLevelText(), MakeLogPath() (+2 more)
 
-### Community 171 - "LostArkMultiTool.Core.APIKeyStore"
-Cohesion: 0.22
-Nodes (4): LostArkMultiTool::Core(), LostArkMultiTool::Services(), LostArkMultiTool.Core.APIKeyStore, LostArkMultiTool.Services.DPAPIKeyStore
-
 ### Community 172 - "InfoRow"
 Cohesion: 0.20
 Nodes (8): ElementSpec, m_description, m_id, m_title, InfoRow, m_color, m_label, m_value
 
-### Community 173 - "vector"
-Cohesion: 0.19
-Nodes (10): GemFinderView::GemFinderView(), GemFinderView::SetChart(), GemFinderView::SetRateLimitText(), GemFinderView::SetStatusText(), MakeAlarmColumns(), MakeCategoryItems(), MakeGemItems(), MakeIntervalItems() (+2 more)
+### Community 173 - "string_view"
+Cohesion: 0.29
+Nodes (5): OverlayManager::FindPanel(), OverlayManager::ResetElementPosition(), OverlayManager::SetElementAlpha(), OverlayManager::SetElementVisible(), OverlayManager::TogglePanel()
 
 ### Community 175 - "Overlay_Settings.cpp"
 Cohesion: 0.11
@@ -940,12 +931,12 @@ Cohesion: 0.10
 Nodes (19): AddPolishPart(), AddRefinePart(), AddSlot(), ApplyEnchantLine(), ApplyPolishFlash(), ApplyRefineStage(), ApplySlotPhase(), BuildPhaseState() (+11 more)
 
 ### Community 178 - "create"
-Cohesion: 0.26
-Nodes (8): create(), get_ref_impl(), invalid_iterator, other_error, out_of_range, parse_error, byte, type_error
+Cohesion: 0.23
+Nodes (9): AccessoryFinderManager::ShowRequestError(), create(), get_ref_impl(), invalid_iterator, other_error, out_of_range, parse_error, byte (+1 more)
 
 ### Community 179 - "Infusion_Calculator_Store.cpp"
-Cohesion: 0.19
-Nodes (9): FindKindIndex(), InfusionCalculatorStore::Load(), InfusionCalculatorStore::Save(), InfusionCalculatorStore::SetCharacter(), InfusionCalculatorStore::SetRequest(), MakeNumber(), MakeString(), ReadBool() (+1 more)
+Cohesion: 0.17
+Nodes (10): FindKindIndex(), InfusionCalculatorStore::Load(), InfusionCalculatorStore::Save(), InfusionCalculatorStore::SetCharacter(), InfusionCalculatorStore::SetRequest(), MakeNumber(), MakeString(), ReadBool() (+2 more)
 
 ### Community 180 - "Market_Finder_Manager_Base.cpp"
 Cohesion: 0.11
@@ -983,17 +974,13 @@ Nodes (5): OverlayPlaceholderTool::GetCursor(), OverlayPlaceholderTool::GetTabTi
 Cohesion: 0.23
 Nodes (7): ArkGemFinderView::SetChart(), ArkGemFinderView::SetPriceChart(), ArkGemFinderView::SetStatusText(), ArkGemFinderView::ShowChaos(), ArkGemFinderView::ShowOrder(), MakeBoundGemColumns(), MakeColumns()
 
-### Community 198 - "FormatAmount"
-Cohesion: 0.22
-Nodes (8): FormatAmount(), GemFinderView::BuildStatCards(), GemFinderView::GetTargetPrice(), GemFinderView::SetTargetPrice(), GemFinderView::ShowAlarms(), GemFinderView::ShowRows(), GetAlarmRowStyle(), GetStateText()
-
-### Community 201 - "Make-Icon.py"
-Cohesion: 0.32
-Nodes (4): diagonal_gradient(), lerp(), render(), vertical_gradient()
+### Community 201 - "CursorShape"
+Cohesion: 0.33
+Nodes (5): CombatSimulatorView::GetCursor(), Grid::GetCursor(), InfusionCalculatorManager::GetCursor(), InfusionCalculatorView::GetCursor(), OverlayPanel::GetCursor()
 
 ### Community 202 - "Infusion_Calculator.cpp"
-Cohesion: 0.08
-Nodes (27): Calculate(), CalculateBothMean(), CalculateCost(), CalculateOptionChance(), CalculatePart(), CalculatePhase(), CalculatePhaseFirstChance(), CountGoalLines() (+19 more)
+Cohesion: 0.16
+Nodes (14): Calculate(), CalculateBothMean(), CalculateCost(), CalculateOptionChance(), CalculatePart(), CalculatePhase(), CalculatePhaseFirstChance(), CountGoalLines() (+6 more)
 
 ### Community 205 - "Paradise_Panel.cpp"
 Cohesion: 0.22
@@ -1004,12 +991,8 @@ Cohesion: 0.14
 Nodes (9): CharacterPanel::CharacterPanel(), CharacterPanel::GetChangeRect(), CharacterPanel::GetRefreshRect(), CharacterPanel::GetRowRect(), CharacterPanel::GetTitleText(), CharacterPanel::GetVisibleRowCount(), CharacterPanel::HandleContentInput(), CharacterPanel::RenderContent() (+1 more)
 
 ### Community 207 - "API_Key_Dialog.cpp"
-Cohesion: 0.14
-Nodes (8): APIKeyDialog::LayoutContent(), APIKeyDialog::MeasureContentHeight(), APIKeyDialog::Save(), APIKeyDialog::ShowError(), IsAPIKeyFormat(), IsBase64URLCharacter(), NormalizeAPIKey(), StartsWithBearer()
-
-### Community 208 - "Refine_Data.cpp"
-Cohesion: 0.22
-Nodes (6): FindBandIndex(), GetBandCount(), GetStoneMaterial(), GetSuccessRate(), GetSupportCount(), GetSupportMaterial()
+Cohesion: 0.15
+Nodes (7): APIKeyDialog::LayoutContent(), APIKeyDialog::MeasureContentHeight(), APIKeyDialog::Save(), IsAPIKeyFormat(), IsBase64URLCharacter(), NormalizeAPIKey(), StartsWithBearer()
 
 ### Community 211 - "Crash_Reporter.cpp"
 Cohesion: 0.12
@@ -1024,8 +1007,8 @@ Cohesion: 0.20
 Nodes (7): CalculatorManager::FindMaterialPrice(), CalculatorManager::GetBackgroundStatus(), CalculatorManager::GetSelectedCharacterName(), CalculatorManager::RefreshRoster(), CalculatorManager::SyncRoster(), CalculatorManager::UpdateChart(), ToChartDateLabel()
 
 ### Community 219 - "Infusion_Calculator_View.cpp"
-Cohesion: 0.07
-Nodes (19): CombatSimulatorView::SetCharacterName(), CombatSimulatorView::SetGemText(), CombatSimulatorView::SetQualityTarget(), CombatSimulatorView::SetQualityText(), Grid::SetCellEditText(), GetCardHeight(), InfusionCalculatorView::GetInput(), InfusionCalculatorView::PlaceBody() (+11 more)
+Cohesion: 0.05
+Nodes (27): CombatSimulatorView::SetOnCardEdited(), CombatSimulatorView::SetOnGearCellEdited(), CombatSimulatorView::SetOnGemCellEdited(), CombatSimulatorView::SetOnGemTargetSelected(), CombatSimulatorView::SetOnQualityChanged(), CombatSimulatorView::SetOnSearch(), Grid::SetEditInput(), Grid::SetOnCellClicked() (+19 more)
 
 ### Community 223 - "JSON_Price_History_Repository.cpp"
 Cohesion: 0.26
@@ -1033,7 +1016,7 @@ Nodes (7): BuildJSONText(), IsNullOrMissing(), JSONPriceHistoryRepository::JSONP
 
 ### Community 224 - "LostArkMultiTool.Core.APPConstants"
 Cohesion: 0.05
-Nodes (26): LostArkMultiTool::Core(), LostArkMultiTool::Models(), LostArkMultiTool::Core(), LostArkMultiTool::Models(), FindKind(), GetOrderIndex(), LostArkMultiTool::Services(), MarketArkGemPriceService::ApplyQuotes() (+18 more)
+Nodes (56): LostArkMultiTool::Views(), LostArkMultiTool::Views(), LostArkMultiTool::Core(), LostArkMultiTool::Models(), LostArkMultiTool::Views(), LostArkMultiTool::Core(), LostArkMultiTool::Models(), LostArkMultiTool::Views() (+48 more)
 
 ### Community 239 - "Finder_Manager_Base.cpp"
 Cohesion: 0.13
@@ -1043,25 +1026,29 @@ Nodes (5): FinderManagerBase::GetCursor(), FinderManagerBase::HandleAPIKeyError(
 Cohesion: 0.18
 Nodes (7): BuffDetector::ParseSeconds(), BuffDetector::ReadText(), Classify(), ToBits(), GetBuffGlyphs(), GetBuffIcons(), GetBuffSkills()
 
-### Community 248 - "LostArkMultiTool.Services.JSONFileStore"
-Cohesion: 0.07
-Nodes (20): LostArkMultiTool::Models(), LostArkMultiTool::Core(), LostArkMultiTool::Models(), LostArkMultiTool::Services(), LostArkMultiTool::Services(), LostArkMultiTool::Services(), LostArkMultiTool.Core.BoundGemRepository, LostArkMultiTool.Core.RefineSimulationService (+12 more)
+### Community 248 - "LostArkMultiTool.Models.BoundGemRosterData"
+Cohesion: 0.15
+Nodes (8): LostArkMultiTool::Models(), LostArkMultiTool::Core(), LostArkMultiTool::Models(), LostArkMultiTool::Services(), LostArkMultiTool.Core.BoundGemRepository, LostArkMultiTool.Models.BoundGemData, LostArkMultiTool.Models.BoundGemRosterData, LostArkMultiTool.Services.JSONBoundGemRepository
 
 ### Community 251 - "GlyphPart"
 Cohesion: 0.29
 Nodes (7): GlyphKind, GLYPH_DIGIT, GLYPH_DOT, GLYPH_UNIT, GlyphPart, m_kind, m_shape
 
 ### Community 254 - "Combat_Simulator_View.cpp"
-Cohesion: 0.06
-Nodes (33): BuildNoteText(), CardCell, m_column, m_row, CombatSimulatorView::CombatSimulatorView(), CombatSimulatorView::Layout(), CombatSimulatorView::OnCardChoice(), CombatSimulatorView::SetGemTargetIndex() (+25 more)
+Cohesion: 0.08
+Nodes (24): BuildNoteText(), CardCell, m_column, m_row, CombatSimulatorView::CombatSimulatorView(), CombatSimulatorView::Layout(), CombatSimulatorView::OnCardChoice(), CombatSimulatorView::SetCharacterName() (+16 more)
 
 ### Community 255 - "Main_Window_Icon.cpp"
 Cohesion: 0.16
 Nodes (5): GetExecutablePath(), MainWindowIcon::Assign(), MainWindowIcon::Load(), MainWindowIcon::LoadProgramImage(), MainWindowIcon::MainWindowIcon()
 
-### Community 263 - "SortRows"
-Cohesion: 0.28
-Nodes (5): CompareChange(), ComparePrice(), GemFinderManager::NotifyAlarms(), SortRows(), GemFinderView::GetSortOrder()
+### Community 261 - "string"
+Cohesion: 0.09
+Nodes (11): APIKeyInvalidException::APIKeyInvalidException(), APIRequestException::APIRequestException(), Character::SetClassName(), Character::SetMaterials(), ToText(), PriceCall, m_isBundle, m_isShard (+3 more)
+
+### Community 263 - "Application::Run"
+Cohesion: 0.67
+Nodes (3): Application::Run(), GetClockTicks(), TicksToSeconds()
 
 ### Community 264 - "PopupMenu"
 Cohesion: 0.29
@@ -1081,7 +1068,7 @@ Nodes (5): BuffDetector::ClassifyRows(), BuffDetector::FindIcons(), FrameMask, m
 
 ### Community 283 - "CsvColumns"
 Cohesion: 0.20
-Nodes (10): CsvColumns, m_after, m_baseCombat, m_before, m_character, m_control, m_group, m_measure (+2 more)
+Nodes (9): CsvColumns, m_after, m_baseCombat, m_before, m_character, m_control, m_group, m_measure (+1 more)
 
 ### Community 284 - "ParseScore"
 Cohesion: 0.25
@@ -1092,12 +1079,8 @@ Cohesion: 0.11
 Nodes (13): CachedImage, m_bitmap, m_height, m_version, m_width, CachedTextLayout, m_key, m_layout (+5 more)
 
 ### Community 289 - "Roster_Change_Service.cpp"
-Cohesion: 0.30
+Cohesion: 0.33
 Nodes (6): CollectNames(), HasAnyScore(), IsSameType(), RosterChangeService::FindRenameCandidates(), RosterChangeService::GetPastCharacters(), RosterChangeService::RenameCharacter()
-
-### Community 290 - "GemFinderView::Render"
-Cohesion: 0.40
-Nodes (3): GemFinderView::Layout(), GemFinderView::Render(), GemFinderView::RenderTableExtras()
 
 ### Community 294 - "loa-feature-ui.md"
 Cohesion: 0.29
@@ -1111,13 +1094,13 @@ Nodes (3): IsOwnNamePixel(), NameplateMemory::FindOwnNameplate(), NameplateMemor
 Cohesion: 0.40
 Nodes (3): TextBox::BuildDisplayText(), TextBox::SetText(), TextBox::TextBox()
 
-### Community 308 - "RowResult"
-Cohesion: 0.29
-Nodes (7): RowResult, m_after, m_before, m_control, m_lopecRatio, m_predicted, m_sliders
+### Community 308 - "map"
+Cohesion: 0.21
+Nodes (12): FindComboOffset(), FindRowOffset(), FindSliderOffsets(), GetWorstError(), RowResult, m_after, m_before, m_control (+4 more)
 
 ### Community 312 - "Grid.cpp"
-Cohesion: 0.06
-Nodes (26): BossPanel::GetDamagePerSecond(), Grid::EnsureRowVisible(), Grid::FindCellAt(), Grid::GetColumnCount(), Grid::GetColumnEdge(), Grid::GetMaxFirstRow(), Grid::GetRowCount(), Grid::GetSelectedRow() (+18 more)
+Cohesion: 0.05
+Nodes (36): Grid::EnsureRowVisible(), Grid::FindCellAt(), Grid::GetCellRect(), Grid::GetColumnCount(), Grid::GetColumnEdge(), Grid::GetHeaderRect(), Grid::GetMaxFirstRow(), Grid::GetRowCount() (+28 more)
 
 ### Community 315 - "GetQuantity"
 Cohesion: 0.33
@@ -1139,13 +1122,13 @@ Nodes (3): GetRecordedScores(), GrowthCalculationService::GetAverage(), GrowthCa
 Cohesion: 0.27
 Nodes (5): DescribeCharacter(), DrawInfoRows(), OverlaySetupView::RenderCharacter(), OverlaySetupView::RenderLayout(), OverlaySetupView::RenderVision()
 
-### Community 348 - "LostArkMultiTool.Core.Notifier"
-Cohesion: 0.03
-Nodes (33): CombatPowerCalculator::AddComponent(), LostArkMultiTool::Views::UI(), LostArkMultiTool::Views::UI(), MessageDialog::LayoutContent(), MessageDialog::MeasureContentHeight(), MessageDialog::MessageDialog(), LostArkMultiTool.Core.Notifier, LostArkMultiTool.Views.ServerCheckDialog (+25 more)
-
-### Community 351 - "uint8_t"
+### Community 348 - "Toast_Host.cpp"
 Cohesion: 0.18
-Nodes (10): FrameImage::FromRows(), FrameImage::GetPixels(), GrayImage::At(), GrayImage::GetOtsuLevel(), GrayImage::GetPixels(), GrayImage::GrayImage(), GrayImage::Set(), ToLuma() (+2 more)
+Nodes (3): ToastHost::Add(), ToastHost::GetOpacity(), ToastHost::Render()
+
+### Community 351 - "FrameImage::FromRows"
+Cohesion: 0.40
+Nodes (3): FrameImage::FromRows(), FrameImage::GetPixels(), GrayImage::GetPixels()
 
 ### Community 363 - "Market_Finder_View_Base.cpp"
 Cohesion: 0.25
@@ -1153,7 +1136,7 @@ Nodes (3): MarketFinderViewBase::MarketFinderViewBase(), MarketFinderViewBase::S
 
 ### Community 365 - "array"
 Cohesion: 0.10
-Nodes (15): MakeGemColumns(), Grid::Grid(), Grid::OnComposition(), Grid::OnTextInput(), Grid::SetCellSparkline(), Grid::SetColumns(), EmplaceCheckBoxes(), GetCardWidth() (+7 more)
+Nodes (14): Grid::OnComposition(), Grid::OnTextInput(), InfusionCalculatorManager::GetTabTitle(), EmplaceCheckBoxes(), GetCardWidth(), InfusionCalculatorView::InfusionCalculatorView(), InfusionCalculatorView::ShowPartRows(), InfusionCalculatorView::ShowPhaseRows() (+6 more)
 
 ### Community 370 - "RoundDiff"
 Cohesion: 0.40
@@ -1164,8 +1147,8 @@ Cohesion: 0.19
 Nodes (12): FormatAmount(), FormatBand(), FormatCostInput(), FormatPrice(), FormatRateNumber(), FormatTries(), IsBandUsed(), RefineSimulatorManager::RefreshCosts() (+4 more)
 
 ### Community 380 - "end"
-Cohesion: 0.08
-Nodes (42): at(), BasicJsonType* handle_value(Value&& v)(), begin(), cbegin(), compares_unordered(), contains(), convert(), count() (+34 more)
+Cohesion: 0.13
+Nodes (19): at(), BasicJsonType* handle_value(Value&& v)(), count(), emplace(), emplace_back(), erase(), erase_internal(), insert() (+11 more)
 
 ### Community 381 - "Character"
 Cohesion: 0.33
@@ -1173,7 +1156,7 @@ Nodes (4): CalculatorManager::FindCharacter(), CalculatorManager::GetDisplayedCh
 
 ### Community 383 - "basic_json"
 Cohesion: 0.14
-Nodes (22): accept(), array(), basic_json(), binary(), diff(), flatten(), from_bjdata(), from_bson() (+14 more)
+Nodes (21): accept(), array(), basic_json(), binary(), flatten(), from_bjdata(), from_bson(), from_cbor() (+13 more)
 
 ### Community 385 - "loa-vision.md"
 Cohesion: 0.29
@@ -1184,16 +1167,12 @@ Cohesion: 0.20
 Nodes (10): ArmorySlot, SLOT_BRACELET, SLOT_COUNT, SLOT_EARRING_1, SLOT_EARRING_2, SLOT_NECKLACE, SLOT_RELIC, SLOT_RING_1 (+2 more)
 
 ### Community 388 - "FakeClipboardPlatform"
-Cohesion: 0.13
-Nodes (4): OverlayManager::ShowToast(), FakeClipboardPlatform, m_clipboardText, IsRequested()
-
-### Community 403 - "string"
-Cohesion: 0.15
-Nodes (13): APIKeyInvalidException::APIKeyInvalidException(), APIRequestException::APIRequestException(), FindRowOffset(), LoadApiPower(), LoadCurrentState(), LoadExceptions(), LoadMeasures(), ReadText() (+5 more)
+Cohesion: 0.08
+Nodes (5): CountingTool, m_updateCount, FakeClipboardPlatform, m_clipboardText, IsRequested()
 
 ### Community 404 - "Gem_Finder_View.cpp"
-Cohesion: 0.13
-Nodes (20): FindOptionIndex(), GemFinderView::FindGemIndex(), GemFinderView::GetAlarmGem(), GemFinderView::GetCategoryTypeName(), GemFinderView::GetChartGem(), GemFinderView::GetFullIntervalMinutes(), GemFinderView::GetSelectedAlarmIndex(), GemFinderView::GetWatchIntervalSeconds() (+12 more)
+Cohesion: 0.06
+Nodes (45): CompareChange(), ComparePrice(), SortRows(), FindOptionIndex(), FormatAmount(), GemFinderView::BuildStatCards(), GemFinderView::FindGemIndex(), GemFinderView::GemFinderView() (+37 more)
 
 ### Community 410 - "EnchantChoice"
 Cohesion: 0.29
@@ -1204,12 +1183,16 @@ Cohesion: 0.05
 Nodes (19): Average(), MakePreview(), RegionChangeDetector::IsSame(), ScanConfirmer::Feed(), ScanConfirmer::Reset(), ScanResult::HasSameContent(), ScreenWatcher::CaptureOnce(), ScreenWatcher::GetBossHealth() (+11 more)
 
 ### Community 414 - "Gem_Finder_Manager.cpp"
-Cohesion: 0.06
-Nodes (21): FormatAmount(), GemFinderManager::AddAlarm(), GemFinderManager::BuildStats(), GemFinderManager::GetBackgroundStatus(), GemFinderManager::GetFinderView(), GemFinderManager::GetTabTitle(), GemFinderManager::Initialize(), GemFinderManager::RefreshAlarmList() (+13 more)
+Cohesion: 0.03
+Nodes (51): AuctionGemPriceService::ApplyPrice(), AuctionGemPriceService::ApplyPrices(), AuctionGemPriceService::EvaluateAlarms(), AuctionGemPriceService::FetchPrices(), AuctionGemPriceService::GetAllTargets(), AuctionGemPriceService::GetSettings(), AuctionGemPriceService::GetWatchedTargets(), AuctionGemPriceService::RecordDailyLowest() (+43 more)
 
 ### Community 452 - "namespace"
-Cohesion: 0.11
-Nodes (10): add(), dump_float(), get(), get_token_string(), json_sax_acceptor, namespace(), NLOHMANN_JSON_NAMESPACE_BEGIN(), scan() (+2 more)
+Cohesion: 0.10
+Nodes (12): add(), get(), get_token_string(), hex_bytes(), json_sax_acceptor, namespace(), NLOHMANN_JSON_NAMESPACE_BEGIN(), scan() (+4 more)
+
+### Community 460 - "APIKeyDialog::APIKeyDialog"
+Cohesion: 0.25
+Nodes (3): APIKeyDialog::APIKeyDialog(), APIKeyDialog::ShowError(), Application::OpenAPIKeyDialog()
 
 ### Community 507 - "export"
 Cohesion: 0.14
@@ -1218,6 +1201,10 @@ Nodes (7): LostArkMultiTool::Views(), LostArkMultiTool::Core::APPConstants(), Lo
 ### Community 509 - "Application_Input_Router.cpp"
 Cohesion: 0.20
 Nodes (6): Application::RouteInput(), Application::RouteMouseButton(), Grid::OnMouseDown(), Grid::OnMouseUp(), TextBox::OnMouseDown(), TextBox::OnMouseUp()
+
+### Community 537 - "OverlayManager::GetMiniToolIndex"
+Cohesion: 0.33
+Nodes (3): OverlayManager::GetMiniToolIndex(), OverlayManager::ShowToast(), OverlayManager::TakeNotice()
 
 ### Community 550 - "loa-lead.md"
 Cohesion: 0.33
@@ -1236,28 +1223,32 @@ Cohesion: 0.14
 Nodes (7): IsDigitCharacter(), IsPriceCharacter(), IsDigitCharacter(), GetExecutableDirectory(), IsCaptureRequested(), ShowFatalError(), wWinMain()
 
 ### Community 890 - "LostArkMultiTool.Views.CalculatorManager"
-Cohesion: 0.07
-Nodes (17): LostArkMultiTool::Services(), LostArkMultiTool::Views(), LostArkMultiTool::Models(), LostArkMultiTool::Core(), LostArkMultiTool::Models(), LostArkMultiTool::Services(), LostArkMultiTool.Core.AssetCalculator, LostArkMultiTool.Core.DataRepository (+9 more)
+Cohesion: 0.10
+Nodes (16): LostArkMultiTool::Services(), LostArkMultiTool::Models(), LostArkMultiTool::Core(), LostArkMultiTool::Models(), LostArkMultiTool::Services(), LostArkMultiTool.Core.AssetCalculator, LostArkMultiTool.Core.DataRepository, LostArkMultiTool.Models.Character (+8 more)
+
+### Community 986 - "LostArkMultiTool.Models.WeeklyRecord"
+Cohesion: 0.15
+Nodes (7): LostArkMultiTool::Services(), LostArkMultiTool::Core(), LostArkMultiTool.Core.GrowthCalculator, LostArkMultiTool.Models.WeeklyRecord, LostArkMultiTool.Services.GrowthCalculationService, LostArkMultiTool::Models(), LostArkMultiTool::Models()
 
 ## Knowledge Gaps
-- **295 isolated node(s):** `m_power`, `m_scale`, `m_name`, `m_part`, `m_best` (+290 more)
+- **295 isolated node(s):** `SLOT_RELIC`, `SLOT_SIGIL`, `SLOT_NECKLACE`, `SLOT_EARRING_1`, `SLOT_EARRING_2` (+290 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 2741 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **785 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **803 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `string` connect `string` to `Combat_Simulator_Manager.cpp`, `Character.cpp`, `Application.cpp`, `Tracker_Manager.cpp`, `Overlay_Panel.cpp`, `Self_Test.cpp`, `Engraving_Finder_Manager.cpp`, `JSON_Bound_Gem_Repository.cpp`, `Gem_Finder_View.cpp`, `json.hpp`, `JSON_Data_Repository.cpp`, `Infusion_Calculator_Manager.cpp`, `Application_Server_Check.cpp`, `JSON_Value.cpp`, `Gem_Finder_Manager.cpp`, `Screen_Watcher.cpp`, `Asset_Calculator_Service.cpp`, `Refine_Simulator_Manager.cpp`, `create`, `RowResult`, `Vision_Manager.cpp`, `Combat_Regression.cpp`, `JSON_Gem_Data_Repository.cpp`, `value_t`, `namespace`, `Armory_Parser.cpp`, `MarketRefineBookPriceService::ApplyQuotes`, `wstring`, `Gem_Catalog.cpp`, `uint8_t`, `WinHTTP_Market_API.cpp`, `Finder_Manager_Base.cpp`, `GetBuffGlyphs`, `Ark_Gem_Finder_Manager.cpp`, `JSONValue`, `Character`, `Calculator_Manager.cpp`?**
-  _High betweenness centrality (0.227) - this node is a cross-community bridge._
-- **What connects `m_power`, `m_scale`, `m_name` to the rest of the system?**
+- **Why does `string` connect `string` to `Combat_Simulator_Manager.cpp`, `Application.cpp`, `Tracker_Manager.cpp`, `Overlay_Panel.cpp`, `Self_Test.cpp`, `Engraving_Finder_Manager.cpp`, `Gem_Finder_View.cpp`, `json.hpp`, `JSON_Data_Repository.cpp`, `Infusion_Calculator_Manager.cpp`, `Application_Server_Check.cpp`, `Screen_Watcher.cpp`, `Gem_Finder_Manager.cpp`, `Asset_Calculator_Service.cpp`, `Refine_Simulator_Manager.cpp`, `create`, `Infusion_Calculator_Store.cpp`, `map`, `Vision_Manager.cpp`, `Combat_Regression.cpp`, `JSON_Gem_Data_Repository.cpp`, `value_t`, `namespace`, `Armory_Parser.cpp`, `MarketRefineBookPriceService::ApplyQuotes`, `wstring`, `Gem_Catalog.cpp`, `WinHTTP_Market_API.cpp`, `Finder_Manager_Base.cpp`, `GetBuffGlyphs`, `Ark_Gem_Finder_Manager.cpp`, `JSONValue`, `Character`, `Calculator_Manager.cpp`?**
+  _High betweenness centrality (0.233) - this node is a cross-community bridge._
+- **What connects `SLOT_RELIC`, `SLOT_SIGIL`, `SLOT_NECKLACE` to the rest of the system?**
   _295 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Overlay_Manager.cpp` be split into smaller, more focused modules?**
-  _Cohesion score 0.06116642958748222 - nodes in this community are weakly interconnected._
-- **Why does `LostArkMultiTool.Core.Renderer` connect `LostArkMultiTool.Core.Renderer` to `Renderer.ixx`, `Label`, `Gem_Finder_Manager.cpp`, `Control Host`, `LostArkMultiTool.Views.TrackerManager`, `Text_Box.cpp`, `Combo Box`, `LostArkMultiTool.Views.CombatSimulatorManager`, `Date_Range_Dialog.cpp`, `Engraving_Finder_Manager.cpp`, `Dialog`, `Progress_Bar.cpp`, `Gem_Finder_Manager.cpp`, `Control`, `LostArkMultiTool.Views.CalculatorManager`, `LostArkMultiTool.Core.Notifier`, `DX11_Renderer.cpp`?**
-  _High betweenness centrality (0.071) - this node is a cross-community bridge._
+  _Cohesion score 0.09523809523809523 - nodes in this community are weakly interconnected._
+- **Why does `array` connect `array` to `Combat_Simulator_Manager.cpp`, `Refine_Simulator_View.cpp`, `Ark_Gem_Finder_View.cpp`, `Accessory_Finder_View.cpp`, `value_t`, `Buff_Detector.cpp`, `Combat_Phase_Data.cpp`, `MainWindow::Impl`, `Gem_Finder_View.cpp`, `TransmuteSolver`, `JSONValue`, `Infusion_Calculator_Manager.cpp`?**
+  _High betweenness centrality (0.085) - this node is a cross-community bridge._
 - **Should `Combat_Supporter_Data.cpp` be split into smaller, more focused modules?**
   _Cohesion score 0.09057971014492754 - nodes in this community are weakly interconnected._
-- **Why does `array` connect `array` to `Combat_Simulator_Manager.cpp`, `Refine_Simulator_View.cpp`, `Ark_Gem_Finder_View.cpp`, `Accessory_Finder_View.cpp`, `value_t`, `Buff_Detector.cpp`, `Infusion_Calculator.cpp`, `vector`, `Combat_Phase_Data.cpp`, `MainWindow::Impl`, `Gem_Finder_View.cpp`, `JSONValue`, `Infusion_Calculator_Manager.cpp`?**
-  _High betweenness centrality (0.050) - this node is a cross-community bridge._
+- **Why does `LostArkMultiTool.Core.Renderer` connect `LostArkMultiTool.Core.Renderer` to `LostArkMultiTool.Core.APPConstants`, `Renderer.ixx`, `DX11_Renderer.ixx`, `Gem_Finder_Manager.cpp`, `Label`, `Control Host`, `Text_Box.cpp`, `Combo Box`, `LostArkMultiTool.Views.CombatSimulatorManager`, `Date_Range_Dialog.cpp`, `Engraving_Finder_Manager.cpp`, `Dialog`, `Progress_Bar.cpp`, `Control`, `LostArkMultiTool.Views.CalculatorManager`, `Toast_Host.cpp`, `DX11_Renderer.cpp`?**
+  _High betweenness centrality (0.070) - this node is a cross-community bridge._
 - **Should `Combat_Simulator_Manager.cpp` be split into smaller, more focused modules?**
   _Cohesion score 0.057539682539682536 - nodes in this community are weakly interconnected._

@@ -92,6 +92,9 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         // ===== 숫자 표시 =====
         constexpr double TEN_THOUSAND{ 10'000.0 };          // "만" 단위
         constexpr double HUNDRED_MILLION{ 100'000'000.0 };  // "억" 단위
+        constexpr double TRILLION{ 1'000'000'000'000.0 };   // "조" 단위
+        constexpr double STAT_GOLD_DETAIL_LIMIT{ 10.0 * TRILLION };   // 골드 카드에서 "n조 n억"으로 쓰는 끝 (이상은 카드에 안 들어가 "38.96조")
+        constexpr double LARGE_COUNT_LIMIT{ 10'000'000.0 };   // 개수 · 확률 분수를 이 값부터 "만"으로 짧게 (표 · 카드 칸에 안 들어감)
         constexpr double TABLE_GOLD_LIMIT{ 1'000'000'000.0 };   // 비용 표에서 이 골드부터 짧게 표시
         constexpr double PERCENT_UNIT{ 100.0 };             // 확률 → %
         constexpr double PROBABILITY_UNIT{ static_cast<double>(Data::PROBABILITY_SCALE) };   // 만분율 → 확률
@@ -100,6 +103,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr int COUNT_DECIMALS{ 0 };       // 정수 개수
         constexpr int MEAN_DECIMALS{ 1 };        // 평균 횟수
         constexpr int COMPACT_DECIMALS{ 1 };     // "89.5만"
+        constexpr int TRILLION_DECIMALS{ 2 };    // "3.90조" (100억 단위까지)
         constexpr int RATE_DECIMALS{ 2 };        // 즉시 상승 확률 · 평균 변성 기본
         constexpr int PERCENT_VALUE_DECIMALS{ 2 };   // % 옵션 수치 (n.nn%)
         constexpr int MIN_PERCENT_DECIMALS{ 2 };     // 확률 % 최소 소수 자리
@@ -112,6 +116,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr double UNREALISTIC_MONTHS{ 12.0 };          // 월 패키지로 모으는 데 1년 이상이면 경고
 
         // ===== 문구 =====
+        constexpr std::wstring_view TRILLION_SUFFIX{ L"조" };          // 조 단위 글자
         constexpr std::wstring_view HUNDRED_MILLION_SUFFIX{ L"억" };   // 억 단위 글자
         constexpr std::wstring_view TEN_THOUSAND_SUFFIX{ L"만" };      // 만 단위 글자
         constexpr std::wstring_view COUNT_FORMAT{ L"{}회" };           // 횟수
@@ -147,7 +152,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view STAT_QUANTILE_FORMAT{ L"90% {}회" };    // 주입 카드 작은 글자
         constexpr std::wstring_view STAT_GOLD_LABEL_FORMAT{ L"총 골드 · {}부위" };       // 골드 카드 이름
         constexpr std::wstring_view STAT_CONTROLLER_LABEL_FORMAT{ L"마력 제어기 · {}부위" };   // 제어기 카드 이름
-        constexpr std::wstring_view STAT_GOLD_WITH_CORE{ L"마력핵 포함" };         // 골드 카드: 시세 반영
+        constexpr std::wstring_view STAT_GOLD_CORE_LABEL_FORMAT{ L"총 골드 (마력핵 포함) · {}부위" };   // 골드 카드 이름 (시세가 있어 마력핵 값까지 더했을 때)
         constexpr std::wstring_view STAT_GOLD_WITHOUT_CORE{ L"시세 없음" };   // 골드 카드: 시세 없음
         constexpr std::wstring_view STAT_PACKAGE_FORMAT{ L"월 패키지 {}" };        // 제어기 카드: 기간
         constexpr std::wstring_view STAT_OWNED_ENOUGH{ L"보유분으로 충분" };       // 제어기 카드: 부족 없음
@@ -252,10 +257,11 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             return value == 0 ? std::wstring{} : std::to_wstring(value);   // 0 = 빈 칸
         }
 
-        // 큰 수: "107.4억" · "89.5만" · 그보다 작으면 decimals 자리
+        // 큰 수: "3.90조" · "107.4억" · "89.5만" · 그보다 작으면 decimals 자리
         [[nodiscard]] std::wstring FormatCompact(double value, int decimals)
         {
             if (!std::isfinite(value)) return std::wstring{ INFINITE_TEXT };   // 이룰 수 없음
+            if (value >= TRILLION) return FormatNumber(value / TRILLION, TRILLION_DECIMALS) + std::wstring{ TRILLION_SUFFIX };   // 조
             if (value >= HUNDRED_MILLION) return FormatNumber(value / HUNDRED_MILLION, COMPACT_DECIMALS) + std::wstring{ HUNDRED_MILLION_SUFFIX };   // 억
             if (value >= TEN_THOUSAND) return FormatNumber(value / TEN_THOUSAND, COMPACT_DECIMALS) + std::wstring{ TEN_THOUSAND_SUFFIX };            // 만
             return FormatNumber(value, decimals);   // 그대로
@@ -282,6 +288,13 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             return std::format(PIECE_FORMAT, FormatNumber(value, COUNT_DECIMALS));   // 콤마 + "개"
         }
 
+        // 표 칸용 개수: 칸에 안 들어가는 1천만부터 짧게 "6.6억개" · "5,372.3만개"
+        [[nodiscard]] std::wstring FormatTablePieces(double value)
+        {
+            if (!std::isfinite(value) || value < LARGE_COUNT_LIMIT) return FormatPieces(value);   // 그대로 "8,953,781개"
+            return std::format(PIECE_FORMAT, FormatCompact(value, COUNT_DECIMALS));   // 단위 + "개"
+        }
+
         // 골드 "2,686,134 G" (decimals 0)
         [[nodiscard]] std::wstring FormatGold(double value)
         {
@@ -294,6 +307,19 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         {
             if (!std::isfinite(value)) return std::wstring{ INFINITE_TEXT };   // 이룰 수 없음
             return std::format(GOLD_FORMAT, FormatCompact(value, COUNT_DECIMALS));   // 단위 + " G"
+        }
+
+        // 총 골드 카드 "3조 8,961억 G" (1조 미만 · 10조 이상은 짧은 글자 하나로)
+        [[nodiscard]] std::wstring FormatStatGold(double value)
+        {
+            if (!std::isfinite(value) || value < TRILLION || value >= STAT_GOLD_DETAIL_LIMIT) return FormatCompactGold(value);   // "107.4억 G" · "38.96조 G"
+            const double hundredMillions{ std::round(value / HUNDRED_MILLION) };          // 억 단위로 반올림
+            const double unitsPerTrillion{ TRILLION / HUNDRED_MILLION };                  // 1조 = 10,000억
+            const double trillions{ std::floor(hundredMillions / unitsPerTrillion) };     // 조
+            const double rest{ hundredMillions - trillions * unitsPerTrillion };          // 나머지 억
+            std::wstring text{ FormatNumber(trillions, COUNT_DECIMALS) + std::wstring{ TRILLION_SUFFIX } };   // "3조"
+            if (rest > 0.0) text += L" " + FormatNumber(rest, COUNT_DECIMALS) + std::wstring{ HUNDRED_MILLION_SUFFIX };   // " 8,961억"
+            return std::format(GOLD_FORMAT, text);   // + " G"
         }
 
         // 확률 % (작은 확률은 0 다음 유효 숫자 두 자리까지: 0.000112%)
@@ -319,11 +345,12 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             return FormatNumber(value, decimals);   // 콤마 숫자
         }
 
-        // 확률 분수 "1 / 895,378"
+        // 확률 분수 "1 / 895,378" (1천만부터 "1 / 6,596만")
         [[nodiscard]] std::wstring FormatOdds(double probability)
         {
             if (!(probability > 0.0)) return std::wstring{ INFINITE_TEXT };   // 확률 0
             const double inverse{ 1.0 / probability };   // 평균 시도 수
+            if (inverse >= LARGE_COUNT_LIMIT) return std::format(ODDS_FORMAT, FormatNumber(inverse / TEN_THOUSAND, COUNT_DECIMALS) + std::wstring{ TEN_THOUSAND_SUFFIX });   // 카드에 들어가게 만 단위
             return std::format(ODDS_FORMAT, FormatNumber(inverse, inverse < ODDS_DECIMAL_LIMIT ? MEAN_DECIMALS : COUNT_DECIMALS));   // 작은 값은 소수 한 자리
         }
 
@@ -611,6 +638,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view STAT_ALL_REACHED_SUB{ L"선택 부위 모두 달성" };                // 미달성 부위 없음
         constexpr std::wstring_view STAT_UNREACHED_FORMAT{ L"미달성 {}부위" };                // 확률 카드 작은 글자
         constexpr std::wstring_view STAT_SELECTED_GOLD_FORMAT{ L"총 골드 · 선택 {}부위" };         // 캐릭터 기준 골드 카드 이름
+        constexpr std::wstring_view STAT_SELECTED_GOLD_CORE_FORMAT{ L"총 골드 (마력핵 포함) · 선택 {}부위" };   // 캐릭터 기준 (시세가 있을 때)
         constexpr std::wstring_view STAT_SELECTED_CONTROLLER_FORMAT{ L"마력 제어기 · 선택 {}부위" };   // 캐릭터 기준 제어기 카드 이름
         constexpr std::wstring_view CHARACTER_UNREALISTIC_FORMAT{ L"현실적으로 어려운 목표예요 · 부위당 평균 {} 번 · 미달성 {}부위 제어기 {}개 · 월 패키지 기준 {}" };   // 캐릭터 기준 경고
         constexpr std::wstring_view CHARACTER_UNREALISTIC_NO_TRANSMUTE_FORMAT{ L"현실적으로 어려운 목표예요 · 부위당 평균 {} 번 (변성 없이) · 미달성 {}부위 · 변성을 쓰면 평균 {} 번" };   // 변성 없이
@@ -998,9 +1026,9 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             }
 
             InfusionStatText& goldStat{ stats[static_cast<std::size_t>(InfusionStat::STAT_GOLD)] };   // 골드 카드
-            goldStat.m_label = std::format(STAT_SELECTED_GOLD_FORMAT, total.m_partCount);              // 이름
-            goldStat.m_value = FormatCompactGold(total.m_totalGold.value_or(total.m_gold));            // 총 골드 (시세 없으면 골드만)
-            goldStat.m_sub = std::wstring{ total.m_totalGold.has_value() ? STAT_GOLD_WITH_CORE : STAT_GOLD_WITHOUT_CORE };   // 마력핵 포함 여부
+            goldStat.m_label = total.m_totalGold.has_value() ? std::format(STAT_SELECTED_GOLD_CORE_FORMAT, total.m_partCount) : std::format(STAT_SELECTED_GOLD_FORMAT, total.m_partCount);              // 이름
+            goldStat.m_value = FormatStatGold(total.m_totalGold.value_or(total.m_gold));            // 총 골드 (시세 없으면 골드만)
+            if (!total.m_totalGold.has_value()) goldStat.m_sub = std::wstring{ STAT_GOLD_WITHOUT_CORE };   // 시세가 없으면 마력핵 값이 빠졌다고 안내
             goldStat.m_isCaution = !total.m_totalGold.has_value();   // 시세 없으면 주의 색
 
             InfusionStatText& controllerStat{ stats[static_cast<std::size_t>(InfusionStat::STAT_CONTROLLER)] };   // 제어기 카드
@@ -1064,8 +1092,8 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 
         // 골드 카드
         InfusionStatText& goldStat{ stats[static_cast<std::size_t>(InfusionStat::STAT_GOLD)] };   // 골드 카드
-        goldStat.m_value = FormatCompactGold(m_cost.m_totalGold.value_or(m_cost.m_gold));       // 총 골드 (시세 없으면 골드만)
-        goldStat.m_sub = std::wstring{ m_cost.m_totalGold.has_value() ? STAT_GOLD_WITH_CORE : STAT_GOLD_WITHOUT_CORE };   // 마력핵 포함 여부
+        goldStat.m_value = FormatStatGold(m_cost.m_totalGold.value_or(m_cost.m_gold));       // 총 골드 (시세 없으면 골드만)
+        if (!m_cost.m_totalGold.has_value()) goldStat.m_sub = std::wstring{ STAT_GOLD_WITHOUT_CORE };   // 시세가 없으면 마력핵 값이 빠졌다고 안내
         goldStat.m_isCaution = !m_cost.m_totalGold.has_value();   // 시세 없으면 주의 색
 
         // 제어기 카드
@@ -1077,7 +1105,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         else controllerStat.m_sub = std::wstring{ STAT_OWNED_ENOUGH };   // 보유분으로 충분
         controllerStat.m_isCaution = usesController && m_cost.m_packageMonths >= UNREALISTIC_MONTHS;   // 1년 이상이면 주의 색
 
-        goldStat.m_label = std::format(STAT_GOLD_LABEL_FORMAT, m_request.m_partCount);              // 골드 카드 이름 (부위 수)
+        goldStat.m_label = m_cost.m_totalGold.has_value() ? std::format(STAT_GOLD_CORE_LABEL_FORMAT, m_request.m_partCount) : std::format(STAT_GOLD_LABEL_FORMAT, m_request.m_partCount);              // 골드 카드 이름 (부위 수)
         controllerStat.m_label = std::format(STAT_CONTROLLER_LABEL_FORMAT, m_request.m_partCount);  // 제어기 카드 이름 (부위 수)
         m_view->ShowStats(stats);   // 카드 반영
 
@@ -1169,7 +1197,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             row.m_mean = FormatCompactCount(plan.m_plan.m_bothMean, MEAN_DECIMALS);          // 평균 주입 (둘 다)
             row.m_gold = FormatCompactGold(plan.m_cost.m_totalGold.value_or(plan.m_cost.m_gold));   // 골드 (시세 있으면 마력핵 포함)
             row.m_isPriceMissing = !plan.m_cost.m_totalGold.has_value();                     // 시세 없음
-            row.m_cores = FormatPieces(plan.m_cost.m_cores);                                 // 마력핵
+            row.m_cores = FormatTablePieces(plan.m_cost.m_cores);                                 // 마력핵
             row.m_controllers = usesController ? FormatPieces(plan.m_cost.m_controllers) : none;   // 제어기
             rows.push_back(std::move(row));   // 행 추가
         }
@@ -1186,7 +1214,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             row.m_goal = none;                               // 달성 없음
             row.m_mean = FormatCompactCount(total.m_infusions, MEAN_DECIMALS);   // 주입 합
             row.m_isPriceMissing = !hasPrice;                // 시세 없음
-            row.m_cores = FormatPieces(total.m_cores);       // 마력핵 합
+            row.m_cores = FormatTablePieces(total.m_cores);       // 마력핵 합
             row.m_controllers = usesController ? FormatPieces(total.m_controllers) : none;   // 제어기 합
             rows.push_back(std::move(row));                  // 행 추가
             return rows.size() - 1;                          // 추가한 행 번호 (골드 칸을 채우려고)
@@ -1199,7 +1227,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             const std::size_t row{ addTotal(std::format(GROUP_TOTAL_FORMAT, Core::TextEncoding::UTF8ToWide(Data::GetGroupName(group)), total.m_partCount), total,
                 total.m_coreGold.has_value(), usesController && total.m_controllers > 0.0) };   // 묶음 합계 행
             rows[row].m_gold = FormatCompactGold(total.m_gold + total.m_coreGold.value_or(0.0));   // 골드 + 마력핵 환산 (시세 없으면 골드만)
-            rows[row].m_cores = FormatPieces(total.m_cores);   // 마력핵 (같은 종류)
+            rows[row].m_cores = FormatTablePieces(total.m_cores);   // 마력핵 (같은 종류)
         }
         const std::size_t totalRow{ addTotal(std::format(SELECTED_TOTAL_FORMAT, m_partTotal.m_partCount), m_partTotal, m_partTotal.m_totalGold.has_value(), false) };   // 선택 합계 행
         rows[totalRow].m_gold = FormatCompactGold(m_partTotal.m_totalGold.value_or(m_partTotal.m_gold));   // 총 골드 (시세 없으면 골드만)
@@ -1254,7 +1282,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 
             addHeader(ROW_COST_HEADER);   // 구분: 비용
             add(ROW_GOLD, perGroup([](const Calc::GroupTotal& group) { return FormatTableGold(group.m_gold); }, FormatTableGold(total.m_gold)), InfusionTone::TONE_GOLD);   // 골드
-            add(ROW_CORES, perGroup([](const Calc::GroupTotal& group) { return FormatPieces(group.m_cores); }, none), InfusionTone::TONE_NORMAL);   // 마력핵 (종류가 달라 합계 비움)
+            add(ROW_CORES, perGroup([](const Calc::GroupTotal& group) { return FormatTablePieces(group.m_cores); }, none), InfusionTone::TONE_NORMAL);   // 마력핵 (종류가 달라 합계 비움)
             add(ROW_CORE_GOLD, perGroup([](const Calc::GroupTotal& group) { return group.m_coreGold.has_value() ? FormatTableGold(*group.m_coreGold) : std::wstring{ PRICE_MISSING_TEXT }; },
                 total.m_totalGold.has_value() ? FormatTableGold(*total.m_totalGold - total.m_gold) : std::wstring{ PRICE_MISSING_TEXT }),
                 total.m_totalGold.has_value() ? InfusionTone::TONE_GOLD : InfusionTone::TONE_CAUTION);   // 마력핵 환산
@@ -1334,7 +1362,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         addHeader(ROW_COST_HEADER);
         add(std::format(ROW_GOLD_FORMAT, FormatNumber(Data::GetInfusionGold(m_request.m_group), COUNT_DECIMALS)),
             FormatTableGold(m_cost.m_gold / partCount), FormatTableGold(m_cost.m_gold), InfusionTone::TONE_GOLD);   // 골드
-        add(std::format(ROW_CORE_FORMAT, Data::CORE_PER_INFUSION), FormatPieces(m_cost.m_cores / partCount), FormatPieces(m_cost.m_cores), InfusionTone::TONE_NORMAL);   // 마력핵 개수
+        add(std::format(ROW_CORE_FORMAT, Data::CORE_PER_INFUSION), FormatTablePieces(m_cost.m_cores / partCount), FormatTablePieces(m_cost.m_cores), InfusionTone::TONE_NORMAL);   // 마력핵 개수
         if (m_cost.m_coreGold.has_value()) add(ROW_CORE_GOLD, FormatTableGold(*m_cost.m_coreGold / partCount), FormatTableGold(*m_cost.m_coreGold), InfusionTone::TONE_GOLD);   // 마력핵 환산
         else add(ROW_CORE_GOLD, std::wstring{ PRICE_MISSING_TEXT }, std::wstring{ PRICE_MISSING_TEXT }, InfusionTone::TONE_CAUTION);   // 시세 없음
         if (m_cost.m_totalGold.has_value()) add(ROW_TOTAL_GOLD, FormatTableGold(*m_cost.m_totalGold / partCount), FormatTableGold(*m_cost.m_totalGold), InfusionTone::TONE_GOLD);   // 총 골드
