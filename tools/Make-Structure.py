@@ -523,7 +523,7 @@ def load_filters():
     s = io.open(path, encoding='utf-8-sig').read().replace('&amp;', '&')
     m = {}
     for inc, flt in re.findall(r'<\w+ Include="([^"]*)"\s*>\s*<Filter>([^<]*)</Filter>', s):
-        m[inc] = flt
+        m[inc.rsplit('\\', 1)[-1]] = flt                                  # 폴더를 뺀 파일 이름 → 필터
     return m
 
 def name_desc(name):
@@ -543,12 +543,13 @@ def name_desc(name):
 
 def main():
     filters = load_filters()
-    stems = sorted({os.path.splitext(os.path.basename(p))[0] for p in glob.glob(os.path.join(ROOT, '*.ixx')) + glob.glob(os.path.join(ROOT, '*.cpp'))})
+    sources = {os.path.basename(p): p for ext in ('*.ixx', '*.cpp') for p in glob.glob(os.path.join(ROOT, 'Source', '**', ext), recursive=True)}   # 파일 이름 → 경로
+    stems = sorted({os.path.splitext(name)[0] for name in sources})
     modules = []
     mod_by_name = {}
     for stem in stems:
-        ixx = os.path.join(ROOT, stem + '.ixx'); cpp = os.path.join(ROOT, stem + '.cpp')
-        has_ixx = os.path.exists(ixx); has_cpp = os.path.exists(cpp)
+        ixx = sources.get(stem + '.ixx'); cpp = sources.get(stem + '.cpp')
+        has_ixx = ixx is not None; has_cpp = cpp is not None
         pi = Parser(read(ixx), True).run() if has_ixx else None
         pc = Parser(read(cpp), False).run() if has_cpp else None
         text = ''
@@ -658,7 +659,7 @@ def main():
         m['usedBy'] = sorted(set(m['usedBy']))
     ver = ''
     try:
-        for line in read(os.path.join(ROOT, 'APP_Constants.ixx')):
+        for line in read(sources['APP_Constants.ixx']):
             mm = re.search(r'APP_VERSION\w*\s*\{?\s*=?\s*L?"([\d.]+)"', line)
             if mm: ver = mm.group(1); break
     except Exception:

@@ -1,0 +1,89 @@
+﻿export module LostArkMultiTool.Core.SelfTest.Checks;  // 자체 검사 묶음 선언 (SelfTest 안에서만 사용)
+
+import std;  // 표준 라이브러리
+import LostArkMultiTool.Core.SelfTest.Support;  // Reporter
+
+export namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
+{
+    // ===== 전투력 (계수 표 · 2부 상대 모델 · 골드당 순위) (Self_Test_Combat.cpp) =====
+    void CheckCombatCoefficients(Reporter& reporter);   // 전투력 계수
+    void CheckPhaseTables(Reporter& reporter);   // 2부 수치표
+    void CheckPhaseModel(Reporter& reporter, const std::filesystem::path& reportPath);   // 2부 상대 모델
+    void CheckPhaseRefine(Reporter& reporter, const std::filesystem::path& reportPath);   // 2부 추정 계수 · 슬롯 재련 · 역할별 식
+    void CheckCombatEfficiency(Reporter& reporter, const std::filesystem::path& reportPath);   // 골드당 전투력 순위 (보석 · 위상 · 다시 뽑기)
+
+    // ===== 무기고 해석 (Self_Test_Armory.cpp) =====
+    void CheckArmoryParsePaths(Reporter& reporter, const std::filesystem::path& reportPath);   // 무기고 해석 두 경로 · 오류 경로
+    void CheckArmoryV11(Reporter& reporter, const std::filesystem::path& reportPath);   // 2부 무기고 V11 통합 응답 (축소본)
+    void CheckArmoryPhaseTwo(Reporter& reporter, const std::filesystem::path& reportPath);   // 2부 무기고 신규 부위 · 마력 주입 줄 · 능력치
+
+    // ===== 마력 주입 (Self_Test_Infusion.cpp) =====
+    void CheckInfusionCalculator(Reporter& reporter);   // 마력 주입 계산기
+    void CheckInfusionLayout(Reporter& reporter);   // 마력 주입 계산기 배치 · 휠 스크롤
+    void CheckInfusionCharacter(Reporter& reporter, const std::filesystem::path& reportPath);   // 마력 주입 계산기 캐릭터 조회 기반 (축소본)
+    void CheckGridWheel(Reporter& reporter);   // 표 휠 (3행씩 · 끝에서 화면에 넘김)
+    void CheckInfusionCostHeader(Reporter& reporter);   // 마력 주입 비용 표 첫 행
+
+    // ===== 재련 · 귀속재료 (Self_Test_Refine.cpp) =====
+    void CheckRefineTables(Reporter& reporter);   // 재련 표
+    void CheckMaterialValue(Reporter& reporter);   // 귀속재료 재료 가치 = (상위 + 하위) × 단가
+    void CheckMaterialsSecondUpdate(Reporter& reporter);   // 2부 귀속재료 키 · 옛 키 보존 · 요청 수
+    void CheckAssetFetch(Reporter& reporter);   // 2부 자산 계산 (가짜 API)
+    void CheckRefineBookSecondUpdate(Reporter& reporter);   // 2부 강화책 정렬
+
+    // ===== 시세 · 검색기 (Self_Test_Market.cpp) =====
+    void CheckGemCatalog(Reporter& reporter);   // 2부 보석 목록 · 이름 · 조회 키
+    void CheckGemLegacyKeep(Reporter& reporter);   // 2부 겁화 · 작열 기록 보존
+    void CheckScrollNames(Reporter& reporter, const std::filesystem::path& reportPath);   // 2부 주문서 이름 해석 · 카테고리
+    void CheckScrollQuotes(Reporter& reporter);   // 2부 주문서 거래 횟수 구분 · 페이지
+    void CheckFinderFormat(Reporter& reporter);   // 검색기 5종 공통 글자 형식
+
+    // ===== 화면 인식 (공통 · 캐릭터 · 원본 화면) (Self_Test_Vision.cpp) =====
+    void CheckVision(Reporter& reporter);   // 화면 인식 기반
+    void CheckCharacterMatching(Reporter& reporter);   // 현재 캐릭터 이름 맞추기
+    void CheckCharacterSamples(Reporter& reporter, const std::filesystem::path& reportPath);   // 현재 캐릭터 실제 화면 샘플
+    void CheckSerkaRaidSamples(Reporter& reporter, const std::filesystem::path& reportPath);   // 세르카 원본 OCR (시계 · 인원 · 전투 분석기)
+    void CheckCubeBossSamples(Reporter& reporter, const std::filesystem::path& reportPath);   // 큐브 보스 체력 · 서포터 화면 (체력 · 시간 없음)
+    void CheckVisionBenchmark(Reporter& reporter, const std::filesystem::path& reportPath);   // 화면 인식 정답률 · 속도 측정
+
+    // ===== 화면 인식 (보스 · 버프 · 전투 분석기) (Self_Test_Boss_Buff.cpp) =====
+    void CheckBossHealth(Reporter& reporter, const std::filesystem::path& reportPath);   // 보스 체력바
+    void CheckCombatAnalyzer(Reporter& reporter, const std::filesystem::path& reportPath);   // 전투 분석기 · 딜 지분
+    void CheckBossTimer(Reporter& reporter, const std::filesystem::path& reportPath);   // 광폭화 · 토벌 남은 시간
+    void CheckBuffTimer(Reporter& reporter, const std::filesystem::path& reportPath);   // 버프 타이머
+    void CheckBuffRows(Reporter& reporter, const std::filesystem::path& reportPath);   // 버프 2줄 배치
+    void CheckBuffRawSamples(Reporter& reporter, const std::filesystem::path& reportPath);   // 버프 박스 없는 원본 (붙은 숫자 자르기)
+    void CheckBuffRawDebuffs(Reporter& reporter, const std::filesystem::path& reportPath);   // 보스 디버프 원본 (위치 · 글자)
+
+    // ===== 오버레이 · 화면 배치 · 탭 매니저 (Self_Test_Overlay.cpp) =====
+    void CheckOverlay(Reporter& reporter);   // 인게임 오버레이 투명 창
+    void CheckTextLayoutCache(Reporter& reporter);   // 글자 배치 LRU 캐시
+    void CheckOverlaySetup(Reporter& reporter);   // 설정 탭 부품 · 요소 투명도 · 아이콘
+    void CheckMiniToolPanel(Reporter& reporter);   // 인게임 오버레이 미니 모드
+    void CheckPanelUserBounds(Reporter& reporter);   // 오버레이 패널 사용자 위치
+    void CheckOverlaySizes(Reporter& reporter);   // 오버레이 기본 · 저장 크기, 다음 단계까지
+    void CheckTextBoxPaste(Reporter& reporter);   // 입력칸 붙여넣기
+    void CheckManagerInjection(Reporter& reporter);   // 매니저 헤드리스 생성 · 주입
+
+    // ===== 저장 · JSON · API 키 · 실행 파일 정보 (Self_Test_Storage.cpp) =====
+    void CheckVersionResource(Reporter& reporter);   // 실행 파일 버전 정보
+    void CheckSaveFilePreservation(Reporter& reporter);   // 저장 파일 보존 (귀속재료 · 전투력 · 보석)
+    void CheckAPIKeyNormalize(Reporter& reporter);   // API 키 정리 · 형식
+    void CheckAPIKeyErrorMessage(Reporter& reporter);   // API 키 오류 문구
+    void CheckJSON(Reporter& reporter);   // JSON 해석 · 출력
+
+    // ===== 낙원력 (Self_Test_Paradise.cpp) =====
+    void CheckParadiseWeek(Reporter& reporter);   // 낙원력 이번 주차
+    void CheckParadiseSeasonFive(Reporter& reporter);   // 낙원 시즌 5 경계
+    void CheckParadiseManualInput(Reporter& reporter);   // 낙원력 손 입력
+
+    // ===== 공용 저장소 · 보석 보관함 · 저장 형식 번호 · 골드 글자 (Self_Test_Shared.cpp) =====
+    void CheckArmoryStore(Reporter& reporter);   // 무기고 공용 저장소
+    void CheckGemPriceCache(Reporter& reporter);   // 보석 최저가 보관함
+    void CheckFormatVersion(Reporter& reporter);   // 저장 파일 형식 번호 (임시 폴더)
+    void CheckGoldText(Reporter& reporter);   // 골드 글자
+
+    // ===== 옮긴 탭 배치 (Self_Test_Layout.cpp) =====
+    void CheckMovedTabLayouts(Reporter& reporter);   // 탭 7개 배치 · 휠
+    void CheckGemNextLevelText(Reporter& reporter);   // 보석 다음 레벨까지 차액 표시
+}

@@ -21,7 +21,7 @@ import sys
 # ===== 경로 =====
 PROJECT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # tools 폴더의 상위 = 프로젝트 폴더
 DEFAULT_INPUT = os.path.join(PROJECT_DIR, 'data', 'CombatCoefficients.json')
-DEFAULT_OUTPUT = os.path.join(PROJECT_DIR, 'Combat_Coefficient_Data.cpp')
+DEFAULT_OUTPUT = os.path.join(PROJECT_DIR, 'Source', 'Models', 'Combat_Coefficient_Data.cpp')
 DEFAULT_CSV = os.path.join(os.path.expanduser('~'), 'Desktop', '장비', '장비데이터', '장비_재련정보.csv')
 
 # ===== 장비 재련 정보 CSV =====

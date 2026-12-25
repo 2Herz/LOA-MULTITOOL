@@ -31,7 +31,7 @@ import urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))                          # 저장소 루트
 RESULTS_DIR = os.path.join(ROOT, 'Verify', 'lopec_results')                                 # lopec 측정 CSV (gitignore)
 ARMORY_DIR = os.path.join(RESULTS_DIR, 'regression', 'armory')                              # 저장 위치 (gitignore)
-CONSTANTS_PATH = os.path.join(ROOT, 'APP_Constants.ixx')                                    # DPAPI 보조값 위치
+CONSTANTS_PATH = os.path.join(ROOT, 'Source', 'Core', 'APP_Constants.ixx')                                    # DPAPI 보조값 위치
 KEY_PATH = os.path.join(os.environ.get('LOCALAPPDATA', ''), 'LostArkMultiTool', 'APIKey.dat')   # 앱이 저장한 키
 API_URL = 'https://developer-lostark.game.onstove.com/armories/characters/{}'               # 무기고 전체
 TIMEOUT_SECONDS = 30                                                                        # 요청 제한 시간

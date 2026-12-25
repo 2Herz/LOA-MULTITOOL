@@ -110,7 +110,7 @@ def is_red(c):
 
 def is_green(c):
     r, g, b = c
-    return g >= 120 and g - r >= 25 and g - b >= 40
+    return g >= 120 and g - r >= 22 and g - b >= 40
 
 
 def is_cream(c):
@@ -176,7 +176,7 @@ def vec_test(test, sub):
     if test is is_red:
         return (r >= 110) & (r - g >= 55) & (r - b >= 50)
     if test is is_green:
-        return (g >= 120) & (g - r >= 25) & (g - b >= 40)
+        return (g >= 120) & (g - r >= 22) & (g - b >= 40)
     if test is is_cream:                         # 밝은 크림 · 금색 선 + 1~2칸 옆에 짙은 선 (서폿 버프 테두리, 밝은 바닥과 구별)
         lum = (r + g + b) / 3
         low = np.minimum(np.minimum(r, g), b)
@@ -586,9 +586,9 @@ def write_cpp(icon_templates, glyphs, skills):
     out('        return GLYPHS;   // 초 글자 목록')
     out('    }')
     out('}')
-    with open('Buff_Templates.cpp', 'w', encoding='utf-8-sig', newline='\r\n') as f:
+    with open('Source/Vision/Buff_Templates.cpp', 'w', encoding='utf-8-sig', newline='\r\n') as f:
         f.write('\n'.join(lines) + '\n')
-    print('Buff_Templates.cpp 생성')
+    print('Source/Vision/Buff_Templates.cpp 생성')
 
 
 if __name__ == '__main__':

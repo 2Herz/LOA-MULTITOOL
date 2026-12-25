@@ -25,9 +25,10 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent                                   # 저장소 루트
+SOURCE_DIR = ROOT / 'Source'                                                     # 소스 폴더 (역할별 하위 폴더)
 VISUAL_PATH = ROOT / 'Visual.html'                                               # 구조도
 FILTERS_PATH = ROOT / '로스트아크 멀티툴.vcxproj.filters'                         # 솔루션 탐색기 필터
-CONSTANTS_PATH = ROOT / 'APP_Constants.ixx'                                      # APP_VERSION 위치
+CONSTANTS_PATH = SOURCE_DIR / 'Core' / 'APP_Constants.ixx'                                      # APP_VERSION 위치
 MODULES_PREFIX = 'const MODULES = '                                              # 데이터 배열 시작
 LF = '\n'                                                                        # 줄바꿈 (유닉스)
 CRLF = '\r\n'                                                                    # 줄바꿈 (윈도우)
@@ -52,9 +53,9 @@ def imports_of(text: str, own_module: str) -> list[str]:
 
 
 def build_modules() -> list[dict]:
-    filters = dict(FILTER_RE.findall(FILTERS_PATH.read_text(encoding='utf-8-sig')))   # 파일 → 필터
+    filters = {path.rsplit('\\', 1)[-1]: name for path, name in FILTER_RE.findall(FILTERS_PATH.read_text(encoding='utf-8-sig'))}   # 파일 이름 → 필터
     modules = []
-    for ixx in sorted(ROOT.glob('*.ixx'), key=lambda p: p.name.lower()):          # 루트의 모든 인터페이스
+    for ixx in sorted(SOURCE_DIR.rglob('*.ixx'), key=lambda p: p.name.lower()):   # 소스 폴더의 모든 인터페이스
         text = read_text(ixx)
         exported = EXPORT_RE.search(text)
         if not exported: continue                                                # 모듈 인터페이스가 아님
