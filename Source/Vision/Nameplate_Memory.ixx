@@ -5,7 +5,7 @@ import LostArkMultiTool.Services.JSONFileStore;  // 안전한 JSON 파일 저장
 import LostArkMultiTool.Vision.FrameImage;  // 캡처 프레임 가져오기
 
 // 내 캐릭터 머리 위 이름표(연한 노란 글자)의 "모양"을 캐릭터별로 기억 (사용자 데이터 폴더 NameplateShapes.json)
-// - 게임 글꼴의 겹받침 이름(핢 · 숡 · 읾 등)은 OCR이 자주 틀리지만, 같은 이름은 화면에 늘 같은 모양으로 그려짐
+// - 게임 글꼴의 겹받침 이름(삶 · 닭 · 밝 등)은 OCR이 자주 틀리지만, 같은 이름은 화면에 늘 같은 모양으로 그려짐
 // - 처음 한 번(OCR로 맞추거나 [변경]으로 직접 고를 때) 모양을 기억해 두면, 다음부터는 OCR 없이 모양만 비교해 바로 알아봄
 // - 감시 스레드(비교 · 기억)와 화면 스레드([변경] · 초기화)가 함께 쓰므로 잠금으로 보호 (모니터 패턴)
 export namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 내보내기 시작

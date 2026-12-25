@@ -566,7 +566,7 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
             if (!upper.starts_with(LEVEL_PREFIX_UPPER)) continue;                                    // "Lv." 줄이 아님
             const std::wstring_view rest = std::wstring_view{ upper }.substr(LEVEL_PREFIX_UPPER.size());   // "Lv" 뒤 ("I70.00" · "I38FAMILY")
             const bool isCombatLevel = rest.find(L'.') != std::wstring_view::npos
-                && std::ranges::all_of(rest, [](wchar_t c) { return (c >= L'0' && c <= L'9') || c == L'.' || c == L'I'; });   // 전투 레벨 "70.00"만 (원정대 "Lv.38" 제외)
+                && std::ranges::all_of(rest, [](wchar_t c) { return (c >= L'0' && c <= L'9') || c == L'.' || c == L'I'; });   // 전투 레벨 "70.00"만 (원정대 영지 "Lv.38" 줄 제외)
             if (!isCombatLevel) continue;                                                            // 이름 아래 레벨 줄이 아님
             const TextLine* nameLine = nullptr;                                                      // 바로 위 줄
             for (const TextLine& line : text.m_lines)                                                // 줄마다

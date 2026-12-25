@@ -6,9 +6,9 @@
     "semantic_hash": ""
   },
   "tools/Crawl-LopecSimulator.py": {
-    "mtime": 1795244878.3023036,
-    "seen": 1795245457.999857,
-    "ast_hash": "e5acd82eec394abf1cb829fc243430c5",
+    "mtime": 1798190780.2802107,
+    "seen": 1798191885.5642183,
+    "ast_hash": "b4ad240f3691ac94f7e673bd1485edd9",
     "semantic_hash": ""
   },
   "tools/Export-CombatData.py": {
@@ -36,9 +36,9 @@
     "semantic_hash": ""
   },
   "Visual.html": {
-    "mtime": 1798190496.576058,
-    "seen": 1798190514.2860668,
-    "ast_hash": "2aa6dab990f6441cb01a3a87b73c64af",
+    "mtime": 1798190778.573251,
+    "seen": 1798191885.5643816,
+    "ast_hash": "d20cd153db0ad2edf5d48eb0b0168411",
     "semantic_hash": ""
   },
   "\ud328\uce58\ub178\ud2b8.md": {
@@ -54,9 +54,9 @@
     "semantic_hash": "fe6b008775e0ca1e8efb1c4e4d76097a"
   },
   "data/CombatCoefficients.json": {
-    "mtime": 1794562966.5500307,
-    "seen": 1794563138.8636851,
-    "ast_hash": "3207e85fea8cf676a52cd991864195d6",
+    "mtime": 1798190778.5637274,
+    "seen": 1798191885.5641758,
+    "ast_hash": "7164c5f8f770374987cf1c1a2ea24aa6",
     "semantic_hash": ""
   },
   "\uc694\uc57d.pdf": {
@@ -102,9 +102,9 @@
     "semantic_hash": ""
   },
   "docs/images/01_bound_material.png": {
-    "mtime": 1795188034.9880633,
-    "seen": 1795204776.2485483,
-    "ast_hash": "6a0f06e5c1faa33cfdd425440d160f5c",
+    "mtime": 1798190950.7515113,
+    "seen": 1798191885.5644293,
+    "ast_hash": "3f9802fad4dd4f0c0f502236b1d893aa",
     "semantic_hash": ""
   },
   "docs/images/02_jewel_market.png": {
@@ -114,9 +114,9 @@
     "semantic_hash": ""
   },
   "docs/images/03_paradise_tracker.png": {
-    "mtime": 1795188035.5327885,
-    "seen": 1795204776.2485573,
-    "ast_hash": "440bc7c2180596475f0b96159f7920b4",
+    "mtime": 1798190777.2303581,
+    "seen": 1798191885.5644453,
+    "ast_hash": "272715c0edef28a7d0605797bd4ae4bd",
     "semantic_hash": ""
   },
   "docs/images/04_engraving_market.png": {
@@ -138,27 +138,27 @@
     "semantic_hash": ""
   },
   "docs/images/07_gem_market.png": {
-    "mtime": 1795188036.5602815,
-    "seen": 1795204776.2485723,
-    "ast_hash": "9375d138fa7abd183b2868c15183e30c",
+    "mtime": 1798190951.056966,
+    "seen": 1798191885.564481,
+    "ast_hash": "eba9cacb9ffc6400bf167f3384e7d6f7",
     "semantic_hash": ""
   },
   "docs/images/08_combat_simulator.png": {
-    "mtime": 1795188036.8289628,
-    "seen": 1795204776.2485762,
-    "ast_hash": "d03dee89fed13992d3dd6caf304911be",
+    "mtime": 1798190777.7561102,
+    "seen": 1798191885.5644882,
+    "ast_hash": "02bafea01ebebd8c44bee150bcebb333",
     "semantic_hash": ""
   },
   "docs/images/09_honing_simulator.png": {
-    "mtime": 1795188037.0859473,
-    "seen": 1795204776.24858,
-    "ast_hash": "f52f7047c61fbe2b31ca92e6732548b2",
+    "mtime": 1798190777.9866428,
+    "seen": 1798191885.5644956,
+    "ast_hash": "df6c3d7ccde1ba546147bec085c31441",
     "semantic_hash": ""
   },
   "docs/images/10_season2_transfer.png": {
-    "mtime": 1795292864.1899009,
-    "seen": 1795292891.9799323,
-    "ast_hash": "d2ce6b15a69e8dd952018a5912037f7e",
+    "mtime": 1798190778.2633731,
+    "seen": 1798191885.564503,
+    "ast_hash": "866bd4fb2d3d242b85f4435293f4bb6f",
     "semantic_hash": ""
   },
   "tools/Make-Icon.py": {
@@ -908,15 +908,15 @@
     "language": "language=.cpp"
   },
   "Source/Models/Combat_Coefficient_Data.cpp": {
-    "mtime": 1794562986.2092018,
-    "seen": 1798174761.7202075,
-    "ast_hash": "3852c8be1991b1d85fcdd65945c0b11b",
+    "mtime": 1798190789.4194508,
+    "seen": 1798191885.5615885,
+    "ast_hash": "93c651f97e4c1fb9f8e57c75846279dc",
     "semantic_hash": ""
   },
   "Source/Models/Combat_Coefficient_Data.ixx": {
-    "mtime": 1794562985.9042199,
-    "seen": 1798174761.7202113,
-    "ast_hash": "53433dd398d5626ed287249ca9128fd6",
+    "mtime": 1798190778.5702505,
+    "seen": 1798191885.5615993,
+    "ast_hash": "7a867eaa201db1f55143b99fa320b679",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -1821,9 +1821,9 @@
     "language": "language=.cpp"
   },
   "Source/Tests/Self_Test_Vision.cpp": {
-    "mtime": 1798190496.004388,
-    "seen": 1798190514.284239,
-    "ast_hash": "8cbb54f3d328fb9e4ce3b00463e425ce",
+    "mtime": 1798190810.5344405,
+    "seen": 1798191885.5627806,
+    "ast_hash": "80fbb2ab9131a92b01b151b082b66ae1",
     "semantic_hash": ""
   },
   "Source/UI/API_Key_Dialog.cpp": {
@@ -2655,9 +2655,9 @@
     "language": "language=.cpp"
   },
   "Source/Vision/Character_Detector.cpp": {
-    "mtime": 1798190482.4089181,
-    "seen": 1798190514.2854989,
-    "ast_hash": "1c6fcf4a83e1184627391f1b07ad4194",
+    "mtime": 1798190810.5375597,
+    "seen": 1798191885.563961,
+    "ast_hash": "e5367f0e90be6ed4385b2a3be7e58c64",
     "semantic_hash": ""
   },
   "Source/Vision/Character_Detector.ixx": {
@@ -2726,9 +2726,9 @@
     "semantic_hash": ""
   },
   "Source/Vision/Nameplate_Memory.ixx": {
-    "mtime": 1795837526.247144,
-    "seen": 1798174761.7214308,
-    "ast_hash": "0f329bfb83a625686024a3bde439c9fd",
+    "mtime": 1798190810.5385635,
+    "seen": 1798191885.5640414,
+    "ast_hash": "7e9c38103f159ae5a26cedcac2b003ca",
     "semantic_hash": "",
     "language": "language=.cpp"
   },

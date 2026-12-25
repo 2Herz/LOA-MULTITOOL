@@ -51,6 +51,21 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
     namespace  // 이 파일에서만 쓰는 상수 · 도우미
     {
         constexpr double ITEM_LEVEL_EPSILON{ 0.001 };   // 아이템 레벨 비교 오차
+        constexpr std::size_t MIN_SAMPLE_NAMES{ 2 };    // 이름 검사에 필요한 이름 수 (화면 속 캐릭터 + 다른 캐릭터)
+
+        // 샘플 옆 글자 파일의 줄들 (UTF-8, 실제 캐릭터 이름을 코드에 적지 않으려고 따로 둠 · 없으면 빈 목록)
+        [[nodiscard]] std::vector<std::wstring> ReadSampleLines(const std::filesystem::path& path)
+        {
+            std::vector<std::wstring> lines;                       // 결과
+            std::ifstream file{ path, std::ios::binary };          // 파일
+            std::string line;                                      // 한 줄
+            while (std::getline(file, line))                       // 줄마다
+            {
+                if (line.ends_with('\r')) line.pop_back();         // 줄바꿈 정리
+                if (!line.empty()) lines.push_back(Core::TextEncoding::UTF8ToWide(line));   // 빈 줄은 뺌
+            }
+            return lines;                                          // 줄들
+        }
     }
 
     // 원정대 이름 맞추기 (자모 거리 · 애매함 · 별칭) + 아이템 레벨 읽기 (OCR 없이)
@@ -59,23 +74,23 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         constexpr std::size_t ONE_JAMO{ 1 };                                                // 자모 하나 차이
         const bool isJamo = Vision::CharacterDetector::FindJamoDistance(L"달밝이", L"달박이") == ONE_JAMO      // 겹받침 → 홑받침
             && Vision::CharacterDetector::FindJamoDistance(L"삶터", L"삵터") == ONE_JAMO                       // 받침 하나 다름
-            && Vision::CharacterDetector::FindJamoDistance(L"할머니", L"할머니") == 0;                         // 같음
+            && Vision::CharacterDetector::FindJamoDistance(L"도토리", L"도토리") == 0;                         // 같음
         reporter.Check(isJamo, "현재 캐릭터 · 자모 거리 (달밝이↔달박이 1 · 삶터↔삵터 1)");
 
-        const Vision::CharacterDetector detector{ { L"달밝이", L"별밝이", L"삶터", L"할머니" } };   // 검사 원정대
+        const Vision::CharacterDetector detector{ { L"달밝이", L"별밝이", L"삶터", L"도토리" } };   // 검사 원정대
         const auto fuzzy = detector.MatchName(L"달박이");                                    // 한 자모 오인식
-        const auto exact = detector.MatchName(L"할머니");                                    // 정확히 같음
+        const auto exact = detector.MatchName(L"도토리");                                    // 정확히 같음
         const auto other = detector.MatchName(L"솔바람");                                      // 다른 사람
         const auto title = detector.MatchName(L"죽음의");                                    // 칭호
         const bool isMatched = fuzzy && fuzzy->first == L"달밝이" && fuzzy->second == ONE_JAMO
-            && exact && exact->first == L"할머니" && exact->second == 0 && !other && !title;
+            && exact && exact->first == L"도토리" && exact->second == 0 && !other && !title;
         reporter.Check(isMatched, "현재 캐릭터 · 원정대 이름 맞추기 (OCR 한 자모 오인식 · 다른 사람 · 칭호 제외)");
 
         const Vision::CharacterDetector ambiguous{ { L"가나", L"가다" } };                   // 거리가 같은 두 이름
         reporter.Check(!ambiguous.MatchName(L"가라").has_value(), "현재 캐릭터 · 애매하면 고르지 않음 (가라 → 가나 · 가다)");
 
-        const Vision::CharacterDetector aliased{ { L"달밝이" }, { Vision::CharacterAlias{ L"외숨 모", L"달밝이" } } };   // 별칭 (띄어쓰기 무시)
-        const auto alias = aliased.MatchName(L"외숨모");                                     // 별칭 글자
+        const Vision::CharacterDetector aliased{ { L"달밝이" }, { Vision::CharacterAlias{ L"달밤 이", L"달밝이" } } };   // 별칭 (띄어쓰기 무시)
+        const auto alias = aliased.MatchName(L"달밤이");                                     // 별칭 글자
         reporter.Check(alias && alias->first == L"달밝이" && alias->second == 0, "현재 캐릭터 · 직접 고른 캐릭터(별칭) 기억");
 
         const auto close = [](std::optional<double> value, double expected) { return value && std::abs(*value - expected) < ITEM_LEVEL_EPSILON; };
@@ -93,13 +108,17 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
     {
         const auto folder = FindSampleFolder(reportPath.parent_path());               // 샘플 폴더
         if (!folder) { reporter.Note("현재 캐릭터 샘플 검사 건너뜀 (Verify/screens 없음)"); return; }   // 개발 PC가 아님
+        const std::vector<std::wstring> roster = ReadSampleLines(*folder / L"character_names.txt");   // 원정대 (첫 줄 = 화면 속 캐릭터, 마지막 줄 = 다른 사람)
+        const std::vector<std::wstring> guild = ReadSampleLines(*folder / L"character_guild.txt");    // 화면 속 길드 이름 (한 줄)
+        if (roster.size() < MIN_SAMPLE_NAMES || guild.empty()) { reporter.Note("현재 캐릭터 샘플 검사 건너뜀 (이름 파일 없음)"); return; }   // 정답이 없음
+        const std::wstring& ownName = roster.front();                                 // 화면 속 캐릭터
+        const std::wstring& otherName = roster[1];                                    // 원정대의 다른 캐릭터
 
         std::vector<std::pair<std::string, bool>> outcomes;                           // (내용, 통과)
         std::thread worker{ [&]                                                       // OCR 일꾼 스레드
             {
                 const Vision::VisionApartment apartment;                              // WinRT · DPI 준비
                 const Vision::TextRecognizer recognizer;                              // OCR 엔진
-                const std::vector<std::wstring> roster{ L"달밝이", L"별밝이", L"삶터", L"캐릭터A", L"솔바람" };   // 원정대 (다른 사람 '솔바람'도 넣어 노란 이름 규칙 검사)
                 const auto memory = std::make_shared<Vision::NameplateMemory>(Vision::MemoryStorage::STORAGE_NONE);   // 파일을 건드리지 않는 모양 기억
                 const Vision::CharacterDetector detector{ roster, {}, memory };       // 인식기
                 const auto load = [&](std::wstring_view file) { return Vision::ImageFile::Load(*folder / file); };   // 이미지 읽기
@@ -119,7 +138,7 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
                 // 내 이름표 찾기 (연한 노란 글자만, 칭호 · 길드 · 다른 사람 제외)
                 const auto plateFrame = load(L"character_nameplate.webp");           // 머리 위 이름표 화면
                 const auto blob = plateFrame ? Vision::NameplateMemory::FindOwnNameplate(*plateFrame) : std::nullopt;   // 내 이름표
-                constexpr int EXPECTED_LEFT{ 985 };                                   // 기대 위치 (샘플 기준 "캐릭터A" 글자)
+                constexpr int EXPECTED_LEFT{ 985 };                                   // 기대 위치 (샘플 기준 내 캐릭터 이름 글자)
                 constexpr int EXPECTED_RIGHT{ 1022 };
                 constexpr int POSITION_TOLERANCE{ 3 };                                // 허용 오차 (픽셀)
                 outcomes.emplace_back(blob ? std::format("내 이름표 위치 x {} ~ {} · y {} · {}×{}", blob->m_bounds.m_x, blob->m_bounds.GetRight() - 1, blob->m_bounds.m_y,
@@ -127,52 +146,52 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
                     blob && std::abs(blob->m_bounds.m_x - EXPECTED_LEFT) <= POSITION_TOLERANCE && std::abs(blob->m_bounds.GetRight() - 1 - EXPECTED_RIGHT) <= POSITION_TOLERANCE);
 
                 const auto plate = read(L"character_nameplate.webp");                // 처음: 이름표 OCR로 맞추고 모양 기억
-                outcomes.emplace_back("이름표 → 캐릭터A (이름표만 3배 OCR · 자모 비교) : " + describe(plate),
-                    plate && plate->m_signal == Vision::CharacterSignal::SIGNAL_NAME && plate->m_name == L"캐릭터A");
-                const bool isLearned = blob && memory->Match(blob->m_shape) == std::optional<std::string>{ Core::TextEncoding::WideToUTF8(L"캐릭터A") };   // 모양 기억
-                outcomes.emplace_back("이름표 모양 기억 → 다음부터 모양으로 캐릭터A (글자로 한 번 더 확인)", isLearned);
+                outcomes.emplace_back("이름표 → 내 캐릭터 (이름표만 3배 OCR · 자모 비교) : " + describe(plate),
+                    plate && plate->m_signal == Vision::CharacterSignal::SIGNAL_NAME && plate->m_name == ownName);
+                const bool isLearned = blob && memory->Match(blob->m_shape) == std::optional<std::string>{ Core::TextEncoding::WideToUTF8(ownName) };   // 모양 기억
+                outcomes.emplace_back("이름표 모양 기억 → 다음부터 모양으로 내 캐릭터 (글자로 한 번 더 확인)", isLearned);
 
                 const auto manual = std::make_shared<Vision::NameplateMemory>(Vision::MemoryStorage::STORAGE_NONE);   // [변경]으로 고를 때 흐름
                 if (blob) manual->SetPending(blob->m_shape);                          // 못 알아본 모양 대기
                 constexpr std::chrono::seconds PENDING_AGE{ 60 };                     // 대기 시간
-                const bool isPicked = manual->LearnPending(Core::TextEncoding::WideToUTF8(L"달밝이"), PENDING_AGE)
-                    && manual->Match(blob->m_shape) == std::optional<std::string>{ Core::TextEncoding::WideToUTF8(L"달밝이") };   // 고른 캐릭터로 기억
+                const bool isPicked = manual->LearnPending(Core::TextEncoding::WideToUTF8(otherName), PENDING_AGE)
+                    && manual->Match(blob->m_shape) == std::optional<std::string>{ Core::TextEncoding::WideToUTF8(otherName) };   // 고른 캐릭터로 기억
                 outcomes.emplace_back("[변경]으로 고르면 그 이름표 모양을 기억", isPicked);
-                const Vision::CharacterDetector wrongMemory{ roster, {}, manual };    // 이 이름표 모양이 다른 캐릭터(달밝이)로 기억된 상태
+                const Vision::CharacterDetector wrongMemory{ roster, {}, manual };    // 이 이름표 모양이 다른 캐릭터로 기억된 상태
                 const auto verified = plateFrame ? std::optional{ wrongMemory.Detect(*plateFrame, recognizer, false, true) } : std::nullopt;   // 로딩 직후 확인
-                outcomes.emplace_back("로딩 직후 다시 확인 → 모양이 다른 캐릭터로 기억돼 있어도 이름표 글자로 캐릭터A : " + describe(verified),
-                    verified && verified->m_signal == Vision::CharacterSignal::SIGNAL_NAME && verified->m_name == L"캐릭터A");
-                // v1.12.9: 창고 화면 (실제 캡처) — 노란 아이템 아이콘을 이름표로 잡고 모양만 닮아 '캐릭터18'로 바뀌던 문제 · 창고 창 제목이 보이면 이름 인식 건너뜀
+                outcomes.emplace_back("로딩 직후 다시 확인 → 모양이 다른 캐릭터로 기억돼 있어도 이름표 글자로 내 캐릭터 : " + describe(verified),
+                    verified && verified->m_signal == Vision::CharacterSignal::SIGNAL_NAME && verified->m_name == ownName);
+                // v1.12.9: 창고 화면 (실제 캡처) — 노란 아이템 아이콘을 이름표로 잡고 모양만 닮아 다른 캐릭터로 바뀌던 문제 · 창고 창 제목이 보이면 이름 인식 건너뜀
                 const auto storageFrame = load(L"character_storage_wrong.webp");     // 창고 화면
                 const auto storageBlob = storageFrame ? Vision::NameplateMemory::FindOwnNameplate(*storageFrame) : std::nullopt;   // 노란 아이템 아이콘 (이름표로 잡힘)
-                const auto storageMemory = std::make_shared<Vision::NameplateMemory>(Vision::MemoryStorage::STORAGE_NONE);   // 그 모양을 달밝이로 잘못 기억한 상태
-                if (storageBlob) storageMemory->Learn(Core::TextEncoding::WideToUTF8(L"달밝이"), storageBlob->m_shape);
+                const auto storageMemory = std::make_shared<Vision::NameplateMemory>(Vision::MemoryStorage::STORAGE_NONE);   // 그 모양을 다른 캐릭터로 잘못 기억한 상태
+                if (storageBlob) storageMemory->Learn(Core::TextEncoding::WideToUTF8(otherName), storageBlob->m_shape);
                 const Vision::CharacterDetector storageDetector{ roster, {}, storageMemory };   // 인식기
                 const auto storageIcon = storageFrame ? std::optional{ storageDetector.Detect(*storageFrame, recognizer, false, false) } : std::nullopt;   // 이름표 덩어리만 (전체 OCR 없이)
                 outcomes.emplace_back("창고의 노란 아이콘 모양이 기억돼 있어도 글자가 없으면 바꾸지 않음 : " + describe(storageIcon),
                     storageBlob && storageIcon && storageIcon->m_signal != Vision::CharacterSignal::SIGNAL_NAME);
                 Vision::TextResult storageText;                                       // 창고 창 제목 + 원정대 이름이 같이 보이는 OCR 결과
-                for (const std::wstring_view line : { L"원정대 창고", L"개인창고", L"소지품", L"달밝이" })
+                for (const std::wstring_view line : { std::wstring_view{ L"원정대 창고" }, std::wstring_view{ L"개인창고" }, std::wstring_view{ L"소지품" }, std::wstring_view{ otherName } })
                     storageText.m_lines.push_back(Vision::TextLine{ std::wstring{ line }, Vision::PixelRect{ 960, 400, 40, 13 }, { Vision::TextWord{ std::wstring{ line }, Vision::PixelRect{ 960, 400, 40, 13 } } } });
                 const auto storageParsed = detector.Parse(storageText, 1920, 1080);   // 해석
                 outcomes.emplace_back("창고 창 제목이 보이면 이름 인식 건너뜀", storageParsed.m_signal != Vision::CharacterSignal::SIGNAL_NAME);
-                // v1.12.8: 기억한 모양과 닮아도 그 자리 글자가 원정대 이름이 아니면 바꾸지 않음 (창고 창 노란 글자 → '캐릭터18'로 읽히던 문제)
-                const std::vector<std::wstring> otherRoster{ L"달밝이", L"별밝이", L"삶터", L"솔바람" };   // 캐릭터A가 없는 원정대
-                const Vision::CharacterDetector strangerPlate{ otherRoster, {}, manual }; // 이 모양을 달밝이로 기억한 상태
+                // v1.12.8: 기억한 모양과 닮아도 그 자리 글자가 원정대 이름이 아니면 바꾸지 않음 (창고 창 노란 글자 → 다른 캐릭터로 읽히던 문제)
+                const std::vector<std::wstring> otherRoster(roster.begin() + 1, roster.end());   // 화면 속 캐릭터가 없는 원정대
+                const Vision::CharacterDetector strangerPlate{ otherRoster, {}, manual }; // 이 모양을 다른 캐릭터로 기억한 상태
                 const auto stranger = plateFrame ? std::optional{ strangerPlate.Detect(*plateFrame, recognizer, false, false) } : std::nullopt;   // 평소 확인
-                outcomes.emplace_back("모양은 달밝이와 같아도 글자가 원정대 이름이 아니면 바꾸지 않음 : " + describe(stranger),
-                    stranger && !(stranger->m_signal == Vision::CharacterSignal::SIGNAL_NAME && stranger->m_name == L"달밝이"));
+                outcomes.emplace_back("모양은 다른 캐릭터와 같아도 글자가 원정대 이름이 아니면 바꾸지 않음 : " + describe(stranger),
+                    stranger && !(stranger->m_signal == Vision::CharacterSignal::SIGNAL_NAME && stranger->m_name == otherName));
 
                 const auto info = read(L"character_info.webp");                      // 캐릭터 정보 창 ("Lv." 줄 위 이름)
-                const bool isInfoRead = info && (info->m_signal == Vision::CharacterSignal::SIGNAL_NAME ? info->m_name == L"캐릭터A"
-                    : (!info->m_unknownName.empty() && info->m_unknownName != L"길드"));       // 길드 이름("Lv.38" 위)을 이름으로 잡으면 안 됨
-                outcomes.emplace_back("정보 창 → 캐릭터A 또는 별칭 후보 : " + describe(info) + " · 못 맞춘 글자 '" + (info ? Core::TextEncoding::WideToUTF8(info->m_unknownName) : std::string{}) + "'", isInfoRead);
+                const bool isInfoRead = info && (info->m_signal == Vision::CharacterSignal::SIGNAL_NAME ? info->m_name == ownName
+                    : (!info->m_unknownName.empty() && info->m_unknownName != guild.front()));       // 길드 이름(영지 "Lv.38" 줄 위)을 이름으로 잡으면 안 됨
+                outcomes.emplace_back("정보 창 → 내 캐릭터 또는 별칭 후보 : " + describe(info) + " · 못 맞춘 글자 '" + (info ? Core::TextEncoding::WideToUTF8(info->m_unknownName) : std::string{}) + "'", isInfoRead);
                 if (info && info->m_signal != Vision::CharacterSignal::SIGNAL_NAME && !info->m_unknownName.empty())   // 별칭으로 기억하면 다음엔 맞춤
                 {
-                    const Vision::CharacterDetector aliased{ roster, { Vision::CharacterAlias{ info->m_unknownName, L"캐릭터A" } } };   // 별칭 인식기
+                    const Vision::CharacterDetector aliased{ roster, { Vision::CharacterAlias{ info->m_unknownName, ownName } } };   // 별칭 인식기
                     const auto infoFrame = load(L"character_info.webp");             // 다시 읽기
                     const auto again = infoFrame ? std::optional{ aliased.Detect(*infoFrame, recognizer) } : std::nullopt;
-                    outcomes.emplace_back("정보 창 별칭 기억 → 캐릭터A : " + describe(again), again && again->m_signal == Vision::CharacterSignal::SIGNAL_NAME && again->m_name == L"캐릭터A");
+                    outcomes.emplace_back("정보 창 별칭 기억 → 내 캐릭터 : " + describe(again), again && again->m_signal == Vision::CharacterSignal::SIGNAL_NAME && again->m_name == ownName);
                 }
 
                 const auto loading = read(L"loading.webp");                          // 로딩 화면 (픽셀)
@@ -202,11 +221,11 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
                     !isLobbyOf(infoFrameLobby) && !isLobbyOf(plateFrame) && !isLobbyOf(storageFrame));
                 // 선택 화면 회귀: 이름표 화면은 화면 전체까지 확인해도 이름 그대로
                 const auto plateBasic = plateFrame ? std::optional{ detector.Detect(*plateFrame, recognizer, false, true) } : std::nullopt;   // 이름표만 (화면 전체 없이)
-                outcomes.emplace_back("이름표 화면 (전체 확인 없이, 확인 요구) → 캐릭터A : " + describe(plateBasic),
-                    plateBasic && plateBasic->m_signal == Vision::CharacterSignal::SIGNAL_NAME && plateBasic->m_name == L"캐릭터A");
+                outcomes.emplace_back("이름표 화면 (전체 확인 없이, 확인 요구) → 내 캐릭터 : " + describe(plateBasic),
+                    plateBasic && plateBasic->m_signal == Vision::CharacterSignal::SIGNAL_NAME && plateBasic->m_name == ownName);
                 const auto plateFull = plateFrame ? std::optional{ detector.Detect(*plateFrame, recognizer, true, true) } : std::nullopt;   // 화면 전체까지 확인
-                outcomes.emplace_back("이름표 화면 (전체 확인) → 캐릭터A + 화면 전체 확인함 : " + describe(plateFull),
-                    plateFull && plateFull->m_signal == Vision::CharacterSignal::SIGNAL_NAME && plateFull->m_name == L"캐릭터A" && plateFull->m_isFullScanned);
+                outcomes.emplace_back("이름표 화면 (전체 확인) → 내 캐릭터 + 화면 전체 확인함 : " + describe(plateFull),
+                    plateFull && plateFull->m_signal == Vision::CharacterSignal::SIGNAL_NAME && plateFull->m_name == ownName && plateFull->m_isFullScanned);
 
                 // OCR 없는 가짜 글자로 선택 화면 판정 (1920x1080)
                 constexpr int FAKE_WIDTH{ 1920 };                                    // 가짜 화면 가로
@@ -344,14 +363,14 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
                         }
 
                 // 현재 캐릭터 (이름표 글자 확인 · 기억한 모양)
-                const std::vector<std::wstring> roster{ L"달밝이", L"별밝이", L"삶터", L"캐릭터A", L"솔바람" };   // 원정대
-                if (const auto* frame = frameOf(L"character_nameplate.webp"))
+                const std::vector<std::wstring> roster = ReadSampleLines(*folder / L"character_names.txt");   // 원정대 (첫 줄 = 화면 속 캐릭터)
+                if (const auto* frame = roster.empty() ? nullptr : frameOf(L"character_nameplate.webp"))
                     for (int run = 0; run < RUNS; ++run)
                     {
                         const auto memory = std::make_shared<Vision::NameplateMemory>(Vision::MemoryStorage::STORAGE_NONE);   // 빈 기억
                         const Vision::CharacterDetector detector{ roster, {}, memory };   // 인식기
-                        measure("캐릭터 글자 확인", [&] { return detector.Detect(*frame, recognizer, false, true).m_name == L"캐릭터A"; });
-                        measure("캐릭터 모양", [&] { return detector.Detect(*frame, recognizer, false, false).m_name == L"캐릭터A"; });
+                        measure("캐릭터 글자 확인", [&] { return detector.Detect(*frame, recognizer, false, true).m_name == roster.front(); });
+                        measure("캐릭터 모양", [&] { return detector.Detect(*frame, recognizer, false, false).m_name == roster.front(); });
                     }
 
                 // 같은 화면을 다시 읽을 때 (변경 감지 → OCR 건너뜀, 커서 주변 두 번째 읽기 · 보스 · 전투 분석기가 가만히 있을 때)

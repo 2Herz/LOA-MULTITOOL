@@ -218,7 +218,7 @@ export namespace LostArkMultiTool::Models::CombatCoefficientData  // 계수 데�
     [[nodiscard]] std::span<const VambraceGradeBonus> GetVambraceGradeBonuses() noexcept;   // 완갑 등급별 한계 해방 추가 효과 표 (낮은 등급부터)
     [[nodiscard]] double GetBaseAttackCalibration() noexcept;                            // 기본 공격력 A = sqrt(S0 × W0 / 6) × (1 + 보석 %) × 이 값 (한 측정점)
 
-    // ===== S0 · W0 보정 (로아랩 실측 28행 기준, 캐릭터A 2026-11-08) =====
+    // ===== S0 · W0 보정 (로아랩 실측 28행 기준, 기준 A 2026-11-08) =====
     [[nodiscard]] double GetMainStatCalibration() noexcept;                              // 파싱한 주스탯 합 S0에 곱함
     [[nodiscard]] double GetWeaponBase(double weaponAttack) noexcept;                    // 보정한 W0 ((툴팁 공격력 + 보정) × W0 보정, 모르면 0)
 }

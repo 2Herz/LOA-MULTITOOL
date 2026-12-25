@@ -519,7 +519,7 @@ Nodes (14): CalculateRoute(), CombineOptions(), CombineState, m_actionCount, m_c
 
 ### Community 62 - "전투력 데이터모델"
 Cohesion: 0.14
-Nodes (16): 전투력 시뮬레이터 데이터 모델 설계, ARK_GRID 모델 (코어 6개 기하평균), 기준 캐릭터 캐릭터A 4702.90, 컴포넌트 패턴 (계통별 효과 모델), 나중 C++ 구성 (Combat_* 모듈), CURVE 모델 (선형 보간), 실험 양식 v2.xlsx, 효과 모델 (전략 패턴 + 팩토리 메서드) (+8 more)
+Nodes (16): 전투력 시뮬레이터 데이터 모델 설계, ARK_GRID 모델 (코어 6개 기하평균), 기준 캐릭터 기준 A 4702.90, 컴포넌트 패턴 (계통별 효과 모델), 나중 C++ 구성 (Combat_* 모듈), CURVE 모델 (선형 보간), 실험 양식 v2.xlsx, 효과 모델 (전략 패턴 + 팩토리 메서드) (+8 more)
 
 ### Community 63 - "Season"
 Cohesion: 0.13

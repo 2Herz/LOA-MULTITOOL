@@ -9,7 +9,7 @@
 
 사용법 (PowerShell):
     python tools/Crawl-LopecSimulator.py                           # 기준 + 검증 캐릭터 3명, 전체
-    python tools/Crawl-LopecSimulator.py --name 캐릭터A
+    python tools/Crawl-LopecSimulator.py --name 캐릭터이름
     python tools/Crawl-LopecSimulator.py --only ACCESSORY,COMBO_DEAL
     python tools/Crawl-LopecSimulator.py --gear-samples 250 --deal-samples 250
     python tools/Crawl-LopecSimulator.py --list                    # 실험 수만 세고 끝냄
@@ -42,7 +42,6 @@ from playwright.sync_api import sync_playwright
 
 # ===== 접속 · 출력 =====
 SIMULATOR_URL = "https://lopec.kr/character/simulator/{name}"   # 캐릭터 시뮬레이터 주소
-DEFAULT_CHARACTERS = ["캐릭터A", "캐릭터B", "캐릭터C"]   # 기준 + 검증 캐릭터
 OUTPUT_DIR = "Verify/lopec_results"                                      # CSV 저장 폴더
 OUTPUT_FILE = "lopec_all.csv"                                            # 모든 측정을 모으는 한 파일
 MEASURE_COLUMN = "측정"                                                   # 회차 열 (YYYY-MM-DD_HHMMSS)
@@ -1096,7 +1095,7 @@ def measured_today():
 def run():
     """브라우저 실행 → 캐릭터마다 crawl_character"""
     parser = argparse.ArgumentParser(description="로펙 시뮬레이터 크롤러")
-    parser.add_argument("--name", default=",".join(DEFAULT_CHARACTERS), help="캐릭터 이름 (쉼표로 여러 명)")
+    parser.add_argument("--name", required=True, help="캐릭터 이름 (쉼표로 여러 명)")
     parser.add_argument("--only", default="", help="계통만: GEM,ARMORY,QUALITY,ADVANCED,ACCESSORY,BRACELET,STONE,"
                                                    "ENGRAVING,AVATAR,ARK_CORE,ARK_GEM,ARK_PASSIVE,COMBO_GEAR,COMBO_DEAL")
     parser.add_argument("--gear-samples", type=int, default=COMBO_GEAR_COUNT, help="장비 무작위 조합 수")

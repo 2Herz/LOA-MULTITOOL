@@ -36,9 +36,9 @@
     "semantic_hash": ""
   },
   "Visual.html": {
-    "mtime": 1798176442.304696,
-    "seen": 1798176461.4255939,
-    "ast_hash": "a1c0e034deea3cca1167e810aa776525",
+    "mtime": 1798190496.576058,
+    "seen": 1798190514.2860668,
+    "ast_hash": "2aa6dab990f6441cb01a3a87b73c64af",
     "semantic_hash": ""
   },
   "\ud328\uce58\ub178\ud2b8.md": {
@@ -1821,9 +1821,9 @@
     "language": "language=.cpp"
   },
   "Source/Tests/Self_Test_Vision.cpp": {
-    "mtime": 1798189956.9384706,
-    "seen": 1798190461.397288,
-    "ast_hash": "2431aad02b7f703d75dc75fb2dd0c1ca",
+    "mtime": 1798190496.004388,
+    "seen": 1798190514.284239,
+    "ast_hash": "8cbb54f3d328fb9e4ce3b00463e425ce",
     "semantic_hash": ""
   },
   "Source/UI/API_Key_Dialog.cpp": {
@@ -2655,9 +2655,9 @@
     "language": "language=.cpp"
   },
   "Source/Vision/Character_Detector.cpp": {
-    "mtime": 1798189854.0142422,
-    "seen": 1798190461.3989594,
-    "ast_hash": "1fca7c4923fd921535bedbeb05b25fd3",
+    "mtime": 1798190482.4089181,
+    "seen": 1798190514.2854989,
+    "ast_hash": "1c6fcf4a83e1184627391f1b07ad4194",
     "semantic_hash": ""
   },
   "Source/Vision/Character_Detector.ixx": {

@@ -1209,7 +1209,7 @@ namespace LostArkMultiTool::Models::CombatCoefficientData   // 계수 데이터 
             VambraceGradeBonus{ "고대", 21, 0.03 },   // 등급 이름 · 확정 첫 단계 · 추가 효과 기본 공격력 비율
         } };   // VAMBRACE_GRADE_BONUSES 끝
         constexpr double BASE_ATTACK_CALIBRATION{ 1.00516 };   // 기본 공격력 A 추정식 보정 (한 측정점)
-        // ===== S0 · W0 보정 (로아랩 실측 28행 기준, 캐릭터A 2026-11-08) =====
+        // ===== S0 · W0 보정 (로아랩 실측 28행 기준, 기준 A 2026-11-08) =====
         constexpr double S0_CALIBRATION{ 1.0145 };   // 주스탯 합 S0 보정
         constexpr double W0_CALIBRATION{ 1.0016 };   // 무기 공격력 W0 보정
     }   // 익명 네임스페이스 끝
