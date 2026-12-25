@@ -61,6 +61,7 @@ export namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페
     void CheckOverlaySetup(Reporter& reporter);   // 설정 탭 부품 · 요소 투명도 · 아이콘
     void CheckMiniToolPanel(Reporter& reporter);   // 인게임 오버레이 미니 모드
     void CheckPanelUserBounds(Reporter& reporter);   // 오버레이 패널 사용자 위치
+    void CheckBuffPanelKeep(Reporter& reporter);   // 버프 읽기가 늦어도 패널 유지, 새 화면에 없으면 끝
     void CheckOverlaySizes(Reporter& reporter);   // 오버레이 기본 · 저장 크기, 다음 단계까지
     void CheckTextBoxPaste(Reporter& reporter);   // 입력칸 붙여넣기
     void CheckManagerInjection(Reporter& reporter);   // 매니저 헤드리스 생성 · 주입

@@ -6,7 +6,10 @@ import LostArkMultiTool.Core.TextEncoding;
 import LostArkMultiTool.Views.BossPanel;
 import LostArkMultiTool.Views.OverlayPanel;  // 패널 위치 · 사용자 위치 검사
 import LostArkMultiTool.Views.DamagePanel;  // 딜 지분 계산
-import LostArkMultiTool.Views.BuffPanel;  // 버프 패널 크기
+import LostArkMultiTool.Views.BuffPanel;  // 버프 패널 크기 · 유지
+import LostArkMultiTool.Vision.BuffDetector;  // 버프 읽기 값
+import LostArkMultiTool.Vision.BuffTemplates;  // 버프 종류
+import LostArkMultiTool.Vision.ScreenWatcher;  // 버프 읽기 기록
 import LostArkMultiTool.Vision.NameplateMemory;
 import LostArkMultiTool.Core.Renderer;
 import LostArkMultiTool.Views.DX11Renderer;
@@ -439,5 +442,26 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         {
             reporter.Check(false, "주입 · 매니저 연결", error.what());   // 예외
         }
+    }
+
+    // 다른 인식이 길어져 버프 읽기가 늦어도 패널이 꺼지지 않고, 새로 읽은 화면에 없으면 꺼지는지
+    void CheckBuffPanelKeep(Reporter& reporter)
+    {
+        constexpr double UPDATE_SECONDS{ 0.2 };                        // 갱신 한 번 (값 받는 간격 0.1초보다 김)
+        constexpr double ICON_SECONDS{ 12.0 };                         // 아이콘 남은 시간
+        constexpr std::chrono::milliseconds LATE_AGE{ 1000 };          // 늦어진 읽기 나이 (유예 0.6초보다 김)
+        const auto now{ std::chrono::steady_clock::now() };            // 기준 시각
+        Vision::BuffIcon icon;                                         // 걸린 버프
+        icon.m_kind = Vision::BuffKind::BUFF_GRENADE;                  // 암흑 수류탄
+        icon.m_seconds = ICON_SECONDS;                                 // 남은 시간
+        std::optional<Vision::BuffSample> sample{ Vision::BuffSample{ Vision::BuffReading{ { icon } }, now - LATE_AGE } };   // 1초 전에 읽은 값
+        Views::BuffPanel panel{ [&sample] { return sample; } };        // 그 값을 받는 패널
+
+        panel.Update(UPDATE_SECONDS);                                  // 늦은 값 반영
+        reporter.Check(panel.IsContentAvailable(), "버프 패널 · 읽기가 1초 늦어도 유지");   // 켜져 있어야 함
+
+        sample = Vision::BuffSample{ Vision::BuffReading{}, now };     // 새로 읽은 화면에 버프 없음
+        panel.Update(UPDATE_SECONDS);                                  // 반영
+        reporter.Check(!panel.IsContentAvailable(), "버프 패널 · 새 화면에 없으면 끝");   // 꺼져야 함
     }
 }

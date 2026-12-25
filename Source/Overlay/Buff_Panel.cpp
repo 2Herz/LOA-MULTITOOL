@@ -47,7 +47,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr float INACTIVE_OPACITY{ 0.25f };        // 꺼졌을 때 아이콘 (흐리게)
         constexpr float ICON_BORDER{ 1.0f };              // 아이콘 테두리 두께
         constexpr double REFRESH_SECONDS{ 0.1 };          // 값 다시 받는 간격
-        constexpr double MISSING_GRACE_SECONDS{ 0.6 };    // 아이콘이 이만큼 안 보이면 끝난 것으로 봄
+        constexpr double MISSING_GRACE_SECONDS{ 0.6 };    // 새로 읽은 화면에서 이만큼 안 보이면 끝난 것으로 봄 (읽기가 늦어진 시간은 세지 않음)
         constexpr double WARNING_SECONDS{ 3.0 };          // 이 이하로 남으면 빨간 글자 · 테두리
         constexpr double TENTHS_LIMIT{ 10.0 };            // 10초 미만은 소수 한 자리
         constexpr int SECONDS_PER_MINUTE{ 60 };           // 분 → 초
@@ -132,7 +132,6 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         m_refreshElapsed += deltaSeconds;                                             // 시간 누적
         if (m_refreshElapsed < REFRESH_SECONDS) return;                               // 아직
         m_refreshElapsed = 0.0;                                                       // 초기화
-        const auto now = std::chrono::steady_clock::now();                            // 지금
         const auto sample = m_provider ? m_provider() : std::nullopt;                 // 마지막 읽기
         if (sample && sample->m_capturedAt != m_lastSampleAt)                         // 새로 읽은 값
         {
@@ -170,10 +169,12 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             for (BuffTrack& track : m_tracks) track.m_isActive = false;
             m_skillTracks.clear();
         }
-        for (BuffTrack& track : m_tracks)                                             // 잠깐 안 보이면 끝
-            if (track.m_isActive && std::chrono::duration<double>(now - track.m_seenAt).count() > MISSING_GRACE_SECONDS) track.m_isActive = false;
-        std::erase_if(m_skillTracks, [now](const auto& entry)                         // 직업 스킬도 잠깐 안 보이면 지움
-            { return std::chrono::duration<double>(now - entry.second.m_seenAt).count() > MISSING_GRACE_SECONDS; });
+        // 지금 시각이 아니라 마지막으로 읽은 화면 시각과 견줌 (다른 인식이 길어져 읽기가 늦어도 걸려 있는 버프를 끄지 않게)
+        const auto isMissing = [this](const BuffTrack& track)                         // 새로 읽은 화면에 없는지
+            { return std::chrono::duration<double>(m_lastSampleAt - track.m_seenAt).count() > MISSING_GRACE_SECONDS; };
+        for (BuffTrack& track : m_tracks)                                             // 안 보이면 끝
+            if (track.m_isActive && isMissing(track)) track.m_isActive = false;
+        std::erase_if(m_skillTracks, [&isMissing](const auto& entry) { return isMissing(entry.second); });   // 직업 스킬도 안 보이면 지움
     }
 
     bool BuffPanel::IsContentAvailable() const noexcept

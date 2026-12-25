@@ -66,6 +66,7 @@ namespace LostArkMultiTool::Core::SelfTest
             CheckRefineBookSecondUpdate(reporter);               // 2부 강화책 정렬
             CheckParadiseManualInput(reporter);                  // 낙원력 손 입력
             CheckPanelUserBounds(reporter);                      // 오버레이 패널 사용자 위치
+            CheckBuffPanelKeep(reporter);                        // 버프 읽기가 늦어도 패널 유지
             CheckOverlaySizes(reporter);                         // 오버레이 기본 · 저장 크기
             CheckAPIKeyNormalize(reporter);                      // API 키 정리 · 형식
             CheckAPIKeyErrorMessage(reporter);                   // API 키 오류 문구
