@@ -240,6 +240,52 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         for (const auto& [text, isPassed] : outcomes) reporter.Check(isPassed, "현재 캐릭터 샘플", text);   // 기록
     }
 
+    // 2부 캐릭터 정보 창 샘플: 이름 · 장착 아이템 레벨 (정답 이름은 샘플 옆 글자 파일에서 읽음, 샘플이 없으면 건너뜀)
+    void CheckCharacterPart2Samples(Reporter& reporter, const std::filesystem::path& reportPath)
+    {
+        const auto folder = FindSampleFolder(reportPath.parent_path());               // 샘플 폴더
+        const std::filesystem::path sampleFolder = folder ? folder->parent_path() / L"vision" / L"2026-12-25" : std::filesystem::path{};   // 2부 샘플 폴더
+        std::ifstream nameFile{ sampleFolder / L"character_info_part2_name.txt", std::ios::binary };   // 정답 이름 (UTF-8 한 줄)
+        std::string answer;                                                           // 정답 이름
+        if (!folder || !std::getline(nameFile, answer)) { reporter.Note("2부 정보 창 샘플 검사 건너뜀 (샘플 없음)"); return; }   // 개발 PC가 아님
+        if (answer.ends_with('\r')) answer.pop_back();                                // 줄바꿈 정리
+        const std::wstring name = Core::TextEncoding::UTF8ToWide(answer);             // 비교할 이름
+
+        std::vector<std::pair<std::string, bool>> outcomes;                           // (내용, 통과)
+        std::thread worker{ [&]                                                       // OCR 일꾼 스레드
+            {
+                constexpr double EXPECTED_LEVEL{ 1789.06 };                           // 화면의 장착 아이템 레벨
+                const std::vector<std::wstring> others{ L"가람별", L"도토리", L"해오름" };   // 화면에 없는 가짜 원정대 이름
+                std::vector<std::wstring> roster = others;                            // 원정대
+                roster.push_back(name);                                               // 정답 이름 추가
+                const Vision::VisionApartment apartment;                              // WinRT · DPI 준비
+                const Vision::TextRecognizer recognizer;                              // OCR 엔진
+                const Vision::CharacterDetector detector{ roster };                   // 원정대에 있는 경우
+                const Vision::CharacterDetector stranger{ others };                   // 원정대에 없는 경우 (남의 정보 창)
+                const std::array<std::pair<std::string_view, std::wstring_view>, 3> samples{ {   // (설명, 파일)
+                    { "창만 자른 원본", L"character_info_part2_crop.png" },   // 창만
+                    { "게임 화면 가운데", L"character_info_part2_full_mid.png" },   // 전체 화면
+                    { "이름표를 가린 오른쪽", L"character_info_part2_full_over.png" } } };   // 창이 이름표를 가림
+                for (const auto& [label, file] : samples)                             // 샘플마다
+                {
+                    const auto frame = Vision::ImageFile::Load(sampleFolder / file);  // 이미지
+                    if (!frame) { outcomes.emplace_back(std::format("{} : 파일을 못 읽음", label), false); continue; }   // 파일 없음
+                    const auto started = std::chrono::steady_clock::now();            // 읽기 시작
+                    const auto own = detector.Detect(*frame, recognizer);             // 내 정보 창
+                    const std::chrono::duration<double, std::milli> elapsed = std::chrono::steady_clock::now() - started;   // 읽는 데 걸린 시간
+                    const bool isNamed = own.m_signal == Vision::CharacterSignal::SIGNAL_NAME && own.m_source == Vision::CharacterSource::SOURCE_INFO_WINDOW && own.m_name == name;   // 이름
+                    outcomes.emplace_back(std::format("{} → 정보 창에서 이름 · 읽기 {:.0f}ms", label, elapsed.count()), isNamed);   // 이름이 맞는지 + 걸린 시간
+                    outcomes.emplace_back(std::format("{} → 아이템 레벨 {:.2f}", label, own.m_itemLevel.value_or(0.0)),   // 읽은 레벨
+                        own.m_itemLevel && std::abs(*own.m_itemLevel - EXPECTED_LEVEL) < ITEM_LEVEL_EPSILON);   // 전투력과 섞이지 않은 값
+                    const auto other = stranger.Detect(*frame, recognizer);           // 남의 정보 창
+                    outcomes.emplace_back(std::format("{} → 원정대에 없으면 확정하지 않고 별칭 후보만", label),   // 남의 정보 창
+                        other.m_signal == Vision::CharacterSignal::SIGNAL_NONE && !other.m_itemLevel && !other.m_unknownName.empty());   // 신호 · 레벨은 없고 후보만
+                }
+            } };
+        worker.join();                                                                // 끝날 때까지 기다림
+        for (const auto& [text, isPassed] : outcomes) reporter.Check(isPassed, "2부 정보 창 샘플", text);   // 기록
+    }
+
     // 화면 인식 측정 (v1.10.8): 모든 실제 화면 샘플의 정답률 · 단계별 평균 시간 (같은 샘플을 여러 번 → 개선 전후 비교)
     void CheckVisionBenchmark(Reporter& reporter, const std::filesystem::path& reportPath)
     {

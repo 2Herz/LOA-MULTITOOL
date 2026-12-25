@@ -42,6 +42,7 @@ export namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페
     void CheckVision(Reporter& reporter);   // 화면 인식 기반
     void CheckCharacterMatching(Reporter& reporter);   // 현재 캐릭터 이름 맞추기
     void CheckCharacterSamples(Reporter& reporter, const std::filesystem::path& reportPath);   // 현재 캐릭터 실제 화면 샘플
+    void CheckCharacterPart2Samples(Reporter& reporter, const std::filesystem::path& reportPath);   // 2부 캐릭터 정보 창 실제 화면 샘플
     void CheckSerkaRaidSamples(Reporter& reporter, const std::filesystem::path& reportPath);   // 세르카 원본 OCR (시계 · 인원 · 전투 분석기)
     void CheckCubeBossSamples(Reporter& reporter, const std::filesystem::path& reportPath);   // 큐브 보스 체력 · 서포터 화면 (체력 · 시간 없음)
     void CheckVisionBenchmark(Reporter& reporter, const std::filesystem::path& reportPath);   // 화면 인식 정답률 · 속도 측정

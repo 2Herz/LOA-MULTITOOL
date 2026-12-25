@@ -29,6 +29,7 @@ namespace LostArkMultiTool::Core::SelfTest
             CheckVision(reporter);                               // 화면 인식 기반
             CheckCharacterMatching(reporter);                    // 현재 캐릭터 이름 맞추기
             CheckCharacterSamples(reporter, reportPath);         // 현재 캐릭터 실제 화면 샘플
+            CheckCharacterPart2Samples(reporter, reportPath);    // 2부 캐릭터 정보 창 샘플
             CheckOverlay(reporter);                              // 인게임 오버레이 투명 창
             CheckTextLayoutCache(reporter);                      // 글자 배치 LRU 캐시
             CheckMiniToolPanel(reporter);                        // 인게임 오버레이 미니 모드
