@@ -60,7 +60,7 @@ export namespace LostArkMultiTool::Views
             std::optional<std::int64_t> m_price;   // 최저가 (매물 없음 · 조회 전이면 nullopt)
             bool m_isQueried{};                    // 조회한 값인지 ("매물 없음" / "-" 구분)
         };
-        [[nodiscard]] ShownPrice GetShownPrice(const Models::GemQuote& quote) const;
+        [[nodiscard]] ShownPrice GetShownPrice(const Models::GemQuote& quote) const;   // 표 · 히어로 · 통계가 함께 쓰는 시세
 
         // ===== 알림 · 보석 선택 =====
         void SelectGem(const Models::GemSelection& gem);   // 표의 칸 클릭 → 그래프 · 알림 입력칸에 그 보석

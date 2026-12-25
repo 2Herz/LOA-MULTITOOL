@@ -306,11 +306,11 @@ namespace LostArkMultiTool::Views::UI
 
         // 굴린 방향으로 더 움직일 수 없으면 처리하지 않음 → 화면 스크롤이 이어받음 (편집 중인 칸은 그대로 둠)
         const bool canMove{ event.m_notches > 0.0f ? m_firstVisibleRow > 0 : event.m_notches < 0.0f && m_firstVisibleRow < maxFirstRow };
-        if (!canMove) return false;
+        if (!canMove) return false;   // 이 표는 처리 안 함
 
         // 휠을 위로 = 위쪽 행 (부호 있는 계산 후 범위 안으로)
         const auto step{ static_cast<long long>(std::lround(event.m_notches * WHEEL_ROWS_PER_NOTCH)) };
-        const auto target{ std::clamp(static_cast<long long>(m_firstVisibleRow) - step, 0LL, static_cast<long long>(maxFirstRow)) };
+        const auto target{ std::clamp(static_cast<long long>(m_firstVisibleRow) - step, 0LL, static_cast<long long>(maxFirstRow)) };   // 새 첫 행 (처음 ~ 끝 범위)
         ScrollTo(static_cast<std::size_t>(target));
         return true;   // 이번 굴림으로 끝에 닿아도 처리한 것으로 (표와 화면이 한꺼번에 움직이지 않게)
     }
@@ -634,14 +634,14 @@ namespace LostArkMultiTool::Views::UI
 
             // 회색 보조 글자, 정렬은 그 열의 칸과 같게 → 머리글과 숫자의 끝이 맞음
             const Core::RectF textRect{ headerRect.m_left + CELL_PADDING, headerRect.m_top, headerRect.m_right - CELL_PADDING, headerRect.m_bottom };
-            Core::TextStyle style{ Theme::FONT_SIZE_SMALL, Core::FontWeight::NORMAL, m_columns[column].m_align };
+            Core::TextStyle style{ Theme::FONT_SIZE_SMALL, Core::FontWeight::NORMAL, m_columns[column].m_align };   // 머리글 글자 모양
             const float maxWidth{ textRect.GetWidth() };   // 글자가 들어갈 너비
             if (const float width{ renderer.MeasureString(m_columns[column].m_header, style, maxWidth).m_width }; width > maxWidth && maxWidth > 0.0f)   // 칸보다 길면
             {
                 const float fitted{ std::floor(style.m_size * maxWidth / width / HEADER_FONT_STEP) * HEADER_FONT_STEP };   // 들어가는 크기
                 style.m_size = std::max(MIN_HEADER_FONT_SIZE, fitted);   // 첫 글자가 잘리지 않게 줄임
             }
-            renderer.DrawString(m_columns[column].m_header, textRect, Theme::MUTED_TEXT_COLOR, style);
+            renderer.DrawString(m_columns[column].m_header, textRect, Theme::MUTED_TEXT_COLOR, style);   // 머리글 글자
         }
     }
 
@@ -649,7 +649,7 @@ namespace LostArkMultiTool::Views::UI
     {
         // 행이 표 높이보다 적으면 남는 아래쪽은 카드색 그대로 (검은 빈칸이 생기지 않게)
         const Core::RectF rowsArea{ GetRowsArea() };
-        renderer.FillRect(rowsArea, Theme::CELL_BACK_COLOR);
+        renderer.FillRect(rowsArea, Theme::CELL_BACK_COLOR);   // 행 영역 바탕
 
         const Core::ClipScope clip{ renderer, rowsArea };
         const std::size_t lastRow{ std::min(m_rowCount, m_firstVisibleRow + GetVisibleRowCapacity()) };

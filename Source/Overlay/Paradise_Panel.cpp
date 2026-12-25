@@ -55,8 +55,8 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         float y = content.m_top;                                               // 지금 줄 위쪽
         if (m_summary.m_weekLabel.empty())                                     // 주차 없음
         {
-            renderer.DrawString(NO_WEEK_TEXT, Core::RectF{ content.m_left, y, content.m_right, y + ROW_HEIGHT }, Theme::CAUTION_TEXT_COLOR,
-                FitStyle(renderer, NO_WEEK_TEXT, NOTE_STYLE, content.GetWidth()));
+            renderer.DrawString(NO_WEEK_TEXT, Core::RectF{ content.m_left, y, content.m_right, y + ROW_HEIGHT }, Theme::CAUTION_TEXT_COLOR,   // 첫 줄 자리에 안내
+                FitStyle(renderer, NO_WEEK_TEXT, NOTE_STYLE, content.GetWidth()));   // 패널 너비에 맞춰 줄임
             return;                                                            // 끝
         }
         const float fitHeight = content.GetHeight() / static_cast<float>(std::max(m_summary.m_rows.size(), MIN_ROW_COUNT));   // 모두 넣을 때 줄 높이

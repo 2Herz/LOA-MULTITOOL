@@ -138,17 +138,17 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             if (total.m_partCount == 0) display.m_notice = InfusionNoticeText{ std::wstring{ NOTHING_SELECTED_TEXT }, true };   // 선택 없음
             else if (isUnrealistic && usesController)   // 변성을 써도 어려움
             {
-                display.m_notice = InfusionNoticeText{ std::format(CHARACTER_UNREALISTIC_FORMAT, FormatCompact(source.m_plan.m_optionMean, COUNT_DECIMALS), unreached,
+                display.m_notice = InfusionNoticeText{ std::format(CHARACTER_UNREALISTIC_FORMAT, FormatCompact(source.m_plan.m_optionMean, COUNT_DECIMALS), unreached,   // 평균 주입 · 미달성 부위 수
                     FormatNumber(total.m_controllers, COUNT_DECIMALS), FormatYears(total.m_packageMonths)), true };   // 경고
             }
             else if (isUnrealistic)   // 변성 없이 어려움
             {
-                display.m_notice = InfusionNoticeText{ std::format(CHARACTER_UNREALISTIC_NO_TRANSMUTE_FORMAT, FormatCompact(source.m_plan.m_optionMean, COUNT_DECIMALS), unreached,
+                display.m_notice = InfusionNoticeText{ std::format(CHARACTER_UNREALISTIC_NO_TRANSMUTE_FORMAT, FormatCompact(source.m_plan.m_optionMean, COUNT_DECIMALS), unreached,   // 변성 없는 평균 · 미달성 부위 수
                     FormatCompact(source.m_plan.m_withTransmuteMean, COUNT_DECIMALS)), true };   // 경고
             }
             else
             {
-                display.m_notice = InfusionNoticeText{ std::format(CHARACTER_NOTICE_FORMAT, ToWideMessage(source.m_characterName), total.m_partCount, relicCount, accessoryCount,
+                display.m_notice = InfusionNoticeText{ std::format(CHARACTER_NOTICE_FORMAT, ToWideMessage(source.m_characterName), total.m_partCount, relicCount, accessoryCount,   // 이름 · 선택 부위 수 (보구 · 장신구)
                     total.m_reachedCount, source.m_request.m_targetPhase), false };   // 안내
             }
             return display;   // 카드 · 안내
@@ -212,7 +212,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             }
             else if (isUnrealistic)   // 변성 없이 어려움
             {
-                display.m_notice = InfusionNoticeText{ std::format(UNREALISTIC_NO_TRANSMUTE_FORMAT, FormatCompact(source.m_plan.m_optionMean, COUNT_DECIMALS),
+                display.m_notice = InfusionNoticeText{ std::format(UNREALISTIC_NO_TRANSMUTE_FORMAT, FormatCompact(source.m_plan.m_optionMean, COUNT_DECIMALS),   // 변성 없는 평균
                     FormatCompact(source.m_plan.m_withTransmuteMean, COUNT_DECIMALS)), true };   // 경고 (변성을 쓰면 몇 번인지 함께)
             }
             else if (source.m_plan.m_hasOptionGoal && hasPhaseSteps)   // 옵션 · 위상 함께
@@ -261,8 +261,8 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         else if (source.m_hasArmory)   // 캐릭터 기준
         {
             const auto noPhaseCount{ std::ranges::count_if(source.m_parts, [](const InfusionArmoryPart& part) { return part.m_phase < PhaseData::MIN_PHASE; }) };   // 위상 정보 없는 부위
-            text.m_lookup = InfusionNoticeText{ std::format(LOOKUP_DONE_FORMAT, ToWideMessage(source.m_characterName), ToWideMessage(source.m_className), source.m_parts.size(),
-                source.m_isAutoSupporter ? std::wstring{ LOOKUP_SUPPORTER_TEXT } : std::wstring{},
+            text.m_lookup = InfusionNoticeText{ std::format(LOOKUP_DONE_FORMAT, ToWideMessage(source.m_characterName), ToWideMessage(source.m_className), source.m_parts.size(),   // 이름 · 직업 · 부위 수
+                source.m_isAutoSupporter ? std::wstring{ LOOKUP_SUPPORTER_TEXT } : std::wstring{},   // 서포터로 알아봤으면 표시
                 noPhaseCount > 0 ? std::format(LOOKUP_NO_PHASE_FORMAT, noPhaseCount) : std::wstring{}), false };   // 이름 · 직업 · 부위 수
         }
 

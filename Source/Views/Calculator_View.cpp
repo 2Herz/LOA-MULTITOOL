@@ -98,7 +98,7 @@ namespace LostArkMultiTool::Views
         constexpr float RESET_BUTTON_WIDTH{ 100.0f };        // [입력 초기화] (글자 75 + 여백)
         constexpr float HEADER_CONTROL_HEIGHT{ 32.0f };      // 카드 제목 줄(46) 안에 들어가는 부품 높이
         constexpr float HALF{ 0.5f };                        // 가운데 계산
-        constexpr float TABLE_CARD_MIN_WIDTH{ NAME_COLUMN_WIDTH + QTY_COLUMN_WIDTH + PRICE_COLUMN_WIDTH + VALUE_COLUMN_WIDTH + ROSTER_COLUMN_WIDTH
+        constexpr float TABLE_CARD_MIN_WIDTH{ NAME_COLUMN_WIDTH + QTY_COLUMN_WIDTH + PRICE_COLUMN_WIDTH + VALUE_COLUMN_WIDTH + ROSTER_COLUMN_WIDTH   // 재료 표 열 너비 합 + 카드와 표 사이 여백
             + PageLayout::GRID_CARD_INSET + PageLayout::GRID_CARD_INSET };   // 표 글자가 잘리지 않는 카드 너비 (700)
         constexpr std::size_t CHARACTER_ROW_LIMIT{ 6 };      // 캐릭터별 자산 최대 줄 수 (넘치면 마지막 줄에 묶음)
         constexpr std::size_t EMPTY_CHARACTER_ROWS{ 3 };     // 계산 전 안내가 들어갈 줄 수
@@ -107,7 +107,7 @@ namespace LostArkMultiTool::Views
 
         // 입력 줄 칸 (순서 = FieldIndex): 최소 너비 · 남는 너비를 나눠 가질 비율
         enum FieldIndex : std::size_t { FIELD_NAME, FIELD_SYNC, FIELD_CHARACTER, FIELD_REFRESH, FIELD_COUNT };
-        constexpr std::array<PageLayout::FieldSize, FIELD_COUNT> FIELDS{ {
+        constexpr std::array<PageLayout::FieldSize, FIELD_COUNT> FIELDS{ {   // 칸마다 최소 너비 · 비율
             { 136.0f, 1.0f },   // 대표 캐릭터 이름 (안내 글자 108 + 여백 24)
             { 140.0f, 0.0f },   // [원정대 동기화] (위에 "마지막 동기화 11:42:03" 136)
             { 380.0f, 1.0f },   // 캐릭터 ("이름 12자 (홀리나이트, Lv.1740.83)" 326 + 여백 · 화살표 52)
@@ -147,7 +147,7 @@ namespace LostArkMultiTool::Views
             columns.reserve(COLUMN_COUNT);                                 // 열 수만큼
             for (std::size_t column{}; column < COLUMN_COUNT; ++column)    // 열마다
             {
-                columns.push_back(UI::GridColumn{ std::wstring{ COLUMN_HEADERS[column] }, COLUMN_WIDTHS[column],
+                columns.push_back(UI::GridColumn{ std::wstring{ COLUMN_HEADERS[column] }, COLUMN_WIDTHS[column],   // 열 하나 추가
                     column == COL_NAME ? Core::TextAlign::LEADING : Core::TextAlign::TRAILING });   // 이름은 왼쪽, 숫자는 오른쪽 정렬
             }
             return columns;
@@ -372,7 +372,7 @@ namespace LostArkMultiTool::Views
 
         // 재료 표 카드 (제목 줄 오른쪽 = 자동 갱신 · 입력 초기화)
         PageLayout::DrawCard(renderer, m_tableCard.m_bounds);                                 // 카드 바탕
-        static_cast<void>(PageLayout::DrawCardTitle(renderer, m_tableCard.m_bounds, INVENTORY_TITLE, {},
+        static_cast<void>(PageLayout::DrawCardTitle(renderer, m_tableCard.m_bounds, INVENTORY_TITLE, {},   // 오른쪽 부품 자리를 비워 둠
             AUTO_REFRESH_WIDTH + HEADER_CONTROL_GAP + RESET_BUTTON_WIDTH));                   // 제목
         PageLayout::DrawTableFooter(renderer, m_tableCard.m_footerBounds, TABLE_FOOTER_LEFT, TABLE_FOOTER_RIGHT);   // 입력 · 저장 안내
 
@@ -431,14 +431,14 @@ namespace LostArkMultiTool::Views
 
         const float bodyTop{ area.m_top };                                        // 본문 위
         const float tableHeight{ PageLayout::FitTableCardHeight(ROW_COUNT, std::numeric_limits<float>::max()) };   // 합계 행까지 모두 보이는 높이 (표 안 스크롤 없음)
-        const std::size_t rowCount{ m_summary.m_hasPrices && !m_summary.m_characters.empty()
+        const std::size_t rowCount{ m_summary.m_hasPrices && !m_summary.m_characters.empty()   // 시세 · 캐릭터가 없으면 빈 안내 높이
             ? std::min(m_summary.m_characters.size(), CHARACTER_ROW_LIMIT) : EMPTY_CHARACTER_ROWS };                // 캐릭터별 자산 줄 수
         const float characterHeight{ PageLayout::GetKeyValueCardHeight(rowCount) };                                 // 캐릭터별 자산 카드 높이
 
         if (PageLayout::CanSplitBody(area, TABLE_CARD_MIN_WIDTH))   // 나란히 놓아도 표 글자가 다 들어감
         {
             const PageLayout::BodyColumns body{ PageLayout::SplitBody(area) };   // 왼쪽 표 | 오른쪽 카드
-            const float chartHeight{ std::clamp(viewBottom - bodyTop - characterHeight - PageLayout::CARD_GAP,
+            const float chartHeight{ std::clamp(viewBottom - bodyTop - characterHeight - PageLayout::CARD_GAP,   // 화면 아래까지 남는 높이
                 PageLayout::CHART_CARD_MIN_HEIGHT, PageLayout::CHART_CARD_MAX_HEIGHT) };   // 그래프 높이 (남은 자리에 맞춤)
             Core::RectF main{ body.m_main };                                               // 왼쪽 열
             Core::RectF side{ body.m_side };                                               // 오른쪽 열
@@ -494,8 +494,8 @@ namespace LostArkMultiTool::Views
         if (m_summary.m_previousTotal.has_value())   // 바로 앞 기록이 있음
         {
             const double difference{ std::round(*m_summary.m_recordedTotal - *m_summary.m_previousTotal) };   // 골드 단위 차이
-            change = difference == 0.0 ? std::format(HERO_SAME_FORMAT, m_summary.m_previousDate)
-                : std::format(HERO_CHANGE_FORMAT, m_summary.m_previousDate, difference > 0.0 ? PLUS_SIGN : std::wstring_view{},
+            change = difference == 0.0 ? std::format(HERO_SAME_FORMAT, m_summary.m_previousDate)   // 차이가 없을 때
+                : std::format(HERO_CHANGE_FORMAT, m_summary.m_previousDate, difference > 0.0 ? PLUS_SIGN : std::wstring_view{},   // 늘었으면 "+"를 붙임
                     Core::NumberFormat::FormatNumber(difference, AMOUNT_DECIMALS));                           // 줄었으면 숫자에 "-"가 붙음
         }
         return PageLayout::HeroCard{ std::format(HERO_LABEL_FORMAT, m_summary.m_recordedDate), FormatGold(*m_summary.m_recordedTotal), std::move(change) };   // 골드색 큰 값
@@ -510,12 +510,12 @@ namespace LostArkMultiTool::Views
         const std::wstring_view missingText{ hasCharacter ? NO_PRICE_TEXT : NO_CHARACTER_TEXT };   // 값이 없는 이유
 
         std::vector<PageLayout::KpiItem> items;   // 결과
-        items.push_back(PageLayout::KpiItem{ std::wstring{ KPI_CHARACTER_LABEL }, hasValues ? FormatGold(m_summary.m_characterTotal) : std::wstring{ EMPTY_TEXT },
+        items.push_back(PageLayout::KpiItem{ std::wstring{ KPI_CHARACTER_LABEL }, hasValues ? FormatGold(m_summary.m_characterTotal) : std::wstring{ EMPTY_TEXT },   // 캐릭터 합계 칸
             hasValues ? m_summary.m_characterName : std::wstring{ missingText } });                        // 고른 캐릭터의 합계
-        items.push_back(PageLayout::KpiItem{ std::wstring{ KPI_MATERIAL_LABEL },
-            hasMaterial ? std::wstring{ ROW_LABELS[GetMaterialRow(*m_summary.m_topMaterialIndex)] } : std::wstring{ EMPTY_TEXT },
+        items.push_back(PageLayout::KpiItem{ std::wstring{ KPI_MATERIAL_LABEL },   // 가장 비싼 재료 칸
+            hasMaterial ? std::wstring{ ROW_LABELS[GetMaterialRow(*m_summary.m_topMaterialIndex)] } : std::wstring{ EMPTY_TEXT },   // 재료 이름
             hasMaterial ? FormatGold(m_summary.m_topMaterialValue) : std::wstring{ hasValues ? NO_MATERIAL_TEXT : missingText } });   // 값이 가장 큰 재료
-        items.push_back(PageLayout::KpiItem{ std::wstring{ KPI_TIME_LABEL }, m_summary.m_refreshedText.empty() ? std::wstring{ EMPTY_TEXT } : m_summary.m_refreshedText,
+        items.push_back(PageLayout::KpiItem{ std::wstring{ KPI_TIME_LABEL }, m_summary.m_refreshedText.empty() ? std::wstring{ EMPTY_TEXT } : m_summary.m_refreshedText,   // 마지막 시세 갱신 칸
             m_autoRefreshBox.IsChecked() ? std::format(AUTO_REFRESH_FORMAT, Core::APPConstants::AUTO_REFRESH_MINUTES) : std::wstring{ AUTO_OFF_TEXT } });             // 시각 + 자동 갱신 상태
         return items;   // 세 칸
     }

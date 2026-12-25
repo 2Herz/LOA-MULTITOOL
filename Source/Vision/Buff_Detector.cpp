@@ -756,8 +756,8 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
                     const int top = static_cast<int>(std::floor(sourceY));                         // 위쪽 픽셀
                     const double ratioX = sourceX - left;                                          // 오른쪽 비중 (배율 1이면 0)
                     const double ratioY = sourceY - top;                                           // 아래쪽 비중
-                    area[static_cast<std::size_t>(y) * CELL_AREA_WIDTH + x] =
-                        (lumaAt(left, top) * (1.0 - ratioX) + lumaAt(left + 1, top) * ratioX) * (1.0 - ratioY)
+                    area[static_cast<std::size_t>(y) * CELL_AREA_WIDTH + x] =   // 원본의 소수 위치 밝기
+                        (lumaAt(left, top) * (1.0 - ratioX) + lumaAt(left + 1, top) * ratioX) * (1.0 - ratioY)   // 위쪽 두 픽셀
                         + (lumaAt(left, top + 1) * (1.0 - ratioX) + lumaAt(left + 1, top + 1) * ratioX) * ratioY;   // 네 픽셀 섞기
                 }
             return area;                                                                           // 밝기
@@ -840,7 +840,7 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
             if (best.m_score < CELL_MIN_SCORE || best.m_worst < CELL_WORST_SCORE) return std::nullopt;   // 확실하지 않음
             const double bestSeconds = BuffDetector::ParseSeconds(best.m_text).value_or(0.0);      // 1등 시간
             const bool isAmbiguous = std::ranges::any_of(candidates, [&](const Candidate& other)   // 점수가 비슷한데 시간이 다른 후보가 있는지
-                { return other.m_text != best.m_text && best.m_score - other.m_score < CELL_MIN_MARGIN
+                { return other.m_text != best.m_text && best.m_score - other.m_score < CELL_MIN_MARGIN   // 글자는 다른데 점수 차이가 작음
                     && std::abs(BuffDetector::ParseSeconds(other.m_text).value_or(0.0) - bestSeconds) >= CELL_CLOSE_SECONDS; });   // 비슷한 점수 + 다른 시간
             if (isAmbiguous) return std::nullopt;                                                  // 헷갈림
             return best.m_text;                                                                    // "18s"
@@ -965,7 +965,7 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         const auto isFound = [&found](const PixelRect& icon)                                       // 이미 찾은 아이콘인지
             {
                 return std::ranges::any_of(found, [&icon](const PixelRect& other)                  // 가까우면 같은 아이콘
-                    { return std::abs(other.m_x - icon.m_x) < icon.m_width * DUPLICATE_RATIO && std::abs(other.m_y - icon.m_y) < icon.m_height * DUPLICATE_RATIO; });
+                    { return std::abs(other.m_x - icon.m_x) < icon.m_width * DUPLICATE_RATIO && std::abs(other.m_y - icon.m_y) < icon.m_height * DUPLICATE_RATIO; });   // 가로 · 세로 모두 아이콘 크기의 일정 비율 안
             };
         const auto findFixedCells = [&]                                                            // 2부 서포터 고정 칸 (켜짐 · 꺼짐 모두, 꺼진 칸은 Identify가 거름)
             {

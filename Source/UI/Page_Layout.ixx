@@ -139,7 +139,7 @@ export namespace LostArkMultiTool::Views::PageLayout
 
     // 글자가 칸보다 길면 minSize까지 글자 크기를 단계적으로 줄이고, 그래도 넘치면 끝을 "…"로 (한 줄 글자 전용)
     void DrawFittedString(Core::Renderer& renderer, std::wstring_view text, const Core::RectF& rect, const Core::Color& color,
-        Core::TextStyle style, float minSize);
+        Core::TextStyle style, float minSize);   // 원래 모양 · 최소 크기
 
     // 카드 바탕
     void DrawCard(Core::Renderer& renderer, const Core::RectF& rect);
@@ -147,7 +147,7 @@ export namespace LostArkMultiTool::Views::PageLayout
     // 카드 머리말 (제목 + 오른쪽 보조 글자, 구분선 없음) → 머리말 아래 본문 영역 (좌우는 카드 끝까지)
     // 바탕은 그리지 않음 → DrawCard를 먼저 부름, rightReserved = 머리말 오른쪽에 놓은 버튼 · 목록이 차지한 너비
     Core::RectF DrawCardTitle(Core::Renderer& renderer, const Core::RectF& card, std::wstring_view title, std::wstring_view rightText = {},
-        float rightReserved = 0.0f);
+        float rightReserved = 0.0f);   // 오른쪽에 비워 둘 너비
 
     // 히어로 띠: 카드 하나 안에 왼쪽 히어로 + 오른쪽 KPI(세로선으로 나눔), rect 높이는 HERO_BAND_HEIGHT
     void DrawHeroBand(Core::Renderer& renderer, const Core::RectF& rect, const HeroCard& hero, std::span<const KpiItem> items);

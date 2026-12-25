@@ -46,7 +46,7 @@ export namespace LostArkMultiTool::Views
     {
     public:
         explicit CalculatorView(Core::Platform& platform);
-        ~CalculatorView() override;
+        ~CalculatorView() override;   // 정의는 .cpp에 (부품은 바탕 클래스가 정리)
 
         // ===== 사용자 동작 알림 (CalculatorManager가 연결) =====
         void SetOnSyncRoster(std::function<void(const std::wstring& mainCharacterName)> onSyncRoster);

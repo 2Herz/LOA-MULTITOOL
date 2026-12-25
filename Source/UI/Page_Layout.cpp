@@ -128,11 +128,11 @@ namespace LostArkMultiTool::Views::PageLayout
         return Core::RectF{ left, area.m_top, left + PAGE_MAX_WIDTH, area.m_bottom };    // 최대 너비 열
     }
 
-    Core::RectF GetPageArea(const Core::RectF& contentArea) noexcept
+    Core::RectF GetPageArea(const Core::RectF& contentArea) noexcept   // 탭 내용이 들어가는 영역 (좌우 · 아래 여백을 뺌)
     {
         const Core::RectF column{ GetPageColumn(contentArea) };                         // 넓으면 가운데 열
         const float left{ column.m_left + PAGE_PADDING };                               // 왼쪽 여백
-        return Core::RectF{ left, column.m_top, std::max(left, column.m_right - PAGE_PADDING),
+        return Core::RectF{ left, column.m_top, std::max(left, column.m_right - PAGE_PADDING),   // 왼쪽 · 위 · 오른쪽
             std::max(column.m_top, column.m_bottom - PAGE_PADDING) };                   // 오른쪽 · 아래 여백 (좁은 미니 창에서도 뒤집히지 않게)
     }
 
@@ -165,7 +165,7 @@ namespace LostArkMultiTool::Views::PageLayout
         return taken;
     }
 
-    std::vector<FieldLabel> LayoutFieldRow(Core::RectF& area, std::span<const FieldSize> fields, float gap)
+    std::vector<FieldLabel> LayoutFieldRow(Core::RectF& area, std::span<const FieldSize> fields, float gap)   // 입력칸 한 묶음 배치 (넘치면 다음 줄로, area는 그만큼 줄어듦)
     {
         std::vector<FieldLabel> slots;                                                  // 결과 (fields와 같은 순서)
         slots.reserve(fields.size());                                                   // 칸 수만큼
@@ -192,7 +192,7 @@ namespace LostArkMultiTool::Views::PageLayout
             {
                 const float extraWidth{ totalWeight > 0.0f ? spareWidth * fields[index].m_weight / totalWeight : 0.0f };   // 나눠 받는 너비
                 const float right{ left + std::min(areaWidth, fields[index].m_minWidth + extraWidth) };                     // 칸 오른쪽 (한 칸이 화면보다 넓으면 화면에 맞춤)
-                slots.push_back(FieldLabel{ Core::RectF{ left, rowTop, right, rowTop + FIELD_LABEL_HEIGHT },
+                slots.push_back(FieldLabel{ Core::RectF{ left, rowTop, right, rowTop + FIELD_LABEL_HEIGHT },   // 입력칸 위 이름 자리
                     Core::RectF{ left, controlTop, right, controlTop + CONTROL_HEIGHT } });                                 // 이름 자리 · 입력칸 자리
                 left = right + gap;                                                     // 다음 칸으로
             }
@@ -204,7 +204,7 @@ namespace LostArkMultiTool::Views::PageLayout
         return slots;
     }
 
-    BodyColumns SplitBody(const Core::RectF& area) noexcept
+    BodyColumns SplitBody(const Core::RectF& area) noexcept   // 본문을 왼쪽 표 · 오른쪽 보조 열로 나눔
     {
         const float usable{ std::max(0.0f, area.m_right - area.m_left - CARD_GAP) };     // 간격을 뺀 너비
         const float sideWidth{ std::min(usable * HALF, std::max(SIDE_COLUMN_MIN_WIDTH, usable * SIDE_COLUMN_RATIO)) };   // 오른쪽 너비 (아주 좁은 미니 창에서는 절반까지만)
@@ -213,14 +213,14 @@ namespace LostArkMultiTool::Views::PageLayout
             Core::RectF{ sideLeft, area.m_top, area.m_right, area.m_bottom } };         // 오른쪽 열
     }
 
-    bool CanSplitBody(const Core::RectF& area, float mainMinWidth) noexcept
+    bool CanSplitBody(const Core::RectF& area, float mainMinWidth) noexcept   // 두 열로 나눠도 글자가 다 들어가는지
     {
         const BodyColumns columns{ SplitBody(area) };                                    // 나눠 봤을 때
         return columns.m_side.m_right - columns.m_side.m_left >= SIDE_COLUMN_MIN_WIDTH   // 오른쪽 열이 너무 좁지 않고
             && columns.m_main.m_right - columns.m_main.m_left >= mainMinWidth;           // 표 글자도 다 들어감
     }
 
-    float FitTableCardHeight(std::size_t rowCount, float availableHeight, float rowHeight, float footerHeight) noexcept
+    float FitTableCardHeight(std::size_t rowCount, float availableHeight, float rowHeight, float footerHeight) noexcept   // 남은 높이에 맞춘 표 카드 높이
     {
         const std::size_t rows{ std::max(rowCount, MIN_CARD_ROWS) };                     // 빈 안내 자리 확보
         const float fullHeight{ GetTableCardHeight(rows, rowHeight, footerHeight) };     // 모두 보이는 높이
@@ -228,32 +228,32 @@ namespace LostArkMultiTool::Views::PageLayout
         return std::min(fullHeight, std::max(minHeight, availableHeight));               // 넘치면 표가 안에서 스크롤
     }
 
-    TableCard LayoutTableCard(const Core::RectF& card, bool isEmpty, float footerHeight) noexcept
+    TableCard LayoutTableCard(const Core::RectF& card, bool isEmpty, float footerHeight) noexcept   // 표 카드 안 자리 나누기
     {
         const float bodyTop{ std::min(card.m_bottom, card.m_top + CARD_HEADER_HEIGHT) };   // 제목 줄 아래
         const float footerTop{ std::max(bodyTop, card.m_bottom - footerHeight) };          // 아래 줄 위
         const float gridBottom{ isEmpty ? std::min(footerTop, bodyTop + Theme::GRID_HEADER_HEIGHT) : footerTop };   // 행이 없으면 머리글만
         const float left{ card.m_left + GRID_CARD_INSET };                                 // 표 왼쪽
         const float right{ std::max(left, card.m_right - GRID_CARD_INSET) };               // 표 오른쪽
-        return TableCard{ card, Core::RectF{ left, bodyTop, right, gridBottom },
-            Core::RectF{ card.m_left, gridBottom, card.m_right, footerTop },
+        return TableCard{ card, Core::RectF{ left, bodyTop, right, gridBottom },   // 카드 전체 · 표
+            Core::RectF{ card.m_left, gridBottom, card.m_right, footerTop },   // 행이 없을 때 안내 자리
             Core::RectF{ card.m_left, footerTop, card.m_right, card.m_bottom } };          // 카드 · 표 · 안내 · 아래 줄
     }
 
-    Core::RectF GetChartBounds(const Core::RectF& card) noexcept
+    Core::RectF GetChartBounds(const Core::RectF& card) noexcept   // 그래프 카드 안 그래프 자리
     {
         const float top{ std::min(card.m_bottom, card.m_top + CARD_HEADER_HEIGHT) };       // 제목 줄 아래
         const float left{ card.m_left + GRID_CARD_INSET };                                 // 그래프 왼쪽 (그래프 안에도 여백이 있어 조금만 띄움)
         return Core::RectF{ left, top, std::max(left, card.m_right - GRID_CARD_INSET), std::max(top, card.m_bottom - GRID_CARD_INSET) };   // 그래프 자리
     }
 
-    float GetKeyValueCardHeight(std::size_t rowCount) noexcept
+    float GetKeyValueCardHeight(std::size_t rowCount) noexcept   // 이름 · 값 줄이 모두 보이는 카드 높이
     {
         return CARD_HEADER_HEIGHT + KEY_VALUE_ROW_HEIGHT * static_cast<float>(rowCount) + KEY_VALUE_BOTTOM_PADDING;   // 제목 + 줄 + 아래 여백
     }
 
-    void DrawFittedString(Core::Renderer& renderer, std::wstring_view text, const Core::RectF& rect, const Core::Color& color,
-        Core::TextStyle style, float minSize)
+    void DrawFittedString(Core::Renderer& renderer, std::wstring_view text, const Core::RectF& rect, const Core::Color& color,   // 칸에 맞춰 글자를 줄여 그리기
+        Core::TextStyle style, float minSize)   // 원래 모양 · 최소 크기
     {
         const float maxWidth{ rect.m_right - rect.m_left };                                          // 칸 너비
         if (text.empty() || maxWidth <= 0.0f) return;                                                // 그릴 것 · 자리 없음
@@ -274,7 +274,7 @@ namespace LostArkMultiTool::Views::PageLayout
         renderer.FillRoundedRect(rect, CARD_RADIUS, Theme::CARD_BACK_COLOR);                         // 카드 바탕 (테두리 없음)
     }
 
-    Core::RectF DrawCardTitle(Core::Renderer& renderer, const Core::RectF& card, std::wstring_view title, std::wstring_view rightText, float rightReserved)
+    Core::RectF DrawCardTitle(Core::Renderer& renderer, const Core::RectF& card, std::wstring_view title, std::wstring_view rightText, float rightReserved)   // 카드 제목 줄 (제목 + 오른쪽 보조 글자)
     {
         const float headerBottom{ std::min(card.m_bottom, card.m_top + CARD_HEADER_HEIGHT) };         // 머리말 아래 경계
         const float left{ card.m_left + CARD_PADDING };                                              // 글자 왼쪽
@@ -284,13 +284,13 @@ namespace LostArkMultiTool::Views::PageLayout
         if (!rightText.empty())                                                                      // 오른쪽 보조 글자 (제목이 쓰고 남은 자리)
         {
             const float titleWidth{ GetTextWidth(renderer, title, TITLE_STYLE, right - left) };      // 제목 너비
-            DrawFittedString(renderer, rightText, Core::RectF{ left + titleWidth + TITLE_RIGHT_GAP, card.m_top, right, headerBottom },
+            DrawFittedString(renderer, rightText, Core::RectF{ left + titleWidth + TITLE_RIGHT_GAP, card.m_top, right, headerBottom },   // 제목 오른쪽부터 카드 끝까지
                 Theme::MUTED_TEXT_COLOR, RIGHT_STYLE, Theme::FONT_SIZE_TINY);                        // 회색 글자
         }
         return Core::RectF{ card.m_left, headerBottom, card.m_right, card.m_bottom };                 // 본문 영역
     }
 
-    void DrawHeroBand(Core::Renderer& renderer, const Core::RectF& rect, const HeroCard& hero, std::span<const KpiItem> items)
+    void DrawHeroBand(Core::Renderer& renderer, const Core::RectF& rect, const HeroCard& hero, std::span<const KpiItem> items)   // 히어로 + KPI 띠
     {
         DrawCard(renderer, rect);                                                                    // 카드 하나
         const float bandWidth{ rect.m_right - rect.m_left };                                         // 띠 너비
@@ -319,12 +319,12 @@ namespace LostArkMultiTool::Views::PageLayout
         }
     }
 
-    void DrawFieldLabel(Core::Renderer& renderer, const Core::RectF& labelBounds, std::wstring_view text)
+    void DrawFieldLabel(Core::Renderer& renderer, const Core::RectF& labelBounds, std::wstring_view text)   // 입력칸 위 이름
     {
         DrawFittedString(renderer, text, labelBounds, Theme::MUTED_TEXT_COLOR, LABEL_STYLE, Theme::FONT_SIZE_TINY);   // 회색 작은 이름
     }
 
-    void DrawKeyValueRows(Core::Renderer& renderer, const Core::RectF& rect, std::span<const KeyValueRow> rows)
+    void DrawKeyValueRows(Core::Renderer& renderer, const Core::RectF& rect, std::span<const KeyValueRow> rows)   // 왼쪽 이름 · 오른쪽 값 줄들
     {
         if (rows.empty()) return;                                                                    // 그릴 줄 없음
         const float left{ rect.m_left + CARD_PADDING };                                              // 글자 왼쪽
@@ -341,7 +341,7 @@ namespace LostArkMultiTool::Views::PageLayout
         }
     }
 
-    Core::RectF DrawCardWithHeader(Core::Renderer& renderer, const Core::RectF& rect, std::wstring_view /*eyebrow*/, std::wstring_view title,
+    Core::RectF DrawCardWithHeader(Core::Renderer& renderer, const Core::RectF& rect, std::wstring_view /*eyebrow*/, std::wstring_view title,   // 카드 바탕과 머리말을 한 번에 (영문 소제목은 이제 안 씀)
         std::wstring_view rightText, bool isLive)
     {
         DrawCard(renderer, rect);                                                                    // 카드
@@ -388,10 +388,10 @@ namespace LostArkMultiTool::Views::PageLayout
         DrawFittedString(renderer, rightText, Core::RectF{ rightLeft, rect.m_top, right, rect.m_bottom }, Theme::MUTED_TEXT_COLOR, FOOTER_RIGHT_STYLE, Theme::FONT_SIZE_TINY);   // "거래소 최근 데이터 기준"
     }
 
-    void DrawCardMessage(Core::Renderer& renderer, const Core::RectF& rect, std::wstring_view text)
+    void DrawCardMessage(Core::Renderer& renderer, const Core::RectF& rect, std::wstring_view text)   // 카드 가운데 안내 글자
     {
         const float left{ rect.m_left + CARD_PADDING };                                              // 글자 왼쪽
-        renderer.DrawString(text, Core::RectF{ left, rect.m_top, std::max(left, rect.m_right - CARD_PADDING), rect.m_bottom },
+        renderer.DrawString(text, Core::RectF{ left, rect.m_top, std::max(left, rect.m_right - CARD_PADDING), rect.m_bottom },   // 좌우 여백을 뺀 자리
             Theme::MUTED_TEXT_COLOR, MESSAGE_STYLE);                                                 // 가운데 여러 줄
     }
 

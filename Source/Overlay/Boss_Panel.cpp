@@ -319,9 +319,9 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         const float heroHalf = hero.GetWidth() * ANCHOR_HALF;                                // 반씩 나눠 씀 (두 숫자가 겹치지 않게)
         const std::wstring health = FormatShortHealth(reading.m_current);                    // "987.46억"
         const std::wstring percent = std::format(PERCENT_FORMAT, ratio * PERCENT_SCALE);     // "62.41%"
-        renderer.DrawString(health, Core::RectF{ hero.m_left, hero.m_top, hero.m_left + heroHalf, hero.m_bottom }, Theme::HEADER_TEXT_COLOR,
+        renderer.DrawString(health, Core::RectF{ hero.m_left, hero.m_top, hero.m_left + heroHalf, hero.m_bottom }, Theme::HEADER_TEXT_COLOR,   // 첫 줄 왼쪽 절반
             FitStyle(renderer, health, HERO_STYLE, heroHalf));                               // 현재 체력
-        renderer.DrawString(percent, Core::RectF{ hero.m_right - heroHalf, hero.m_top, hero.m_right, hero.m_bottom }, Theme::HIGHLIGHT_TEXT_COLOR,
+        renderer.DrawString(percent, Core::RectF{ hero.m_right - heroHalf, hero.m_top, hero.m_right, hero.m_bottom }, Theme::HIGHLIGHT_TEXT_COLOR,   // 첫 줄 오른쪽 절반
             FitStyle(renderer, percent, HERO_RIGHT_STYLE, heroHalf));                        // 남은 %
 
         // 막대: 남은 체력
@@ -343,9 +343,9 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         if (const auto dps = GetDamagePerSecond())                                           // 깎이는 속도
         {
             const int killSeconds = static_cast<int>(static_cast<double>(reading.m_current) / *dps);   // 이 속도로 처치까지
-            DrawLabelValue(renderer, dpsRect, DPS_LABEL, std::format(DPS_VALUE_FORMAT, FormatShortHealth(static_cast<std::int64_t>(*dps))),
+            DrawLabelValue(renderer, dpsRect, DPS_LABEL, std::format(DPS_VALUE_FORMAT, FormatShortHealth(static_cast<std::int64_t>(*dps))),   // "4.12억/초"
                 STAT_FONT_SIZE, Theme::TEXT_COLOR, Core::TextAlign::LEADING);                // 공대 DPS
-            DrawLabelValue(renderer, Core::RectF{ dpsRect.m_right, stat.m_top, stat.m_left + width * KILL_END_RATIO, stat.m_bottom }, KILL_LABEL,
+            DrawLabelValue(renderer, Core::RectF{ dpsRect.m_right, stat.m_top, stat.m_left + width * KILL_END_RATIO, stat.m_bottom }, KILL_LABEL,   // DPS 칸 오른쪽 가운데 칸
                 FormatClock(killSeconds), STAT_FONT_SIZE, Theme::TEXT_COLOR, Core::TextAlign::CENTER);   // 처치 예상
         }
         else DrawLabelValue(renderer, dpsRect, DPS_LABEL, DPS_WAITING_TEXT, STAT_FONT_SIZE, Theme::MUTED_TEXT_COLOR, Core::TextAlign::LEADING);   // 기록이 모자람
@@ -353,7 +353,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         {
             const double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - m_sample->m_capturedAt).count();   // 읽은 뒤 지난 시간
             const int left = static_cast<int>(std::max(0.0, *m_sample->m_timeLeft - elapsed));   // 지금 남은 초
-            DrawLabelValue(renderer, Core::RectF{ stat.m_left + width * KILL_END_RATIO, stat.m_top, stat.m_right, stat.m_bottom },
+            DrawLabelValue(renderer, Core::RectF{ stat.m_left + width * KILL_END_RATIO, stat.m_top, stat.m_right, stat.m_bottom },   // 맨 오른쪽 칸
                 m_sample->m_isEnrage ? ENRAGE_LABEL : LIMIT_LABEL, FormatClock(left), STAT_FONT_SIZE, Theme::ACCENT_COLOR, Core::TextAlign::TRAILING);   // 광폭 · 토벌 남은 시간
         }
     }

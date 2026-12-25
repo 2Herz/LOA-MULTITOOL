@@ -61,15 +61,15 @@ namespace LostArkMultiTool::Views
         {
             ScrollStats stats;          // 결과
             std::int64_t priceSum{};    // 현재 최저가 합
-            for (const Models::EnchantScrollQuote& quote : quotes)
+            for (const Models::EnchantScrollQuote& quote : quotes)   // 걸러진 주문서 전체 (보이는 페이지만이 아님)
             {
                 if (quote.m_item.m_currentMinPrice <= 0.0) continue;                       // 매물 없음
                 const std::int64_t price{ std::llround(quote.m_item.m_currentMinPrice) };   // 골드 정수
-                priceSum += price;
+                priceSum += price;   // 평균을 내려고 더함
                 ++stats.m_listedCount;
                 if (stats.m_lowestPrice.has_value() && *stats.m_lowestPrice <= price) continue;   // 더 싸지 않음
-                stats.m_lowestPrice = price;
-                stats.m_lowestName = ToWideMessage(quote.m_item.m_name.c_str());
+                stats.m_lowestPrice = price;   // 지금까지 가장 싼 값
+                stats.m_lowestName = ToWideMessage(quote.m_item.m_name.c_str());   // 그 주문서 이름 (히어로 설명용)
             }
             if (stats.m_listedCount > 0) stats.m_averagePrice = priceSum / static_cast<std::int64_t>(stats.m_listedCount);   // 평균 (정수 골드)
             return stats;

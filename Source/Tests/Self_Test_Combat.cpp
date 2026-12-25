@@ -502,7 +502,7 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         constexpr std::ptrdiff_t PROFIT_COUNT{ 2 };     // 거래 가능 묶음 수 (피해 · 가속)
         reporter.Check(profitItems.size() > 1 && isSorted(profitItems) && countState(profitItems, Services::EfficiencyPriceState::PRICE_PROFIT) == PROFIT_COUNT   // 이득 항목이 앞에 옴
             && profitItems[0].m_priceState == Services::EfficiencyPriceState::PRICE_PROFIT && !profitItems[0].m_isBound && !profitItems[0].m_goldPerPercent.has_value()   // 이득 항목 상태 · 귀속 여부
-            && profitItems[1].m_priceState == Services::EfficiencyPriceState::PRICE_PROFIT && !profitItems[1].m_isBound,
+            && profitItems[1].m_priceState == Services::EfficiencyPriceState::PRICE_PROFIT && !profitItems[1].m_isBound,   // 둘째도 거래 가능한 이득 항목
             "골드당 순위 · 윗 레벨이 더 싸면 이득으로 맨 위", std::format("이득 {}", countState(profitItems, Services::EfficiencyPriceState::PRICE_PROFIT)));   // 결과
 
         Services::EfficiencyPrices gemOnly;                 // 마력핵 시세 없음
@@ -510,26 +510,26 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         const std::vector<Services::EfficiencyItem> gemOnlyItems{ Services::BuildEfficiencyItems(current, bounds, gemOnly) };   // 순위
         const std::vector<Services::EfficiencyItem> noPriceItems{ Services::BuildEfficiencyItems(current, bounds, Services::EfficiencyPrices{}) };   // 시세가 아예 없음
         constexpr std::ptrdiff_t GEM_ITEM_KINDS{ 4 };   // 보석 묶음 수
-        reporter.Check(isSorted(gemOnlyItems) && countState(gemOnlyItems, Services::EfficiencyPriceState::PRICE_KNOWN) == GEM_ITEM_KINDS
-            && !gemOnlyItems.empty() && gemOnlyItems.back().m_priceState == Services::EfficiencyPriceState::PRICE_UNKNOWN && !gemOnlyItems.back().m_gold.has_value()
-            && !noPriceItems.empty() && countState(noPriceItems, Services::EfficiencyPriceState::PRICE_UNKNOWN) == std::ssize(noPriceItems),
+        reporter.Check(isSorted(gemOnlyItems) && countState(gemOnlyItems, Services::EfficiencyPriceState::PRICE_KNOWN) == GEM_ITEM_KINDS   // 순위 순서 · 시세 있는 항목은 보석 묶음뿐
+            && !gemOnlyItems.empty() && gemOnlyItems.back().m_priceState == Services::EfficiencyPriceState::PRICE_UNKNOWN && !gemOnlyItems.back().m_gold.has_value()   // 맨 아래는 시세를 모르는 항목 (골드 없음)
+            && !noPriceItems.empty() && countState(noPriceItems, Services::EfficiencyPriceState::PRICE_UNKNOWN) == std::ssize(noPriceItems),   // 시세가 아예 없으면 전부 시세 모름
             "골드당 순위 · 시세 없는 항목은 맨 아래", std::format("보석만 {} 중 시세 있음 {}", gemOnlyItems.size(), countState(gemOnlyItems, Services::EfficiencyPriceState::PRICE_KNOWN)));   // 결과
 
         // 최고 단계 · 위상 정보 없음 · 빈 상태
         const auto countKind{ [](const std::vector<Services::EfficiencyItem>& list, Services::EfficiencyKind kind) {   // 종류별 개수
-            return std::ranges::count(list, kind, &Services::EfficiencyItem::m_kind); } };
+            return std::ranges::count(list, kind, &Services::EfficiencyItem::m_kind); } };   // 그 종류인 항목 수
         Core::PhaseCombatState maxState{ current };     // 최고 단계 상태
         std::ranges::fill(maxState.m_gemLevels, Data::MAX_GEM_LEVEL);   // 보석 12레벨
         for (Core::PhaseSlot& slot : maxState.m_slots) Core::ApplySlotPhase(slot, Data::MAX_PHASE);   // 11위상
         const std::vector<Services::EfficiencyItem> maxItems{ Services::BuildEfficiencyItems(maxState, bounds, prices) };   // 순위
-        reporter.Check(countKind(maxItems, Services::EfficiencyKind::EFFICIENCY_GEM) == 0 && countKind(maxItems, Services::EfficiencyKind::EFFICIENCY_PHASE) == 0
-            && countKind(maxItems, Services::EfficiencyKind::EFFICIENCY_REROLL) > 0 && Services::GetNeededGemLevels(maxState, bounds).empty(),
+        reporter.Check(countKind(maxItems, Services::EfficiencyKind::EFFICIENCY_GEM) == 0 && countKind(maxItems, Services::EfficiencyKind::EFFICIENCY_PHASE) == 0   // 더 올릴 보석 · 위상이 없음
+            && countKind(maxItems, Services::EfficiencyKind::EFFICIENCY_REROLL) > 0 && Services::GetNeededGemLevels(maxState, bounds).empty(),   // 다시 뽑기는 남고, 시세가 필요한 보석도 없음
             "골드당 순위 · 12레벨 보석 · 11위상은 보석 · 위상 항목 없음 (다시 뽑기는 있음)", std::format("남은 항목 {}", maxItems.size()));   // 결과
 
         Core::PhaseCombatState unknownState{ current };   // 위상 정보 없는 상태
         for (Core::PhaseSlot& slot : unknownState.m_slots) slot.m_phase = 0;   // 위상 0
         const std::vector<Services::EfficiencyItem> unknownItems{ Services::BuildEfficiencyItems(unknownState, bounds, prices) };   // 순위
-        reporter.Check(!unknownItems.empty() && countKind(unknownItems, Services::EfficiencyKind::EFFICIENCY_GEM) == std::ssize(unknownItems),
+        reporter.Check(!unknownItems.empty() && countKind(unknownItems, Services::EfficiencyKind::EFFICIENCY_GEM) == std::ssize(unknownItems),   // 남은 항목이 모두 보석
             "골드당 순위 · 위상 0 부위는 빠짐", std::format("남은 항목 {}", unknownItems.size()));   // 결과
         const Core::PhaseCombatState emptyState;        // 빈 상태
         reporter.Check(Services::BuildEfficiencyItems(emptyState, {}, prices).empty() && Services::GetNeededGemLevels(emptyState, {}).empty(), "골드당 순위 · 빈 상태면 빈 목록");   // 결과

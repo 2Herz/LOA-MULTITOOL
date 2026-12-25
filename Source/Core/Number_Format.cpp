@@ -55,7 +55,7 @@ namespace LostArkMultiTool::Core::NumberFormat
         return result;
     }
 
-    std::wstring FormatCompact(double value, const CompactRule& rule, int baseDecimals)
+    std::wstring FormatCompact(double value, const CompactRule& rule, int baseDecimals)   // 큰 수를 규칙의 단위로 줄인 글자
     {
         const bool isMinus{ rule.m_isSignSeparate && value < 0.0 };   // "-"를 따로 붙일 음수인지
         const double size{ isMinus ? -value : value };                // 단위를 고를 때 쓰는 값

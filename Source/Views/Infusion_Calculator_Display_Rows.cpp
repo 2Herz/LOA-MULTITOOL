@@ -102,7 +102,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view COST_PER_PART_HEADER{ L"부위당" };   // 수동 비용 표 부위당 열 머리글
     }
 
-    InfusionPhaseTable BuildPhaseTable(const InfusionDisplaySource& source)
+    InfusionPhaseTable BuildPhaseTable(const InfusionDisplaySource& source)   // 위상 구간 표 만들기
     {
         std::vector<InfusionPhaseRow> rows;   // 표 행
         double cumulative{};      // 누적 평균
@@ -205,7 +205,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         return InfusionPartTable{ std::move(rows), std::format(PART_TITLE_FORMAT, ToWideMessage(source.m_characterName)), std::wstring{ PART_FOOTER_TEXT } };   // 행 · 제목 · 아래 안내
     }
 
-    InfusionCostTable BuildCostTable(const InfusionDisplaySource& source)
+    InfusionCostTable BuildCostTable(const InfusionDisplaySource& source)   // 비용 표 만들기 (캐릭터 기준 · 수동 입력)
     {
         const std::wstring none{ NO_VALUE_TEXT };   // 빈 칸 글자
         std::vector<InfusionCostRow> rows;   // 표 행
@@ -248,7 +248,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             {
                 addHeader(ROW_CONTROLLER_HEADER);   // 구분: 제어기
                 add(ROW_CONTROLLER_MEAN, perGroup([](const Calc::GroupTotal& group) { return FormatPieces(group.m_controllers); }, none), InfusionTone::TONE_STRONG);   // 제어기 (종류별)
-                add(ROW_TRANSMUTE_PER_INFUSION, perGroup([&](const Calc::GroupTotal&) { return std::format(COUNT_FORMAT, FormatSmall(source.m_plan.m_option.m_transmutesPerInfusion)); }, none),
+                add(ROW_TRANSMUTE_PER_INFUSION, perGroup([&](const Calc::GroupTotal&) { return std::format(COUNT_FORMAT, FormatSmall(source.m_plan.m_option.m_transmutesPerInfusion)); }, none),   // 옵션 확률로 정해져 두 종류가 같은 값
                     InfusionTone::TONE_NORMAL);   // 주입당 평균 변성
                 add(ROW_OWNED, perGroup([](const Calc::GroupTotal& group) { return FormatPieces(group.m_ownedControllers); }, none),
                     InfusionTone::TONE_NORMAL);   // 보유
@@ -292,7 +292,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             add(ROW_BOTH_SUM, perGroup([](const Calc::GroupTotal& group) { return FormatCompactCount(group.m_infusions, MEAN_DECIMALS); },
                 FormatCompactCount(total.m_infusions, MEAN_DECIMALS)), InfusionTone::TONE_STRONG);   // 비용 기준 주입 합
 
-            std::vector<std::wstring> headers{ std::format(COST_GROUP_HEADER_FORMAT, Core::TextEncoding::UTF8ToWide(Data::GetGroupName(PhaseData::EnchantGroup::GROUP_RELIC)), relic.m_partCount),
+            std::vector<std::wstring> headers{ std::format(COST_GROUP_HEADER_FORMAT, Core::TextEncoding::UTF8ToWide(Data::GetGroupName(PhaseData::EnchantGroup::GROUP_RELIC)), relic.m_partCount),   // 보구 열
                 std::format(COST_GROUP_HEADER_FORMAT, Core::TextEncoding::UTF8ToWide(Data::GetGroupName(PhaseData::EnchantGroup::GROUP_ACCESSORY)), accessory.m_partCount),
                 std::wstring{ COST_SELECTED_HEADER } };   // 값 열 머리글
             return InfusionCostTable{ std::move(rows), std::move(headers), std::wstring{ CHARACTER_COST_FOOTER } };   // 행 · 머리글 · 아래 안내
@@ -307,7 +307,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 
         // 비용
         addHeader(ROW_COST_HEADER);
-        add(std::format(ROW_GOLD_FORMAT, FormatNumber(Data::GetInfusionGold(source.m_request.m_group), COUNT_DECIMALS)),
+        add(std::format(ROW_GOLD_FORMAT, FormatNumber(Data::GetInfusionGold(source.m_request.m_group), COUNT_DECIMALS)),   // 이름에 1회 골드를 붙임
             FormatTableGold(source.m_cost.m_gold / partCount), FormatTableGold(source.m_cost.m_gold), InfusionTone::TONE_GOLD);   // 골드
         add(std::format(ROW_CORE_FORMAT, Data::CORE_PER_INFUSION), FormatTablePieces(source.m_cost.m_cores / partCount), FormatTablePieces(source.m_cost.m_cores), InfusionTone::TONE_NORMAL);   // 마력핵 개수
         if (source.m_cost.m_coreGold.has_value()) add(ROW_CORE_GOLD, FormatTableGold(*source.m_cost.m_coreGold / partCount), FormatTableGold(*source.m_cost.m_coreGold), InfusionTone::TONE_GOLD);   // 마력핵 환산
@@ -321,7 +321,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             addHeader(ROW_CONTROLLER_HEADER);
             add(ROW_CONTROLLER_MEAN, FormatPieces(source.m_plan.m_controllersPerPart), FormatPieces(source.m_cost.m_controllers), InfusionTone::TONE_STRONG);   // 평균 제어기
             add(ROW_TRANSMUTE_PER_INFUSION, std::format(COUNT_FORMAT, FormatSmall(source.m_plan.m_option.m_transmutesPerInfusion)), none, InfusionTone::TONE_NORMAL);   // 주입당 평균 변성
-            add(ROW_OWNED, source.m_cost.m_ownedCoverage.has_value() ? std::format(COVERAGE_FORMAT, FormatSmall(*source.m_cost.m_ownedCoverage)) : none,
+            add(ROW_OWNED, source.m_cost.m_ownedCoverage.has_value() ? std::format(COVERAGE_FORMAT, FormatSmall(*source.m_cost.m_ownedCoverage)) : none,   // 부위당 열에는 몇 부위 분량인지
                 std::format(OWNED_FORMAT, FormatNumber(source.m_request.m_ownedControllers[static_cast<std::size_t>(source.m_request.m_group)], COUNT_DECIMALS)), InfusionTone::TONE_NORMAL);   // 보유분 = 몇 부위 분량
             add(ROW_SHORTAGE, none, FormatPieces(source.m_cost.m_controllerShortage), source.m_cost.m_controllerShortage > 0.0 ? InfusionTone::TONE_CAUTION : InfusionTone::TONE_NORMAL);   // 부족분
             add(ROW_PACKAGE_MONTHS, none, FormatMonths(source.m_cost.m_packageMonths), source.m_cost.m_packageMonths >= UNREALISTIC_MONTHS ? InfusionTone::TONE_CAUTION : InfusionTone::TONE_NORMAL);   // 기간
@@ -339,7 +339,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         {
             add(ROW_OPTION_MEAN, FormatCompactCount(source.m_plan.m_optionMean, MEAN_DECIMALS), FormatCompactCount(source.m_plan.m_optionMean * partCount, MEAN_DECIMALS), InfusionTone::TONE_STRONG);   // 옵션 평균
             add(ROW_OPTION_QUANTILE, std::format(QUANTILE_FORMAT,
-                source.m_plan.m_optionMedian.has_value() ? FormatCompact(static_cast<double>(*source.m_plan.m_optionMedian), COUNT_DECIMALS) : none,
+                source.m_plan.m_optionMedian.has_value() ? FormatCompact(static_cast<double>(*source.m_plan.m_optionMedian), COUNT_DECIMALS) : none,   // 50% 지점
                 source.m_plan.m_optionUnlucky.has_value() ? FormatCompact(static_cast<double>(*source.m_plan.m_optionUnlucky), COUNT_DECIMALS) : none), none, InfusionTone::TONE_NORMAL);   // 50% · 90% (부위 하나 기준)
             if (source.m_request.m_useTransmute)   // 변성을 쓰면 비교 행
             {
@@ -347,7 +347,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             }
             if (!source.m_plan.m_phase.m_steps.empty())   // 올릴 위상이 있으면
             {
-                add(ROW_PHASE_DURING_OPTION, std::format(NTH_INFUSION_FORMAT, FormatNumber(source.m_plan.m_phase.m_mean, MEAN_DECIMALS)),
+                add(ROW_PHASE_DURING_OPTION, std::format(NTH_INFUSION_FORMAT, FormatNumber(source.m_plan.m_phase.m_mean, MEAN_DECIMALS)),   // 평균 몇 번째 주입에 도달하는지
                     std::format(REACH_CHANCE_FORMAT, FormatPercent(source.m_plan.m_phaseFirstChance)), InfusionTone::TONE_NORMAL);   // 옵션 시도 중 위상 도달
             }
             add(ROW_BOTH_MEAN, FormatCompactCount(source.m_plan.m_bothMean, MEAN_DECIMALS), FormatCompactCount(source.m_cost.m_infusions, MEAN_DECIMALS), InfusionTone::TONE_STRONG);   // E[max] (비용 기준)
@@ -356,7 +356,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         return InfusionCostTable{ std::move(rows), { std::wstring{ COST_PER_PART_HEADER }, std::format(COST_TOTAL_HEADER_FORMAT, source.m_request.m_partCount) }, std::wstring{ COST_FOOTER_TEXT } };   // 행 · 머리글(부위당 · 합계) · 아래 안내
     }
 
-    InfusionValueTable BuildValueTable(const InfusionDisplaySource& source)
+    InfusionValueTable BuildValueTable(const InfusionDisplaySource& source)   // 달성 시 수치 표 만들기
     {
         const int phase{ source.m_request.m_targetPhase };   // 목표 위상 기준
         const std::span<const PhaseData::EnchantKind> kinds{ Data::GetOptionKinds() };   // 확률표 순서

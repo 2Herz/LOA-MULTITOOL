@@ -59,7 +59,7 @@ namespace LostArkMultiTool::Views
         constexpr float BOTTOM_BUTTON_HEIGHT{ 34.0f };   // 아래 버튼 높이
         constexpr float BOTTOM_BUTTON_GAP{ 6.0f };       // 아래 버튼 사이 간격 (가로 · 세로)
         constexpr float NAV_BOTTOM_GAP{ 10.0f };         // 마지막 메뉴 항목과 아래 버튼 사이 최소 간격
-        constexpr float BOTTOM_AREA_HEIGHT{ NAV_BOTTOM_GAP + BOTTOM_BUTTON_HEIGHT + BOTTOM_BUTTON_GAP + BOTTOM_BUTTON_HEIGHT
+        constexpr float BOTTOM_AREA_HEIGHT{ NAV_BOTTOM_GAP + BOTTOM_BUTTON_HEIGHT + BOTTOM_BUTTON_GAP + BOTTOM_BUTTON_HEIGHT   // 버튼 두 줄과 그 사이 간격
             + STATUS_GAP + STATUS_HEIGHT + SIDEBAR_BOTTOM_PADDING };   // 아래 구역 전체 높이
         constexpr float HALF{ 0.5f };                    // 가운데 정렬 계산용
 
@@ -137,24 +137,24 @@ namespace LostArkMultiTool::Views
     // 도구 번호 → 메뉴 · 머리말 문구 (순서 = m_tools 순서, 보이는 순서는 TOOL_DISPLAY_ORDER)
     const Application::ToolMenuInfo& Application::GetToolMenuInfo(std::size_t index) noexcept
     {
-        static constexpr std::array<ToolMenuInfo, TOOL_COUNT> TOOL_MENU_INFOS{ {
-            { L"▤", L"귀속재료", L"귀속재료 계산기", L"우리 원정대 재료, 전부 얼마일까?", GROUP_ROSTER },
-            { L"◆", L"보석", L"보석 최저가", L"지금 보석이 얼마일까?", GROUP_MARKET },
-            { L"▲", L"낙원력", L"낙원력 트래커", L"이번 주 누가 아직 안 했지?", GROUP_ROSTER },
-            { L"↗", L"유각", L"유각 시세", L"유물 각인서, 지금 사도 될까?", GROUP_MARKET },
-            { L"✦", L"주문서", L"마력 주입 주문서", L"내 부위에 맞는 주문서가 얼마일까?", GROUP_MARKET },
-            { L"▣", L"강화책", L"강화책 시세", L"재련 보조 재료, 어떤 게 쌀까?", GROUP_MARKET },
-            { L"◈", L"젬", L"젬 시세", L"내 귀속 젬까지 치면 얼마일까?", GROUP_MARKET },
-            { L"⚔", L"전투력", L"전투력 시뮬레이터", L"다음에 뭘 올리면 가장 이득일까?", GROUP_CALCULATOR },
-            { L"⚒", L"재련", L"재련 시뮬레이터", L"목표 단계까지 골드가 얼마나 들까?", GROUP_CALCULATOR },
-            { L"◎", L"마력 주입", L"마력 주입 계산기", L"원하는 옵션까지 얼마나 들까?", GROUP_CALCULATOR },
-            { L"⚙", L"오버레이", L"오버레이 · 인식 설정", L"게임 위에 뭘 띄울까?", GROUP_IN_GAME }
+        static constexpr std::array<ToolMenuInfo, TOOL_COUNT> TOOL_MENU_INFOS{ {   // 도구별 메뉴 · 머리말 문구 (m_tools 순서)
+            { L"▤", L"귀속재료", L"귀속재료 계산기", L"우리 원정대 재료, 전부 얼마일까?", GROUP_ROSTER },   // 귀속재료 (내 원정대)
+            { L"◆", L"보석", L"보석 최저가", L"지금 보석이 얼마일까?", GROUP_MARKET },   // 보석 (시세)
+            { L"▲", L"낙원력", L"낙원력 트래커", L"이번 주 누가 아직 안 했지?", GROUP_ROSTER },   // 낙원력 (내 원정대)
+            { L"↗", L"유각", L"유각 시세", L"유물 각인서, 지금 사도 될까?", GROUP_MARKET },   // 유각 (시세)
+            { L"✦", L"주문서", L"마력 주입 주문서", L"내 부위에 맞는 주문서가 얼마일까?", GROUP_MARKET },   // 주문서 (시세)
+            { L"▣", L"강화책", L"강화책 시세", L"재련 보조 재료, 어떤 게 쌀까?", GROUP_MARKET },   // 강화책 (시세)
+            { L"◈", L"젬", L"젬 시세", L"내 귀속 젬까지 치면 얼마일까?", GROUP_MARKET },   // 젬 (시세)
+            { L"⚔", L"전투력", L"전투력 시뮬레이터", L"다음에 뭘 올리면 가장 이득일까?", GROUP_CALCULATOR },   // 전투력 (계산)
+            { L"⚒", L"재련", L"재련 시뮬레이터", L"목표 단계까지 골드가 얼마나 들까?", GROUP_CALCULATOR },   // 재련 (계산)
+            { L"◎", L"마력 주입", L"마력 주입 계산기", L"원하는 옵션까지 얼마나 들까?", GROUP_CALCULATOR },   // 마력 주입 (계산)
+            { L"⚙", L"오버레이", L"오버레이 · 인식 설정", L"게임 위에 뭘 띄울까?", GROUP_IN_GAME }   // 오버레이 · 인식 설정 (게임 중)
         } };   // { 아이콘, 메뉴 이름, 머리말 제목, 한 줄 질문, 묶음 번호 }
 
         // 탭을 추가 · 이동했을 때 표가 어긋나지 않게 컴파일 시간에 검사
         static_assert(!TOOL_MENU_INFOS.back().m_menuName.empty(), "도구 메뉴 문구 수가 도구 수보다 적어요");
-        static_assert(GROUP_NAMES.size() == TOOL_GROUP_COUNT, "메뉴 묶음 이름 수가 묶음 수와 달라요");
-        static_assert([]
+        static_assert(GROUP_NAMES.size() == TOOL_GROUP_COUNT, "메뉴 묶음 이름 수가 묶음 수와 달라요");   // 묶음을 늘리고 이름을 빠뜨리면 여기서 걸림
+        static_assert([]   // 보이는 순서표 검사: 모든 도구가 한 번씩, 같은 묶음끼리 이어지는지
         {
             std::array<bool, TOOL_COUNT> isListed{};             // 도구마다 순서표에 나왔는지
             std::size_t previousGroup{};                         // 앞 항목의 묶음 번호 (첫 묶음은 0)
@@ -167,7 +167,7 @@ namespace LostArkMultiTool::Views
                 previousGroup = group;                                                   // 다음 비교용
             }
             return true;   // 모든 도구가 한 번씩, 묶음 순서대로
-        }(), "TOOL_DISPLAY_ORDER에 빠지거나 겹친 도구가 있거나 묶음이 이어지지 않아요");
+        }(), "TOOL_DISPLAY_ORDER에 빠지거나 겹친 도구가 있거나 묶음이 이어지지 않아요");   // 순서표가 어긋나면 여기서 걸림
 
         return TOOL_MENU_INFOS[std::min(index, TOOL_COUNT - 1)];   // 범위를 벗어나도 안전하게
     }
@@ -203,7 +203,7 @@ namespace LostArkMultiTool::Views
 
     void Application::RenderSidebar()
     {
-        static_assert(NAV_TOP + GetNavHeight(MIN_NAV_SIZES, TOOL_COUNT, TOOL_GROUP_COUNT) + BOTTOM_AREA_HEIGHT <= MIN_CLIENT_HEIGHT,
+        static_assert(NAV_TOP + GetNavHeight(MIN_NAV_SIZES, TOOL_COUNT, TOOL_GROUP_COUNT) + BOTTOM_AREA_HEIGHT <= MIN_CLIENT_HEIGHT,   // 가장 좁은 메뉴 + 아래 구역이 창 최소 높이에 들어가는지
             "창 최소 높이에서 메뉴 항목과 아래 버튼이 겹쳐요");   // 도구를 추가하면 여기서 걸림
 
         const float height{ m_renderer->GetHeight() };   // 창 높이
@@ -217,7 +217,7 @@ namespace LostArkMultiTool::Views
             m_renderer->FillRoundedRect(logoIcon, LOGO_ICON_RADIUS, Theme::ACCENT_COLOR);   // 청록 정사각형
             m_renderer->DrawString(LOGO_ICON_TEXT, logoIcon, Theme::ACCENT_TEXT_COLOR, LOGO_ICON_STYLE);   // 아이콘 안 글자
         }
-        m_renderer->DrawString(LOGO_TITLE_TEXT, Core::RectF{ logoIcon.m_right + LOGO_TEXT_GAP, logoIcon.m_top, SIDEBAR_WIDTH, logoIcon.m_bottom },
+        m_renderer->DrawString(LOGO_TITLE_TEXT, Core::RectF{ logoIcon.m_right + LOGO_TEXT_GAP, logoIcon.m_top, SIDEBAR_WIDTH, logoIcon.m_bottom },   // 로고 아이콘 오른쪽 자리
             Theme::HEADER_TEXT_COLOR, LOGO_TITLE_STYLE);   // "LOA KIT"
 
         // ===== 선택 표시 (청록으로 꽉 찬 바탕, m_indicatorPosition을 따라 미끄러지듯 이동, 검색으로 숨었으면 그리지 않음) =====
@@ -227,14 +227,14 @@ namespace LostArkMultiTool::Views
         const float indicatorTop{ GetIndicatorTop() };   // 선택 표시 위쪽
         if (isActiveVisible)
         {
-            m_renderer->FillRoundedRect(Core::RectF{ firstRect.m_left, indicatorTop, firstRect.m_right, indicatorTop + itemHeight },
+            m_renderer->FillRoundedRect(Core::RectF{ firstRect.m_left, indicatorTop, firstRect.m_right, indicatorTop + itemHeight },   // 미끄러지는 위치에 항목과 같은 크기로
                 Theme::CORNER_RADIUS, Theme::ACCENT_COLOR);   // 청록 바탕
         }
 
         // 검색 결과가 없으면 안내 (해결 방법: Esc로 검색어 지우기)
         if (m_visibleTools.empty())
         {
-            m_renderer->DrawString(TOOL_SEARCH_EMPTY_TEXT, Core::RectF{ firstRect.m_left + NAV_LABEL_INSET, firstRect.m_top, firstRect.m_right, firstRect.m_bottom },
+            m_renderer->DrawString(TOOL_SEARCH_EMPTY_TEXT, Core::RectF{ firstRect.m_left + NAV_LABEL_INSET, firstRect.m_top, firstRect.m_right, firstRect.m_bottom },   // 첫 항목이 있던 자리에 안내
                 Theme::MUTED_TEXT_COLOR, INACTIVE_TAB_STYLE);   // 회색 안내
         }
 
@@ -249,21 +249,21 @@ namespace LostArkMultiTool::Views
 
             if (IsGroupStart(position))   // 묶음 첫 항목 위에 묶음 이름
             {
-                m_renderer->DrawString(GROUP_NAMES[info.m_group], Core::RectF{ tabRect.m_left + NAV_LABEL_INSET, tabRect.m_top - labelHeight, tabRect.m_right, tabRect.m_top },
+                m_renderer->DrawString(GROUP_NAMES[info.m_group], Core::RectF{ tabRect.m_left + NAV_LABEL_INSET, tabRect.m_top - labelHeight, tabRect.m_right, tabRect.m_top },   // 첫 항목 바로 위 이름 줄
                     Theme::MUTED_TEXT_COLOR, GROUP_NAME_STYLE);   // 회색 묶음 이름
             }
 
             // 선택 표시가 이 항목을 절반 넘게 덮고 있으면 어두운 글자 (미끄러지는 동안에도 글자가 읽히게)
             const bool isCovered{ isActiveVisible && std::abs(indicatorTop - tabRect.m_top) < itemHeight * HALF };
-            if (!isCovered && m_hoverIndex == index)
+            if (!isCovered && m_hoverIndex == index)   // 선택 표시가 덮은 항목은 마우스를 올려도 그대로
             {
                 m_renderer->FillRoundedRect(tabRect, Theme::CORNER_RADIUS, Core::WithAlpha(Theme::ACCENT_COLOR, Theme::NAV_HOVER_ALPHA));   // 마우스를 올린 항목
             }
 
             const Core::Color& textColor{ isCovered ? Theme::ACCENT_TEXT_COLOR : Theme::TEXT_COLOR };   // 아이콘 · 이름 색
-            m_renderer->DrawString(info.m_icon, Core::RectF{ tabRect.m_left + NAV_ICON_LEFT, tabRect.m_top,
+            m_renderer->DrawString(info.m_icon, Core::RectF{ tabRect.m_left + NAV_ICON_LEFT, tabRect.m_top,   // 항목 왼쪽 아이콘 칸
                 tabRect.m_left + NAV_ICON_LEFT + NAV_ICON_WIDTH, tabRect.m_bottom }, textColor, NAV_ICON_STYLE);   // 아이콘
-            m_renderer->DrawString(info.m_menuName, Core::RectF{ tabRect.m_left + NAV_TEXT_LEFT, tabRect.m_top,
+            m_renderer->DrawString(info.m_menuName, Core::RectF{ tabRect.m_left + NAV_TEXT_LEFT, tabRect.m_top,   // 아이콘 오른쪽 이름 칸
                 tabRect.m_right - NAV_TEXT_RIGHT_PADDING, tabRect.m_bottom }, textColor, isActive ? ACTIVE_TAB_STYLE : INACTIVE_TAB_STYLE);   // 짧은 이름
         }
 
@@ -274,11 +274,11 @@ namespace LostArkMultiTool::Views
         const float statusBottom{ height - SIDEBAR_BOTTOM_PADDING };   // 상태 줄 아래
         const Core::RectF statusRect{ SIDEBAR_PADDING, statusBottom - STATUS_HEIGHT, SIDEBAR_WIDTH - SIDEBAR_PADDING, statusBottom };   // 상태 줄 영역
         const Core::Color& statusColor{ m_hasAPIKey ? Theme::NOTICE_SUCCESS_COLOR : Theme::NOTICE_ERROR_COLOR };   // 키가 있으면 초록, 없으면 빨강
-        m_renderer->FillEllipse(Core::PointF{ statusRect.m_left + STATUS_DOT_LEFT, (statusRect.m_top + statusRect.m_bottom) * HALF },
+        m_renderer->FillEllipse(Core::PointF{ statusRect.m_left + STATUS_DOT_LEFT, (statusRect.m_top + statusRect.m_bottom) * HALF },   // 상태 줄 왼쪽 가운데
             STATUS_DOT_RADIUS, STATUS_DOT_RADIUS, statusColor);   // 상태 점
         const std::wstring versionText{ Core::TextEncoding::UTF8ToWide(Core::APPConstants::APP_VERSION) };   // 현재 버전
         const std::wstring statusText{ m_hasAPIKey ? std::format(STATUS_READY_FORMAT, versionText) : std::format(STATUS_MISSING_FORMAT, versionText) };   // "API 연결됨 · v1.20.0"
-        PageLayout::DrawFittedString(*m_renderer, statusText, Core::RectF{ statusRect.m_left + STATUS_TEXT_LEFT, statusRect.m_top, statusRect.m_right, statusRect.m_bottom },
+        PageLayout::DrawFittedString(*m_renderer, statusText, Core::RectF{ statusRect.m_left + STATUS_TEXT_LEFT, statusRect.m_top, statusRect.m_right, statusRect.m_bottom },   // 점 오른쪽 자리 (길면 글자를 줄임)
             Theme::MUTED_TEXT_COLOR, STATUS_STYLE, Theme::FONT_SIZE_TINY);   // 상태 글자
     }
 
@@ -293,7 +293,7 @@ namespace LostArkMultiTool::Views
         m_renderer->DrawString(info.m_pageTitle, column, Theme::HEADER_TEXT_COLOR, PAGE_TITLE_STYLE);   // 큰 제목
 
         const float titleWidth{ m_renderer->MeasureString(info.m_pageTitle, PAGE_TITLE_STYLE, column.m_right - column.m_left).m_width };   // 제목 너비
-        PageLayout::DrawFittedString(*m_renderer, info.m_question, Core::RectF{ column.m_left + titleWidth + PAGE_QUESTION_GAP, column.m_top + PAGE_QUESTION_DROP,
+        PageLayout::DrawFittedString(*m_renderer, info.m_question, Core::RectF{ column.m_left + titleWidth + PAGE_QUESTION_GAP, column.m_top + PAGE_QUESTION_DROP,   // 제목 바로 오른쪽, 글자 밑선을 맞춰 조금 아래로
             column.m_right, column.m_bottom + PAGE_QUESTION_DROP }, Theme::MUTED_TEXT_COLOR, PAGE_QUESTION_STYLE, Theme::FONT_SIZE_TAB);   // 회색 질문 (크기는 그대로, 넘치면 끝을 생략)
     }
 

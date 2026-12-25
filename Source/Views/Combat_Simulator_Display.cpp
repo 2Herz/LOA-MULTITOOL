@@ -233,9 +233,9 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         if (armory == nullptr) return std::wstring{ NOT_SEARCHED_TEXT };  // 조회 전이면 안내 글자
 
         const std::wstring power{ armory->m_combatPower.has_value()  // 실제 전투력 글자 (없으면 정보 없음)
-            ? Core::NumberFormat::FormatNumber(*armory->m_combatPower, POWER_DECIMALS) : std::wstring{ NO_POWER_TEXT } };
+            ? Core::NumberFormat::FormatNumber(*armory->m_combatPower, POWER_DECIMALS) : std::wstring{ NO_POWER_TEXT } };   // 있으면 숫자, 없으면 안내
         return std::format(STATUS_FORMAT, ToCombatText(armory->m_characterName), ToCombatText(armory->m_className),  // 캐릭터 · 직업 · 아이템 레벨 · 실제 전투력
-            Core::NumberFormat::FormatNumber(armory->m_itemAvgLevel, LEVEL_DECIMALS), power);
+            Core::NumberFormat::FormatNumber(armory->m_itemAvgLevel, LEVEL_DECIMALS), power);   // 아이템 레벨 · 전투력
     }
 
     // 장비 표: 위 8행 = 슬롯 재련 부위(현재 · 목표 재련 · 연마), 아래 = 마력 주입 슬롯(현재 · 목표 위상 · 연마)
@@ -315,8 +315,8 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         {
             const bool isDamage{ index < current.m_gemSlots.size() && current.m_gemSlots[index] == Core::PhaseGemSlot::GEM_DAMAGE };  // 피해 칸인지
             rows.push_back(CombatGemRow{ std::format(GEM_SLOT_FORMAT, index + 1), std::wstring{ isDamage ? GEM_DAMAGE_SLOT_TEXT : GEM_HASTE_SLOT_TEXT },  // 슬롯 · 칸 · 현재 레벨 · 목표 레벨 · 변경 여부로 행 추가
-                std::to_wstring(current.m_gemLevels[index]), std::to_wstring(target.m_gemLevels[index]),
-                target.m_gemLevels[index] != current.m_gemLevels[index] });
+                std::to_wstring(current.m_gemLevels[index]), std::to_wstring(target.m_gemLevels[index]),   // 현재 · 목표 레벨
+                target.m_gemLevels[index] != current.m_gemLevels[index] });   // 목표가 현재와 다른지
         }
         return rows;  // 행 목록 반환
     }

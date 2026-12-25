@@ -40,7 +40,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::array<std::wstring_view, CARD_COUNT> CARD_TITLES{  // 카드 제목 목록 (2부: 마력 주입 · 연마 · 계산 제외 · 계산 내역)
             L"마력 주입 효과", L"연마 효과", L"계산 제외", L"계산 내역" };
         constexpr std::array<std::wstring_view, CARD_COUNT> CARD_EMPTY_TEXTS{  // 조회 전에 표 대신 보여 줄 안내
-            L"캐릭터를 조회하면 부위마다 마력 주입 3줄이 나와요.", L"캐릭터를 조회하면 부위마다 연마 줄이 나와요.", L"캐릭터를 조회하면 계산에 넣지 않은 효과가 나와요.", L"캐릭터를 조회하면 반영한 효과와 배율이 나와요." };
+            L"캐릭터를 조회하면 부위마다 마력 주입 3줄이 나와요.", L"캐릭터를 조회하면 부위마다 연마 줄이 나와요.", L"캐릭터를 조회하면 계산에 넣지 않은 효과가 나와요.", L"캐릭터를 조회하면 반영한 효과와 배율이 나와요." };   // 카드 제목과 같은 순서
         constexpr std::array<std::wstring_view, CARD_COUNT> CARD_HINTS{ L"줄을 고르면 위에서 변경", L"번뜩임 값으로 바꿔 보기", L"전투력 계산에 넣지 않음", L"현재 → 목표" };  // 카드 머리말 오른쪽 안내
 
         constexpr std::array<bool, CARD_COUNT> IS_READ_ONLY_CARD{ false, false, true, true };  // 고칠 것이 없는 카드인지 (계산 제외 · 계산 내역)
@@ -51,9 +51,9 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::array<std::wstring_view, EFFICIENCY_COLUMN_COUNT> EFFICIENCY_HEADERS{ L"순위", L"올릴 것", L"전투력", L"골드", L"1%당 골드" };  // 머리글 (넓을 때)
         constexpr std::array<std::wstring_view, EFFICIENCY_COLUMN_COUNT> EFFICIENCY_SHORT_HEADERS{ L"순위", L"올릴 것", L"전투력", L"골드", L"1%당\n골드" };  // 머리글 (좁을 때 두 줄)
         constexpr std::array<Core::TextAlign, EFFICIENCY_COLUMN_COUNT> EFFICIENCY_ALIGNS{  // 열 정렬 (순위 · 이름 왼쪽, 숫자 오른쪽)
-            Core::TextAlign::LEADING, Core::TextAlign::LEADING, Core::TextAlign::TRAILING, Core::TextAlign::TRAILING, Core::TextAlign::TRAILING };
+            Core::TextAlign::LEADING, Core::TextAlign::LEADING, Core::TextAlign::TRAILING, Core::TextAlign::TRAILING, Core::TextAlign::TRAILING };   // 순위 · 올릴 것 · 전투력 · 골드 · 1%당 골드
         constexpr std::array<Core::FontWeight, EFFICIENCY_COLUMN_COUNT> EFFICIENCY_WEIGHTS{  // 열 글자 굵기 (순위 · 정렬 기준인 1%당 골드를 굵게)
-            Core::FontWeight::BOLD, Core::FontWeight::NORMAL, Core::FontWeight::NORMAL, Core::FontWeight::NORMAL, Core::FontWeight::BOLD };
+            Core::FontWeight::BOLD, Core::FontWeight::NORMAL, Core::FontWeight::NORMAL, Core::FontWeight::NORMAL, Core::FontWeight::BOLD };   // 순위 · 올릴 것 · 전투력 · 골드 · 1%당 골드
         constexpr float GRID_CELL_MARGIN{ 21.0f };         // 칸 글자 양옆 여백 (Grid 칸 안쪽 여백 10 × 2 + 열 경계 반올림 1, 머리글도 같음)
         constexpr float EFFICIENCY_SHORT_ROW_HEIGHT{ 46.0f };  // 두 줄 이름일 때 행 높이
         constexpr float RANK_CARD_MIN_WIDTH{ 524.0f };     // 순위 카드 옆에 보석 카드를 놓을 수 있는 너비 (순위 47 · "귀걸이 2 옵션 다시 뽑기 (평균)" 195 + 21 · 76 · 80 · 83 + 카드 여백 16, 모자라면 아래로)
@@ -829,7 +829,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         m_statusLabel.SetBounds(slots[index].m_controlBounds);  // 상태 글자는 남은 너비
     }
 
-    float CombatSimulatorView::GetTextHeight(const UI::Label& label, float width, float minHeight) const
+    float CombatSimulatorView::GetTextHeight(const UI::Label& label, float width, float minHeight) const   // 줄바꿈까지 넣은 글자 높이
     {
         if (label.GetText().empty()) return minHeight;  // 글자가 없으면 최소 높이
         return std::max(minHeight, std::ceil(label.MeasureHeight(*m_measureRenderer, width)));  // 줄 수에 맞는 높이
@@ -851,7 +851,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         return GetGridCardHeight(m_gemGrid.GetRowCount(), Theme::GRID_ROW_HEIGHT_COMPACT) + headHeight;  // 표까지
     }
 
-    float CombatSimulatorView::GetGearHeight() const
+    float CombatSimulatorView::GetGearHeight() const   // 장비 카드 높이
     {
         return GetGridCardHeight(m_gearGrid.GetRowCount(), Theme::GRID_ROW_HEIGHT_COMPACT);  // 모든 부위가 보이는 높이
     }
@@ -901,7 +901,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         m_gemGrid.SetBounds(GetGridBounds(bounds, top + Theme::CONTROL_HEIGHT + INNER_GAP));  // 보석 표
     }
 
-    void CombatSimulatorView::PlaceGearCard(const Core::RectF& bounds)
+    void CombatSimulatorView::PlaceGearCard(const Core::RectF& bounds)   // 장비 카드와 표 놓기
     {
         m_gearPanel.m_bounds = bounds;  // 카드 영역 기록
         m_gearGrid.SetBounds(GetGridBounds(bounds, bounds.m_top + PageLayout::CARD_HEADER_HEIGHT));  // 장비 표

@@ -127,7 +127,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
     {
         const Core::RectF bounds = GetUserBounds();                                   // 사용자 위치 (화면 안으로 끌어온 값이 아닌 저장 값)
         const float width = std::clamp(bounds.GetWidth(), COMPACT_WIDTH, DEFAULT_WIDTH);   // 가로는 저장 값 그대로 (칸 6개가 안 들어가는 예전의 더 좁은 크기만 넓힘)
-        if (bounds.GetWidth() != width) SetBounds(Core::RectF{ bounds.m_left, bounds.m_top, bounds.m_left + width, bounds.m_bottom });
+        if (bounds.GetWidth() != width) SetBounds(Core::RectF{ bounds.m_left, bounds.m_top, bounds.m_left + width, bounds.m_bottom });   // 왼쪽 위는 그대로 두고 가로만 맞춤
         SetHeight(SelectLayout(width).GetContentHeight());                            // 내용 높이 (그 가로의 배치에 맞춤, 잘리지 않게 매번)
         m_refreshElapsed += deltaSeconds;                                             // 시간 누적
         if (m_refreshElapsed < REFRESH_SECONDS) return;                               // 아직
@@ -145,7 +145,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
                 if (!track.m_isActive) { track.m_seconds.reset(); track.m_fullSeconds = 0.0; }   // 새로 걸림
                 track.m_isActive = true;
                 track.m_seenAt = sample->m_capturedAt;
-                if (icon.m_seconds) { track.m_seconds = icon.m_seconds; track.m_fullSeconds = std::max(track.m_fullSeconds, *icon.m_seconds); track.m_readAt = sample->m_capturedAt; }
+                if (icon.m_seconds) { track.m_seconds = icon.m_seconds; track.m_fullSeconds = std::max(track.m_fullSeconds, *icon.m_seconds); track.m_readAt = sample->m_capturedAt; }   // 읽은 시간 · 막대 기준(가장 길게 읽은 시간) · 읽은 시각 기록
             }
             for (const Vision::BuffIcon& icon : sample->m_reading.m_icons)
             {
@@ -171,9 +171,9 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         }
         // 지금 시각이 아니라 마지막으로 읽은 화면 시각과 견줌 (다른 인식이 길어져 읽기가 늦어도 걸려 있는 버프를 끄지 않게)
         const auto isMissing = [this](const BuffTrack& track)                         // 새로 읽은 화면에 없는지
-            { return std::chrono::duration<double>(m_lastSampleAt - track.m_seenAt).count() > MISSING_GRACE_SECONDS; };
+            { return std::chrono::duration<double>(m_lastSampleAt - track.m_seenAt).count() > MISSING_GRACE_SECONDS; };   // 마지막 화면보다 0.6초 넘게 전에 본 버프면 없음
         for (BuffTrack& track : m_tracks)                                             // 안 보이면 끝
-            if (track.m_isActive && isMissing(track)) track.m_isActive = false;
+            if (track.m_isActive && isMissing(track)) track.m_isActive = false;   // 걸려 있던 칸을 끔
         std::erase_if(m_skillTracks, [&isMissing](const auto& entry) { return isMissing(entry.second); });   // 직업 스킬도 안 보이면 지움
     }
 
@@ -203,8 +203,8 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             const Core::RectF cell{ left + CELL_GAP * HALF, content.m_top, right - CELL_GAP * HALF, content.m_top + layout.GetCellHeight() };   // 칸 바탕
             renderer.FillRoundedRect(cell, CELL_RADIUS, Core::WithAlpha(Theme::PANEL_BORDER_COLOR, CELL_BACK_ALPHA));   // 옅은 바탕
             if (isWarning)                                                            // 곧 끝남 → 칸 전체 빨강 테두리 (선이 칸 밖으로 안 나가게 반 두께 안쪽)
-                renderer.DrawRoundedRect(Core::RectF{ cell.m_left + WARNING_BORDER * HALF, cell.m_top + WARNING_BORDER * HALF, cell.m_right - WARNING_BORDER * HALF, cell.m_bottom - WARNING_BORDER * HALF },
-                    CELL_RADIUS, Theme::ALERT_TEXT_COLOR, WARNING_BORDER);
+                renderer.DrawRoundedRect(Core::RectF{ cell.m_left + WARNING_BORDER * HALF, cell.m_top + WARNING_BORDER * HALF, cell.m_right - WARNING_BORDER * HALF, cell.m_bottom - WARNING_BORDER * HALF },   // 테두리 두께의 절반만큼 안쪽
+                    CELL_RADIUS, Theme::ALERT_TEXT_COLOR, WARNING_BORDER);   // 빨간 테두리
 
             const float iconLeft = left + (cellWidth - layout.m_iconSize) * HALF;     // 아이콘 왼쪽 (가운데)
             const float iconTop = content.m_top + layout.m_padding;                   // 아이콘 위
@@ -231,7 +231,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 
         // 서폿 직업 스킬 버프 줄 ("해그리기 6.0 · 몽중백화원 9.0")
         const float skillTop = content.m_top + layout.GetCellHeight() + layout.m_skillGap;   // 줄 위치
-        const Core::RectF skillRect{ content.m_left, skillTop, content.m_right, skillTop + layout.m_skillHeight };
+        const Core::RectF skillRect{ content.m_left, skillTop, content.m_right, skillTop + layout.m_skillHeight };   // 칸 아래 전체 너비 한 줄
         const auto skills = Vision::GetBuffSkills();                                  // 스킬 목록
         std::wstring line;                                                            // 줄 글자
         for (const auto& [skillIndex, track] : m_skillTracks)
@@ -244,7 +244,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         }
         const std::wstring_view skillText = line.empty() ? NO_SKILL_TEXT : std::wstring_view{ line };   // 보일 글자
         const Core::TextStyle skillStyle{ layout.m_skillFontSize, Core::FontWeight::BOLD, Core::TextAlign::CENTER };   // 직업 스킬 줄 글꼴
-        renderer.DrawString(skillText, skillRect, line.empty() ? Theme::MUTED_TEXT_COLOR : Theme::HIGHLIGHT_TEXT_COLOR,
+        renderer.DrawString(skillText, skillRect, line.empty() ? Theme::MUTED_TEXT_COLOR : Theme::HIGHLIGHT_TEXT_COLOR,   // 스킬이 없으면 흐리게, 있으면 골드
             FitStyle(renderer, skillText, skillStyle, skillRect.GetWidth()));         // 여러 스킬이 겹쳐 길면 줄여서 다 보이게
     }
 

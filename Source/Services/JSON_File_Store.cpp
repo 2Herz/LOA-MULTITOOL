@@ -138,7 +138,7 @@ namespace LostArkMultiTool::Services
         }
     }
 
-    JSONFileStore::JSONFileStore(std::string_view fileName, std::vector<std::filesystem::path> importPaths, int formatVersion)
+    JSONFileStore::JSONFileStore(std::string_view fileName, std::vector<std::filesystem::path> importPaths, int formatVersion)   // 저장 파일 · 백업 · 임시 파일 경로와 형식 번호 정하기
         : m_savePath{ Core::APPConstants::GetUserDataFilePath(fileName) }
         , m_backupPath{ AppendSuffix(m_savePath, Core::APPConstants::BACKUP_FILE_SUFFIX) }
         , m_tempPath{ AppendSuffix(m_savePath, Core::APPConstants::TEMP_FILE_SUFFIX) }
@@ -150,14 +150,14 @@ namespace LostArkMultiTool::Services
     {
         m_newerPath.clear();   // 다시 읽으면 처음부터 확인
         int fileVersion{};     // 읽은 파일의 형식 번호
-        const std::function<void(const JSONValue&)> onLoadedWithVersion{ [&onLoaded, &fileVersion](const JSONValue& root)
+        const std::function<void(const JSONValue&)> onLoadedWithVersion{ [&onLoaded, &fileVersion](const JSONValue& root)   // 원래 변환에 형식 번호 읽기를 더한 함수
         {
             onLoaded(root);                          // 모델 변환 (아는 값만 읽음, 실패하면 손상으로 처리)
             fileVersion = ReadFormatVersion(root);   // 끝까지 읽은 파일의 번호
         } };
 
-        const LoadStatus status{ TryLoad(m_savePath, onLoadedWithVersion) };
-        if (status == LoadStatus::LOADED)
+        const LoadStatus status{ TryLoad(m_savePath, onLoadedWithVersion) };   // 저장 파일부터 읽기
+        if (status == LoadStatus::LOADED)   // 정상으로 읽음
         {
             RememberNewerFile(m_savePath, fileVersion);   // 나중 버전이 만든 파일이면 덮어쓰기 전에 보관하도록
             return {};
@@ -173,7 +173,7 @@ namespace LostArkMultiTool::Services
 
         // 손상본을 먼저 치워야 다음 저장 때 .bak이 손상본으로 덮어써지지 않음
         const std::string corruptLocation{ PreserveCorruptFile(m_savePath) };
-        const bool isRecovered{ TryLoad(m_backupPath, onLoadedWithVersion) == LoadStatus::LOADED };
+        const bool isRecovered{ TryLoad(m_backupPath, onLoadedWithVersion) == LoadStatus::LOADED };   // 백업에서 되살렸는지
         if (isRecovered) RememberNewerFile(m_backupPath, fileVersion);   // 백업이 나중 버전의 것이어도 보관
 
         return JSONLoadResult{ isRecovered
@@ -209,14 +209,14 @@ namespace LostArkMultiTool::Services
         std::filesystem::remove(m_tempPath);
     }
 
-    void JSONFileStore::RememberNewerFile(const std::filesystem::path& path, int version)
+    void JSONFileStore::RememberNewerFile(const std::filesystem::path& path, int version)   // 이 버전보다 나중 형식의 파일이면 기억
     {
         if (m_formatVersion == NO_FORMAT_VERSION || version <= m_formatVersion) return;   // 번호를 쓰지 않거나 아는 형식
         m_newerPath = path;         // 보관할 파일
         m_newerVersion = version;   // 보관 이름에 쓸 번호
     }
 
-    void JSONFileStore::PreserveNewerFile()
+    void JSONFileStore::PreserveNewerFile()   // 나중 버전의 파일을 덮어쓰기 전에 따로 보관
     {
         if (m_newerPath.empty()) return;   // 보관할 것이 없음
         if (std::filesystem::exists(m_newerPath))   // 그사이 지워졌으면 덮어쓸 것도 없음

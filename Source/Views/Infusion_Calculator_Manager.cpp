@@ -169,7 +169,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         const InfusionInputState input{ m_view->GetInput() };   // 화면 입력
         const Calc::InfusionRequest previous{ m_request };       // 바뀌기 전 입력
         m_request = ToRequest(input);                            // 계산 입력 (범위 안으로)
-        const bool isPartEdited{ previous.m_group != m_request.m_group || previous.m_partCount != m_request.m_partCount
+        const bool isPartEdited{ previous.m_group != m_request.m_group || previous.m_partCount != m_request.m_partCount   // 종류 · 부위 수
             || previous.m_currentPhase != m_request.m_currentPhase || previous.m_currentExp != m_request.m_currentExp };   // 수동 부위 값(종류 · 부위 수 · 위상 · 경험치)을 고쳤는지
         if (isPartEdited && !IsCharacterMode()) m_isManualInput = true;   // 다른 탭의 조회 결과가 수동 입력을 밀어내지 않게
         m_store->SetRequest(m_request);                          // 저장소에 반영 (파일 저장은 잠시 뒤)
@@ -273,9 +273,9 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
     // 계산 결과를 글자로 바꿔 화면에 전달 (글자 만들기는 InfusionCalculatorDisplay)
     void InfusionCalculatorManager::ShowResults(const std::array<std::optional<double>, Services::InfusionCalculator::GROUP_COUNT>& prices)
     {
-        const InfusionDisplaySource source{ .m_request = m_request, .m_plan = m_plan, .m_cost = m_cost, .m_parts = m_parts, .m_partPlans = m_partPlans,
-            .m_partSelected = m_partSelected, .m_partTotal = m_partTotal, .m_characterName = m_characterName, .m_className = m_className,
-            .m_lookupError = m_lookupError, .m_corePrices = prices, .m_hasPriceProvider = m_priceProvider != nullptr, .m_hasArmory = m_hasArmory,
+        const InfusionDisplaySource source{ .m_request = m_request, .m_plan = m_plan, .m_cost = m_cost, .m_parts = m_parts, .m_partPlans = m_partPlans,   // 입력 · 계산 결과 · 부위
+            .m_partSelected = m_partSelected, .m_partTotal = m_partTotal, .m_characterName = m_characterName, .m_className = m_className,   // 부위 선택 · 합계 · 이름 · 직업
+            .m_lookupError = m_lookupError, .m_corePrices = prices, .m_hasPriceProvider = m_priceProvider != nullptr, .m_hasArmory = m_hasArmory,   // 조회 오류 · 시세 · 조회 성공 여부
             .m_isAutoSupporter = m_isAutoSupporter, .m_isCharacterMode = IsCharacterMode() };   // 지금 상태 (이 함수 안에서만 씀)
 
         InfusionSetupText setup{ BuildSetup(source) };   // 시세 줄 · 요약 · 조회 상태

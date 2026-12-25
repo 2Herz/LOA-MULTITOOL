@@ -99,7 +99,7 @@ namespace LostArkMultiTool::Views
         constexpr std::wstring_view SUMMARY_BEST_FORMAT{ L"{} ({}주차)" };                        // 평균 · 주차
         constexpr std::wstring_view ROSTER_DETAIL_FORMAT{ L"{} · Lv.{}" };
         constexpr std::wstring_view ROSTER_PAST_TEXT{ L"원정대 제외" };
-        constexpr std::wstring_view CHART_EMPTY_FORMAT{ L"{} · 아직 기록이 없어요 · 주차 칸에 입력해 주세요" };
+        constexpr std::wstring_view CHART_EMPTY_FORMAT{ L"{} · 아직 기록이 없어요 · 주차 칸에 입력해 주세요" };   // 그래프 카드 제목 (시즌에 기록이 없을 때)
 
         constexpr std::wstring_view LOAD_WARNING_TITLE{ L"저장 파일 안내" };   // 손상 복구 · 원본 낙원력 트래커 기록 가져오기
         constexpr std::wstring_view NOTICE_TITLE{ L"알림" };
@@ -208,7 +208,7 @@ namespace LostArkMultiTool::Views
                 static_cast<void>(std::from_chars(stamp.data() + offset, stamp.data() + offset + length, value));   // 형식이 고정이라 실패하지 않음
                 return value;                                                                 // 숫자
             } };
-            const std::chrono::year_month_day date{ std::chrono::year{ read(STAMP_YEAR, STAMP_YEAR_LENGTH) },
+            const std::chrono::year_month_day date{ std::chrono::year{ read(STAMP_YEAR, STAMP_YEAR_LENGTH) },   // 연 · 월 · 일
                 std::chrono::month{ static_cast<unsigned>(read(STAMP_MONTH, STAMP_FIELD_LENGTH)) }, std::chrono::day{ static_cast<unsigned>(read(STAMP_DAY, STAMP_FIELD_LENGTH)) } };   // 날짜
             return std::chrono::sys_days{ date } + std::chrono::hours{ read(STAMP_HOUR, STAMP_FIELD_LENGTH) } + std::chrono::minutes{ read(STAMP_MINUTE, STAMP_FIELD_LENGTH) };         // 날짜 + 시각
         }
@@ -779,7 +779,7 @@ namespace LostArkMultiTool::Views
     {
         const Models::GrowthData& data{ m_repository->GetData() };
         const Models::Season& season{ GetCurrentSeason() };                            // 고른 시즌
-        const std::vector<Models::WeeklyRecord>& records{ season.GetRecords() };
+        const std::vector<Models::WeeklyRecord>& records{ season.GetRecords() };   // 주차별 기록
         const std::optional<std::size_t> thisWeek{ FindThisWeekIndex(season) };        // 날짜 기준 이번 주차
         const bool hasThisWeek{ thisWeek.has_value() && *thisWeek < records.size() };   // 이번 주차 행이 있는지
 
@@ -815,8 +815,8 @@ namespace LostArkMultiTool::Views
         else if (!week.m_weekLabel.empty())                        // 셀 주차가 있음
         {
             const std::size_t leftCount{ week.m_rows.size() - week.m_recordedCount };   // 아직 안 한 수
-            overview.m_hero = PageLayout::HeroCard{ hasThisWeek ? std::format(HERO_WEEK_FORMAT, week.m_weekLabel) : std::format(HERO_LAST_WEEK_FORMAT, week.m_weekLabel),
-                std::format(HERO_VALUE_FORMAT, week.m_recordedCount, week.m_rows.size()),
+            overview.m_hero = PageLayout::HeroCard{ hasThisWeek ? std::format(HERO_WEEK_FORMAT, week.m_weekLabel) : std::format(HERO_LAST_WEEK_FORMAT, week.m_weekLabel),   // 이번 주차 또는 마지막 주차
+                std::format(HERO_VALUE_FORMAT, week.m_recordedCount, week.m_rows.size()),   // 입력한 수 / 전체 수
                 leftCount == 0 ? std::wstring{ HERO_DONE_TEXT } : std::format(HERO_LEFT_FORMAT, leftCount) };   // "N / M명"
         }
         else if (season.HasPeriod())                               // 기간 있는 시즌인데 이번 주차가 없음
@@ -829,7 +829,7 @@ namespace LostArkMultiTool::Views
         PageLayout::KpiItem averageItem{ std::wstring{ KPI_AVERAGE_LABEL }, std::wstring{ NO_VALUE_TEXT }, std::wstring{ NO_RECORD_TEXT } };      // 원정대 평균
         PageLayout::KpiItem bestItem{ std::wstring{ KPI_BEST_LABEL }, std::wstring{ NO_VALUE_TEXT }, std::wstring{ NO_RECORD_TEXT } };            // 가장 높은 낙원력
         PageLayout::KpiItem growthItem{ std::wstring{ KPI_GROWTH_LABEL }, std::wstring{ NO_VALUE_TEXT }, std::wstring{ NO_RECORD_TEXT } };        // 주차 총합 증감
-        PageLayout::KpiItem deadlineItem{ std::wstring{ KPI_DEADLINE_LABEL }, std::wstring{ NO_VALUE_TEXT },
+        PageLayout::KpiItem deadlineItem{ std::wstring{ KPI_DEADLINE_LABEL }, std::wstring{ NO_VALUE_TEXT },   // 마감까지 남은 시간 칸
             std::wstring{ season.HasPeriod() ? KPI_NO_WEEK_TEXT : KPI_NO_PERIOD_TEXT } };                                                         // 마감까지
         std::wstring bestAverageText{ NO_RECORD_TEXT };                                                                                          // 시즌 최고 평균
 
@@ -837,8 +837,8 @@ namespace LostArkMultiTool::Views
         {
             const Models::WeeklyRecord& latest{ records[recorded.back()] };
             const double latestAverage{ std::round(m_calculator->GetAverage(latest)) };
-            averageItem.m_value = Core::NumberFormat::FormatNumber(latestAverage, AVERAGE_DECIMALS);
-            averageItem.m_sub = std::format(WEEK_LABEL_FORMAT, latest.GetWeekNumber());
+            averageItem.m_value = Core::NumberFormat::FormatNumber(latestAverage, AVERAGE_DECIMALS);   // 최근 주차의 평균 낙원력
+            averageItem.m_sub = std::format(WEEK_LABEL_FORMAT, latest.GetWeekNumber());   // 직전 기록이 없을 때 설명
 
             // 시즌 최고 평균 (가장 높은 주차)
             std::size_t bestIndex{ recorded.front() };
@@ -846,6 +846,7 @@ namespace LostArkMultiTool::Views
             {
                 if (m_calculator->GetAverage(records[weekIndex]) > m_calculator->GetAverage(records[bestIndex])) bestIndex = weekIndex;
             }
+            // 시즌 최고 평균과 그 주차
             bestAverageText = std::format(SUMMARY_BEST_FORMAT, Core::NumberFormat::FormatNumber(std::round(m_calculator->GetAverage(records[bestIndex])), AVERAGE_DECIMALS),
                 records[bestIndex].GetWeekNumber());   // "123,456 (12주차)"
 
@@ -854,12 +855,12 @@ namespace LostArkMultiTool::Views
                 const Models::WeeklyRecord& previous{ records[recorded[recorded.size() - 2]] };
                 const double rate{ m_calculator->GetChangeRate(m_calculator->GetAverage(latest), m_calculator->GetAverage(previous)) };
                 averageItem.m_sub = std::format(KPI_RATE_WEEK_FORMAT, formatSigned(rate, CARD_RATE_DECIMALS), latest.GetWeekNumber());   // "+1.2% · 14주차"
-                averageItem.m_subColor = pickColor(rate);
+                averageItem.m_subColor = pickColor(rate);   // 오름 · 내림 색
 
                 const double totalChange{ m_calculator->GetTotal(latest) - m_calculator->GetTotal(previous) };
-                growthItem.m_value = formatSigned(totalChange, AVERAGE_DECIMALS);
-                growthItem.m_sub = std::format(KPI_VS_PREVIOUS_FORMAT, latest.GetWeekNumber());
-                growthItem.m_subColor = pickColor(totalChange);
+                growthItem.m_value = formatSigned(totalChange, AVERAGE_DECIMALS);   // 직전 주차보다 늘거나 준 총합
+                growthItem.m_sub = std::format(KPI_VS_PREVIOUS_FORMAT, latest.GetWeekNumber());   // 어느 주차를 비교했는지
+                growthItem.m_subColor = pickColor(totalChange);   // 오름 · 내림 색
             }
         }
 
@@ -888,8 +889,8 @@ namespace LostArkMultiTool::Views
         }
 
         overview.m_kpis = { std::move(averageItem), std::move(bestItem), std::move(growthItem), std::move(deadlineItem) };                         // KPI 4칸
-        overview.m_rows = { PageLayout::KeyValueRow{ std::wstring{ SUMMARY_COUNT_LABEL }, std::format(SUMMARY_COUNT_FORMAT, data.GetCharacters().size()) },
-            PageLayout::KeyValueRow{ std::wstring{ SUMMARY_WEEKS_LABEL }, std::format(SUMMARY_WEEKS_FORMAT, recorded.size()) },
+        overview.m_rows = { PageLayout::KeyValueRow{ std::wstring{ SUMMARY_COUNT_LABEL }, std::format(SUMMARY_COUNT_FORMAT, data.GetCharacters().size()) },   // 캐릭터 수
+            PageLayout::KeyValueRow{ std::wstring{ SUMMARY_WEEKS_LABEL }, std::format(SUMMARY_WEEKS_FORMAT, recorded.size()) },   // 기록한 주차 수
             PageLayout::KeyValueRow{ std::wstring{ SUMMARY_BEST_LABEL }, std::move(bestAverageText) } };                                           // 시즌 요약 3줄
         m_view->SetOverview(std::move(overview));                                                                                                  // 화면에 넘김
 

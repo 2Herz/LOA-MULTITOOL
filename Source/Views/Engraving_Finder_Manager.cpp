@@ -216,8 +216,8 @@ namespace LostArkMultiTool::Views
                 if (*rate < 0.0) ++stats.m_fallCount;                      // 전일보다 내린 종류
                 if (*rate > stats.m_riseRate)                              // 가장 많이 오른 각인서 (0보다 큰 것만)
                 {
-                    stats.m_riseRate = *rate;
-                    stats.m_riseName = ToWideMessage(quote.GetName().c_str());
+                    stats.m_riseRate = *rate;   // 지금까지 가장 큰 상승률
+                    stats.m_riseName = ToWideMessage(quote.GetName().c_str());   // 그 각인서 이름
                 }
             }
             if (quote.GetCurrentMinPrice() > stats.m_topPrice)             // 가장 비싼 각인서
@@ -335,7 +335,7 @@ namespace LostArkMultiTool::Views
         if (!row.has_value() || *row >= m_rowKeys.size()) return;   // 선택이 없으면 그대로 둠
 
         m_selectedKey = m_rowKeys[*row];
-        RefreshHero();
+        RefreshHero();   // 히어로도 새로 고른 각인서로
         RefreshChart();
         RefreshFavoriteButton();   // 고른 각인서에 맞게 추가 / 해제 글자
     }
@@ -350,11 +350,11 @@ namespace LostArkMultiTool::Views
         if (!isSelected) found = std::ranges::max_element(quotes, {}, &Models::EngravingQuote::GetCurrentMinPrice);   // 가장 비싼 각인서
 
         EngravingHero hero;   // 시세가 없으면 빈 값
-        if (found != quotes.end())
+        if (found != quotes.end())   // 보여 줄 각인서가 있음 (시세가 비어 있지 않음)
         {
-            hero = EngravingHero{ ToWideMessage(found->GetName().c_str()), found->GetCurrentMinPrice(), found->GetDayChangeRate(), isSelected };
+            hero = EngravingHero{ ToWideMessage(found->GetName().c_str()), found->GetCurrentMinPrice(), found->GetDayChangeRate(), isSelected };   // 이름 · 최저가 · 변동률 · 직접 골랐는지
         }
-        m_view->SetHero(std::move(hero));
+        m_view->SetHero(std::move(hero));   // 비어 있으면 화면이 조회 전 안내를 보여 줌
     }
 
     // 고른 각인서를 즐겨찾기에 추가하거나 해제하고 바로 저장 (표에 보이는 행만 대상)

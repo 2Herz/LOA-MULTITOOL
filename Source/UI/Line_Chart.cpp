@@ -46,7 +46,7 @@ namespace LostArkMultiTool::Views::UI
         constexpr float TENSION_DIVISOR{ 3.0f };         // 장력 → 베지에 조절점 거리 변환
         constexpr std::size_t TWO_POINTS{ 2 };           // 점이 2개뿐이면 곡선 계산이 직선이 되므로 따로 처리
         constexpr float TWO_POINT_CONTROL_RATIO{ 0.5f }; // 2개일 때 조절점 = 가로 거리의 절반 (양 끝을 수평으로 → 부드러운 S자)
-        constexpr float LINE_WIDTH{ 2.0f };
+        constexpr float LINE_WIDTH{ 2.0f };   // 곡선 두께
         constexpr float MARKER_RADIUS{ 3.5f };
         constexpr float HOVER_MARKER_RADIUS{ 5.0f };
         constexpr float LAST_MARKER_RADIUS{ 5.5f };      // 가장 최근 점 (원본 MarkerSize 11)
@@ -72,9 +72,9 @@ namespace LostArkMultiTool::Views::UI
         constexpr std::wstring_view UP_MARK{ L"▲" };
         constexpr std::wstring_view DOWN_MARK{ L"▼" };
 
-        constexpr Core::TextStyle TITLE_STYLE{ Theme::FONT_SIZE_NORMAL, Core::FontWeight::BOLD, Core::TextAlign::LEADING };
-        constexpr Core::TextStyle Y_LABEL_STYLE{ Theme::FONT_SIZE_TINY, Core::FontWeight::NORMAL, Core::TextAlign::TRAILING };
-        constexpr Core::TextStyle X_LABEL_STYLE{ Theme::FONT_SIZE_TINY, Core::FontWeight::NORMAL, Core::TextAlign::CENTER };
+        constexpr Core::TextStyle TITLE_STYLE{ Theme::FONT_SIZE_NORMAL, Core::FontWeight::BOLD, Core::TextAlign::LEADING };   // 그래프 제목
+        constexpr Core::TextStyle Y_LABEL_STYLE{ Theme::FONT_SIZE_TINY, Core::FontWeight::NORMAL, Core::TextAlign::TRAILING };   // 세로축 가격
+        constexpr Core::TextStyle X_LABEL_STYLE{ Theme::FONT_SIZE_TINY, Core::FontWeight::NORMAL, Core::TextAlign::CENTER };   // 가로축 날짜
         constexpr Core::TextStyle VALUE_LABEL_STYLE{ Theme::FONT_SIZE_NORMAL, Core::FontWeight::BOLD, Core::TextAlign::CENTER };
         constexpr Core::TextStyle TOOLTIP_LABEL_STYLE{ Theme::FONT_SIZE_SMALL, Core::FontWeight::NORMAL, Core::TextAlign::LEADING,
             Core::VerticalAlign::ALIGN_TOP };
@@ -169,7 +169,7 @@ namespace LostArkMultiTool::Views::UI
         const Core::RectF& bounds{ GetBounds() };
         renderer.FillRoundedRect(bounds, Theme::PANEL_CORNER_RADIUS, Theme::CARD_BACK_COLOR);   // 카드와 같은 색 바탕 (테두리 없음 → 카드 안에 넣어도 상자가 겹쳐 보이지 않음)
 
-        const Core::RectF titleRect{ bounds.m_left + CHART_PADDING, bounds.m_top, bounds.m_right - CHART_PADDING, bounds.m_top + GetTitleHeight(m_title) };
+        const Core::RectF titleRect{ bounds.m_left + CHART_PADDING, bounds.m_top, bounds.m_right - CHART_PADDING, bounds.m_top + GetTitleHeight(m_title) };   // 제목 자리 (그래프 맨 위)
         renderer.DrawString(m_title, titleRect, Theme::HEADER_TEXT_COLOR, TITLE_STYLE);   // 카드 제목처럼 밝은 글자
 
         UpdateLayout(renderer);
@@ -374,7 +374,7 @@ namespace LostArkMultiTool::Views::UI
 
         // 글자 자리를 지나는 선 중 가장 높은 곳보다 위로 띄움 (내려오는 선과 글자가 겹치지 않게)
         float lineTop{ lastPosition.m_y };   // 글자 자리에서 선이 가장 높은 y
-        for (std::size_t index{ lastIndex }; index > 0; --index)
+        for (std::size_t index{ lastIndex }; index > 0; --index)   // 마지막 점에서 왼쪽으로 구간마다
         {
             const Core::PointF& start{ positions[index - 1] };   // 구간 왼쪽 점
             const Core::PointF& end{ positions[index] };         // 구간 오른쪽 점

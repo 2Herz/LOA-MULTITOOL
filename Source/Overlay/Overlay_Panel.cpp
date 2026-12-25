@@ -126,7 +126,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 
     Core::RectF OverlayPanel::GetContentRect() const noexcept
     {
-        return Core::RectF{ m_bounds.m_left + PADDING, m_bounds.m_top + HEADER_HEIGHT + CONTENT_TOP_GAP,
+        return Core::RectF{ m_bounds.m_left + PADDING, m_bounds.m_top + HEADER_HEIGHT + CONTENT_TOP_GAP,   // 왼쪽 · 위
             m_bounds.m_right - PADDING, m_bounds.m_bottom - CONTENT_BOTTOM_GAP };   // 머리말 · 여백을 뺀 영역
     }
 
@@ -157,12 +157,12 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         m_bounds.m_bottom = m_bounds.m_top + panelHeight;                        // 그리는 위치 높이 (다음 ClampInto 전까지 바로 반영)
     }
 
-    float OverlayPanel::GetUserContentHeight() const noexcept
+    float OverlayPanel::GetUserContentHeight() const noexcept   // 사용자가 정한 높이에서 내용 몫만
     {
         return m_userBounds.GetHeight() - FRAME_HEIGHT;   // 저장된 높이 - 틀
     }
 
-    Core::TextStyle OverlayPanel::FitStyle(Core::Renderer& renderer, std::wstring_view text, Core::TextStyle style, float maxWidth)
+    Core::TextStyle OverlayPanel::FitStyle(Core::Renderer& renderer, std::wstring_view text, Core::TextStyle style, float maxWidth)   // 자리보다 긴 글자의 크기를 줄인 모양
     {
         if (static_cast<float>(text.size()) * style.m_size <= maxWidth) return style;                 // 한 글자는 글자 크기보다 넓지 않음 → 재지 않아도 들어감 (배치를 더 만들지 않게)
         const float width = renderer.MeasureString(text, style, maxWidth).m_width;                    // 실제 너비 (같은 글자면 배치 캐시에서 꺼냄)
@@ -172,7 +172,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         return style;                                                                                 // 줄인 모양
     }
 
-    void OverlayPanel::DrawMeter(Core::Renderer& renderer, const Core::RectF& track, double ratio, const Core::Color& color)
+    void OverlayPanel::DrawMeter(Core::Renderer& renderer, const Core::RectF& track, double ratio, const Core::Color& color)   // 둥근 비율 막대 (빈 막대 위에 채운 부분)
     {
         const float radius = track.GetHeight() * HALF;                                                // 양 끝을 둥글게
         renderer.FillRoundedRect(track, radius, Core::WithAlpha(Theme::PANEL_BORDER_COLOR, METER_TRACK_ALPHA));   // 빈 막대
@@ -181,14 +181,14 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         renderer.FillRoundedRect(Core::RectF{ track.m_left, track.m_top, track.m_left + width, track.m_bottom }, std::min(radius, width * HALF), color);   // 채운 부분
     }
 
-    Core::RectF OverlayPanel::AlignBaseline(const Core::RectF& rect, float largeSize, float smallSize) noexcept
+    Core::RectF OverlayPanel::AlignBaseline(const Core::RectF& rect, float largeSize, float smallSize) noexcept   // 큰 글자 옆 작은 글자의 밑선을 맞춘 자리
     {
         const float shift = (largeSize - smallSize) * BASELINE_RATIO;                                 // 세로 가운데 맞춤에서 밑선 차이
         return Core::RectF{ rect.m_left, rect.m_top + shift, rect.m_right, rect.m_bottom + shift };   // 그만큼 내림
     }
 
-    void OverlayPanel::DrawLabelValue(Core::Renderer& renderer, const Core::RectF& rect, std::wstring_view label, std::wstring_view value,
-        float valueSize, const Core::Color& valueColor, Core::TextAlign align)
+    void OverlayPanel::DrawLabelValue(Core::Renderer& renderer, const Core::RectF& rect, std::wstring_view label, std::wstring_view value,   // "작은 이름 + 굵은 값" 한 줄 (자리 · 이름 · 값)
+        float valueSize, const Core::Color& valueColor, Core::TextAlign align)   // 값 크기 · 값 색 · 맞춤
     {
         Core::TextStyle labelStyle{ LABEL_FONT_SIZE };                                                // 이름
         Core::TextStyle valueStyle{ valueSize, Core::FontWeight::BOLD };                              // 값
@@ -208,7 +208,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         if (align == Core::TextAlign::CENTER) left += (rect.GetWidth() - total) * HALF;               // 가운데 맞춤
         else if (align == Core::TextAlign::TRAILING) left = rect.m_right - total;                     // 오른쪽 맞춤
         const float valueLeft = left + labelWidth + LABEL_GAP;                                        // 값 자리
-        renderer.DrawString(label, AlignBaseline(Core::RectF{ left, rect.m_top, valueLeft, rect.m_bottom }, valueStyle.m_size, labelStyle.m_size),
+        renderer.DrawString(label, AlignBaseline(Core::RectF{ left, rect.m_top, valueLeft, rect.m_bottom }, valueStyle.m_size, labelStyle.m_size),   // 값과 밑선을 맞춘 이름 자리
             Theme::MUTED_TEXT_COLOR, labelStyle);                                                     // 이름 (흐리게)
         renderer.DrawString(value, Core::RectF{ valueLeft, rect.m_top, valueLeft + valueWidth + LABEL_GAP, rect.m_bottom }, valueColor, valueStyle);   // 값 (굵게, 반올림으로 끝이 잘리지 않게 여유)
     }

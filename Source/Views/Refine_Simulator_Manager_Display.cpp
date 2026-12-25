@@ -72,29 +72,29 @@ namespace LostArkMultiTool::Views
         // ===== 히어로 띠 =====
         constexpr std::wstring_view HERO_LABEL{ L"기대 골드 합" };                                       // 포함한 슬롯 전체
         constexpr std::wstring_view HERO_WAITING_TEXT{ L"계산 중..." };                                  // 아직 결과 없음
-        constexpr std::wstring_view HERO_WAITING_SUB{ L"잠시만 기다려 주세요" };
+        constexpr std::wstring_view HERO_WAITING_SUB{ L"잠시만 기다려 주세요" };   // 결과를 기다리는 동안 설명
         constexpr std::wstring_view HERO_ERROR_TEXT{ L"계산 실패" };                                     // 계산 예외
-        constexpr std::wstring_view HERO_ERROR_SUB{ L"아래 슬롯 재련 카드의 안내를 봐 주세요" };
+        constexpr std::wstring_view HERO_ERROR_SUB{ L"아래 슬롯 재련 카드의 안내를 봐 주세요" };   // 오류 내용이 보이는 곳
         constexpr std::wstring_view HERO_NO_SLOT_TEXT{ L"목표 없음" };                                   // 계산할 슬롯 없음
-        constexpr std::wstring_view HERO_NO_SLOT_SUB{ L"목표를 현재보다 높게 넣으면 계산해요" };
+        constexpr std::wstring_view HERO_NO_SLOT_SUB{ L"목표를 현재보다 높게 넣으면 계산해요" };   // 계산하려면 할 일
         constexpr std::wstring_view HERO_REGRESSION_TEXT{ L"목표 확인" };                                // 목표 < 현재
-        constexpr std::wstring_view HERO_REGRESSION_SUB{ L"목표가 현재보다 낮은 슬롯이 있어요" };
+        constexpr std::wstring_view HERO_REGRESSION_SUB{ L"목표가 현재보다 낮은 슬롯이 있어요" };   // 계산할 수 없는 이유
         constexpr std::wstring_view HERO_MISSING_TEXT{ L"비용 미입력" };                                 // 1회 비용 없음
         constexpr std::wstring_view HERO_MISSING_SUB_FORMAT{ L"[1회 시도 비용] 주황색 줄을 채워요 ({}단계)" };   // 무엇을 넣어야 하는지
-        constexpr std::wstring_view HERO_PRICE_MISSING_SUB{ L"시세 없는 재료는 0 G로 계산했어요" };
-        constexpr std::wstring_view HERO_HOLDING_SUB_FORMAT{ L"보유 재료로 {} 아낌" };
-        constexpr std::wstring_view HERO_TOTAL_SUB{ L"포함한 슬롯을 목표까지 올릴 때 평균" };
+        constexpr std::wstring_view HERO_PRICE_MISSING_SUB{ L"시세 없는 재료는 0 G로 계산했어요" };   // 합계가 실제보다 적을 수 있음을 알림
+        constexpr std::wstring_view HERO_HOLDING_SUB_FORMAT{ L"보유 재료로 {} 아낌" };   // 보유분으로 줄어든 골드
+        constexpr std::wstring_view HERO_TOTAL_SUB{ L"포함한 슬롯을 목표까지 올릴 때 평균" };   // 합계의 뜻 (평소)
         constexpr std::wstring_view KPI_EMPTY_TEXT{ L"계산 전" };                                        // 결과 없음
-        constexpr std::wstring_view KPI_EXPECTED_LABEL{ L"기대 시도" };
-        constexpr std::wstring_view KPI_EXPECTED_SUB_FORMAT{ L"시뮬 중앙값 {}회" };
-        constexpr std::wstring_view KPI_MAX_LABEL{ L"장기백" };
-        constexpr std::wstring_view KPI_MAX_SUB{ L"가장 운이 없을 때" };
-        constexpr std::wstring_view KPI_UNLUCKY_LABEL{ L"불운 10% 시도" };
-        constexpr std::wstring_view KPI_UNLUCKY_SUB_FORMAT{ L"시뮬레이션 {}회" };
-        constexpr std::wstring_view KPI_MEDIAN_COST_LABEL{ L"골드 중앙 · 불운 10%" };
+        constexpr std::wstring_view KPI_EXPECTED_LABEL{ L"기대 시도" };   // 기대 시도 칸 이름
+        constexpr std::wstring_view KPI_EXPECTED_SUB_FORMAT{ L"시뮬 중앙값 {}회" };   // 시뮬레이션 중앙값
+        constexpr std::wstring_view KPI_MAX_LABEL{ L"장기백" };   // 장기백 칸 이름
+        constexpr std::wstring_view KPI_MAX_SUB{ L"가장 운이 없을 때" };   // 장기백의 뜻
+        constexpr std::wstring_view KPI_UNLUCKY_LABEL{ L"불운 10% 시도" };   // 불운 10% 칸 이름
+        constexpr std::wstring_view KPI_UNLUCKY_SUB_FORMAT{ L"시뮬레이션 {}회" };   // 시뮬레이션 횟수
+        constexpr std::wstring_view KPI_MEDIAN_COST_LABEL{ L"골드 중앙 · 불운 10%" };   // 골드 분포 칸 이름
         constexpr std::wstring_view KPI_MEDIAN_COST_SUB_FORMAT{ L"불운 {}" };                // 이름에 10%가 있어 짧게 (좁은 창에서 안 잘리게)
         constexpr std::wstring_view KPI_NO_COST_TEXT{ L"비용 입력 전" };                                 // 골드 분포 없음
-        constexpr std::wstring_view KPI_NO_COST_SUB{ L"1회 비용이 필요해요" };
+        constexpr std::wstring_view KPI_NO_COST_SUB{ L"1회 비용이 필요해요" };   // 골드 분포를 낼 수 없는 이유
 
         constexpr std::wstring_view NO_PRICE_TEXT{ L"[시세 갱신]을 누르면 재료 5종 시세를 받아 골드로 환산해요. (확률 · 시도 수는 지금도 계산돼요)" };   // 시세 없음
         constexpr std::wstring_view REFRESHING_TEXT{ L"재료 시세 조회 중..." };   // 시세 조회 중
@@ -183,7 +183,7 @@ namespace LostArkMultiTool::Views
             PageLayout::HeroCard hero{ std::wstring{ HERO_LABEL }, FormatShortGold(*result.m_totalCost), std::wstring{ HERO_TOTAL_SUB } };   // "59.0만 G" (골드색)
             if (result.m_isPriceMissing) hero.m_sub = std::wstring{ HERO_PRICE_MISSING_SUB };   // 실제보다 적게 나온 것을 먼저 알림
             else if (result.m_holdingSavings >= MIN_SHOWN_AMOUNT) hero.m_sub = std::format(HERO_HOLDING_SUB_FORMAT, FormatShortGold(result.m_holdingSavings));   // 보유분
-            return hero;
+            return hero;   // 히어로 띠에 그릴 내용
         }
 
         // 계산 결과 → 기대 시도 · 장기백 · 불운 10% · 골드 중앙값
@@ -191,13 +191,14 @@ namespace LostArkMultiTool::Views
         {
             const Models::RefineDistribution& distribution{ result.m_distribution };   // 전체 분포
             const bool hasCost{ distribution.m_medianCost.has_value() && distribution.m_unluckyCost.has_value() };   // 골드 분포가 있는지
-            return std::vector<PageLayout::KpiItem>{
+            return std::vector<PageLayout::KpiItem>{   // 왼쪽부터 보일 순서
+                // 평균 시도 수 + 중앙값
                 PageLayout::KpiItem{ std::wstring{ KPI_EXPECTED_LABEL }, FormatTries(result.m_expectedTries), std::format(KPI_EXPECTED_SUB_FORMAT, distribution.m_medianTries) },
-                PageLayout::KpiItem{ std::wstring{ KPI_MAX_LABEL }, std::format(TRIES_FORMAT, result.m_maxTries), std::wstring{ KPI_MAX_SUB } },
-                PageLayout::KpiItem{ std::wstring{ KPI_UNLUCKY_LABEL }, std::format(TRIES_FORMAT, distribution.m_unluckyTries),
-                    std::format(KPI_UNLUCKY_SUB_FORMAT, Core::NumberFormat::FormatNumber(static_cast<double>(result.m_trialCount), GOLD_DECIMALS)) },
-                PageLayout::KpiItem{ std::wstring{ KPI_MEDIAN_COST_LABEL }, hasCost ? FormatShortGold(*distribution.m_medianCost) : std::wstring{ KPI_NO_COST_TEXT },
-                    hasCost ? std::format(KPI_MEDIAN_COST_SUB_FORMAT, FormatShortGold(*distribution.m_unluckyCost)) : std::wstring{ KPI_NO_COST_SUB } } };
+                PageLayout::KpiItem{ std::wstring{ KPI_MAX_LABEL }, std::format(TRIES_FORMAT, result.m_maxTries), std::wstring{ KPI_MAX_SUB } },   // 최대 시도 수
+                PageLayout::KpiItem{ std::wstring{ KPI_UNLUCKY_LABEL }, std::format(TRIES_FORMAT, distribution.m_unluckyTries),   // 운이 나쁜 10%의 시도 수
+                    std::format(KPI_UNLUCKY_SUB_FORMAT, Core::NumberFormat::FormatNumber(static_cast<double>(result.m_trialCount), GOLD_DECIMALS)) },   // 몇 번 돌린 결과인지
+                PageLayout::KpiItem{ std::wstring{ KPI_MEDIAN_COST_LABEL }, hasCost ? FormatShortGold(*distribution.m_medianCost) : std::wstring{ KPI_NO_COST_TEXT },   // 골드 중앙값 (비용이 있을 때만)
+                    hasCost ? std::format(KPI_MEDIAN_COST_SUB_FORMAT, FormatShortGold(*distribution.m_unluckyCost)) : std::wstring{ KPI_NO_COST_SUB } } };   // 불운 10% 골드 또는 필요한 입력
         }
     }
 
@@ -220,31 +221,31 @@ namespace LostArkMultiTool::Views
         if (m_calculationError.has_value())   // 계산 예외
         {
             m_view->SetSummaryText(*m_calculationError, true);
-            m_view->SetHero(MakeGuideHero(HERO_ERROR_TEXT, HERO_ERROR_SUB), MakeEmptyKpiItems());
+            m_view->SetHero(MakeGuideHero(HERO_ERROR_TEXT, HERO_ERROR_SUB), MakeEmptyKpiItems());   // 계산 실패 안내
             return;
         }
         if (!m_result.has_value())   // 아직 결과 없음
         {
             m_view->SetSummaryText(std::wstring{}, false);
-            m_view->SetHero(MakeGuideHero(HERO_WAITING_TEXT, HERO_WAITING_SUB), MakeEmptyKpiItems());
+            m_view->SetHero(MakeGuideHero(HERO_WAITING_TEXT, HERO_WAITING_SUB), MakeEmptyKpiItems());   // 계산 중 안내
             return;
         }
 
         switch (m_result->m_failure)
         {
         case Models::RefineFailure::FAILURE_NO_SLOT:   // 안내
-            m_view->SetSummaryText(std::wstring{ SUMMARY_NO_SLOT_TEXT }, false);
-            m_view->SetHero(MakeGuideHero(HERO_NO_SLOT_TEXT, HERO_NO_SLOT_SUB), MakeEmptyKpiItems());
+            m_view->SetSummaryText(std::wstring{ SUMMARY_NO_SLOT_TEXT }, false);   // 할 일
+            m_view->SetHero(MakeGuideHero(HERO_NO_SLOT_TEXT, HERO_NO_SLOT_SUB), MakeEmptyKpiItems());   // 목표를 넣으라는 안내
             return;
         case Models::RefineFailure::FAILURE_REGRESSION:   // 오류
-            m_view->SetSummaryText(std::wstring{ SUMMARY_REGRESSION_TEXT }, true);
-            m_view->SetHero(MakeGuideHero(HERO_REGRESSION_TEXT, HERO_REGRESSION_SUB), MakeEmptyKpiItems());
+            m_view->SetSummaryText(std::wstring{ SUMMARY_REGRESSION_TEXT }, true);   // 오류 색으로
+            m_view->SetHero(MakeGuideHero(HERO_REGRESSION_TEXT, HERO_REGRESSION_SUB), MakeEmptyKpiItems());   // 목표를 확인하라는 안내
             return;
         case Models::RefineFailure::FAILURE_NONE: break;
         }
 
         m_view->SetSummaryText(std::wstring{}, false);   // 요약 숫자는 히어로 띠에
-        m_view->SetHero(MakeResultHero(*m_result), MakeResultKpiItems(*m_result));
+        m_view->SetHero(MakeResultHero(*m_result), MakeResultKpiItems(*m_result));   // 기대 골드 + 보조 숫자
     }
 
     // 슬롯 표: 입력 칸 = 지금 입력, 결과 칸 = 지금 입력과 같은 계산 결과가 있을 때만

@@ -40,7 +40,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             FIELD_OWNED_ACCESSORY,   // 보유 장신구 제어기
             FIELD_COUNT              // 이름 개수 (끝 표식)
         };
-        constexpr std::array<std::wstring_view, static_cast<std::size_t>(InfusionField::FIELD_COUNT)> FIELD_TEXTS{
+        constexpr std::array<std::wstring_view, static_cast<std::size_t>(InfusionField::FIELD_COUNT)> FIELD_TEXTS{   // 입력칸 위 이름 목록
             L"캐릭터", L"부위", L"부위 수", L"현재 위상", L"경험치", L"목표 위상", L"노릴 옵션", L"최소 등급", L"줄 수", L"보유 제어기 · 보구", L"보유 제어기 · 장신구" };   // 이름 글자 (InfusionField 순서)
 
         // ===== 글자 =====
@@ -68,7 +68,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::array<std::wstring_view, INFUSION_STAT_COUNT> STAT_LABELS{
             L"위상까지 (부위당)", L"옵션 성공 확률", L"옵션 평균 주입", L"총 골드", L"마력 제어기" };   // 기본 이름 (골드 · 제어기는 매니저가 부위 수를 붙여 바꿈)
         constexpr std::array<InfusionStat, INFUSION_STAT_COUNT - 1> KPI_ORDER{   // 히어로 띠 오른쪽 KPI 순서 (골드는 히어로)
-            InfusionStat::STAT_PHASE, InfusionStat::STAT_CHANCE, InfusionStat::STAT_INFUSION, InfusionStat::STAT_CONTROLLER };
+            InfusionStat::STAT_PHASE, InfusionStat::STAT_CHANCE, InfusionStat::STAT_INFUSION, InfusionStat::STAT_CONTROLLER };   // 위상 · 확률 · 주입 · 제어기
         constexpr std::wstring_view NO_VALUE_TEXT{ L"-" };   // 값 없음
 
         // ===== 표 =====
@@ -142,7 +142,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 
         // 머리글 · 비율 → 열 목록 (lastLeadingColumn까지 글자 열은 왼쪽, 그 뒤 숫자 열은 오른쪽)
         template <std::size_t Count>
-        [[nodiscard]] std::vector<UI::GridColumn> MakeColumns(const std::array<std::wstring_view, Count>& headers, const std::array<float, Count>& weights, std::size_t lastLeadingColumn)
+        [[nodiscard]] std::vector<UI::GridColumn> MakeColumns(const std::array<std::wstring_view, Count>& headers, const std::array<float, Count>& weights, std::size_t lastLeadingColumn)   // 표를 만들 때 넘길 열
         {
             std::vector<UI::GridColumn> columns;   // 열 목록
             columns.reserve(Count);                // 열 수만큼 미리 확보
@@ -484,7 +484,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
                 const bool isStrong{ phase.m_isTotal || column == PHASE_STEP_COLUMN };   // 합계 행 · 구간 열은 굵게
                 const bool isHighlight{ column == PHASE_MEAN_COLUMN || column == PHASE_CUMULATIVE_COLUMN };   // 평균 · 누적 열 강조
                 const Core::Color& textColor{ isHighlight ? Theme::ACCENT_COLOR : (phase.m_isTotal ? Theme::HEADER_TEXT_COLOR : Theme::TEXT_COLOR) };   // 글자색
-                m_phaseGrid.SetCellStyle(row, column, UI::GridCellStyle{ phase.m_isTotal ? Theme::HIGHLIGHT_BACK_COLOR : Theme::CELL_BACK_COLOR, textColor,
+                m_phaseGrid.SetCellStyle(row, column, UI::GridCellStyle{ phase.m_isTotal ? Theme::HIGHLIGHT_BACK_COLOR : Theme::CELL_BACK_COLOR, textColor,   // 합계 행은 강조 바탕
                     isStrong ? Core::FontWeight::BOLD : Core::FontWeight::NORMAL });   // 칸 모양
             }
         }
@@ -548,7 +548,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             const InfusionPartRow& part{ rows[row] };   // 행 내용
             std::wstring lines{ part.m_lines };   // 지금 3줄 글자
             for (std::size_t at{ lines.find(LINE_SEPARATOR_TEXT) }; isWrapped && at != std::wstring::npos; at = lines.find(LINE_SEPARATOR_TEXT, at)) lines.replace(at, LINE_SEPARATOR_TEXT.size(), LINE_BREAK_TEXT);   // 구분 글자를 줄바꿈으로
-            const std::array<const std::wstring*, PART_HEADERS.size()> texts{ &part.m_select, &part.m_name, &part.m_phase, &lines, &part.m_goal,
+            const std::array<const std::wstring*, PART_HEADERS.size()> texts{ &part.m_select, &part.m_name, &part.m_phase, &lines, &part.m_goal,   // 선택 · 부위 · 위상 · 지금 3줄 · 목표
                 &part.m_mean, &part.m_gold, &part.m_cores, &part.m_controllers };   // 열 순서 글자
             const Core::Color& backColor{ part.m_isTotal ? Theme::HIGHLIGHT_BACK_COLOR : Theme::CELL_BACK_COLOR };   // 바탕 (합계 행은 강조)
             const bool isMuted{ !part.m_isTotal && !part.m_isSelected };   // 제외한 부위
@@ -659,9 +659,9 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             float m_width;                           // 너비
             std::optional<InfusionField> m_field;    // 위에 붙일 이름 (체크 상자는 없음)
         };
-        const std::array<Item, 5> goalItems{ { { &m_groupBox, GROUP_BOX_WIDTH, InfusionField::FIELD_GROUP }, { &m_partBox, PART_BOX_WIDTH, InfusionField::FIELD_PART },
+        const std::array<Item, 5> goalItems{ { { &m_groupBox, GROUP_BOX_WIDTH, InfusionField::FIELD_GROUP }, { &m_partBox, PART_BOX_WIDTH, InfusionField::FIELD_PART },   // 부위 종류 · 부위 수
             { &m_currentBox, PHASE_BOX_WIDTH, InfusionField::FIELD_CURRENT }, { &m_expBox, EXP_BOX_WIDTH, InfusionField::FIELD_EXP }, { &m_targetBox, PHASE_BOX_WIDTH, InfusionField::FIELD_TARGET } } };   // 목표 줄 (합 616)
-        const std::array<Item, 5> optionItems{ { { &m_gradeBox, GRADE_BOX_WIDTH, InfusionField::FIELD_GRADE }, { &m_lineBox, LINE_BOX_WIDTH, InfusionField::FIELD_LINE }, { &m_transmuteBox, TRANSMUTE_WIDTH, std::nullopt },
+        const std::array<Item, 5> optionItems{ { { &m_gradeBox, GRADE_BOX_WIDTH, InfusionField::FIELD_GRADE }, { &m_lineBox, LINE_BOX_WIDTH, InfusionField::FIELD_LINE }, { &m_transmuteBox, TRANSMUTE_WIDTH, std::nullopt },   // 최소 등급 · 줄 수 · 변성
             { &m_ownedBox, OWNED_RELIC_WIDTH, InfusionField::FIELD_OWNED_RELIC }, { &m_ownedAccessoryBox, OWNED_ACCESSORY_WIDTH, InfusionField::FIELD_OWNED_ACCESSORY } } };   // 옵션 · 보유 줄 (합 738)
 
         const auto placeItems{ [this, &area](std::span<const Item> items)   // 입력칸 묶음을 한 줄로 놓는 람다
@@ -815,7 +815,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         const auto getLabel{ [this](std::size_t index) { return m_stats[index].m_label.empty() ? std::wstring{ STAT_LABELS[index] } : m_stats[index].m_label; } };   // 이름 (비면 기본 이름)
         const auto getValue{ [this](std::size_t index) { return m_stats[index].m_value.empty() ? std::wstring{ NO_VALUE_TEXT } : m_stats[index].m_value; } };         // 값 (비면 "-")
         constexpr std::size_t GOLD_INDEX{ static_cast<std::size_t>(InfusionStat::STAT_GOLD) };   // 골드 번호
-        const PageLayout::HeroCard hero{ getLabel(GOLD_INDEX), getValue(GOLD_INDEX), m_stats[GOLD_INDEX].m_sub,
+        const PageLayout::HeroCard hero{ getLabel(GOLD_INDEX), getValue(GOLD_INDEX), m_stats[GOLD_INDEX].m_sub,   // 이름 · 값 · 설명
             m_stats[GOLD_INDEX].m_isCaution ? Theme::CAUTION_TEXT_COLOR : Theme::HIGHLIGHT_TEXT_COLOR };   // 총 골드 (시세가 없으면 주의 색)
 
         std::array<PageLayout::KpiItem, KPI_ORDER.size()> items{};   // KPI 네 칸

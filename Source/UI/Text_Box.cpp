@@ -80,7 +80,7 @@ namespace LostArkMultiTool::Views::UI
         return m_text;
     }
 
-    void TextBox::SetOnCard(bool isOnCard) noexcept
+    void TextBox::SetOnCard(bool isOnCard) noexcept   // 카드 안 · 밖에 맞는 바탕색 고르기
     {
         m_isOnCard = isOnCard;   // 다음 그리기부터 바탕색이 바뀜
     }
@@ -155,7 +155,7 @@ namespace LostArkMultiTool::Views::UI
 
         // 바탕 · 테두리 (포커스가 있으면 강조색)
         const Core::Color& enabledColor{ m_isOnCard ? Theme::INPUT_BACK_COLOR : Theme::CARD_BACK_COLOR };   // 카드 안 = 어두운 바탕, 카드 밖 = 카드색
-        renderer.FillRoundedRect(bounds, Theme::CORNER_RADIUS, IsEnabled() ? enabledColor : Theme::DISABLED_BACK_COLOR);
+        renderer.FillRoundedRect(bounds, Theme::CORNER_RADIUS, IsEnabled() ? enabledColor : Theme::DISABLED_BACK_COLOR);   // 잠기면 흐린 바탕
         const Core::Color& borderColor{ isFocused ? Theme::FOCUS_BORDER_COLOR : (IsHovered() ? Theme::BUTTON_HOVER_COLOR : Theme::GRID_LINE_COLOR) };
         renderer.DrawRoundedRect(bounds, Theme::CORNER_RADIUS, borderColor, isFocused ? Theme::FOCUS_BORDER_WIDTH : Theme::BORDER_WIDTH);
 

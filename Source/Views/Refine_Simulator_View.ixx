@@ -119,7 +119,7 @@ export namespace LostArkMultiTool::Views
     {
     public:
         explicit RefineSimulatorView(Core::Platform& platform);
-        ~RefineSimulatorView() override;
+        ~RefineSimulatorView() override;   // 정의는 .cpp에 (부품은 바탕 클래스가 정리)
 
         // ===== 사용자 동작 알림 (RefineSimulatorManager가 연결) =====
         void SetOnRefresh(std::function<void()> onRefresh);

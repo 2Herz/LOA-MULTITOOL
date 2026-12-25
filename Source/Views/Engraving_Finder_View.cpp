@@ -53,11 +53,11 @@ namespace LostArkMultiTool::Views
         constexpr std::wstring_view CLEAR_TEXT{ L"✕" };
         constexpr std::wstring_view INITIAL_STATUS_TEXT{ L"아직 조회하지 않았어요." };
         constexpr std::wstring_view SEARCH_LABEL{ L"각인서 찾기" };     // 입력칸 이름
-        constexpr std::wstring_view SORT_LABEL{ L"정렬" };
+        constexpr std::wstring_view SORT_LABEL{ L"정렬" };   // 정렬 목록 상자 이름
         constexpr std::wstring_view TABLE_TITLE{ L"유물 각인서 최저가" };
         constexpr std::wstring_view CHART_PANEL_TITLE{ L"시세 기록 (일별 최저가)" };   // 그래프 카드 제목 (보여 줄 기록이 없을 때)
         constexpr std::wstring_view FOOTER_LEFT_FORMAT{ L"총 {}개의 검색 결과" };
-        constexpr std::wstring_view FOOTER_RIGHT_TEXT{ L"최저가 등락은 직전 갱신 대비 · 변동률은 전일 평균가 대비" };
+        constexpr std::wstring_view FOOTER_RIGHT_TEXT{ L"최저가 등락은 직전 갱신 대비 · 변동률은 전일 평균가 대비" };   // 표 아래 줄 오른쪽: ▲▼ · 변동률의 비교 기준
         constexpr std::wstring_view EMPTY_SEARCH_TITLE{ L"조건에 맞는 각인서가 없어요" };
         constexpr std::wstring_view EMPTY_SEARCH_HINT{ L"검색어를 줄이거나 ✕ 버튼으로 지운 뒤 다시 찾아 보세요." };
         constexpr std::wstring_view EMPTY_DATA_TITLE{ L"아직 불러온 시세가 없어요" };
@@ -72,15 +72,15 @@ namespace LostArkMultiTool::Views
         // ===== 히어로 · KPI · 요약 =====
         constexpr std::wstring_view PRICE_FORMAT{ L"{} G" };                       // 히어로 금액
         constexpr std::wstring_view HERO_EMPTY_LABEL{ L"유물 각인서" };             // 아직 시세가 없을 때 이름
-        constexpr std::wstring_view HERO_EMPTY_VALUE{ L"아직 조회 전" };
-        constexpr std::wstring_view HERO_EMPTY_SUB{ L"[시세 갱신]을 누르면 채워져요" };
+        constexpr std::wstring_view HERO_EMPTY_VALUE{ L"아직 조회 전" };   // 한 번도 조회하지 않았을 때 히어로 값
+        constexpr std::wstring_view HERO_EMPTY_SUB{ L"[시세 갱신]을 누르면 채워져요" };   // 조회 전 히어로 설명: 다음에 할 일
         constexpr std::wstring_view HERO_NO_LISTING{ L"매물 없음" };                // 고른 각인서에 매물이 없음
         constexpr std::wstring_view HERO_TOP_FORMAT{ L"가장 비싼 각인서 · {}" };     // 표에서 고르지 않았을 때
         constexpr std::wstring_view HERO_RATE_FORMAT{ L"전일 평균가 대비 {}" };      // "+3.2%"
-        constexpr std::wstring_view HERO_NO_RATE{ L"전일 평균가 정보가 없어요" };
-        constexpr std::wstring_view KPI_FALL_LABEL{ L"내린 각인서" };
-        constexpr std::wstring_view KPI_RISE_LABEL{ L"가장 많이 오름" };
-        constexpr std::wstring_view KPI_RISE_NONE{ L"오른 각인서가 없어요" };
+        constexpr std::wstring_view HERO_NO_RATE{ L"전일 평균가 정보가 없어요" };   // 변동률을 계산할 수 없을 때 설명
+        constexpr std::wstring_view KPI_FALL_LABEL{ L"내린 각인서" };   // KPI 1칸: 어제보다 내린 종류 수
+        constexpr std::wstring_view KPI_RISE_LABEL{ L"가장 많이 오름" };   // KPI 2칸: 상승률이 가장 큰 각인서
+        constexpr std::wstring_view KPI_RISE_NONE{ L"오른 각인서가 없어요" };   // 오른 각인서가 하나도 없을 때 설명
         constexpr std::wstring_view BOOK_NAME_PREFIX{ L"유물 " };      // 각인서 이름 앞말 (이 탭은 모두 유물이라 좁은 칸에서는 뺌)
         constexpr std::wstring_view BOOK_NAME_SUFFIX{ L" 각인서" };    // 각인서 이름 뒷말
 
@@ -89,22 +89,23 @@ namespace LostArkMultiTool::Views
         {
             if (name.starts_with(BOOK_NAME_PREFIX)) name.remove_prefix(BOOK_NAME_PREFIX.size());   // 앞말 빼기
             if (name.ends_with(BOOK_NAME_SUFFIX)) name.remove_suffix(BOOK_NAME_SUFFIX.size());     // 뒷말 빼기
-            return std::wstring{ name };
+            return std::wstring{ name };   // 앞말 · 뒷말을 뺀 이름
         }
-        constexpr std::wstring_view KPI_RATE_LABEL{ L"평균 등락" };
-        constexpr std::wstring_view KPI_RATE_SUB{ L"전일 평균가 대비" };
-        constexpr std::wstring_view KPI_TIME_LABEL{ L"마지막 갱신" };
-        constexpr std::wstring_view COUNT_FORMAT{ L"{}종" };
-        constexpr std::wstring_view TOTAL_COUNT_FORMAT{ L"전체 {}종" };
+        constexpr std::wstring_view KPI_RATE_LABEL{ L"평균 등락" };   // KPI 3칸: 변동률 평균
+        constexpr std::wstring_view KPI_RATE_SUB{ L"전일 평균가 대비" };   // 평균 등락의 비교 기준
+        constexpr std::wstring_view KPI_TIME_LABEL{ L"마지막 갱신" };   // KPI 4칸 이름
+        constexpr std::wstring_view COUNT_FORMAT{ L"{}종" };   // 종류 수 형식
+        constexpr std::wstring_view TOTAL_COUNT_FORMAT{ L"전체 {}종" };   // 내린 종류 수 아래 전체 종류 수
         constexpr std::wstring_view AUTO_OFF_TEXT{ L"자동 갱신 꺼짐" };
-        constexpr std::wstring_view SUMMARY_TITLE{ L"요약" };
-        constexpr std::wstring_view SUMMARY_COUNT_LABEL{ L"조회한 각인서" };
-        constexpr std::wstring_view SUMMARY_LISTED_LABEL{ L"매물 있는 각인서" };
-        constexpr std::wstring_view SUMMARY_TOP_LABEL{ L"최고가 각인서" };
-        constexpr std::wstring_view SUMMARY_TOP_PRICE_LABEL{ L"최고가" };
+        constexpr std::wstring_view SUMMARY_TITLE{ L"요약" };   // 요약 카드 제목
+        constexpr std::wstring_view SUMMARY_COUNT_LABEL{ L"조회한 각인서" };   // 요약 1줄 이름
+        constexpr std::wstring_view SUMMARY_LISTED_LABEL{ L"매물 있는 각인서" };   // 요약 2줄: 지금 살 수 있는 종류 수
+        constexpr std::wstring_view SUMMARY_TOP_LABEL{ L"최고가 각인서" };   // 요약 3줄: 가장 비싼 각인서 이름
+        constexpr std::wstring_view SUMMARY_TOP_PRICE_LABEL{ L"최고가" };   // 요약 4줄: 그 각인서 가격
         constexpr std::size_t SUMMARY_ROW_COUNT{ 4 };   // 요약 카드 줄 수
 
         constexpr std::array<std::wstring_view, COLUMN_COUNT> COLUMN_HEADERS{ L"각인서", L"현재 최저가", L"전일 평균가", L"최근 거래가", L"변동", L"추이" };
+        // 열 너비 비율 (COLUMN_HEADERS 순서)
         constexpr std::array<float, COLUMN_COUNT> COLUMN_WEIGHTS{ NAME_COLUMN_WIDTH, CURRENT_COLUMN_WIDTH, PRICE_COLUMN_WIDTH, PRICE_COLUMN_WIDTH, CHANGE_COLUMN_WIDTH, TREND_COLUMN_WIDTH };
 
         // 정렬 콤보 상자 항목 (EngravingSortOrder 순서와 같음)
@@ -115,14 +116,14 @@ namespace LostArkMultiTool::Views
         // ===== 배치 (DIP) =====
         constexpr float CLEAR_BUTTON_WIDTH{ 38.0f };       // ✕ 버튼 (검색칸 오른쪽에 붙임)
         constexpr float CLEAR_BUTTON_GAP{ 6.0f };          // 검색칸 · ✕ 사이
-        constexpr float TABLE_CARD_MIN_WIDTH{ NAME_COLUMN_WIDTH + CURRENT_COLUMN_WIDTH + PRICE_COLUMN_WIDTH + PRICE_COLUMN_WIDTH + CHANGE_COLUMN_WIDTH
+        constexpr float TABLE_CARD_MIN_WIDTH{ NAME_COLUMN_WIDTH + CURRENT_COLUMN_WIDTH + PRICE_COLUMN_WIDTH + PRICE_COLUMN_WIDTH + CHANGE_COLUMN_WIDTH   // 표 열 너비 합 + 좌우 여백
             + TREND_COLUMN_WIDTH + PageLayout::GRID_CARD_INSET + PageLayout::GRID_CARD_INSET };   // 표 글자가 잘리지 않는 카드 너비 (728)
         constexpr std::size_t STACKED_COLUMN_COUNT{ 2 };                                      // 좁을 때 표 아래 카드 수 (그래프 · 요약)
         constexpr std::array<float, STACKED_COLUMN_COUNT> STACKED_WEIGHTS{ 1.7f, 1.0f };      // 그래프 : 요약 너비 비율
 
         // 입력 줄 칸 (순서 = FieldIndex): 최소 너비 · 남는 너비를 나눠 가질 비율
         enum FieldIndex : std::size_t { FIELD_SEARCH, FIELD_SORT, FIELD_FAVORITE, FIELD_FAVORITE_ONLY, FIELD_AUTO_REFRESH, FIELD_REFRESH, FIELD_COUNT };
-        constexpr std::array<PageLayout::FieldSize, FIELD_COUNT> FIELDS{ {
+        constexpr std::array<PageLayout::FieldSize, FIELD_COUNT> FIELDS{ {   // 칸마다 { 최소 너비, 남는 너비 비율 }
             { 184.0f, 2.0f },   // 검색칸 140 (안내 글자 108 + 여백 24) + 6 + ✕ 38
             { 150.0f, 1.0f },   // 정렬 ("하락률 높은 순" 94 + 여백 · 화살표 52)
             { 104.0f, 0.0f },   // [☆ 즐겨찾기]
@@ -330,7 +331,7 @@ namespace LostArkMultiTool::Views
         m_stats = std::move(stats);
     }
 
-    void EngravingFinderView::SetHero(EngravingHero hero)
+    void EngravingFinderView::SetHero(EngravingHero hero)   // 매니저가 고른 각인서(없으면 가장 비싼 각인서) 시세를 넘김
     {
         m_hero = std::move(hero);   // 다음 Render부터 보임
     }
@@ -341,20 +342,20 @@ namespace LostArkMultiTool::Views
 
         // 입력칸 이름 · 히어로 띠
         PageLayout::DrawFieldLabel(renderer, m_searchLabelBounds, SEARCH_LABEL);
-        PageLayout::DrawFieldLabel(renderer, m_sortLabelBounds, SORT_LABEL);
-        PageLayout::DrawHeroBand(renderer, m_heroBounds, BuildHero(), BuildKpis());
+        PageLayout::DrawFieldLabel(renderer, m_sortLabelBounds, SORT_LABEL);   // 정렬 목록 상자 위 이름
+        PageLayout::DrawHeroBand(renderer, m_heroBounds, BuildHero(), BuildKpis());   // 가장 큰 답 하나 + 보조 숫자 4칸
 
         // 시세 표 카드
         PageLayout::DrawCard(renderer, m_tableCard.m_bounds);
-        static_cast<void>(PageLayout::DrawCardTitle(renderer, m_tableCard.m_bounds, TABLE_TITLE, m_statusText));
+        static_cast<void>(PageLayout::DrawCardTitle(renderer, m_tableCard.m_bounds, TABLE_TITLE, m_statusText));   // 카드 제목 + 오른쪽 상태 글자 (종류 수 · 마지막 갱신 · 조회 중)
 
         // 그래프 카드 (기록이 없으면 그래프 대신 안내)
         PageLayout::DrawCard(renderer, m_chartCardBounds);
-        static_cast<void>(PageLayout::DrawCardTitle(renderer, m_chartCardBounds, m_hasChartPoints ? std::wstring_view{ m_chartText } : CHART_PANEL_TITLE));
+        static_cast<void>(PageLayout::DrawCardTitle(renderer, m_chartCardBounds, m_hasChartPoints ? std::wstring_view{ m_chartText } : CHART_PANEL_TITLE));   // 기록이 있으면 각인서 이름이 든 제목, 없으면 기본 제목
 
         // 요약 카드
         PageLayout::DrawCard(renderer, m_summaryBounds);
-        PageLayout::DrawKeyValueRows(renderer, PageLayout::DrawCardTitle(renderer, m_summaryBounds, SUMMARY_TITLE), BuildSummary());
+        PageLayout::DrawKeyValueRows(renderer, PageLayout::DrawCardTitle(renderer, m_summaryBounds, SUMMARY_TITLE), BuildSummary());   // 요약 제목 + 이름 · 값 줄
 
         // 안내 글자는 부품보다 먼저 (펼친 정렬 목록이 글자에 가려지지 않게)
         RenderTableExtras(renderer);                                                                      // "총 N개" 줄 · 빈 안내
@@ -383,21 +384,22 @@ namespace LostArkMultiTool::Views
             m_chartCardBounds = PageLayout::TakeTop(side, chartHeight);          // 오른쪽 위
             m_summaryBounds = PageLayout::TakeTop(side, summaryHeight);          // 오른쪽 아래
             m_tableCard = PageLayout::LayoutTableCard(Core::RectF{ body.m_main.m_left, body.m_main.m_top, body.m_main.m_right, body.m_main.m_top + tableHeight }, m_rowCount == 0);   // 왼쪽 표
-            contentBottom = std::max(m_tableCard.m_bounds.m_bottom, m_summaryBounds.m_bottom);
+            contentBottom = std::max(m_tableCard.m_bounds.m_bottom, m_summaryBounds.m_bottom);   // 두 열 중 더 긴 쪽이 내용의 끝
         }
         else                                                        // 좁으면 표를 한 줄로 쓰고 그 아래 그래프 | 요약
         {
-            m_tableCard = PageLayout::LayoutTableCard(PageLayout::TakeTop(area, tableHeight), m_rowCount == 0);
+            m_tableCard = PageLayout::LayoutTableCard(PageLayout::TakeTop(area, tableHeight), m_rowCount == 0);   // 전체 너비 시세 표 카드
+            // 표 아래를 그래프 | 요약으로 나눔
             const std::vector<Core::RectF> columns{ PageLayout::SplitColumns(PageLayout::TakeTop(area, PageLayout::CHART_CARD_MIN_HEIGHT), STACKED_COLUMN_COUNT, PageLayout::CARD_GAP, STACKED_WEIGHTS) };
-            m_chartCardBounds = columns.front();
-            m_summaryBounds = columns.back();
+            m_chartCardBounds = columns.front();   // 왼쪽: 그래프
+            m_summaryBounds = columns.back();   // 오른쪽: 요약
             m_summaryBounds.m_bottom = m_summaryBounds.m_top + summaryHeight;    // 요약은 줄 수만큼만
-            contentBottom = std::max(m_chartCardBounds.m_bottom, m_summaryBounds.m_bottom);
+            contentBottom = std::max(m_chartCardBounds.m_bottom, m_summaryBounds.m_bottom);   // 두 카드 중 더 긴 쪽이 내용의 끝
         }
 
-        m_priceGrid.SetBounds(m_tableCard.m_gridBounds);
-        m_chart.SetBounds(PageLayout::GetChartBounds(m_chartCardBounds));
-        return contentBottom;
+        m_priceGrid.SetBounds(m_tableCard.m_gridBounds);   // 시세 표를 카드 안에 맞춤
+        m_chart.SetBounds(PageLayout::GetChartBounds(m_chartCardBounds));   // 그래프를 카드 제목 아래에
+        return contentBottom;   // 스크롤 범위 계산에 쓰임
     }
 
     // 입력 줄: [각인서 찾기][✕] [정렬] [☆ 즐겨찾기] [즐겨찾기만] [5분마다 자동 갱신] [시세 갱신]
@@ -406,15 +408,15 @@ namespace LostArkMultiTool::Views
         const std::vector<PageLayout::FieldLabel> slots{ PageLayout::LayoutFieldRow(area, FIELDS) };   // 칸 자리 (좁으면 다음 줄로)
         const Core::RectF& search{ slots[FIELD_SEARCH].m_controlBounds };                              // 검색칸 + ✕ 자리
         const float clearLeft{ search.m_right - CLEAR_BUTTON_WIDTH };                                  // ✕ 왼쪽
-        m_searchBox.SetBounds(Core::RectF{ search.m_left, search.m_top, clearLeft - CLEAR_BUTTON_GAP, search.m_bottom });
-        m_clearButton.SetBounds(Core::RectF{ clearLeft, search.m_top, search.m_right, search.m_bottom });
-        m_sortBox.SetBounds(slots[FIELD_SORT].m_controlBounds);
-        m_favoriteButton.SetBounds(slots[FIELD_FAVORITE].m_controlBounds);
-        m_favoriteOnlyBox.SetBounds(slots[FIELD_FAVORITE_ONLY].m_controlBounds);
-        m_autoRefreshBox.SetBounds(slots[FIELD_AUTO_REFRESH].m_controlBounds);
-        m_refreshButton.SetBounds(slots[FIELD_REFRESH].m_controlBounds);
+        m_searchBox.SetBounds(Core::RectF{ search.m_left, search.m_top, clearLeft - CLEAR_BUTTON_GAP, search.m_bottom });   // 검색칸 (✕ 버튼 자리를 뺀 나머지)
+        m_clearButton.SetBounds(Core::RectF{ clearLeft, search.m_top, search.m_right, search.m_bottom });   // ✕ 버튼 (칸 오른쪽 끝)
+        m_sortBox.SetBounds(slots[FIELD_SORT].m_controlBounds);   // 정렬 목록 상자
+        m_favoriteButton.SetBounds(slots[FIELD_FAVORITE].m_controlBounds);   // 즐겨찾기 추가 · 해제 버튼
+        m_favoriteOnlyBox.SetBounds(slots[FIELD_FAVORITE_ONLY].m_controlBounds);   // 즐겨찾기만 보기 체크 상자
+        m_autoRefreshBox.SetBounds(slots[FIELD_AUTO_REFRESH].m_controlBounds);   // 자동 갱신 체크 상자
+        m_refreshButton.SetBounds(slots[FIELD_REFRESH].m_controlBounds);   // [시세 갱신] 버튼
         m_searchLabelBounds = slots[FIELD_SEARCH].m_labelBounds;   // 이름 자리
-        m_sortLabelBounds = slots[FIELD_SORT].m_labelBounds;
+        m_sortLabelBounds = slots[FIELD_SORT].m_labelBounds;   // 정렬 이름 자리
     }
 
     // 히어로: 고른 각인서(없으면 가장 비싼 각인서)의 현재 최저가 + 전일 평균가 대비
@@ -422,13 +424,13 @@ namespace LostArkMultiTool::Views
     {
         if (m_hero.m_name.empty())   // 아직 시세 없음 → 다음에 할 일
         {
-            return PageLayout::HeroCard{ std::wstring{ HERO_EMPTY_LABEL }, std::wstring{ HERO_EMPTY_VALUE }, std::wstring{ HERO_EMPTY_SUB }, Theme::MUTED_TEXT_COLOR };
+            return PageLayout::HeroCard{ std::wstring{ HERO_EMPTY_LABEL }, std::wstring{ HERO_EMPTY_VALUE }, std::wstring{ HERO_EMPTY_SUB }, Theme::MUTED_TEXT_COLOR };   // 조회 전 안내 (흐린 글자색)
         }
         const bool hasPrice{ m_hero.m_price > 0.0 };   // 매물이 있는지
-        return PageLayout::HeroCard{ m_hero.m_isSelected ? m_hero.m_name : std::format(HERO_TOP_FORMAT, m_hero.m_name),
-            hasPrice ? std::format(PRICE_FORMAT, FormatAmount(m_hero.m_price)) : std::wstring{ HERO_NO_LISTING },
-            m_hero.m_dayChangeRate.has_value() ? std::format(HERO_RATE_FORMAT, FormatRate(*m_hero.m_dayChangeRate)) : std::wstring{ HERO_NO_RATE },
-            hasPrice ? Theme::HIGHLIGHT_TEXT_COLOR : Theme::MUTED_TEXT_COLOR };
+        return PageLayout::HeroCard{ m_hero.m_isSelected ? m_hero.m_name : std::format(HERO_TOP_FORMAT, m_hero.m_name),   // 고른 각인서면 이름만, 아니면 "가장 비싼 각인서"를 앞에
+            hasPrice ? std::format(PRICE_FORMAT, FormatAmount(m_hero.m_price)) : std::wstring{ HERO_NO_LISTING },   // 최저가 (팔고 있는 게 없으면 매물 없음)
+            m_hero.m_dayChangeRate.has_value() ? std::format(HERO_RATE_FORMAT, FormatRate(*m_hero.m_dayChangeRate)) : std::wstring{ HERO_NO_RATE },   // 전일 평균가 대비 변동률 (없으면 안내)
+            hasPrice ? Theme::HIGHLIGHT_TEXT_COLOR : Theme::MUTED_TEXT_COLOR };   // 값이 있을 때만 골드색
     }
 
     // KPI 4칸: 내린 각인서 · 가장 많이 오름 · 평균 등락 · 마지막 갱신 (값이 없으면 "-")
@@ -439,14 +441,14 @@ namespace LostArkMultiTool::Views
         const bool hasRise{ !m_stats.m_riseName.empty() };       // 오른 각인서가 있는지
 
         std::vector<PageLayout::KpiItem> items;                  // 결과
-        items.push_back(PageLayout::KpiItem{ std::wstring{ KPI_FALL_LABEL }, hasRates ? std::format(COUNT_FORMAT, m_stats.m_fallCount) : emptyText,
-            m_stats.m_quoteCount > 0 ? std::format(TOTAL_COUNT_FORMAT, m_stats.m_quoteCount) : std::wstring{} });
-        items.push_back(PageLayout::KpiItem{ std::wstring{ KPI_RISE_LABEL }, hasRise ? FormatRate(m_stats.m_riseRate) : emptyText,
-            hasRise ? ToShortBookName(m_stats.m_riseName) : (hasRates ? std::wstring{ KPI_RISE_NONE } : std::wstring{}) });
-        items.push_back(PageLayout::KpiItem{ std::wstring{ KPI_RATE_LABEL }, hasRates ? FormatRate(*m_stats.m_averageRate) : emptyText, std::wstring{ KPI_RATE_SUB },
+        items.push_back(PageLayout::KpiItem{ std::wstring{ KPI_FALL_LABEL }, hasRates ? std::format(COUNT_FORMAT, m_stats.m_fallCount) : emptyText,   // 어제보다 내린 종류 수
+            m_stats.m_quoteCount > 0 ? std::format(TOTAL_COUNT_FORMAT, m_stats.m_quoteCount) : std::wstring{} });   // 아래에 전체 종류 수
+        items.push_back(PageLayout::KpiItem{ std::wstring{ KPI_RISE_LABEL }, hasRise ? FormatRate(m_stats.m_riseRate) : emptyText,   // 가장 많이 오른 변동률
+            hasRise ? ToShortBookName(m_stats.m_riseName) : (hasRates ? std::wstring{ KPI_RISE_NONE } : std::wstring{}) });   // 아래에 그 각인서 이름 (오른 게 없으면 안내)
+        items.push_back(PageLayout::KpiItem{ std::wstring{ KPI_RATE_LABEL }, hasRates ? FormatRate(*m_stats.m_averageRate) : emptyText, std::wstring{ KPI_RATE_SUB },   // 전체 변동률 평균
             hasRates ? GetStatTrendColor(*m_stats.m_averageRate) : Theme::MUTED_TEXT_COLOR });   // 오르면 빨강 · 내리면 파랑
-        items.push_back(PageLayout::KpiItem{ std::wstring{ KPI_TIME_LABEL }, m_stats.m_updatedText.empty() ? emptyText : m_stats.m_updatedText,
-            m_autoRefreshBox.IsChecked() ? std::format(AUTO_REFRESH_FORMAT, Core::APPConstants::AUTO_REFRESH_MINUTES) : std::wstring{ AUTO_OFF_TEXT } });
+        items.push_back(PageLayout::KpiItem{ std::wstring{ KPI_TIME_LABEL }, m_stats.m_updatedText.empty() ? emptyText : m_stats.m_updatedText,   // 마지막으로 조회한 시각
+            m_autoRefreshBox.IsChecked() ? std::format(AUTO_REFRESH_FORMAT, Core::APPConstants::AUTO_REFRESH_MINUTES) : std::wstring{ AUTO_OFF_TEXT } });   // 아래에 자동 갱신 주기 (꺼져 있으면 꺼짐)
         return items;
     }
 
@@ -456,22 +458,22 @@ namespace LostArkMultiTool::Views
         const std::wstring emptyText{ EMPTY_TEXT };             // 값 없음
         const bool hasQuotes{ m_stats.m_quoteCount > 0 };       // 조회했는지
         const bool hasTop{ !m_stats.m_topName.empty() };        // 매물이 있는 각인서가 있는지
-        return std::vector<PageLayout::KeyValueRow>{
-            { std::wstring{ SUMMARY_COUNT_LABEL }, hasQuotes ? std::format(COUNT_FORMAT, m_stats.m_quoteCount) : emptyText },
-            { std::wstring{ SUMMARY_LISTED_LABEL }, hasQuotes ? std::format(COUNT_FORMAT, m_stats.m_listedCount) : emptyText },
-            { std::wstring{ SUMMARY_TOP_LABEL }, hasTop ? m_stats.m_topName : emptyText, hasTop ? Theme::GRADE_RELIC_COLOR : Theme::TEXT_COLOR },
-            { std::wstring{ SUMMARY_TOP_PRICE_LABEL }, hasTop ? std::format(PRICE_FORMAT, FormatAmount(m_stats.m_topPrice)) : emptyText } };
+        return std::vector<PageLayout::KeyValueRow>{   // 요약 카드에 그릴 줄
+            { std::wstring{ SUMMARY_COUNT_LABEL }, hasQuotes ? std::format(COUNT_FORMAT, m_stats.m_quoteCount) : emptyText },   // 조회한 종류 수
+            { std::wstring{ SUMMARY_LISTED_LABEL }, hasQuotes ? std::format(COUNT_FORMAT, m_stats.m_listedCount) : emptyText },   // 지금 살 수 있는 종류 수
+            { std::wstring{ SUMMARY_TOP_LABEL }, hasTop ? m_stats.m_topName : emptyText, hasTop ? Theme::GRADE_RELIC_COLOR : Theme::TEXT_COLOR },   // 가장 비싼 각인서 이름 (유물 등급색)
+            { std::wstring{ SUMMARY_TOP_PRICE_LABEL }, hasTop ? std::format(PRICE_FORMAT, FormatAmount(m_stats.m_topPrice)) : emptyText } };   // 그 각인서 가격
     }
 
     // 표 아래 "총 N개의 검색 결과" 줄 + 표가 비었을 때 해결 방법 안내
     void EngravingFinderView::RenderTableExtras(Core::Renderer& renderer) const
     {
-        PageLayout::DrawTableFooter(renderer, m_tableCard.m_footerBounds, std::format(FOOTER_LEFT_FORMAT, m_rowCount), FOOTER_RIGHT_TEXT);
+        PageLayout::DrawTableFooter(renderer, m_tableCard.m_footerBounds, std::format(FOOTER_LEFT_FORMAT, m_rowCount), FOOTER_RIGHT_TEXT);   // 검색 결과 수 + 비교 기준 안내
         if (m_rowCount > 0) return;
 
         // 거른 결과가 없는 경우와 아직 시세를 불러오지 못한 경우의 안내가 다름
         if (m_totalCount > 0) PageLayout::DrawEmptyState(renderer, m_tableCard.m_emptyBounds, EMPTY_SEARCH_TITLE, EMPTY_SEARCH_HINT);
-        else PageLayout::DrawEmptyState(renderer, m_tableCard.m_emptyBounds, EMPTY_DATA_TITLE, EMPTY_DATA_HINT);
+        else PageLayout::DrawEmptyState(renderer, m_tableCard.m_emptyBounds, EMPTY_DATA_TITLE, EMPTY_DATA_HINT);   // 아직 시세를 못 받음 → 갱신 안내
     }
 
     void EngravingFinderView::NotifyFilterChanged() const

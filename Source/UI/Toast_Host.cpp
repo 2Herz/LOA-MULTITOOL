@@ -18,7 +18,7 @@ namespace LostArkMultiTool::Views::UI
 
         // ===== 배치 (DIP) =====
         constexpr float TOAST_WIDTH{ 360.0f };
-        constexpr float TOAST_PADDING{ 14.0f };
+        constexpr float TOAST_PADDING{ 14.0f };   // 알림 안쪽 여백
         constexpr float TOAST_GAP{ 8.0f };                // 알림 사이 간격
         constexpr float SCREEN_MARGIN{ 16.0f };           // 창 오른쪽 · 아래 여백
         constexpr float ACCENT_BAR_WIDTH{ 4.0f };         // 왼쪽 색 막대 (알림 종류)

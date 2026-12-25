@@ -132,7 +132,7 @@ namespace LostArkMultiTool::Views
         [[nodiscard]] std::optional<double> CalculateChangeRate(const std::optional<std::int64_t>& price, const std::optional<std::int64_t>& yesterdayPrice) noexcept
         {
             if (!price.has_value() || !yesterdayPrice.has_value() || *yesterdayPrice <= 0) return std::nullopt;   // 계산할 수 없음
-            return static_cast<double>(*price - *yesterdayPrice) / static_cast<double>(*yesterdayPrice) * PERCENT_FACTOR;
+            return static_cast<double>(*price - *yesterdayPrice) / static_cast<double>(*yesterdayPrice) * PERCENT_FACTOR;   // 전일 대비 퍼센트
         }
 
         [[nodiscard]] std::wstring_view GetPauseText(Services::PauseReason reason) noexcept
@@ -166,8 +166,8 @@ namespace LostArkMultiTool::Views
             // 전일 최저가 = 일별 기록의 어제 값, 변동률 = 현재가가 그 값보다 몇 % 높은지
             const std::optional<std::int64_t> yesterdayPrice{ GetYesterdayPrice(key) };
             const ShownPrice shown{ GetShownPrice(quote) };   // 보일 시세
-            rows.push_back(GemRow{ gem, std::move(name), std::move(typeText), shown.m_price, shown.m_isQueried, quote.GetDiff(),
-                yesterdayPrice, CalculateChangeRate(shown.m_price, yesterdayPrice), MakeTrend(m_service->GetHistory(key)), GetNextLevelDiff(gem, shown.m_price) });
+            rows.push_back(GemRow{ gem, std::move(name), std::move(typeText), shown.m_price, shown.m_isQueried, quote.GetDiff(),   // 보석 · 분류 · 시세 · 직전 갱신 대비
+                yesterdayPrice, CalculateChangeRate(shown.m_price, yesterdayPrice), MakeTrend(m_service->GetHistory(key)), GetNextLevelDiff(gem, shown.m_price) });   // 전일 최저가 · 변동률 · 추이 · 다음 레벨 차액
         }
 
         SortRows(rows, m_view->GetSortOrder());
@@ -182,7 +182,7 @@ namespace LostArkMultiTool::Views
         const std::string yesterdayKey{ Core::LocalTime::MakeDateKey(Core::LocalTime::AddDays(Core::LocalTime::GetGameToday(), YESTERDAY_OFFSET_DAYS)) };   // 전일 날짜 키
         const std::map<std::string, std::int64_t>& history{ m_service->GetHistory(gemKey) };   // 일별 기록
         const auto found{ history.find(yesterdayKey) };                                      // 어제 기록
-        return found != history.end() ? std::optional<std::int64_t>{ found->second } : std::nullopt;
+        return found != history.end() ? std::optional<std::int64_t>{ found->second } : std::nullopt;   // 기록이 없으면 빈 값
     }
 
     // 한 레벨 위 보석의 시세 (레벨마다 종류가 하나뿐이라 레벨만으로 찾음, 최고 레벨이면 nullptr)
@@ -202,33 +202,33 @@ namespace LostArkMultiTool::Views
         const Models::GemQuote* nextQuote{ FindNextLevelQuote(gem) };                         // 한 레벨 위
         if (nextQuote == nullptr || !price.has_value()) return std::nullopt;                  // 최고 레벨 · 시세 없음
         const std::optional<std::int64_t> nextPrice{ GetShownPrice(*nextQuote).m_price };      // 한 레벨 위 시세
-        return nextPrice.has_value() ? std::optional<std::int64_t>{ *nextPrice - *price } : std::nullopt;
+        return nextPrice.has_value() ? std::optional<std::int64_t>{ *nextPrice - *price } : std::nullopt;   // 매물이 없으면 차액도 없음
     }
 
     // 히어로 띠: 표에서 고른 보석(그래프 보석)의 시세 · 목표가 · 다음 레벨 차액 + 알림 개수
     void GemFinderManager::RefreshFocus()
     {
-        m_view->SetFocusGem(BuildFocus());
+        m_view->SetFocusGem(BuildFocus());   // 지금 고른 보석 기준으로 다시 만듦
     }
 
-    GemFocus GemFinderManager::BuildFocus() const
+    GemFocus GemFinderManager::BuildFocus() const   // 히어로 띠 내용 만들기
     {
         const std::map<std::string, Models::GemQuote>& quotes{ m_service->GetQuotes() };       // 보석 키 → 시세
         GemFocus focus;                                                                       // 결과
-        focus.m_alarmCount = m_service->GetAlarms().size();
+        focus.m_alarmCount = m_service->GetAlarms().size();   // 걸어 둔 알림 수
         for (const Models::PriceAlarm& alarm : m_service->GetAlarms())                         // 도달 수 (알림 표의 "✔ 도달"과 같은 기준)
         {
             const auto quote{ quotes.find(alarm.GetGemKey()) };                               // 알림 보석의 시세
-            if (quote != quotes.end() && quote->second.IsQueried() && alarm.IsTriggered()) ++focus.m_reachedCount;
+            if (quote != quotes.end() && quote->second.IsQueried() && alarm.IsTriggered()) ++focus.m_reachedCount;   // 시세를 확인한 알림만 셈
         }
 
         const std::optional<Models::GemSelection> gem{ m_view->GetChartGem() };                // 고른 보석
         if (!gem.has_value()) return focus;                                                   // 고른 보석 없음
-        focus.m_name = ToDisplayName(*gem);
-        focus.m_level = gem->m_level;
+        focus.m_name = ToDisplayName(*gem);   // 화면 이름 (예: "10레벨 광휘")
+        focus.m_level = gem->m_level;   // 다음 레벨 차액 설명에 씀
 
         const std::string gemKey{ Models::GemCatalog::MakeKey(*gem) };                         // 이 보석의 키
-        for (const Models::PriceAlarm& alarm : m_service->GetAlarms())
+        for (const Models::PriceAlarm& alarm : m_service->GetAlarms())   // 이 보석에 건 알림 찾기
         {
             if (alarm.GetGemKey() == gemKey) focus.m_targetPrice = alarm.GetTargetPrice();     // 걸어 둔 목표가 (보석마다 하나)
         }
@@ -236,16 +236,16 @@ namespace LostArkMultiTool::Views
         const auto quote{ quotes.find(gemKey) };                                              // 이 보석의 시세
         if (quote == quotes.end()) return focus;                                              // 조회 범위 밖
         const ShownPrice shown{ GetShownPrice(quote->second) };                                // 표에 보이는 값과 같게
-        focus.m_price = shown.m_price;
-        focus.m_isQueried = shown.m_isQueried;
-        focus.m_changeRate = CalculateChangeRate(shown.m_price, GetYesterdayPrice(gemKey));
-        focus.m_nextLevelDiff = GetNextLevelDiff(*gem, shown.m_price);
-        if (const Models::GemQuote* nextQuote{ FindNextLevelQuote(*gem) }; nextQuote != nullptr)
+        focus.m_price = shown.m_price;   // 현재 최저가
+        focus.m_isQueried = shown.m_isQueried;   // 매물 없음 · 조회 전 구분용
+        focus.m_changeRate = CalculateChangeRate(shown.m_price, GetYesterdayPrice(gemKey));   // 전일 대비 변동률
+        focus.m_nextLevelDiff = GetNextLevelDiff(*gem, shown.m_price);   // 다음 레벨까지 차액
+        if (const Models::GemQuote* nextQuote{ FindNextLevelQuote(*gem) }; nextQuote != nullptr)   // 한 레벨 위가 있으면
         {
-            focus.m_hasNextLevel = true;
+            focus.m_hasNextLevel = true;   // 최고 레벨이 아님
             focus.m_isPairQueried = shown.m_isQueried && GetShownPrice(*nextQuote).m_isQueried;   // 둘 다 조회했는데 차액이 없으면 매물이 없는 것
         }
-        return focus;
+        return focus;   // 히어로 띠에 보일 값
     }
 
     // 전체 시세 → 통계 값 (실제 시세 · 기록만 사용, 계산할 수 없는 값은 비워 둠)
@@ -264,14 +264,14 @@ namespace LostArkMultiTool::Views
             ++stats.m_listedCount;
             if (*shown.m_price > stats.m_topPrice)            // 가장 비싼 보석
             {
-                stats.m_topPrice = *shown.m_price;
+                stats.m_topPrice = *shown.m_price;   // 최고가 갱신
                 stats.m_topName = ToDisplayName(quote.GetGem());
             }
 
             const std::map<std::string, std::int64_t>& history{ m_service->GetHistory(key) };
             if (const auto found{ history.find(yesterdayKey) }; found != history.end() && found->second > 0)
             {
-                rateSum += static_cast<double>(*shown.m_price - found->second) / static_cast<double>(found->second) * PERCENT_FACTOR;
+                rateSum += static_cast<double>(*shown.m_price - found->second) / static_cast<double>(found->second) * PERCENT_FACTOR;   // 전일 대비 퍼센트를 더함
                 ++rateCount;
             }
         }

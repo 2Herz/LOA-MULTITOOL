@@ -51,7 +51,7 @@ export namespace LostArkMultiTool::Views
     {
     public:
         explicit TrackerView(Core::Platform& platform);
-        ~TrackerView() override;
+        ~TrackerView() override;   // 정의는 .cpp에 (부품은 바탕 클래스가 정리)
 
         // ===== 사용자 동작 알림 (TrackerManager가 연결) =====
         void SetOnSyncRoster(std::function<void(const std::wstring& characterName)> onSyncRoster);

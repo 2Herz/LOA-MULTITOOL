@@ -15,7 +15,7 @@ namespace LostArkMultiTool::Views::UI
         constexpr float TITLE_HEIGHT{ 28.0f };
         constexpr float TITLE_GAP{ 12.0f };              // 제목과 내용 사이
         constexpr float ACCENT_BAR_WIDTH{ 4.0f };        // 제목 왼쪽 색 막대 (알림 종류 표시)
-        constexpr float ACCENT_BAR_HEIGHT{ 18.0f };
+        constexpr float ACCENT_BAR_HEIGHT{ 18.0f };   // 색 막대 높이
         constexpr float ACCENT_BAR_GAP{ 10.0f };
         constexpr float ACCENT_BAR_RADIUS{ 2.0f };
         constexpr float SCREEN_MARGIN{ 24.0f };          // 창이 작을 때 패널과 창 가장자리 사이 최소 여백

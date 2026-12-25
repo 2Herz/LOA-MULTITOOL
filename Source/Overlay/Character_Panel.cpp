@@ -112,7 +112,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         UpdateHeight();                                                        // 높이 맞추기
     }
 
-    void CharacterPanel::ClosePicker()
+    void CharacterPanel::ClosePicker()   // 고르기 목록 닫기
     {
         m_isPicking = false;   // 고르기 끝
         UpdateHeight();        // 고르기 전 높이로
@@ -175,7 +175,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         const float noteTop = GetNoteTop(content);                                                          // 상태 줄 위쪽
         const Core::RectF noteRow{ content.m_left, noteTop, content.m_right, noteTop + NOTE_ROW_HEIGHT };   // 상태 줄
         const auto drawNote = [&renderer](std::wstring_view text, const Core::RectF& rect, const Core::Color& color)   // 상태 줄 한 줄 (길면 줄여서 다 보이게)
-            { renderer.DrawString(text, rect, color, FitStyle(renderer, text, NOTE_STYLE, rect.GetWidth())); };
+            { renderer.DrawString(text, rect, color, FitStyle(renderer, text, NOTE_STYLE, rect.GetWidth())); };   // 자리에 맞춰 줄인 글자
 
         if (m_isPicking)                                                                                     // 고르기 목록
         {
@@ -207,13 +207,13 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         switch (m_summary.m_state)                                                                           // 상태별
         {
         case CurrentCharacterState::CHARACTER_VISION_OFF:                                                    // 꺼짐
-            drawState(VISION_OFF_TEXT, VISION_OFF_HINT, Theme::MUTED_TEXT_COLOR);
+            drawState(VISION_OFF_TEXT, VISION_OFF_HINT, Theme::MUTED_TEXT_COLOR);   // 인식을 켜는 곳 안내
             return;
         case CurrentCharacterState::CHARACTER_NO_ROSTER:                                                     // 원정대 없음
-            drawState(NO_ROSTER_TEXT, NO_ROSTER_HINT, Theme::CAUTION_TEXT_COLOR);
+            drawState(NO_ROSTER_TEXT, NO_ROSTER_HINT, Theme::CAUTION_TEXT_COLOR);   // 원정대를 불러오는 곳 안내
             return;
         case CurrentCharacterState::CHARACTER_CHECKING:                                                      // 확인 중
-            drawState(CHECKING_TEXT, CHECKING_HINT, Theme::CAUTION_TEXT_COLOR);
+            drawState(CHECKING_TEXT, CHECKING_HINT, Theme::CAUTION_TEXT_COLOR);   // 알아보게 하는 방법 안내
             return;
         case CurrentCharacterState::CHARACTER_KNOWN:                                                         // 확인됨 (아래에서 그림)
             break;
@@ -233,7 +233,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             Core::TextStyle nameStyle{ NAME_STYLE };                                                         // 이름 글꼴
             Core::TextStyle detailStyle{ DETAIL_STYLE };                                                     // 직업 · 레벨 글꼴
             const float room = firstRow.GetWidth() - NAME_GAP;                                               // 글자가 쓸 수 있는 너비
-            const float fullWidth = renderer.MeasureString(m_summary.m_name, nameStyle, firstRow.GetWidth()).m_width
+            const float fullWidth = renderer.MeasureString(m_summary.m_name, nameStyle, firstRow.GetWidth()).m_width   // 이름 너비
                 + renderer.MeasureString(detail, detailStyle, firstRow.GetWidth()).m_width;                  // 원래 크기 너비 합
             if (fullWidth > room && room > 0.0f)                                                             // 이름이 길어 넘치면 둘을 같은 비율로 줄임 (겹치거나 잘리지 않게)
             {
@@ -242,20 +242,20 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             }
             const float nameWidth = renderer.MeasureString(m_summary.m_name, nameStyle, firstRow.GetWidth()).m_width;   // 이름 너비
             renderer.DrawString(m_summary.m_name, firstRow, Theme::HEADER_TEXT_COLOR, nameStyle);            // 이름
-            renderer.DrawString(detail, AlignBaseline(Core::RectF{ firstRow.m_left + nameWidth + NAME_GAP, firstRow.m_top, firstRow.m_right, firstRow.m_bottom },
+            renderer.DrawString(detail, AlignBaseline(Core::RectF{ firstRow.m_left + nameWidth + NAME_GAP, firstRow.m_top, firstRow.m_right, firstRow.m_bottom },   // 이름 바로 오른쪽 자리
                 nameStyle.m_size, detailStyle.m_size), Theme::MUTED_TEXT_COLOR, detailStyle);                // 직업 · 레벨 (이름과 밑선 맞춤)
         }
 
         // 상태 줄: 경고 · 갱신 중 · 알아본 방법
         if (m_summary.m_isSyncing)                                                                           // 갱신 중
         {
-            drawNote(SYNCING_TEXT, noteRow, Theme::MUTED_TEXT_COLOR);
+            drawNote(SYNCING_TEXT, noteRow, Theme::MUTED_TEXT_COLOR);   // 원정대 정보를 받는 중 안내
             return;
         }
         if (m_summary.m_isOutdated && m_summary.m_readItemLevel.has_value())                                 // 저장된 정보가 옛날 것
         {
             const bool canRefresh = isInteractive && CanRefresh();                                           // [갱신] 보일 때
-            const Core::RectF warningRow{ noteRow.m_left, noteRow.m_top, canRefresh ? noteRow.m_right - BUTTON_WIDTH - BUTTON_GAP : noteRow.m_right, noteRow.m_bottom };
+            const Core::RectF warningRow{ noteRow.m_left, noteRow.m_top, canRefresh ? noteRow.m_right - BUTTON_WIDTH - BUTTON_GAP : noteRow.m_right, noteRow.m_bottom };   // 경고 글자 자리 ([갱신]이 있으면 그 앞까지)
             drawNote(std::format(OUTDATED_FORMAT, m_summary.m_itemLevel, *m_summary.m_readItemLevel), warningRow, Theme::CAUTION_TEXT_COLOR);   // 경고
             if (canRefresh) DrawButton(renderer, GetRefreshRect(content), REFRESH_TEXT, m_isHoverRefresh);   // [갱신]
             return;

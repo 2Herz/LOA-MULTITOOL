@@ -35,7 +35,7 @@ namespace LostArkMultiTool::Views::UI
 
     ComboBox::ComboBox() = default;
 
-    void ComboBox::SetOnCard(bool isOnCard) noexcept
+    void ComboBox::SetOnCard(bool isOnCard) noexcept   // 카드 안 · 밖에 맞는 바탕색 고르기
     {
         m_isOnCard = isOnCard;   // 다음 그리기부터 바탕색이 바뀜
     }
@@ -102,11 +102,11 @@ namespace LostArkMultiTool::Views::UI
 
         // 바탕: 입력칸과 같은 모양 (카드 안 = 어두운 바탕, 카드 밖 = 카드색)
         const Core::Color& enabledColor{ m_isOnCard ? Theme::INPUT_BACK_COLOR : Theme::CARD_BACK_COLOR };
-        renderer.FillRoundedRect(bounds, Theme::CORNER_RADIUS, isEnabled ? enabledColor : Theme::DISABLED_BACK_COLOR);
+        renderer.FillRoundedRect(bounds, Theme::CORNER_RADIUS, isEnabled ? enabledColor : Theme::DISABLED_BACK_COLOR);   // 잠기면 흐린 바탕
 
         const bool isActive{ isEnabled && (IsFocused() || m_isPopupOpen) };
         const Core::Color& idleBorderColor{ isEnabled && IsHovered() ? Theme::BUTTON_HOVER_COLOR : Theme::GRID_LINE_COLOR };   // 마우스를 올리면 테두리를 밝게
-        renderer.DrawRoundedRect(bounds, Theme::CORNER_RADIUS, isActive ? Theme::FOCUS_BORDER_COLOR : idleBorderColor,
+        renderer.DrawRoundedRect(bounds, Theme::CORNER_RADIUS, isActive ? Theme::FOCUS_BORDER_COLOR : idleBorderColor,   // 포커스가 있거나 펼쳤으면 굵은 강조 테두리
             isActive ? Theme::FOCUS_BORDER_WIDTH : Theme::BORDER_WIDTH);
 
         const Core::Color& textColor{ isEnabled ? Theme::TEXT_COLOR : Theme::MUTED_TEXT_COLOR };

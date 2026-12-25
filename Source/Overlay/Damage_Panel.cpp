@@ -128,7 +128,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         return share;
     }
 
-    std::optional<double> DamagePanel::GetNextStageGap(double depletedShare, int raidSize) noexcept
+    std::optional<double> DamagePanel::GetNextStageGap(double depletedShare, int raidSize) noexcept   // 다음 단계까지 모자란 지분 (0 ~ 1)
     {
         for (const double limit : GetStageLimits(raidSize))                                    // 낮은 단계부터
             if (depletedShare < limit) return limit - depletedShare;                           // 아직 못 넘은 첫 기준까지
@@ -202,9 +202,9 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 
         constexpr float DAMAGE_WIDTH_RATIO{ 0.56f };                          // 피해량 칸 너비 비율 (나머지는 DPS)
         const float amountSplit = amountRow.m_left + amountRow.GetWidth() * DAMAGE_WIDTH_RATIO;   // 두 칸 경계
-        DrawLabelValue(renderer, Core::RectF{ amountRow.m_left, amountRow.m_top, amountSplit, amountRow.m_bottom }, DAMAGE_LABEL, FormatAmount(damage),
+        DrawLabelValue(renderer, Core::RectF{ amountRow.m_left, amountRow.m_top, amountSplit, amountRow.m_bottom }, DAMAGE_LABEL, FormatAmount(damage),   // 마지막 줄 왼쪽 칸
             layout.m_amountFontSize, Theme::HEADER_TEXT_COLOR, Core::TextAlign::LEADING);          // 피해량
-        DrawLabelValue(renderer, Core::RectF{ amountSplit, amountRow.m_top, amountRow.m_right, amountRow.m_bottom }, DPS_LABEL, FormatAmount(dps),
+        DrawLabelValue(renderer, Core::RectF{ amountSplit, amountRow.m_top, amountRow.m_right, amountRow.m_bottom }, DPS_LABEL, FormatAmount(dps),   // 마지막 줄 오른쪽 칸
             layout.m_amountFontSize, Theme::TEXT_COLOR, Core::TextAlign::TRAILING);                // DPS
 
         const bool isInteractive = IsInteractive();                                                  // 조작 모드 (단추)
@@ -216,7 +216,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             renderer.DrawString(std::format(SIZE_BUTTON_FORMAT, raidSize), button, Theme::TEXT_COLOR, BUTTON_STYLE);
         }
 
-        const auto share = damage && m_source.m_boss
+        const auto share = damage && m_source.m_boss   // 피해량과 보스 체력을 둘 다 읽었을 때만
             ? Calculate(*damage, m_source.m_boss->m_reading.m_current, m_source.m_boss->m_reading.m_maximum, raidSize) : std::nullopt;   // 지분
         if (!share)                                                                                  // 피해량 · 보스가 없거나 아직 안 깎임
         {
@@ -231,7 +231,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         const std::wstring shareText = std::format(SHARE_FORMAT, share->m_depletedShare * PERCENT);  // "18.60%"
         const float portionLeft = hero.m_left + renderer.MeasureString(shareText, heroStyle, hero.GetWidth()).m_width + PORTION_GAP;   // 지분 바로 오른쪽
         renderer.DrawString(shareText, hero, Theme::HIGHLIGHT_TEXT_COLOR, heroStyle);                // 지분
-        renderer.DrawString(std::format(PORTION_FORMAT, share->m_portions),
+        renderer.DrawString(std::format(PORTION_FORMAT, share->m_portions),   // "1.12인분"
             AlignBaseline(Core::RectF{ portionLeft, hero.m_top, hero.m_right, hero.m_bottom }, layout.m_heroFontSize, layout.m_portionFontSize), Theme::TEXT_COLOR, portionStyle);   // 인분 (밑선 맞춤)
 
         // 단계 + 다음 단계까지 (새 기본 크기는 한 줄, 예전 크기는 첫 줄 오른쪽에 두 줄)
@@ -241,7 +241,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         const auto gap = GetNextStageGap(share->m_depletedShare, raidSize);                          // 다음 단계까지 (가장 높은 단계면 없음)
         const bool isStacked = !hasStageRow && gap.has_value();                                      // 첫 줄 오른쪽에 두 줄로 쌓는지
         if (hasStageRow) renderer.DrawString(stageName, stageRow, GetStageColor(share->m_stage), STAGE_STYLE);   // 단계 (왼쪽)
-        else renderer.DrawString(stageName, Core::RectF{ hero.m_left, hero.m_top, hero.m_right, isStacked ? heroMiddle : hero.m_bottom },
+        else renderer.DrawString(stageName, Core::RectF{ hero.m_left, hero.m_top, hero.m_right, isStacked ? heroMiddle : hero.m_bottom },   // 두 줄로 쌓으면 첫 줄 위쪽 절반만 씀
             GetStageColor(share->m_stage), ToTrailing(STAGE_STYLE));                                 // 단계 (오른쪽 위)
         if (gap)                                                                                     // 다음 단계까지
         {
@@ -249,7 +249,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             if (hasStageRow)                                                                         // 단계 이름 오른쪽
             {
                 const float gapLeft = stageRow.m_left + renderer.MeasureString(stageName, STAGE_STYLE, stageRow.GetWidth()).m_width + STAGE_GAP;   // 이름 뒤
-                renderer.DrawString(gapText, AlignBaseline(Core::RectF{ gapLeft, stageRow.m_top, stageRow.m_right, stageRow.m_bottom }, STAGE_FONT_SIZE, DETAIL_FONT_SIZE), Theme::ACCENT_COLOR, DETAIL_STYLE);
+                renderer.DrawString(gapText, AlignBaseline(Core::RectF{ gapLeft, stageRow.m_top, stageRow.m_right, stageRow.m_bottom }, STAGE_FONT_SIZE, DETAIL_FONT_SIZE), Theme::ACCENT_COLOR, DETAIL_STYLE);   // 다음 단계까지 (단계 이름과 밑선 맞춤)
             }
             else renderer.DrawString(gapText, Core::RectF{ hero.m_left, heroMiddle, hero.m_right, hero.m_bottom }, Theme::ACCENT_COLOR, ToTrailing(DETAIL_STYLE));   // 단계 이름 아래
         }
@@ -257,7 +257,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         // 기준 · 최대 체력 대비 (예전 크기의 조작 모드에서는 이 줄 오른쪽에 단추가 있음)
         const float basisWidth = basisRow.GetWidth() - (isInteractive && !hasStageRow ? BUTTON_WIDTH : 0.0f);   // 글자 너비
         const std::wstring basisText = std::format(BASIS_FORMAT, share->m_maximumShare * PERCENT);   // "깎인 체력 기준 · 최대 체력의 5.12%"
-        renderer.DrawString(basisText, Core::RectF{ basisRow.m_left, basisRow.m_top, basisRow.m_left + basisWidth, basisRow.m_bottom }, Theme::MUTED_TEXT_COLOR,
+        renderer.DrawString(basisText, Core::RectF{ basisRow.m_left, basisRow.m_top, basisRow.m_left + basisWidth, basisRow.m_bottom }, Theme::MUTED_TEXT_COLOR,   // 조작 모드 단추를 피한 자리
             FitStyle(renderer, basisText, DETAIL_STYLE, basisWidth));                                // 기준 줄
     }
 

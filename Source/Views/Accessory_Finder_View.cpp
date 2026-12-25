@@ -94,17 +94,17 @@ namespace LostArkMultiTool::Views
 
         // ===== 히어로 · KPI =====
         constexpr std::wstring_view PRICE_FORMAT{ L"{} G" };                      // 금액
-        constexpr std::wstring_view HERO_LABEL{ L"가장 싼 주문서" };
-        constexpr std::wstring_view HERO_EMPTY_VALUE{ L"아직 조회 전" };
-        constexpr std::wstring_view HERO_EMPTY_SUB{ L"[검색]을 누르면 채워져요" };
-        constexpr std::wstring_view HERO_NO_LISTING{ L"매물 없음" };
-        constexpr std::wstring_view HERO_NO_LISTING_SUB{ L"지금 조건에 맞는 매물이 없어요" };
-        constexpr std::wstring_view KPI_COUNT_LABEL{ L"찾은 주문서" };
-        constexpr std::wstring_view KPI_COUNT_FORMAT{ L"{}개" };
-        constexpr std::wstring_view KPI_COUNT_SUB{ L"조건 일치" };
-        constexpr std::wstring_view KPI_AVERAGE_LABEL{ L"평균가" };
-        constexpr std::wstring_view KPI_AVERAGE_SUB_FORMAT{ L"매물 있는 {}개 기준" };
-        constexpr std::wstring_view KPI_TIME_LABEL{ L"마지막 검색" };
+        constexpr std::wstring_view HERO_LABEL{ L"가장 싼 주문서" };   // 히어로 이름
+        constexpr std::wstring_view HERO_EMPTY_VALUE{ L"아직 조회 전" };   // 한 번도 검색하지 않았을 때 값
+        constexpr std::wstring_view HERO_EMPTY_SUB{ L"[검색]을 누르면 채워져요" };   // 검색 전 히어로 설명: 다음에 할 일
+        constexpr std::wstring_view HERO_NO_LISTING{ L"매물 없음" };   // 검색했지만 살 수 있는 주문서가 없을 때 값
+        constexpr std::wstring_view HERO_NO_LISTING_SUB{ L"지금 조건에 맞는 매물이 없어요" };   // 매물이 없을 때 설명
+        constexpr std::wstring_view KPI_COUNT_LABEL{ L"찾은 주문서" };   // KPI 1칸 이름
+        constexpr std::wstring_view KPI_COUNT_FORMAT{ L"{}개" };   // 찾은 주문서 수 형식
+        constexpr std::wstring_view KPI_COUNT_SUB{ L"조건 일치" };   // 찾은 수 아래 설명
+        constexpr std::wstring_view KPI_AVERAGE_LABEL{ L"평균가" };   // KPI 2칸 이름
+        constexpr std::wstring_view KPI_AVERAGE_SUB_FORMAT{ L"매물 있는 {}개 기준" };   // 평균에 넣은 주문서 수 설명
+        constexpr std::wstring_view KPI_TIME_LABEL{ L"마지막 검색" };   // KPI 3칸: 검색을 마친 시각
         constexpr std::size_t BADGE_LENGTH{ 1 };   // 배지에 넣는 이름 앞 글자 수
 
         // ===== 배치 (DIP) =====
@@ -117,7 +117,7 @@ namespace LostArkMultiTool::Views
 
         // 입력 줄 칸 (순서 = FieldIndex): 최소 너비 · 남는 너비를 나눠 가질 비율 (0 = 고정)
         enum FieldIndex : std::size_t { FIELD_PART, FIELD_GRADE, FIELD_SEARCH, FIELD_COUNT };
-        constexpr std::array<PageLayout::FieldSize, FIELD_COUNT> FIELDS{ {
+        constexpr std::array<PageLayout::FieldSize, FIELD_COUNT> FIELDS{ {   // 칸마다 { 최소 너비, 남는 너비 비율 }
             { 160.0f, 0.0f },   // 부위
             { 160.0f, 0.0f },   // 등급 ("전체 등급" 61 + 여백 · 화살표 52)
             { 104.0f, 0.0f }    // [검색] ("검색 중…" 59)
@@ -386,7 +386,7 @@ namespace LostArkMultiTool::Views
         }
     }
 
-    void AccessoryFinderView::SetStats(ScrollStats stats)
+    void AccessoryFinderView::SetStats(ScrollStats stats)   // 매니저가 계산한 최저가 · 평균가를 받음
     {
         m_stats = std::move(stats);   // 다음 Render부터 보임
     }
@@ -397,14 +397,14 @@ namespace LostArkMultiTool::Views
 
         // 입력칸 이름 · 히어로 띠
         PageLayout::DrawFieldLabel(renderer, m_categoryLabelBounds, CATEGORY_LABEL_TEXT);
-        PageLayout::DrawFieldLabel(renderer, m_gradeLabelBounds, GRADE_LABEL_TEXT);
-        PageLayout::DrawHeroBand(renderer, m_heroBounds, BuildHero(), BuildKpis());
+        PageLayout::DrawFieldLabel(renderer, m_gradeLabelBounds, GRADE_LABEL_TEXT);   // 등급 목록 상자 위 이름
+        PageLayout::DrawHeroBand(renderer, m_heroBounds, BuildHero(), BuildKpis());   // 가장 싼 주문서 + 보조 숫자 3칸
 
         // 시세 표 카드 + 아래 설명
         PageLayout::DrawCard(renderer, m_tableCard.m_bounds);
-        static_cast<void>(PageLayout::DrawCardTitle(renderer, m_tableCard.m_bounds, CARD_TITLE, m_statusText));
-        RenderEmptyState(renderer);
-        PageLayout::DrawTableFooter(renderer, m_noteBounds, PANEL_TITLE, {});
+        static_cast<void>(PageLayout::DrawCardTitle(renderer, m_tableCard.m_bounds, CARD_TITLE, m_statusText));   // 카드 제목 + 오른쪽 상태 글자 (검색 안내 · 결과)
+        RenderEmptyState(renderer);   // 결과가 없으면 표 자리에 안내
+        PageLayout::DrawTableFooter(renderer, m_noteBounds, PANEL_TITLE, {});   // 카드 아래 한 줄: 어떤 주문서 시세인지 설명
 
         m_host.Render(renderer);       // 부품 (펼친 목록이 맨 위)
         RenderScrollThumb(renderer);   // 내용이 창보다 길 때만
@@ -417,23 +417,23 @@ namespace LostArkMultiTool::Views
 
         // 입력 줄: [부위] [등급] [검색]
         const std::vector<PageLayout::FieldLabel> slots{ PageLayout::LayoutFieldRow(area, FIELDS) };
-        m_categoryBox.SetBounds(slots[FIELD_PART].m_controlBounds);
-        m_gradeBox.SetBounds(slots[FIELD_GRADE].m_controlBounds);
-        m_searchButton.SetBounds(slots[FIELD_SEARCH].m_controlBounds);
+        m_categoryBox.SetBounds(slots[FIELD_PART].m_controlBounds);   // 부위 목록 상자
+        m_gradeBox.SetBounds(slots[FIELD_GRADE].m_controlBounds);   // 등급 목록 상자
+        m_searchButton.SetBounds(slots[FIELD_SEARCH].m_controlBounds);   // [검색] 버튼
         m_categoryLabelBounds = slots[FIELD_PART].m_labelBounds;   // 이름 자리
-        m_gradeLabelBounds = slots[FIELD_GRADE].m_labelBounds;
+        m_gradeLabelBounds = slots[FIELD_GRADE].m_labelBounds;   // 등급 이름 자리
 
         m_heroBounds = PageLayout::TakeTop(area, PageLayout::HERO_BAND_HEIGHT);   // 히어로 띠
 
         // 표 카드: 줄 수에 맞춘 높이 (모자라면 표가 안에서 스크롤)
         const float availableHeight{ viewBottom - area.m_top - PageLayout::CARD_GAP - NOTE_HEIGHT };   // 설명 줄을 뺀 남은 높이
-        const float tableHeight{ PageLayout::FitTableCardHeight(m_rowCount, availableHeight, PageLayout::GRID_ROW_HEIGHT, FOOTER_HEIGHT) };
-        m_tableCard = PageLayout::LayoutTableCard(PageLayout::TakeTop(area, tableHeight), m_rowCount == 0, FOOTER_HEIGHT);
-        m_listingGrid.SetBounds(m_tableCard.m_gridBounds);
-        PlaceFooter();
+        const float tableHeight{ PageLayout::FitTableCardHeight(m_rowCount, availableHeight, PageLayout::GRID_ROW_HEIGHT, FOOTER_HEIGHT) };   // 줄 수에 맞춘 카드 높이
+        m_tableCard = PageLayout::LayoutTableCard(PageLayout::TakeTop(area, tableHeight), m_rowCount == 0, FOOTER_HEIGHT);   // 시세 표 카드 (줄이 없으면 안내 자리)
+        m_listingGrid.SetBounds(m_tableCard.m_gridBounds);   // 시세 표를 카드 안에 맞춤
+        PlaceFooter();   // 표 아래 페이지 이동 줄
 
         m_noteBounds = PageLayout::TakeTop(area, NOTE_HEIGHT);   // 설명 줄
-        return m_noteBounds.m_bottom;
+        return m_noteBounds.m_bottom;   // 마지막 내용의 아래 (스크롤 범위 계산에 쓰임)
     }
 
     // 표 아래 줄 오른쪽 끝에서부터: [다음 ▶] [◀ 이전] 페이지 글자
@@ -446,20 +446,20 @@ namespace LostArkMultiTool::Views
         const float previousRight{ nextRight - PAGE_BUTTON_WIDTH - PAGE_BUTTON_GAP };                        // 이전 버튼 오른쪽
         const float labelLeft{ footer.m_left + PageLayout::CARD_PADDING };                                   // 페이지 글자 왼쪽
         const float labelRight{ std::max(labelLeft, previousRight - PAGE_BUTTON_WIDTH - PAGE_LABEL_RIGHT_GAP) };   // 페이지 글자 오른쪽
-        m_nextButton.SetBounds(Core::RectF{ nextRight - PAGE_BUTTON_WIDTH, buttonTop, nextRight, buttonBottom });
-        m_previousButton.SetBounds(Core::RectF{ previousRight - PAGE_BUTTON_WIDTH, buttonTop, previousRight, buttonBottom });
-        m_pageLabel.SetBounds(Core::RectF{ labelLeft, buttonTop, labelRight, buttonBottom });
+        m_nextButton.SetBounds(Core::RectF{ nextRight - PAGE_BUTTON_WIDTH, buttonTop, nextRight, buttonBottom });   // 맨 오른쪽 [다음 ▶]
+        m_previousButton.SetBounds(Core::RectF{ previousRight - PAGE_BUTTON_WIDTH, buttonTop, previousRight, buttonBottom });   // 그 왼쪽 [◀ 이전]
+        m_pageLabel.SetBounds(Core::RectF{ labelLeft, buttonTop, labelRight, buttonBottom });   // 남은 왼쪽 자리에 페이지 글자
     }
 
     // 히어로: 지금 조건에 맞는 주문서 중 가장 싼 값 + 이름
     PageLayout::HeroCard AccessoryFinderView::BuildHero() const
     {
-        if (m_stats.m_lowestPrice.has_value())
+        if (m_stats.m_lowestPrice.has_value())   // 살 수 있는 주문서가 하나라도 있음
         {
-            return PageLayout::HeroCard{ std::wstring{ HERO_LABEL }, std::format(PRICE_FORMAT, FormatAmount(*m_stats.m_lowestPrice)), m_stats.m_lowestName };
+            return PageLayout::HeroCard{ std::wstring{ HERO_LABEL }, std::format(PRICE_FORMAT, FormatAmount(*m_stats.m_lowestPrice)), m_stats.m_lowestName };   // 최저가 + 그 주문서 이름
         }
         const bool isSearched{ m_hasSearched && !m_stats.m_needsSearch };   // 고른 부위를 조회했는지
-        return PageLayout::HeroCard{ std::wstring{ HERO_LABEL }, std::wstring{ isSearched ? HERO_NO_LISTING : HERO_EMPTY_VALUE },
+        return PageLayout::HeroCard{ std::wstring{ HERO_LABEL }, std::wstring{ isSearched ? HERO_NO_LISTING : HERO_EMPTY_VALUE },   // 매물 없음 또는 아직 조회 전
             std::wstring{ isSearched ? HERO_NO_LISTING_SUB : HERO_EMPTY_SUB }, Theme::MUTED_TEXT_COLOR };   // 검색 전 · 매물 없음
     }
 
@@ -471,11 +471,11 @@ namespace LostArkMultiTool::Views
         const bool hasCount{ m_hasSearched && (m_totalCount > 0 || !m_stats.m_needsSearch) };   // 받지 않은 부위를 "0개"로 보이지 않게
 
         std::vector<PageLayout::KpiItem> items;                           // 결과
-        items.push_back(PageLayout::KpiItem{ std::wstring{ KPI_COUNT_LABEL }, hasCount ? std::format(KPI_COUNT_FORMAT, FormatAmount(m_totalCount)) : emptyText,
-            hasCount ? std::wstring{ KPI_COUNT_SUB } : std::wstring{} });
-        items.push_back(PageLayout::KpiItem{ std::wstring{ KPI_AVERAGE_LABEL }, hasAverage ? std::format(PRICE_FORMAT, FormatAmount(*m_stats.m_averagePrice)) : emptyText,
-            hasAverage ? std::format(KPI_AVERAGE_SUB_FORMAT, m_stats.m_listedCount) : std::wstring{} });
-        items.push_back(PageLayout::KpiItem{ std::wstring{ KPI_TIME_LABEL }, m_searchedAtText.empty() ? emptyText : m_searchedAtText, std::wstring{} });
+        items.push_back(PageLayout::KpiItem{ std::wstring{ KPI_COUNT_LABEL }, hasCount ? std::format(KPI_COUNT_FORMAT, FormatAmount(m_totalCount)) : emptyText,   // 조건에 맞는 주문서 수
+            hasCount ? std::wstring{ KPI_COUNT_SUB } : std::wstring{} });   // 아래 설명 (찾은 수가 "-"면 비움)
+        items.push_back(PageLayout::KpiItem{ std::wstring{ KPI_AVERAGE_LABEL }, hasAverage ? std::format(PRICE_FORMAT, FormatAmount(*m_stats.m_averagePrice)) : emptyText,   // 살 수 있는 주문서의 평균 최저가
+            hasAverage ? std::format(KPI_AVERAGE_SUB_FORMAT, m_stats.m_listedCount) : std::wstring{} });   // 아래에 평균에 넣은 주문서 수
+        items.push_back(PageLayout::KpiItem{ std::wstring{ KPI_TIME_LABEL }, m_searchedAtText.empty() ? emptyText : m_searchedAtText, std::wstring{} });   // 검색을 마친 시각
         return items;
     }
 

@@ -74,7 +74,7 @@ namespace LostArkMultiTool::Views::InfusionCalculatorFormat  // 글자 형식 �
         // 큰 수를 줄이는 단위 (조만 소수 두 자리, 공용 NumberFormat::FormatCompact에 넘김)
         constexpr int COMPACT_DECIMALS{ 1 };     // "89.5만" · "107.4억"
         constexpr int TRILLION_DECIMALS{ 2 };    // "3.90조" (100억 단위까지)
-        constexpr std::array<Core::NumberFormat::CompactUnit, 3> COMPACT_UNITS{ {
+        constexpr std::array<Core::NumberFormat::CompactUnit, 3> COMPACT_UNITS{ {   // 큰 단위부터
             { TRILLION, TRILLION_SUFFIX, TRILLION_DECIMALS },                  // 조
             { HUNDRED_MILLION, HUNDRED_MILLION_SUFFIX, COMPACT_DECIMALS },     // 억
             { TEN_THOUSAND, TEN_THOUSAND_SUFFIX, COMPACT_DECIMALS } } };       // 만

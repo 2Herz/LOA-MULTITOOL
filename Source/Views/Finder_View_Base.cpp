@@ -102,7 +102,7 @@ namespace LostArkMultiTool::Views
         const float thumbHeight{ std::min(trackHeight, std::max(SCROLL_THUMB_MIN_HEIGHT, trackHeight * viewHeight / (viewHeight + m_maxScroll))) };   // 보이는 비율만큼
         const float thumbTop{ m_pageArea.m_top + SCROLL_THUMB_MARGIN + (trackHeight - thumbHeight) * m_scrollOffset / m_maxScroll };   // 막대 위
         const float thumbRight{ m_pageArea.m_right - SCROLL_THUMB_MARGIN };                                   // 막대 오른쪽
-        renderer.FillRoundedRect(Core::RectF{ thumbRight - SCROLL_THUMB_WIDTH, thumbTop, thumbRight, thumbTop + thumbHeight },
+        renderer.FillRoundedRect(Core::RectF{ thumbRight - SCROLL_THUMB_WIDTH, thumbTop, thumbRight, thumbTop + thumbHeight },   // 막대 자리
             SCROLL_THUMB_WIDTH * HALF, Theme::MUTED_TEXT_COLOR);                                              // 표 스크롤 막대와 같은 색
     }
 }

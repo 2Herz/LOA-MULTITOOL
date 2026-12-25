@@ -41,8 +41,8 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         const std::array<ElementSpec, OverlaySetupView::ELEMENT_COUNT> ELEMENT_SPECS{ {
             { CharacterPanel::PANEL_ID, L"현재 캐릭터", L"이름 · 직업 · 아이템 레벨 · 알아본 방법 (조작 모드에서 [변경]) · 기본: 왼쪽 위" },
             { BossPanel::PANEL_ID, L"보스 체력 표시", L"보스 체력바의 숫자 자리 (체력바에 붙어 있어요) · 조 · 억 · 만 · 남은 %, 막대 아래 공대 DPS · 남은 시간" },
-            { DamagePanel::PANEL_ID, L"딜 지분", L"깎인 체력 중 내 피해량 비율 · 인분 · 다음 단계까지 차이 · 기본: 오른쪽 아래" },
-            { BuffPanel::PANEL_ID, L"버프 타이머", L"받는 버프의 남은 시간 · 기본: 아래 가운데" },
+            { DamagePanel::PANEL_ID, L"딜 지분", L"깎인 체력 중 내 피해량 비율 · 인분 · 다음 단계까지 차이 · 기본: 오른쪽 아래" },   // 딜 지분 패널
+            { BuffPanel::PANEL_ID, L"버프 타이머", L"받는 버프의 남은 시간 · 기본: 아래 가운데" },   // 버프 타이머 패널
             { ParadisePanel::PANEL_ID, L"낙원력 주간 현황", L"이번 주차 캐릭터별 낙원력 (미기록 강조) · 기본: 오른쪽 위" },
             { MiniToolPanel::PANEL_ID, L"탭 미니 모드", L"멀티툴 탭을 게임 위에서 그대로 (◀ ▶ · 크기 조절) · 기본: 화면 가운데" },
         } };
@@ -67,7 +67,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view CLEAR_ALIASES_FORMAT{ L"초기화 ({}개)" };
 
         constexpr std::wstring_view LAYOUT_TITLE{ L"화면 배치" };
-        constexpr std::wstring_view OVERLAY_TEXT{ L"인게임 오버레이 켜기" };
+        constexpr std::wstring_view OVERLAY_TEXT{ L"인게임 오버레이 켜기" };   // 오버레이 전체 켜기 체크 상자
         constexpr std::wstring_view OVERLAY_NOTE_TEXT{ L"게임이 맨 앞일 때만 보여요" };   // 체크 상자 아래 설명
         constexpr std::wstring_view CAPTURE_TEXT{ L"화면 캡처 · 녹화 · 방송에서 오버레이 숨기기" };
         constexpr std::wstring_view EDIT_LABEL_TEXT{ L"끌어 옮기기" };
@@ -128,22 +128,22 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         // ===== 히어로 · KPI =====
         constexpr std::wstring_view HERO_LABEL{ L"인식 상태" };                                // 히어로 이름
         constexpr std::wstring_view HERO_OFF_VALUE{ L"꺼짐" };                                 // 화면 인식을 안 켬
-        constexpr std::wstring_view HERO_OFF_SUB{ L"[인식 설정]에서 켤 수 있어요" };
+        constexpr std::wstring_view HERO_OFF_SUB{ L"[인식 설정]에서 켤 수 있어요" };   // 꺼짐일 때 할 일
         constexpr std::wstring_view HERO_WATCHING_VALUE{ L"정상" };                            // 감시 중
-        constexpr std::wstring_view HERO_WATCHING_SUB{ L"게임 화면을 읽고 있어요" };
+        constexpr std::wstring_view HERO_WATCHING_SUB{ L"게임 화면을 읽고 있어요" };   // 정상일 때 설명
         constexpr std::wstring_view HERO_NO_GAME_VALUE{ L"게임 창 없음" };                     // 게임 창을 못 찾음
-        constexpr std::wstring_view HERO_NO_GAME_SUB{ L"게임을 켜면 자동으로 찾아요" };
+        constexpr std::wstring_view HERO_NO_GAME_SUB{ L"게임을 켜면 자동으로 찾아요" };   // 게임 창이 없을 때 설명
         constexpr std::wstring_view HERO_BACKGROUND_VALUE{ L"쉬는 중" };                       // 게임이 맨 앞이 아님
-        constexpr std::wstring_view HERO_BACKGROUND_SUB{ L"게임이 맨 앞일 때 읽어요" };
+        constexpr std::wstring_view HERO_BACKGROUND_SUB{ L"게임이 맨 앞일 때 읽어요" };   // 쉬는 중일 때 설명
         constexpr std::wstring_view HERO_UNSUPPORTED_VALUE{ L"지원 안 함" };                   // 창 캡처 · OCR 없음
         constexpr std::wstring_view HERO_ERROR_VALUE{ L"캡처 오류" };                          // 다음 주기에 다시 시도
         constexpr std::wstring_view HERO_DETAIL_SUB{ L"[인식 설정]에서 이유를 볼 수 있어요" };  // 긴 설명은 인식 정보 카드에
         constexpr std::wstring_view HERO_STOPPED_VALUE{ L"멈춤" };                             // 감시기가 아직 안 돎
-        constexpr std::wstring_view HERO_STOPPED_SUB{ L"[다시 찾기]를 눌러 보세요" };
+        constexpr std::wstring_view HERO_STOPPED_SUB{ L"[다시 찾기]를 눌러 보세요" };   // 멈췄을 때 할 일
         constexpr std::wstring_view KPI_PANEL_LABEL{ L"켜진 패널" };                           // KPI 1
         constexpr std::wstring_view KPI_PANEL_FORMAT{ L"{} / {}" };                            // 표시로 켠 수 / 전체
-        constexpr std::wstring_view KPI_OVERLAY_ON_SUB{ L"오버레이 켜짐" };
-        constexpr std::wstring_view KPI_OVERLAY_OFF_SUB{ L"오버레이가 꺼져 있어요" };
+        constexpr std::wstring_view KPI_OVERLAY_ON_SUB{ L"오버레이 켜짐" };   // KPI 1 설명: 켜짐
+        constexpr std::wstring_view KPI_OVERLAY_OFF_SUB{ L"오버레이가 꺼져 있어요" };   // KPI 1 설명: 꺼짐 (패널을 켜도 안 보임)
         constexpr std::wstring_view KPI_CHARACTER_LABEL{ L"현재 캐릭터" };                     // KPI 2
         constexpr std::wstring_view KPI_CHARACTER_FORMAT{ L"{} · {:.2f}" };                    // 직업 · 아이템 레벨
         constexpr std::wstring_view KPI_LEVEL_FORMAT{ L"Lv.{:.2f}" };                          // 직업을 모를 때
@@ -158,16 +158,16 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         // ===== 단축키 (OverlayManager가 등록하는 키와 같음) =====
         constexpr std::wstring_view SHORTCUT_TITLE{ L"단축키" };                               // 카드 제목
         constexpr std::wstring_view SHORTCUT_EDIT_KEY{ L"Ctrl+Shift+I" };                      // 조작 모드 (KPI에도 보임)
-        struct ShortcutSpec
+        struct ShortcutSpec   // 단축키 카드 한 줄
         {
             std::wstring_view m_name;   // 하는 일
             std::wstring_view m_key;    // 누를 키
         };
-        constexpr std::array<ShortcutSpec, 4> SHORTCUTS{ {
-            { L"오버레이 켜기 · 끄기", L"Ctrl+Shift+O" },
-            { L"조작 모드 (패널 옮기기)", SHORTCUT_EDIT_KEY },
-            { L"딜 지분 패널", L"Ctrl+Shift+F6" },
-            { L"재료 시세 갱신", L"Ctrl+Shift+F5" }
+        constexpr std::array<ShortcutSpec, 4> SHORTCUTS{ {   // 카드에 보이는 순서
+            { L"오버레이 켜기 · 끄기", L"Ctrl+Shift+O" },   // 오버레이 전체
+            { L"조작 모드 (패널 옮기기)", SHORTCUT_EDIT_KEY },   // 패널 위치 · 크기 바꾸기
+            { L"딜 지분 패널", L"Ctrl+Shift+F6" },   // 딜 지분 패널만 켜기 · 끄기
+            { L"재료 시세 갱신", L"Ctrl+Shift+F5" }   // 귀속재료 시세 다시 받기
         } };
 
         // ===== 배치 (DIP) =====
@@ -224,9 +224,9 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr Core::TextStyle WRAP_STYLE{ Theme::FONT_SIZE_NORMAL, Core::FontWeight::NORMAL, Core::TextAlign::LEADING,
             Core::VerticalAlign::ALIGN_TOP, Core::TextWrap::WORD_WRAP };                                                         // 여러 줄 설명
         constexpr Core::TextStyle TITLE_STYLE{ Theme::FONT_SIZE_NORMAL, Core::FontWeight::BOLD };                                // 요소 이름
-        constexpr Core::TextStyle WRAP_VALUE_STYLE{ Theme::FONT_SIZE_NORMAL, Core::FontWeight::BOLD, Core::TextAlign::LEADING,
+        constexpr Core::TextStyle WRAP_VALUE_STYLE{ Theme::FONT_SIZE_NORMAL, Core::FontWeight::BOLD, Core::TextAlign::LEADING,   // 굵은 글자, 왼쪽 맞춤
             Core::VerticalAlign::ALIGN_MIDDLE, Core::TextWrap::WORD_WRAP };                                                      // 두 줄까지 넘어가는 값
-        constexpr Core::TextStyle SMALL_WRAP_STYLE{ Theme::FONT_SIZE_SMALL, Core::FontWeight::NORMAL, Core::TextAlign::LEADING,
+        constexpr Core::TextStyle SMALL_WRAP_STYLE{ Theme::FONT_SIZE_SMALL, Core::FontWeight::NORMAL, Core::TextAlign::LEADING,   // 작은 글자, 왼쪽 맞춤
             Core::VerticalAlign::ALIGN_TOP, Core::TextWrap::WORD_WRAP };                                                         // 작은 여러 줄 글자
         constexpr Core::TextStyle SMALL_STYLE{ Theme::FONT_SIZE_SMALL };                                                         // 작은 글자
         constexpr Core::TextStyle PERCENT_STYLE{ Theme::FONT_SIZE_NORMAL, Core::FontWeight::BOLD, Core::TextAlign::TRAILING };   // % 글자
@@ -459,15 +459,15 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
     PageLayout::HeroCard OverlaySetupView::BuildHero() const
     {
         const auto make = [](std::wstring_view value, std::wstring_view sub, const Core::Color& color)   // 히어로 하나
-            { return PageLayout::HeroCard{ std::wstring{ HERO_LABEL }, std::wstring{ value }, std::wstring{ sub }, color }; };
+            { return PageLayout::HeroCard{ std::wstring{ HERO_LABEL }, std::wstring{ value }, std::wstring{ sub }, color }; };   // 이름은 늘 "인식 상태"
         if (!m_snapshot.m_isVisionEnabled || !m_snapshot.m_vision) return make(HERO_OFF_VALUE, HERO_OFF_SUB, Theme::MUTED_TEXT_COLOR);   // 꺼짐
         switch (m_snapshot.m_vision->m_status.m_state)                                                   // 감시 상태별
         {
-        case Vision::WatcherState::WATCHER_WATCHING:    return make(HERO_WATCHING_VALUE, HERO_WATCHING_SUB, Theme::NOTICE_SUCCESS_COLOR);
-        case Vision::WatcherState::WATCHER_NO_GAME:     return make(HERO_NO_GAME_VALUE, HERO_NO_GAME_SUB, Theme::CAUTION_TEXT_COLOR);
-        case Vision::WatcherState::WATCHER_BACKGROUND:  return make(HERO_BACKGROUND_VALUE, HERO_BACKGROUND_SUB, Theme::CAUTION_TEXT_COLOR);
-        case Vision::WatcherState::WATCHER_UNSUPPORTED: return make(HERO_UNSUPPORTED_VALUE, HERO_DETAIL_SUB, Theme::CAUTION_TEXT_COLOR);
-        case Vision::WatcherState::WATCHER_ERROR:       return make(HERO_ERROR_VALUE, HERO_DETAIL_SUB, Theme::CAUTION_TEXT_COLOR);
+        case Vision::WatcherState::WATCHER_WATCHING:    return make(HERO_WATCHING_VALUE, HERO_WATCHING_SUB, Theme::NOTICE_SUCCESS_COLOR);   // 정상 (초록)
+        case Vision::WatcherState::WATCHER_NO_GAME:     return make(HERO_NO_GAME_VALUE, HERO_NO_GAME_SUB, Theme::CAUTION_TEXT_COLOR);   // 게임 창 없음 (주의 색)
+        case Vision::WatcherState::WATCHER_BACKGROUND:  return make(HERO_BACKGROUND_VALUE, HERO_BACKGROUND_SUB, Theme::CAUTION_TEXT_COLOR);   // 쉬는 중 (주의 색)
+        case Vision::WatcherState::WATCHER_UNSUPPORTED: return make(HERO_UNSUPPORTED_VALUE, HERO_DETAIL_SUB, Theme::CAUTION_TEXT_COLOR);   // 지원 안 함 (주의 색)
+        case Vision::WatcherState::WATCHER_ERROR:       return make(HERO_ERROR_VALUE, HERO_DETAIL_SUB, Theme::CAUTION_TEXT_COLOR);   // 캡처 오류 (주의 색)
         case Vision::WatcherState::WATCHER_STOPPED:     break;                                           // 아래
         }
         return make(HERO_STOPPED_VALUE, HERO_STOPPED_SUB, Theme::MUTED_TEXT_COLOR);                      // 멈춤
@@ -478,8 +478,8 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
     {
         const auto shownCount = std::ranges::count_if(m_snapshot.m_elements, &OverlayElementInfo::m_isVisible);   // [표시]로 켠 패널 수
         std::vector<PageLayout::KpiItem> items;                                                          // 결과
-        items.push_back(PageLayout::KpiItem{ std::wstring{ KPI_PANEL_LABEL }, std::format(KPI_PANEL_FORMAT, shownCount, m_snapshot.m_elements.size()),
-            std::wstring{ m_snapshot.m_isOverlayEnabled ? KPI_OVERLAY_ON_SUB : KPI_OVERLAY_OFF_SUB },
+        items.push_back(PageLayout::KpiItem{ std::wstring{ KPI_PANEL_LABEL }, std::format(KPI_PANEL_FORMAT, shownCount, m_snapshot.m_elements.size()),   // 이름 · 켠 수 / 전체
+            std::wstring{ m_snapshot.m_isOverlayEnabled ? KPI_OVERLAY_ON_SUB : KPI_OVERLAY_OFF_SUB },   // 오버레이 전체가 켜졌는지
             m_snapshot.m_isOverlayEnabled ? Theme::MUTED_TEXT_COLOR : Theme::CAUTION_TEXT_COLOR });      // 켜진 패널
 
         const CurrentCharacterSummary& character = m_snapshot.m_character;                               // 현재 캐릭터
@@ -492,11 +492,11 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         case CurrentCharacterState::CHARACTER_KNOWN:                                                     // 확인됨
             characterItem.m_value = character.m_name;                                                    // 이름
             characterItem.m_sub = character.m_itemLevel <= 0.0 ? character.m_className                   // 레벨을 모르면 직업만
-                : character.m_className.empty() ? std::format(KPI_LEVEL_FORMAT, character.m_itemLevel) : std::format(KPI_CHARACTER_FORMAT, character.m_className, character.m_itemLevel);
+                : character.m_className.empty() ? std::format(KPI_LEVEL_FORMAT, character.m_itemLevel) : std::format(KPI_CHARACTER_FORMAT, character.m_className, character.m_itemLevel);   // 직업을 모르면 레벨만, 알면 직업 · 레벨
             break;
         }
         items.push_back(std::move(characterItem));                                                       // 현재 캐릭터
-        items.push_back(PageLayout::KpiItem{ std::wstring{ KPI_EDIT_LABEL }, std::wstring{ SHORTCUT_EDIT_KEY },
+        items.push_back(PageLayout::KpiItem{ std::wstring{ KPI_EDIT_LABEL }, std::wstring{ SHORTCUT_EDIT_KEY },   // 이름 · 조작 모드 단축키
             std::wstring{ m_snapshot.m_isEditing ? KPI_EDITING_SUB : KPI_LOCKED_SUB }, m_snapshot.m_isEditing ? Theme::ACCENT_COLOR : Theme::MUTED_TEXT_COLOR });   // 조작 모드
         return items;                                                                                    // 세 칸
     }
@@ -515,9 +515,9 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         m_heroBounds = PageLayout::TakeTop(area, PageLayout::HERO_BAND_HEIGHT);                          // 히어로 띠
         switch (m_page)                                                                                  // 쪽별
         {
-        case SetupPage::PAGE_CHARACTER: return PlaceCharacterPage(area);
-        case SetupPage::PAGE_LAYOUT: return PlaceLayoutPage(area);
-        case SetupPage::PAGE_VISION: return PlaceVisionPage(area, viewBottom);
+        case SetupPage::PAGE_CHARACTER: return PlaceCharacterPage(area);   // 캐릭터 쪽 카드 배치
+        case SetupPage::PAGE_LAYOUT: return PlaceLayoutPage(area);   // 화면 배치 쪽 카드 배치
+        case SetupPage::PAGE_VISION: return PlaceVisionPage(area, viewBottom);   // 인식 설정 쪽 카드 배치
         case SetupPage::PAGE_COUNT: break;
         }
         return m_heroBounds.m_bottom;                                                                    // 카드 없음
@@ -654,12 +654,12 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
     // 왼쪽 인식 화면 | 오른쪽 인식 정보 (좁으면 위아래)
     float OverlaySetupView::PlaceVisionPage(Core::RectF area, float viewBottom)
     {
-        const float infoHeight = PageLayout::CARD_HEADER_HEIGHT + (Theme::CONTROL_HEIGHT + ROW_GAP) * 2.0f + VISION_ROW_HEIGHT * VISION_INFO_ROWS + ROW_GAP
+        const float infoHeight = PageLayout::CARD_HEADER_HEIGHT + (Theme::CONTROL_HEIGHT + ROW_GAP) * 2.0f + VISION_ROW_HEIGHT * VISION_INFO_ROWS + ROW_GAP   // 제목 · 입력 두 줄 · 정보 줄
             + Theme::CONTROL_HEIGHT + PageLayout::CARD_PADDING;                                          // 인식 정보 카드 높이
         const std::vector<Core::RectF> columns = PageLayout::SplitColumns(area, VISION_WEIGHTS.size(), PageLayout::CARD_GAP, VISION_WEIGHTS);   // 두 칸
         if (columns.back().GetWidth() >= VISION_CARD_MIN_WIDTH)                                          // 나란히
         {
-            const float idealHeight = PageLayout::CARD_HEADER_HEIGHT + (columns.front().GetWidth() - PageLayout::CARD_PADDING * 2.0f) * PREVIEW_ASPECT
+            const float idealHeight = PageLayout::CARD_HEADER_HEIGHT + (columns.front().GetWidth() - PageLayout::CARD_PADDING * 2.0f) * PREVIEW_ASPECT   // 제목 + 카드 안쪽 너비에 맞춘 16:9 높이
                 + ITEM_GAP + LEGEND_HEIGHT + PageLayout::CARD_PADDING;                                   // 16:9 화면이 꽉 차는 높이
             const float previewHeight = std::max(infoHeight, std::min(idealHeight, viewBottom - area.m_top));   // 화면 안에서 가장 크게
             m_firstCard = columns.front();                                                               // 미리 보기 카드

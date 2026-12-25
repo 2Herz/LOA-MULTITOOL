@@ -53,7 +53,7 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         // 패널들이 같이 쓰는 그리기 도우미
         [[nodiscard]] static Core::TextStyle FitStyle(Core::Renderer& renderer, std::wstring_view text, Core::TextStyle style, float maxWidth);   // 너비를 넘으면 글자 크기를 줄인 모양
         static void DrawMeter(Core::Renderer& renderer, const Core::RectF& track, double ratio, const Core::Color& color);                         // 남은 비율 막대 (0 ~ 1)
-        static void DrawLabelValue(Core::Renderer& renderer, const Core::RectF& rect, std::wstring_view label, std::wstring_view value,
+        static void DrawLabelValue(Core::Renderer& renderer, const Core::RectF& rect, std::wstring_view label, std::wstring_view value,   // 자리 · 이름 · 값
             float valueSize, const Core::Color& valueColor, Core::TextAlign align);                                                                // "작은 이름 + 굵은 값" 한 줄
         [[nodiscard]] static Core::RectF AlignBaseline(const Core::RectF& rect, float largeSize, float smallSize) noexcept;                       // 큰 글자 옆 작은 글자의 밑선 맞춤 자리
 

@@ -360,13 +360,13 @@ namespace LostArkMultiTool::Views
                 const int rosterQuantity{ rosterTotal.GetQuantity(gemIndex, gradeIndex) };
                 rosterQuantities[gradeIndex] += rosterQuantity;
                 rosterValue += static_cast<double>(rosterQuantity) * unitPrice;
-                kindTotal.m_quantity += rosterQuantity;
-                kindTotal.m_value += static_cast<double>(rosterQuantity) * unitPrice;
+                kindTotal.m_quantity += rosterQuantity;   // 이 분류의 보유 수량 합
+                kindTotal.m_value += static_cast<double>(rosterQuantity) * unitPrice;   // 이 분류의 가치 합
             }
         }
         m_view->ShowBoundGems(rows);
         m_view->ShowRosterTotal(rosterQuantities, rosterValue);
-        m_view->ShowKindTotals(orderTotal, chaosTotal);
+        m_view->ShowKindTotals(orderTotal, chaosTotal);   // KPI 질서 합 · 혼돈 합
         m_rosterValue = rosterValue;
     }
 

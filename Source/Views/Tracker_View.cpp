@@ -76,7 +76,7 @@ namespace LostArkMultiTool::Views
         constexpr std::wstring_view LEFT_TEXT{ L"남음" };                                        // 이번 주차 입력 전
         constexpr std::wstring_view EMPTY_ROSTER_TITLE{ L"표시할 캐릭터가 없어요" };
         constexpr std::wstring_view EMPTY_ROSTER_SEARCH_HINT{ L"검색어를 지우거나 다른 이름 · 직업으로 찾아보세요." };
-        constexpr std::wstring_view EMPTY_ROSTER_DATA_HINT{ L"원정대 동기화 후 위 표에 낙원력을 입력하면 여기에 보여요." };
+        constexpr std::wstring_view EMPTY_ROSTER_DATA_HINT{ L"원정대 동기화 후 위 표에 낙원력을 입력하면 여기에 보여요." };   // 원정대가 비었을 때 할 일
         constexpr std::array<std::wstring_view, 4> RANGE_ITEMS{ L"전체 주차", L"최근 4주", L"최근 8주", L"최근 12주" };
         constexpr std::array<std::size_t, 4> RANGE_WEEKS{ 0, 4, 8, 12 };                   // 선택 번호 → 주차 수 (0 = 전체)
         constexpr std::size_t ROSTER_COL_RANK{ 0 };        // 순위
@@ -112,7 +112,7 @@ namespace LostArkMultiTool::Views
 
         // 열 너비 합 + 카드 안쪽 여백 = 표 글자가 잘리지 않는 카드 너비
         template <std::size_t Count>
-        [[nodiscard]] constexpr float GetCardMinWidth(const std::array<float, Count>& widths) noexcept
+        [[nodiscard]] constexpr float GetCardMinWidth(const std::array<float, Count>& widths) noexcept   // 카드 최소 너비 계산
         {
             float width{ PageLayout::GRID_CARD_INSET + PageLayout::GRID_CARD_INSET };   // 좌우 여백
             for (const float columnWidth : widths) width += columnWidth;                // 열 너비
@@ -123,7 +123,7 @@ namespace LostArkMultiTool::Views
 
         // 입력 줄 칸 (순서 = FieldIndex): 최소 너비 · 남는 너비를 나눠 가질 비율
         enum FieldIndex : std::size_t { FIELD_NAME, FIELD_SYNC, FIELD_SEASON, FIELD_ADD_WEEK, FIELD_ADD_SEASON, FIELD_PERIOD, FIELD_UNLOCK, FIELD_COUNT };
-        constexpr std::array<PageLayout::FieldSize, FIELD_COUNT> FIELDS{ {
+        constexpr std::array<PageLayout::FieldSize, FIELD_COUNT> FIELDS{ {   // 칸마다 최소 너비 · 비율
             { 150.0f, 1.0f },   // 닉네임 (안내 글자 89 + 여백 24)
             { 120.0f, 0.0f },   // [원정대 동기화] 89
             { 110.0f, 0.5f },   // 시즌 ("시즌 10" + 여백 · 화살표 52)
@@ -190,7 +190,7 @@ namespace LostArkMultiTool::Views
             for (std::size_t column{}; column < ROSTER_COLUMN_COUNT; ++column)    // 열마다
             {
                 const bool isTrailing{ column == ROSTER_COL_SCORE || column == ROSTER_COL_RATE };   // 숫자 열만 오른쪽 정렬
-                columns.push_back(UI::GridColumn{ std::wstring{ ROSTER_HEADERS[column] }, ROSTER_WIDTHS[column],
+                columns.push_back(UI::GridColumn{ std::wstring{ ROSTER_HEADERS[column] }, ROSTER_WIDTHS[column],   // 머리글 · 너비
                     isTrailing ? Core::TextAlign::TRAILING : Core::TextAlign::LEADING });           // 이름 · 상태 · 추이는 왼쪽부터
             }
             return columns;   // 완성된 열
@@ -203,7 +203,7 @@ namespace LostArkMultiTool::Views
             columns.reserve(STAT_COLUMN_COUNT);                                 // 열 수만큼
             for (std::size_t column{}; column < STAT_COLUMN_COUNT; ++column)    // 열마다
             {
-                columns.push_back(UI::GridColumn{ std::wstring{ STAT_HEADERS[column] }, STAT_WIDTHS[column],
+                columns.push_back(UI::GridColumn{ std::wstring{ STAT_HEADERS[column] }, STAT_WIDTHS[column],   // 열 하나 추가
                     column == COL_WEEK ? Core::TextAlign::LEADING : Core::TextAlign::TRAILING });   // 머리글 · 너비 · 정렬
             }
             return columns;   // 완성된 열
@@ -283,7 +283,7 @@ namespace LostArkMultiTool::Views
 
         // 캐릭터별 목록 · 통계 표: 읽기 전용, 행 전체 선택
         m_rosterGrid.SetSelectionMode(UI::GridSelectionMode::SELECT_ROW);
-        m_statsGrid.SetSelectionMode(UI::GridSelectionMode::SELECT_ROW);
+        m_statsGrid.SetSelectionMode(UI::GridSelectionMode::SELECT_ROW);   // 통계 표도 행 단위
         m_statsGrid.SetRowHeight(Theme::GRID_ROW_HEIGHT_COMPACT);   // 입력 표와 같은 행 높이
 
         // 그래프 기간: 전체 · 최근 4 · 8 · 12주
@@ -513,7 +513,7 @@ namespace LostArkMultiTool::Views
             // 이번 주차 입력 여부 (이번 주차가 없거나 원정대 제외면 "-")
             const bool isDone{ entry.m_isThisWeekDone.value_or(false) };   // 입력함
             m_rosterGrid.SetCellText(row, ROSTER_COL_WEEK, std::wstring{ !entry.m_isThisWeekDone.has_value() ? NO_RATE_TEXT : isDone ? DONE_TEXT : LEFT_TEXT });   // 완료 · 남음
-            m_rosterGrid.SetCellStyle(row, ROSTER_COL_WEEK, UI::GridCellStyle{ Theme::CARD_BACK_COLOR,
+            m_rosterGrid.SetCellStyle(row, ROSTER_COL_WEEK, UI::GridCellStyle{ Theme::CARD_BACK_COLOR,   // 완료 · 남음 강조
                 !entry.m_isThisWeekDone.has_value() ? Theme::MUTED_TEXT_COLOR : isDone ? Theme::ACCENT_COLOR : Theme::HIGHLIGHT_TEXT_COLOR, Core::FontWeight::BOLD });   // 청록 · 골드
 
             m_rosterGrid.SetCellText(row, ROSTER_COL_SCORE, Core::NumberFormat::FormatNumber(entry.m_score, SCORE_DECIMALS));
@@ -552,7 +552,7 @@ namespace LostArkMultiTool::Views
         RenderScrollThumb(renderer);   // 내용이 창보다 길 때만
     }
 
-    void TrackerView::RenderCards(Core::Renderer& renderer) const
+    void TrackerView::RenderCards(Core::Renderer& renderer) const   // 부품 아래에 깔리는 카드 바탕 · 제목 · 안내
     {
         // 주차별 낙원력 입력 (제목 줄 오른쪽 = 캐릭터 열 넘기기)
         const bool hasPages{ m_characterPages.size() > 1 };                                            // 캐릭터가 한 번에 다 안 들어가는지
@@ -561,7 +561,7 @@ namespace LostArkMultiTool::Views
         static_cast<void>(PageLayout::DrawCardTitle(renderer, m_recordCard.m_bounds, RECORD_TITLE, {}, pagerWidth));   // 제목
         if (hasPages)   // 보이는 캐릭터 범위
         {
-            PageLayout::DrawFittedString(renderer, std::format(PAGE_TEXT_FORMAT, m_shownPage.m_first + 1, m_shownPage.m_last, m_characterCount),
+            PageLayout::DrawFittedString(renderer, std::format(PAGE_TEXT_FORMAT, m_shownPage.m_first + 1, m_shownPage.m_last, m_characterCount),   // 제목 줄 가운데 쪽 글자
                 m_pageTextBounds, Theme::TEXT_COLOR, PAGE_TEXT_STYLE, Theme::FONT_SIZE_TINY);          // "1 ~ 8 / 14명"
         }
         if (m_weekLabels.empty()) PageLayout::DrawEmptyState(renderer, m_recordCard.m_emptyBounds, EMPTY_WEEK_TITLE, EMPTY_WEEK_HINT);   // 주차 없음 안내
@@ -572,7 +572,7 @@ namespace LostArkMultiTool::Views
         static_cast<void>(PageLayout::DrawCardTitle(renderer, m_rosterCard.m_bounds, ROSTER_TITLE, {}, SEARCH_BOX_WIDTH + HEADER_CONTROL_GAP + SMALL_BUTTON_WIDTH));   // 제목
         if (m_shownRosterCount == 0)   // 보여 줄 캐릭터가 없으면 해결 방법 안내
         {
-            PageLayout::DrawEmptyState(renderer, m_rosterCard.m_emptyBounds, EMPTY_ROSTER_TITLE,
+            PageLayout::DrawEmptyState(renderer, m_rosterCard.m_emptyBounds, EMPTY_ROSTER_TITLE,   // 빈 표 안내
                 m_rosterEntries.empty() ? EMPTY_ROSTER_DATA_HINT : EMPTY_ROSTER_SEARCH_HINT);          // 원정대 없음 · 검색 결과 없음
         }
         const std::wstring countText{ m_shownRosterCount == m_rosterEntries.size() ? std::format(FILTER_COUNT_FORMAT, m_shownRosterCount)
@@ -662,7 +662,7 @@ namespace LostArkMultiTool::Views
         Core::RectF rosterCard{};                                                                      // 목록 카드
         Core::RectF chartColumn{ area };                                                               // 추이 · 요약을 쌓을 열
         Core::RectF statsColumn{ area };                                                               // 통계를 놓을 열
-        if (isWide)
+        if (isWide)   // 넓은 창: 왼쪽 목록 | 오른쪽 추이 · 통계
         {
             const float sideWidth{ std::max(STATS_CARD_MIN_WIDTH, (width - PageLayout::CARD_GAP) * SIDE_COLUMN_RATIO) };   // 오른쪽 열 너비
             chartColumn.m_left = area.m_right - sideWidth;                                             // 오른쪽 열 시작
@@ -727,7 +727,7 @@ namespace LostArkMultiTool::Views
         m_nextButton.SetEnabled(pageIndex + 1 < m_characterPages.size());                              // 뒤쪽이 있을 때만
     }
 
-    void TrackerView::ShowCharacterPage(const CharacterPage& page)
+    void TrackerView::ShowCharacterPage(const CharacterPage& page)   // 입력 표를 그 쪽의 캐릭터 열로 다시 만들기
     {
         m_shownPage = page;                                                                            // 보이는 범위
         const std::optional<std::size_t> selectedWeek{ m_grid.GetSelectedRow() };                      // 고른 주차 ([지난 주차 수정]이 씀)
@@ -763,7 +763,7 @@ namespace LostArkMultiTool::Views
         InvalidateLayout();                                                                            // 버튼 상태 다시 계산
     }
 
-    std::size_t TrackerView::FindCharacterPage() const noexcept
+    std::size_t TrackerView::FindCharacterPage() const noexcept   // 보던 캐릭터가 들어 있는 쪽 번호
     {
         for (std::size_t index{}; index < m_characterPages.size(); ++index)                            // 쪽마다
         {
@@ -787,7 +787,7 @@ namespace LostArkMultiTool::Views
             const std::size_t column{ FIRST_CHAR_COL + index - m_shownPage.m_first };                  // 표의 열
             const bool isEditable{ isWeekEditable && IsEditableCharacter(index) };                     // 입력 가능한 칸
             m_grid.SetCellEditable(row, column, isEditable);                                           // 편집 여부
-            m_grid.SetCellStyle(row, column, isEditable ? UI::GridCellStyle{ Theme::INPUT_BACK_COLOR, Theme::TEXT_COLOR }
+            m_grid.SetCellStyle(row, column, isEditable ? UI::GridCellStyle{ Theme::INPUT_BACK_COLOR, Theme::TEXT_COLOR }   // 칸 바탕 · 글자색
                 : UI::GridCellStyle{ Theme::READONLY_BACK_COLOR, Theme::MUTED_TEXT_COLOR });           // 고칠 수 있는 칸은 어두운 바탕
         }
 
@@ -806,7 +806,7 @@ namespace LostArkMultiTool::Views
         if (const auto onScoreEdited{ m_onScoreEdited }) onScoreEdited(row, characterIndex, ParseScore(text));   // 매니저에 알림
     }
 
-    bool TrackerView::IsEditableCharacter(std::size_t characterIndex) const noexcept
+    bool TrackerView::IsEditableCharacter(std::size_t characterIndex) const noexcept   // 현재 원정대라 낙원력을 고칠 수 있는지
     {
         return characterIndex < m_editableCount;   // 앞쪽 = 현재 원정대
     }
