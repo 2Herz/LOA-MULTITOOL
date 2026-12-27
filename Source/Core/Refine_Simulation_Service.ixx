@@ -14,7 +14,7 @@ export namespace LostArkMultiTool::Core
         double m_price{};                                  // 1개당 골드
     };
 
-    // 재련 시뮬레이터의 모델 (2부 슬롯 재련: 슬롯별 현재 · 목표 · 선택 재료, 구간별 1회 비용, 재료 가격 · 귀속 · 보유, 저장 파일 포함)
+    // 재련 시뮬레이터의 모델 (2부 슬롯 재련: 슬롯별 현재 · 목표 · 선택 재료, 고친 1회 비용, 재료 가격 · 귀속 · 보유, 저장 파일 포함)
     // 스레드 규칙: FetchPrices만 백그라운드 스레드에서 호출 가능, 나머지는 화면 스레드에서만 호출
     class RefineSimulationService
     {
@@ -26,11 +26,11 @@ export namespace LostArkMultiTool::Core
         virtual void SetStartStage(Models::RefineSlot slot, int stage) = 0;     // 현재 단계 (0 ~ 25로 맞춤, 목표가 더 낮아지면 목표도 같이 올림)
         virtual void SetTargetStage(Models::RefineSlot slot, int stage) = 0;    // 목표 단계 (0 ~ 25로 맞춤)
         virtual void SetSelected(Models::RefineSlot slot, bool isSelected) = 0; // 계산에 넣을지
-        virtual void SetUseSupport(Models::RefineSlot slot, bool useSupport) = 0;   // 선택 재료(불씨 25 · 바늘 20) 사용
+        virtual void SetUseSupport(Models::RefineSlot slot, bool useSupport) = 0;   // 선택 재료(불씨 · 바늘 전량) 사용
 
-        // ===== 구간별 1회 시도 비용 (공식 미공개 → 사용자 입력) =====
-        [[nodiscard]] virtual const Models::RefineCostTable& GetCostTable() const noexcept = 0;
-        virtual void SetAttemptCost(Models::RefineData::EquipmentKind kind, std::size_t bandIndex, Models::RefineCostField field, double amount) = 0;   // 음수는 0
+        // ===== 단계별 1회 시도 비용 (표의 기본값 + 사용자가 고친 값) =====
+        [[nodiscard]] virtual const Models::RefineCostTable& GetCostTable() const noexcept = 0;   // 고친 값만 들어 있음 (빈 칸 = 기본값)
+        virtual void SetAttemptCost(Models::RefineData::EquipmentKind kind, int fromStage, Models::RefineCostField field, std::optional<double> amount) = 0;   // nullopt · 기본값과 같은 값이면 기본값으로 되돌림, 음수는 0
 
         // ===== 캐릭터 조회 =====
         [[nodiscard]] virtual const std::wstring& GetCharacterName() const noexcept = 0;   // 마지막으로 조회한 캐릭터 이름 (없으면 빈 글자)

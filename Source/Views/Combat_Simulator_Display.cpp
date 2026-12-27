@@ -8,6 +8,8 @@ import LostArkMultiTool.Core.NumberFormat;  // 숫자 서식 모듈 가져오기
 import LostArkMultiTool.Core.TextEncoding;  // 글자 인코딩 모듈 가져오기
 import LostArkMultiTool.Models.CharacterArmory;  // 캐릭터 무기고 모델 가져오기
 import LostArkMultiTool.Models.CombatExtraState;  // 역할(딜러 · 서포터) 가져오기
+import LostArkMultiTool.Models.RefineData;  // 재련 슬롯 종류 가져오기 (선택 재료 이름)
+import LostArkMultiTool.Models.RefinePlan;  // 재련 슬롯 형식 가져오기
 import LostArkMultiTool.Models.CombatPhaseData;  // 2부 수치 데이터 가져오기 (위상 · 보석 범위)
 import LostArkMultiTool.Views.CombatSimulatorTargets;  // 목표 저장 · 복원 가져오기
 import LostArkMultiTool.Views.CombatSimulatorView;  // 전투력 시뮬레이터 화면 가져오기
@@ -41,6 +43,12 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view EMPTY_TEXT{ L"-" };  // 빈 칸 표시 글자
         constexpr std::wstring_view ENHANCEMENT_FORMAT{ L"+{}" };  // 슬롯 재련 표시 서식
         constexpr std::wstring_view POLISH_STAGE_FORMAT{ L"{}단계" };  // 연마 단계 표시 서식
+        constexpr std::wstring_view POLISH_CHANGE_FORMAT{ L"{} → {}" };  // 목표 연마 단계가 바뀐 칸 서식 "3 → 5"
+        constexpr std::wstring_view GRADE_CHOICE_FORMAT{ L"{} ({})" };  // 목표 등급 선택지 서식 "유물 (1775)"
+        constexpr std::wstring_view GRADE_CURRENT_SUFFIX{ L" · 현재" };  // 현재 등급 선택지 뒤 표시
+        constexpr std::wstring_view GRADE_CHANGE_FORMAT{ L"{} → {}" };  // 목표 등급이 바뀐 아이템 칸 서식 "이름 → 고대 +3%"
+        constexpr std::wstring_view GRADE_HINT_FORMAT{ L"{} {} → {} · 재련 · 위상 · 마력 주입 · 연마 줄은 그대로 옮긴다고 봐요. 등급이 올라 새로 생기는 연마 줄은 넣지 않아요." };  // 고른 행 안내 서식
+        constexpr std::wstring_view GRADE_LOCKED_TEXT{ L"이 부위는 목표 등급을 고를 수 없어요. (에스더 장비 · 빈 부위 · 기본 효과를 못 읽은 장비)" };  // 잠긴 행 안내
         constexpr std::wstring_view GEM_KEEP_TEXT{ L"현재 유지" };  // 보석 현재 유지 선택지 글자
         constexpr std::wstring_view GEM_INDIVIDUAL_TEXT{ L"개별 설정" };   // 보석 표에서 하나씩 바꾼 상태
         constexpr std::wstring_view GEM_SLOT_FORMAT{ L"{}" };  // 보석 칸 번호 서식
@@ -72,8 +80,8 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view PLUS_TEXT{ L"+" };  // 양수 부호 글자
         constexpr std::wstring_view NO_SIGN_TEXT{ L"" };  // 부호 없음 글자
         constexpr std::wstring_view NO_FACTOR_CHANGE_TEXT{ L"변화 없음" };  // 배율 변화 없음 글자
-        constexpr std::array<std::wstring_view, Core::PHASE_FACTOR_COUNT> FACTOR_NAMES{ L"공격력", L"공격 증폭력", L"스킬", L"보석 피해", L"보석 가속", L"각인", L"아크 그리드" };   // 배율 요소 화면 이름 (PhaseFactorKind 순서)
-        constexpr std::wstring_view SUPPORTER_NOTE{ L"서포터는 '지원' 줄 합과 보석 레벨 합으로 계산해요 (40명으로 확인)." };   // 서포터 안내 (장비를 바꾼 서포터 40명 검증, 오차 중앙값 0.14% · 90% 지점 0.74%)
+        constexpr std::array<std::wstring_view, Core::PHASE_FACTOR_COUNT> FACTOR_NAMES{ L"공격력", L"공격 증폭력", L"스킬", L"보석 피해", L"보석 가속", L"각인", L"아크 그리드", L"연마 특수" };   // 배율 요소 화면 이름 (PhaseFactorKind 순서)
+        constexpr std::wstring_view SUPPORTER_NOTE{ L"서포터는 '지원' 줄 합 · 보석 레벨 합 · 연마 가호와 성흔으로 계산해요." };   // 서포터 안내 (딜러와 식이 다른 요소)
         constexpr std::wstring_view NO_ATTACK_BASIS_NOTE{ L"장비 주스탯 · 무기 공격력을 읽지 못해 공격력 요소는 계산에서 뺐어요." };   // 공격력 요소를 못 잰 안내
         constexpr std::wstring_view UNKNOWN_ERROR_TEXT{ L"(알 수 없는 오류)" };  // 알 수 없는 오류 글자
 
@@ -89,21 +97,30 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view PHASE_ITEM_SHORT_FORMAT{ L"{} 위상\n{} → {}" };  // 두 줄 이름
         constexpr std::wstring_view REROLL_ITEM_FORMAT{ L"{} 옵션 다시 뽑기 (평균)" };      // 한 줄 이름 "반지 1 옵션 다시 뽑기 (평균)"
         constexpr std::wstring_view REROLL_ITEM_SHORT_FORMAT{ L"{} 옵션\n다시 뽑기 평균" };  // 두 줄 이름
+        constexpr std::wstring_view REFINE_ITEM_FORMAT{ L"{} 재련 {} → {}{}{}" };          // 한 줄 이름 "방어구 재련 20 → 21 ×6 바늘" (189, 가장 긴 옵션 이름 195보다 짧음)
+        constexpr std::wstring_view REFINE_ITEM_SHORT_FORMAT{ L"{} 재련{}\n{} → {}{}" };  // 두 줄 이름 "방어구 재련 ×6 / 20 → 21 바늘"
+        constexpr std::wstring_view REFINE_KPI_FORMAT{ L"{} 재련 {} → {}" };               // 히어로 띠 이름 "무기 재련 20 → 21"
+        constexpr std::wstring_view ARMOR_GROUP_TEXT{ L"방어구" };       // 묶은 방어구 이름
+        constexpr std::wstring_view EMBER_SUFFIX{ L" 불씨" };            // 위대한 불씨를 넣는 쪽이 쌈 (무기 · 완갑)
+        constexpr std::wstring_view NEEDLE_SUFFIX{ L" 바늘" };           // 위대한 바늘을 넣는 쪽이 쌈 (방어구)
         constexpr std::wstring_view GAIN_FORMAT{ L"+{}%" };             // 오르는 전투력 서식
         constexpr int GAIN_DECIMALS{ 2 };                               // 오르는 전투력 소수 자릿수
         constexpr double MIN_SHOWN_GAIN{ 0.005 };                       // 이보다 작으면 "+0.00%"로 보이는 경계
         constexpr std::wstring_view TINY_GAIN_TEXT{ L"<0.01%" };        // 아주 작은 오름 글자
         constexpr std::wstring_view PROFIT_TEXT{ L"이득" };             // 골드 차이가 0 이하
         constexpr std::wstring_view NO_PRICE_TEXT{ L"시세 없음" };      // 시세를 모르는 항목
-        constexpr std::wstring_view EFFICIENCY_NOTE{ L"추정치 · 현재 최저가 기준 · 수수료 제외" };   // 안내 첫 줄
+        constexpr std::wstring_view EFFICIENCY_NOTE{ L"추정치 · 현재 시세 기준 · 수수료 제외 · 재련 · 위상 · 옵션은 평균값 · 보유 재료 미반영" };   // 안내 첫 줄
         constexpr std::wstring_view PRICE_TIME_FORMAT{ L" · 시세 {}" };                                // 시세 시각 (순위에 쓴 보석 시세 중 가장 오래된 것)
         constexpr std::wstring_view PRICE_BUSY_NOTE{ L" · 시세 조회 중" };                             // 보석 시세를 받는 중
         constexpr std::wstring_view PRICE_ERROR_FORMAT{ L"\n보석 시세를 못 받았어요: {}" };            // 안내 둘째 줄: 보석 시세 오류
-        constexpr std::wstring_view NO_CORE_PRICE_NOTE{ L"\n마력핵 시세 없음 · [시세 갱신]을 눌러 주세요" };   // 안내 둘째 줄: 마력핵 시세 없음
+        constexpr std::wstring_view NO_PRICE_NOTE_FORMAT{ L"\n{} 시세 없음 · [시세 갱신]을 눌러 주세요" };   // 안내 둘째 줄: 재료 시세 없음
+        constexpr std::wstring_view CORE_NAME{ L"마력핵" };                        // 시세가 없는 재료: 마력핵
+        constexpr std::wstring_view REFINE_NAME{ L"재련 재료" };                   // 시세가 없는 재료: 재련 재료
+        constexpr std::wstring_view CORE_REFINE_NAME{ L"마력핵 · 재련 재료" };     // 시세가 없는 재료: 둘 다
         constexpr std::wstring_view EFFICIENCY_NOT_SEARCHED_TITLE{ L"아직 순위가 없어요" };            // 빈 상태 제목 (조회 전)
         constexpr std::wstring_view EFFICIENCY_NOT_SEARCHED_HINT{ L"캐릭터를 조회하면 무엇부터 올릴지 보여 줘요." };   // 빈 상태 안내 (조회 전)
         constexpr std::wstring_view EFFICIENCY_EMPTY_TITLE{ L"올릴 항목이 없어요" };                   // 빈 상태 제목 (항목 없음)
-        constexpr std::wstring_view EFFICIENCY_EMPTY_HINT{ L"보석 · 마력 주입 정보가 없거나 모두 최고 단계예요." };   // 빈 상태 안내 (항목 없음)
+        constexpr std::wstring_view EFFICIENCY_EMPTY_HINT{ L"보석 · 마력 주입 · 재련 정보가 없거나 모두 최고 단계예요." };   // 빈 상태 안내 (항목 없음)
         constexpr int NO_DECIMALS{ 0 };                   // 정수 표시
         constexpr int SHORT_DECIMALS{ 1 };                // 짧은 글자 소수 자릿수
         // 골드 짧은 글자 단위 (큰 단위부터, 공용 NumberFormat::FormatCompact에 넘김)
@@ -127,6 +144,43 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         [[nodiscard]] std::wstring FormatPolishStage(int stage)
         {
             return stage > 0 ? std::format(POLISH_STAGE_FORMAT, stage) : std::wstring{ EMPTY_TEXT };  // "2단계" 또는 "-"
+        }
+
+        // 장비 표 행의 목표 등급 선택지 · 안내 채우기 (잠긴 부위면 선택지 없이 안내만)
+        void FillGradeChoices(CombatGearRow& row, const Core::PhasePolishPart& now, const Core::PhasePolishPart& goal)  // 목표 등급 채우기
+        {
+            if (!Core::IsGearGradeEditable(now) || !goal.m_grade.has_value()) return;  // 에스더 · 모르는 등급이면 잠금 안내 그대로
+            row.m_gradeChoices.reserve(Data::GEAR_GRADE_OPTIONS.size());  // 개수만큼 메모리 미리 확보
+            for (std::size_t index{}; index < Data::GEAR_GRADE_OPTIONS.size(); ++index)  // 등급마다
+            {
+                const Data::GearGradeOption& option{ Data::GEAR_GRADE_OPTIONS[index] };  // 이번 등급
+                std::wstring text{ option.m_basePercent > 0.0 ? ToCombatText(option.m_name) : std::format(GRADE_CHOICE_FORMAT, ToCombatText(option.m_name), option.m_itemLevel) };  // "고대 +3%" 또는 "유물 (1775)"
+                if (index == *now.m_grade) text += GRADE_CURRENT_SUFFIX;  // 현재 등급 표시 (고르면 되돌아감)
+                row.m_gradeChoices.push_back(std::move(text));  // 선택지 추가
+            }
+            row.m_selectedGrade = goal.m_grade;  // 목표 등급 칸 번호
+            const std::wstring goalName{ ToCombatText(Data::GEAR_GRADE_OPTIONS[*goal.m_grade].m_name) };  // 목표 등급 이름
+            row.m_gradeHint = std::format(GRADE_HINT_FORMAT, row.m_partName, ToCombatText(Data::GEAR_GRADE_OPTIONS[*now.m_grade].m_name), goalName);  // "견갑 유물 → 고대 · …"
+            row.m_hasGradeChange = goal.m_grade != now.m_grade;  // 등급이 바뀌면 아이템 칸 강조
+            if (row.m_hasGradeChange) row.m_itemName = std::format(GRADE_CHANGE_FORMAT, row.m_itemName, goalName);  // 이름 뒤에 목표 등급
+        }
+
+        // 장비 표 행의 연마 칸 채우기 (바꿀 수 있는 부위면 입력 칸, 잠긴 부위면 현재 단계만)
+        void FillPolishCell(CombatGearRow& row, const Models::CharacterArmory& armory, const Core::PhaseCombatState& current, const Core::PhaseCombatState& target, std::size_t rowIndex)  // 연마 칸 채우기
+        {
+            const std::optional<std::size_t> index{ FindPolishIndex(armory, current, rowIndex) };  // 이 행의 연마 부위 번호
+            if (!index.has_value() || *index >= target.m_polishParts.size()) return;  // 부위를 못 찾으면 빈 칸 그대로
+
+            const Core::PhasePolishPart& now{ current.m_polishParts[*index] };  // 현재 부위
+            const Core::PhasePolishPart& goal{ target.m_polishParts[*index] };  // 목표 부위
+            FillGradeChoices(row, now, goal);  // 목표 등급 선택지 · 아이템 칸 글자
+            row.m_targetAdvanced = FormatPolishStage(now.m_stage);  // 잠긴 부위의 글자 (현재 단계)
+            row.m_isTargetAdvancedEditable = Core::IsPolishStageEditable(now);  // 에스더 · 기본 효과를 못 읽은 부위는 잠금
+            if (!row.m_isTargetAdvancedEditable) return;  // 잠긴 부위면 여기까지
+
+            row.m_hasAdvancedChange = goal.m_stage != now.m_stage;  // 단계가 바뀌면 연마 칸만 강조
+            row.m_targetAdvanced = row.m_hasAdvancedChange ? std::format(POLISH_CHANGE_FORMAT, now.m_stage, goal.m_stage) : std::format(POLISH_STAGE_FORMAT, now.m_stage);  // "3 → 5" 또는 "3단계"
+            row.m_targetAdvancedEdit = std::to_wstring(goal.m_stage);  // 편집을 시작하면 목표 숫자만
         }
 
         // 골드 짧게 "8,250" · "28.3만" · "118만" · "1.2억" · "3.4조" (음수는 앞에 '-')
@@ -162,6 +216,17 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
                     row.m_shortName = std::format(REROLL_ITEM_SHORT_FORMAT, slotName);  // 두 줄 이름
                     row.m_kpiName = std::format(REROLL_KPI_FORMAT, slotName);  // 히어로 띠 이름
                     break;  // 이름 끝
+                case Services::EfficiencyKind::EFFICIENCY_REFINE:  // 재련 한 단계
+                {
+                    const bool isArmor{ Models::GetSlotKind(item.m_refineSlot) == Models::RefineData::EquipmentKind::KIND_ARMOR };  // 방어구인지 (선택 재료 이름이 다름)
+                    const std::wstring name{ item.m_count > 1 ? std::wstring{ ARMOR_GROUP_TEXT } : slotName };  // 묶었으면 "방어구"
+                    const std::wstring count{ item.m_count > 1 ? std::format(GEM_ITEM_COUNT_FORMAT, item.m_count) : std::wstring{} };  // " ×6" (하나면 없음)
+                    const std::wstring_view support{ !item.m_isSupportUsed ? NO_SIGN_TEXT : isArmor ? NEEDLE_SUFFIX : EMBER_SUFFIX };  // " 불씨" · " 바늘" (넣는 쪽이 쌀 때만)
+                    row.m_name = std::format(REFINE_ITEM_FORMAT, name, item.m_from, item.m_to, count, support);  // 한 줄 이름
+                    row.m_shortName = std::format(REFINE_ITEM_SHORT_FORMAT, name, count, item.m_from, item.m_to, support);  // 두 줄 이름
+                    row.m_kpiName = std::format(REFINE_KPI_FORMAT, name, item.m_from, item.m_to);  // 히어로 띠 이름
+                    break;  // 이름 끝
+                }
             }
 
             row.m_gain = item.m_gainPercent < MIN_SHOWN_GAIN ? std::wstring{ TINY_GAIN_TEXT }  // 아주 작으면 "<0.01%"
@@ -210,6 +275,25 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         return items;  // 장비 포인터 반환
     }
 
+    // 장비 표 행 → 연마 부위 번호: 위 8행은 Type이 서로 달라 Type으로, 아래 행은 귀걸이 · 반지가 2개씩이라 슬롯 순서로 맞춤
+    std::optional<std::size_t> FindPolishIndex(const Models::CharacterArmory& armory, const Core::PhaseCombatState& state, std::size_t row)  // 연마 부위 번호 찾기
+    {
+        if (row < REFINE_ROW_COUNT)  // 재련 부위 행이면
+        {
+            const std::optional<Models::GearItem>& item{ *GetRefineItems(armory)[row] };  // 이 행의 장비
+            if (!item.has_value()) return std::nullopt;  // 안 낀 부위면 값 없음
+            const auto found{ std::ranges::find(state.m_polishParts, item->m_type, &Core::PhasePolishPart::m_type) };  // Type이 같은 부위 검색
+            if (found == state.m_polishParts.end()) return std::nullopt;  // 없으면 값 없음
+            return static_cast<std::size_t>(std::distance(state.m_polishParts.begin(), found));  // 부위 번호 반환
+        }
+
+        const std::size_t slotIndex{ row - REFINE_ROW_COUNT };  // 마력 주입 슬롯 번호
+        if (slotIndex >= state.m_slots.size() || state.m_polishParts.size() < state.m_slots.size()) return std::nullopt;  // 범위 밖이면 값 없음
+        const std::size_t index{ state.m_polishParts.size() - state.m_slots.size() + slotIndex };  // 연마 부위 목록의 끝쪽이 슬롯과 같은 순서 (장신구 5 · 팔찌 · 인장 · 성물)
+        if (state.m_polishParts[index].m_type != state.m_slots[slotIndex].m_type) return std::nullopt;  // 부위가 어긋나면 값 없음 (엉뚱한 부위를 고치지 않게)
+        return index;  // 부위 번호 반환
+    }
+
     // 보석 목표 선택지: 현재 유지 + 1 ~ 12레벨 + 개별 설정 (보석 표에서 하나씩 바꾸면 이 항목이 표시됨)
     std::vector<std::wstring> MakeGemTargetItems()
     {
@@ -238,7 +322,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             Core::NumberFormat::FormatNumber(armory->m_itemAvgLevel, LEVEL_DECIMALS), power);   // 아이템 레벨 · 전투력
     }
 
-    // 장비 표: 위 8행 = 슬롯 재련 부위(현재 · 목표 재련 · 연마), 아래 = 마력 주입 슬롯(현재 · 목표 위상 · 연마)
+    // 장비 표: 위 8행 = 슬롯 재련 부위(현재 · 목표 재련 · 목표 연마), 아래 = 마력 주입 슬롯(현재 · 목표 위상 · 목표 연마)
     std::vector<CombatGearRow> BuildGearRows(const Models::CharacterArmory* armory, const Core::PhaseCombatState& current, const Core::PhaseCombatState& target)
     {
         std::vector<CombatGearRow> rows;  // 장비 표 행 목록
@@ -252,6 +336,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             CombatGearRow& row{ rows.emplace_back() };  // 새 행 추가
             row.m_partName = std::wstring{ REFINE_PART_NAMES[index] };  // 부위 이름 (장비가 없을 때)
             row.m_itemName = row.m_currentEnhancement = row.m_currentAdvanced = row.m_targetEnhancement = row.m_targetAdvanced = std::wstring{ EMPTY_TEXT };  // 기본값은 빈 칸 글자
+            if (armory != nullptr) row.m_gradeHint = GRADE_LOCKED_TEXT;  // 등급을 고를 수 없는 부위의 안내 (고를 수 있으면 아래에서 바뀜, 조회 전이면 기본 안내)
 
             const std::optional<Models::GearItem>* item{ refineItems[index] };  // 이 부위의 장비
             if (item == nullptr || !item->has_value()) continue;  // 장비가 없으면 다음 부위로
@@ -260,7 +345,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             row.m_itemName = ToCombatText((*item)->m_name);  // 아이템 이름 글자
             row.m_gradeName = (*item)->m_grade;  // 등급 이름 (글자색용)
             row.m_currentEnhancement = std::format(ENHANCEMENT_FORMAT, (*item)->m_enhancement);  // 현재 슬롯 재련 단계
-            row.m_targetAdvanced = FormatPolishStage((*item)->m_polishStage);  // 연마 단계
+            FillPolishCell(row, *armory, current, target, index);  // 연마 칸 (현재 → 목표 단계)
 
             const std::optional<std::size_t> refineIndex{ FindRefineIndex(current, (*item)->m_type) };  // 재련 부위 번호
             if (!refineIndex.has_value() || *refineIndex >= target.m_refineParts.size()) continue;  // 모르는 부위면 목표 칸은 잠금 그대로
@@ -270,7 +355,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             row.m_hasChange = goal.m_stage != current.m_refineParts[*refineIndex].m_stage;  // 단계가 바뀌면 강조
         }
 
-        // 마력 주입 슬롯 행 (목표 위상만 입력)
+        // 마력 주입 슬롯 행 (목표 위상 · 목표 연마 입력)
         for (std::size_t index{}; index < current.m_slots.size() && index < target.m_slots.size(); ++index)  // 슬롯마다
         {
             const Core::PhaseSlot& now{ current.m_slots[index] };   // 현재 슬롯
@@ -278,13 +363,15 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             const bool hasPhase{ now.m_phase >= Data::MIN_PHASE };    // 위상 정보가 있는지
 
             CombatGearRow& row{ rows.emplace_back() };  // 새 행 추가
+            row.m_gradeHint = GRADE_LOCKED_TEXT;  // 등급을 고를 수 없는 부위의 안내 (고를 수 있으면 아래에서 바뀜)
             row.m_partName = ToCombatText(now.m_type);  // 부위 이름
             row.m_itemName = ToCombatText(now.m_itemName);  // 아이템 이름
             row.m_gradeName = now.m_gradeName;  // 등급 이름 (글자색용)
             row.m_currentEnhancement = std::wstring{ EMPTY_TEXT };  // 슬롯 재련 없음
             row.m_currentAdvanced = hasPhase ? std::to_wstring(now.m_phase) : std::wstring{ EMPTY_TEXT };  // 현재 위상
             row.m_targetEnhancement = hasPhase ? std::to_wstring(goal.m_phase) : std::wstring{ EMPTY_TEXT };  // 목표 위상
-            row.m_targetAdvanced = FormatPolishStage(now.m_polishStage);  // 연마 단계
+            row.m_targetAdvanced = FormatPolishStage(now.m_polishStage);  // 연마 단계 (부위를 못 찾을 때)
+            if (armory != nullptr) FillPolishCell(row, *armory, current, target, REFINE_ROW_COUNT + index);  // 연마 칸 (현재 → 목표 단계)
             row.m_isTargetEditable = hasPhase;  // 위상이 있으면 목표 위상 입력 가능
             row.m_hasChange = goal.m_phase != now.m_phase;  // 위상이 바뀌면 강조
         }
@@ -369,7 +456,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         }
         text.m_isUp = result.m_totalRatio > NO_CHANGE_FACTOR + CHANGE_EPSILON;  // 전체 배율이 올랐는지
         text.m_isDown = result.m_totalRatio < NO_CHANGE_FACTOR - CHANGE_EPSILON;  // 전체 배율이 내렸는지
-        text.m_itemLevel = Core::NumberFormat::FormatNumber(armory->m_itemAvgLevel, LEVEL_DECIMALS);  // 아이템 레벨 (2부 화면은 연마 단계를 바꾸지 않음)
+        text.m_itemLevel = Core::NumberFormat::FormatNumber(armory->m_itemAvgLevel, LEVEL_DECIMALS);  // 아이템 레벨 (현재 값, 목표 연마로 오르는 레벨은 표시하지 않음)
 
         // 배율 내역: "추정 · 실제 전투력 기준 상대 계산  배율  공격력 ×1.0210 · …" (1이 아닌 요소만, 모두 1이면 변화 없음)
         text.m_factors = std::wstring{ ESTIMATE_PREFIX };  // 추정 표시 + 기준
@@ -404,7 +491,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         return rows;  // 행 목록 반환
     }
 
-    // 안내 줄: "추정치 · 현재 최저가 기준 · 수수료 제외 · 시세 14:20:31" + 둘째 줄에 오류 또는 마력핵 시세 안내
+    // 안내 줄: "추정치 · 현재 시세 기준 · 수수료 제외 · 재련 · 위상 · 옵션은 평균값 · 보유 재료 미반영 · 시세 14:20:31" + 둘째 줄에 오류 또는 마력핵 · 재련 재료 시세 안내
     std::wstring BuildEfficiencyNote(const CombatEfficiencyNote& note)
     {
         std::wstring text{ EFFICIENCY_NOTE };  // 기준 안내
@@ -413,7 +500,11 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         if (note.m_isBusy) text += PRICE_BUSY_NOTE;  // 조회 중 표시
         else if (note.m_oldestPriceAt.has_value()) text += std::format(PRICE_TIME_FORMAT, Core::LocalTime::FormatClock(*note.m_oldestPriceAt));  // 시세 시각
         if (note.m_priceError.has_value()) text += std::format(PRICE_ERROR_FORMAT, *note.m_priceError);  // 오류를 먼저 알림
-        else if (note.m_isCoreMissing) text += NO_CORE_PRICE_NOTE;  // 마력핵 시세를 받는 방법
+        else if (note.m_isCoreMissing || note.m_isRefineMissing)  // 재료 시세가 하나라도 없으면
+        {
+            const std::wstring_view name{ !note.m_isRefineMissing ? CORE_NAME : note.m_isCoreMissing ? CORE_REFINE_NAME : REFINE_NAME };  // 없는 재료 이름
+            text += std::format(NO_PRICE_NOTE_FORMAT, name);  // 시세를 받는 방법
+        }
         return text;  // 안내 글자 반환
     }
 

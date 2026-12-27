@@ -117,6 +117,153 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         if (found != m_states.end()) found->second.m_count = 0;   // 연속 횟수만 초기화 (마지막 확정은 유지 → 같은 화면을 다시 열어도 중복 반영 안 함)
     }
 
+    // ===== CharacterArbiter =====
+
+    bool CharacterArbiter::IsHeld(const CharacterReading& reading)   // 이번 이름을 넘길지
+    {
+        if (m_name.empty()) return false;                                      // 정보 창으로 확인한 적 없음 → 이름표도 그대로 씀
+        const bool isDisputed = reading.m_source == CharacterSource::SOURCE_NAMEPLATE && reading.m_name != m_name;   // 다른 이름표
+        if (!isDisputed) m_disputeCount = 0;                                   // 정보 창이거나 같은 이름 → 다시 셈
+        if (reading.m_source != CharacterSource::SOURCE_NAMEPLATE) return false;   // 정보 창은 늘 받아들임
+        if (!isDisputed) return true;                                          // 이미 아는 캐릭터 (출처 · 읽은 레벨을 이름표로 덮지 않음)
+        if (!reading.m_isExact) { m_disputeCount = 0; return true; }           // 비슷하게만 읽은 이름표로는 못 바꿈
+        m_disputeCount = m_disputedName == reading.m_name ? m_disputeCount + 1 : 1;   // 같은 이름이 이어지는지
+        m_disputedName = reading.m_name;                                       // 기록
+        return m_disputeCount < PLATE_OVERRIDE_REPEATS;                        // 오래 이어지면 이름표를 따름
+    }
+
+    void CharacterArbiter::Confirm(std::wstring_view name, CharacterSource source)   // 확정한 캐릭터 기록
+    {
+        if (source == CharacterSource::SOURCE_INFO_WINDOW) m_name = name;      // 정보 창으로 확인
+        else if (m_name != name) m_name.clear();                               // 이름표로 바뀜 → 정보 창 확인은 옛날 것
+        m_disputeCount = 0;                                                    // 다시 셈
+    }
+
+    void CharacterArbiter::Reset() noexcept   // 처음부터
+    {
+        m_name.clear();            // 확인한 캐릭터
+        m_disputedName.clear();    // 다른 이름표
+        m_disputeCount = 0;        // 횟수
+    }
+
+    // ===== CharacterTracker =====
+
+    bool CharacterTracker::IsDue(std::chrono::steady_clock::time_point now) const noexcept   // 확인할 차례인지
+    {
+        return now >= m_nextScan;   // 확인할 차례인지
+    }
+
+    const std::optional<PixelRect>& CharacterTracker::GetPlateBounds() const noexcept   // 이름표 위치 돌려주기
+    {
+        return m_plateBounds;   // 마지막 이름표 위치
+    }
+
+    std::vector<ScanResult> CharacterTracker::Step(const CharacterDetector& detector, const FrameImage& frame, const TextRecognizer& text,   // 프레임 한 장 판단 (인식기 · 프레임 · 글자 인식)
+        std::chrono::steady_clock::time_point now, std::chrono::milliseconds interval)   // 지금 시각 · 확인 간격
+    {
+        std::vector<ScanResult> results;                                       // 이번에 알릴 결과
+        m_nextScan = now + interval;                                           // 다음 확인 시각
+        const bool isFullScanAllowed = now >= m_nextFullScan;      // 화면 전체 OCR 해도 되는지
+        const bool isVerifyRequired = !m_isScreenChecked;                // 시작 · 로딩 · 선택 화면 뒤 → 이름표로 찾아도 화면 전체로 선택 화면이 아닌지 봄
+        const CharacterReading reading = detector.Detect(frame, text, isFullScanAllowed, isVerifyRequired);   // 로딩 · 이름표 (+ 가끔 화면 전체)
+        const bool isName = reading.m_signal == CharacterSignal::SIGNAL_NAME;                          // 이름을 찾음
+        const bool isInfo = isName && reading.m_source == CharacterSource::SOURCE_INFO_WINDOW;         // 정보 창에서 찾음
+        ScanResult characterResult;                                            // 결과
+        characterResult.m_capturedAt = std::chrono::system_clock::now();       // 시각
+        if (isName)                                                            // 이름을 찾았으면 내용 채우기
+        {
+            characterResult.m_screenName = std::string{ CharacterDetector::SCREEN_NAME };        // 캐릭터
+            characterResult.m_characterName = Core::TextEncoding::WideToUTF8(reading.m_name);    // 이름 (UTF-8)
+            characterResult.m_values.push_back(ScanValue{ std::string{ CharacterDetector::SOURCE_VALUE_KEY }, static_cast<std::int64_t>(reading.m_source) });   // 찾은 곳
+            if (reading.m_itemLevel) characterResult.m_values.push_back(ScanValue{ std::string{ CharacterDetector::ITEM_LEVEL_VALUE_KEY },   // 레벨을 읽었으면 값 추가
+                std::llround(*reading.m_itemLevel * CharacterDetector::ITEM_LEVEL_SCALE) });     // 정보 창 아이템 레벨 (× 100)
+        }
+        const bool isKnownName = isName && characterResult.m_characterName == m_lastName;        // 이미 확정한 캐릭터
+        const bool isInfoRepeated = m_lastInfo && isKnownName && (!reading.m_itemLevel || m_lastInfo->HasSameContent(characterResult));   // 이미 반영한 정보 창 내용 (레벨을 못 읽은 것도 새 내용 아님)
+        const bool isInfoNew = isInfo && !isInfoRepeated;                      // 새 캐릭터 · 새 레벨 → 바로 한 번 더 읽어 확정
+        const bool isHeld = isName && !m_isLobby && m_arbiter.IsHeld(reading); // 정보 창으로 확인한 뒤의 이름표 → 넘김
+        const bool isSettled = !isName || isHeld || (isKnownName && !isInfoNew);   // 더 볼 것이 없는지
+        if (reading.m_isFullScanned && isSettled) m_nextFullScan = now + FULL_SCAN_INTERVAL;     // 한동안 쉼 (이름표로 알아도 정보 창은 가끔 확인, 픽셀 로딩 화면은 안 봤으니 로딩이 끝나면 바로 봄)
+        if (reading.m_isFullScanned && reading.m_signal != CharacterSignal::SIGNAL_LOBBY && reading.m_signal != CharacterSignal::SIGNAL_LOADING)   // 화면 전체를 봤는데 선택 화면이 아님
+        {
+            const bool isSlotName = reading.m_signal == CharacterSignal::SIGNAL_NAME && reading.m_source == CharacterSource::SOURCE_INFO_WINDOW;   // 정보 창 모양 이름 (선택 화면 슬롯도 이렇게 보임)
+            if (!m_isLobby || !isSlotName)                               // 선택 화면 중 버튼 글자만 놓친 경우는 그대로 둠
+            {
+                m_isLobby = false;                                       // 선택 화면을 벗어남 (로딩을 놓쳐도 게임 화면이면 풀림)
+                m_isScreenChecked = true;                                // 확인함 → 이제 이름표 이름을 바로 씀
+            }
+        }
+        if (reading.m_signal == CharacterSignal::SIGNAL_LOADING)       // 로딩 화면 → 캐릭터가 바뀌었을 수 있음
+        {
+            m_nextScan = now + CHARACTER_LOADING_INTERVAL;// 로딩 중엔 자주 확인
+            m_confirmer = ScanConfirmer{};                      // 확정 기록 지움 (로딩 뒤 같은 캐릭터도 다시 확정)
+            m_lastName.clear();                                 // 확정 이름도 지움
+            m_arbiter.Reset();                                  // 우선순위도 처음부터
+            m_lastInfo.reset();                                 // 정보 창 내용도 지움
+            m_isLobby = false;                                           // 로딩 = 선택 화면에서 접속함 (또는 지역 이동)
+            m_isScreenChecked = false;                                   // 로딩 뒤 첫 화면 전체 OCR까지 이름표 이름 보류
+            if (!m_wasLoading)                                           // 이번 로딩에서 처음 봄
+            {
+                characterResult.m_screenName = std::string{ CharacterDetector::LOADING_SCREEN_NAME };   // 로딩 알림
+                results.push_back(std::move(characterResult));       // 바로 알림 (확정 기다리지 않음)
+            }
+            m_wasLoading = true;                                         // 기록
+        }
+        else if (reading.m_signal == CharacterSignal::SIGNAL_LOBBY)    // 캐릭터 선택 화면 → 아직 접속 전
+        {
+            m_confirmer = ScanConfirmer{};                      // 확정 기록 지움 (접속한 뒤 다시 확정)
+            m_lastName.clear();                                 // 확정 이름도 지움
+            m_arbiter.Reset();                                  // 우선순위도 처음부터
+            m_lastInfo.reset();                                 // 정보 창 내용도 지움
+            m_isScreenChecked = false;                                   // 다시 화면 전체로 확인해야 함
+            m_wasLoading = false;                                        // 다음 로딩(접속)은 다시 알림
+            if (!m_isLobby)                                              // 선택 화면에 막 들어옴
+            {
+                characterResult.m_screenName = std::string{ CharacterDetector::LOADING_SCREEN_NAME };   // 로딩 알림 재사용 (화면 쪽은 현재 캐릭터를 비움)
+                results.push_back(std::move(characterResult));       // 바로 알림 (확정 기다리지 않음)
+            }
+            m_isLobby = true;                                            // 기록 (로딩 · 게임 화면을 볼 때까지 이름 무시)
+        }
+        else if (isName && (m_isLobby || !m_isScreenChecked))   // 선택 화면 중이거나 아직 확인 전에 찾은 이름 → 무시
+        {
+            m_confirmer.Reset(CharacterDetector::SCREEN_NAME);  // 캐릭터 연속 횟수 초기화 (선택 화면 슬롯 이름이 확정되지 않게)
+        }
+        else if (isHeld)                                               // 정보 창으로 확인한 캐릭터를 지킴
+        {
+            m_wasLoading = false;                                        // 로딩 끝
+            m_confirmer.Reset(CharacterDetector::SCREEN_NAME);  // 이름표 연속 횟수는 세지 않음
+            if (isKnownName) m_nextScan = now + interval * STEADY_INTERVAL_FACTOR;   // 같은 캐릭터면 천천히
+        }
+        else if (isName)                                               // 원정대 이름을 찾음
+        {
+            m_wasLoading = false;                                        // 로딩 끝
+            if (auto confirmed = m_confirmer.Feed(characterResult))   // 두 번 연속 같으면 확정
+            {
+                m_lastName = confirmed->m_characterName;        // 확정 이름 기록
+                m_arbiter.Confirm(reading.m_name, reading.m_source);   // 출처 기록 (정보 창이면 이름표보다 먼저)
+                m_lastInfo = isInfo ? confirmed : std::nullopt;        // 정보 창 내용 기록
+                results.push_back(std::move(*confirmed));            // 결과에 추가
+            }
+            else if (isInfoNew) m_nextScan = now;                        // 정보 창 내용이 새로움 → 기다리지 않고 바로 한 번 더 읽어 확정
+            else if (isKnownName) m_nextScan = now + interval * STEADY_INTERVAL_FACTOR;   // 같은 캐릭터면 천천히
+        }
+        else                                                           // 못 찾음 → 연속 횟수만 초기화 (지금 캐릭터는 유지)
+        {
+            m_confirmer.Reset(CharacterDetector::SCREEN_NAME);  // 캐릭터 연속 횟수 초기화
+            if (!m_isLobby && (!reading.m_unknownName.empty() || reading.m_hasUnknownPlate))   // 이름을 못 맞춤 → 직접 고를 때 별칭 · 모양으로 쓰도록 알림 (선택 화면 글자는 별칭 후보로 안 씀)
+            {
+                characterResult.m_screenName = std::string{ CharacterDetector::UNKNOWN_SCREEN_NAME };   // 못 맞춘 이름
+                characterResult.m_characterName = Core::TextEncoding::WideToUTF8(reading.m_unknownName);   // 읽은 글자
+                if (auto confirmed = m_confirmer.Feed(characterResult))   // 두 번 연속 같으면
+                {
+                    results.push_back(std::move(*confirmed));        // 결과에 추가
+                }
+            }
+        }
+        if (reading.m_signal != CharacterSignal::SIGNAL_LOADING) m_plateBounds = reading.m_plateBounds;   // 이름표 위치 (없으면 지움)
+        return results;                                                        // 결과
+    }
+
     // ===== ScreenWatcher =====
 
     ScreenWatcher::ScreenWatcher() = default;   // 기본 생성
@@ -159,12 +306,13 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         m_intervalMs = std::max(interval, MIN_INTERVAL).count();   // 하한 적용 후 저장
     }
 
-    void ScreenWatcher::SetCharacterNames(std::vector<std::wstring> names, std::vector<CharacterAlias> aliases, std::shared_ptr<NameplateMemory> memory)
+    void ScreenWatcher::SetCharacterNames(std::vector<std::wstring> names, std::vector<CharacterAlias> aliases, std::shared_ptr<NameplateMemory> memory, std::vector<double> itemLevels)   // 원정대 이름 바꾸기
     {
         const std::scoped_lock lock{ m_mutex };       // 감시 스레드와 공유
         m_characterNames = std::move(names);          // 새 이름들
         m_characterAliases = std::move(aliases);      // 새 별칭들
         m_nameplateMemory = std::move(memory);        // 이름표 모양 기억
+        m_characterLevels = std::move(itemLevels);    // 저장된 레벨
         ++m_characterNamesVersion;                    // 바뀜 표시 (감시 스레드가 다음 확인 때 새로 받음)
     }
 
@@ -284,16 +432,10 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
             return;                                                                // 스레드 종료
         }
         ScreenCaptureService capture;                                              // 캡처 서비스 (이 스레드 전용)
-        ScanConfirmer characterConfirmer;                                          // 현재 캐릭터 확정 도구 (로딩 화면이면 새로 만듦)
+        CharacterTracker characterTracker;                                         // 현재 캐릭터 판단 (로딩 · 선택 화면 · 정보 창 · 이름표)
         std::optional<CharacterDetector> characterDetector;                        // 현재 캐릭터 인식기 (이름을 받으면 만듦)
         std::uint64_t characterNamesVersion = 0;                                   // 받은 이름 버전
-        auto nextCharacterScan = std::chrono::steady_clock::now();                 // 다음 캐릭터 확인 시각
-        bool wasLoading = false;                                                   // 직전 확인이 로딩 화면이었는지 (로딩 알림은 한 번만)
-        std::string lastCharacterName;                                             // 마지막으로 확정한 캐릭터 (같으면 확인 간격을 늘림)
-        bool isLobby = false;                                                      // 캐릭터 선택 화면에 있는지 (이 동안은 이름을 무시 → 접속한 뒤부터 확정)
-        bool isScreenChecked = false;                                              // 화면 전체 OCR로 선택 화면이 아님을 봤는지 (시작 · 로딩 · 선택 화면 뒤엔 다시 봐야 함)
         auto nextPreview = std::chrono::steady_clock::now();                       // 다음 미리 보기 그림 시각
-        auto nextFullScan = std::chrono::steady_clock::now();                      // 다음 화면 전체 OCR 시각
         auto nextBossScan = std::chrono::steady_clock::now();                      // 다음 보스 체력 읽기 시각
         auto nextCombatScan = std::chrono::steady_clock::now();                    // 다음 전투 분석기 읽기 시각
         auto nextBuffScan = std::chrono::steady_clock::now();                      // 다음 버프 · 디버프 읽기 시각
@@ -348,7 +490,7 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
                     || (m_isBossScanEnabled && planNow >= nextBossScan)                 // 보스 체력
                     || (m_isCombatScanEnabled && planNow >= nextCombatScan)             // 전투 분석기
                     || (m_isBuffScanEnabled && planNow >= nextBuffScan)                 // 버프 · 디버프
-                    || (m_isCharacterScanEnabled && planNow >= nextCharacterScan);      // 캐릭터 확인
+                    || (m_isCharacterScanEnabled && characterTracker.IsDue(planNow));      // 캐릭터 확인
                 auto frame = capture.TakeLatestFrame(isFrameNeeded);               // 최신 프레임 (할 일이 없으면 쌓인 프레임만 비우고 복사 안 함)
                 if (frame)                                                         // 받았으면
                 {
@@ -437,104 +579,24 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
                     const std::scoped_lock lock{ m_mutex };                        // 보호
                     m_buffs = BuffSample{ std::move(buffs), steadyNow };           // 기록 (아무것도 없으면 빈 목록 = 버프 끝남)
                 }
-                if (frame && m_isCharacterScanEnabled && steadyNow >= nextCharacterScan)   // 캐릭터 확인할 때 (커서와 상관없이)
+                if (frame && m_isCharacterScanEnabled && characterTracker.IsDue(steadyNow))   // 캐릭터 확인할 때 (커서와 상관없이)
                 {
                     const std::chrono::milliseconds characterInterval{ m_characterIntervalMs.load() };   // 설정한 간격
-                    nextCharacterScan = steadyNow + characterInterval;             // 다음 확인 시각
                     {
                         const std::scoped_lock lock{ m_mutex };                    // 이름 보호
                         if (!characterDetector || characterNamesVersion != m_characterNamesVersion)   // 이름이 바뀌었으면
                         {
-                            characterDetector.emplace(m_characterNames, m_characterAliases, m_nameplateMemory);   // 인식기 다시 만들기 (이름 · 별칭 복사, 기억은 공유)
+                            characterDetector.emplace(m_characterNames, m_characterAliases, m_nameplateMemory, m_characterLevels);   // 인식기 다시 만들기 (이름 · 별칭 복사, 기억은 공유)
                             characterNamesVersion = m_characterNamesVersion;       // 버전 기록
                         }
                     }
                     const auto scanStart = std::chrono::steady_clock::now();      // 처리 시간 재기
-                    const bool isFullScanAllowed = steadyNow >= nextFullScan;      // 화면 전체 OCR 해도 되는지
-                    const bool isVerifyRequired = !isScreenChecked;                // 시작 · 로딩 · 선택 화면 뒤 → 이름표로 찾아도 화면 전체로 선택 화면이 아닌지 봄
-                    const CharacterReading reading = characterDetector->Detect(*frame, text, isFullScanAllowed, isVerifyRequired);   // 로딩 · 이름표 (+ 가끔 화면 전체)
-                    if (reading.m_isFullScanned && reading.m_signal != CharacterSignal::SIGNAL_NAME) nextFullScan = steadyNow + FULL_SCAN_INTERVAL;   // 화면 전체를 실제로 봤으면 한동안 쉼 (픽셀 로딩 화면은 안 봤으니 로딩이 끝나면 바로 봄)
-                    if (reading.m_isFullScanned && reading.m_signal != CharacterSignal::SIGNAL_LOBBY && reading.m_signal != CharacterSignal::SIGNAL_LOADING)   // 화면 전체를 봤는데 선택 화면이 아님
-                    {
-                        const bool isSlotName = reading.m_signal == CharacterSignal::SIGNAL_NAME && reading.m_source == CharacterSource::SOURCE_INFO_WINDOW;   // 정보 창 모양 이름 (선택 화면 슬롯도 이렇게 보임)
-                        if (!isLobby || !isSlotName)                               // 선택 화면 중 버튼 글자만 놓친 경우는 그대로 둠
-                        {
-                            isLobby = false;                                       // 선택 화면을 벗어남 (로딩을 놓쳐도 게임 화면이면 풀림)
-                            isScreenChecked = true;                                // 확인함 → 이제 이름표 이름을 바로 씀
-                        }
-                    }
-                    {
-                        const std::scoped_lock lock{ m_mutex };                    // 보호
-                        const double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - scanStart).count() * MILLISECONDS_PER_SECOND;   // 밀리초
-                        m_diagnostics.m_characterScanMs = Average(m_diagnostics.m_characterScanMs, elapsed);   // 평균
-                        if (reading.m_signal != CharacterSignal::SIGNAL_LOADING) m_diagnostics.m_nameplate = reading.m_plateBounds;   // 이름표 위치 (없으면 지움)
-                    }
-                    ScanResult characterResult;                                    // 결과
-                    characterResult.m_capturedAt = std::chrono::system_clock::now();   // 시각
-                    if (reading.m_signal == CharacterSignal::SIGNAL_LOADING)       // 로딩 화면 → 캐릭터가 바뀌었을 수 있음
-                    {
-                        nextCharacterScan = steadyNow + CHARACTER_LOADING_INTERVAL;// 로딩 중엔 자주 확인
-                        characterConfirmer = ScanConfirmer{};                      // 확정 기록 지움 (로딩 뒤 같은 캐릭터도 다시 확정)
-                        lastCharacterName.clear();                                 // 확정 이름도 지움
-                        isLobby = false;                                           // 로딩 = 선택 화면에서 접속함 (또는 지역 이동)
-                        isScreenChecked = false;                                   // 로딩 뒤 첫 화면 전체 OCR까지 이름표 이름 보류
-                        if (!wasLoading)                                           // 이번 로딩에서 처음 봄
-                        {
-                            characterResult.m_screenName = std::string{ CharacterDetector::LOADING_SCREEN_NAME };   // 로딩 알림
-                            const std::scoped_lock lock{ m_mutex };                // 큐 보호
-                            m_results.push_back(std::move(characterResult));       // 바로 알림 (확정 기다리지 않음)
-                        }
-                        wasLoading = true;                                         // 기록
-                    }
-                    else if (reading.m_signal == CharacterSignal::SIGNAL_LOBBY)    // 캐릭터 선택 화면 → 아직 접속 전
-                    {
-                        characterConfirmer = ScanConfirmer{};                      // 확정 기록 지움 (접속한 뒤 다시 확정)
-                        lastCharacterName.clear();                                 // 확정 이름도 지움
-                        isScreenChecked = false;                                   // 다시 화면 전체로 확인해야 함
-                        wasLoading = false;                                        // 다음 로딩(접속)은 다시 알림
-                        if (!isLobby)                                              // 선택 화면에 막 들어옴
-                        {
-                            characterResult.m_screenName = std::string{ CharacterDetector::LOADING_SCREEN_NAME };   // 로딩 알림 재사용 (화면 쪽은 현재 캐릭터를 비움)
-                            const std::scoped_lock lock{ m_mutex };                // 큐 보호
-                            m_results.push_back(std::move(characterResult));       // 바로 알림 (확정 기다리지 않음)
-                        }
-                        isLobby = true;                                            // 기록 (로딩 · 게임 화면을 볼 때까지 이름 무시)
-                    }
-                    else if (reading.m_signal == CharacterSignal::SIGNAL_NAME && (isLobby || !isScreenChecked))   // 선택 화면 중이거나 아직 확인 전에 찾은 이름 → 무시
-                    {
-                        characterConfirmer.Reset(CharacterDetector::SCREEN_NAME);  // 캐릭터 연속 횟수 초기화 (선택 화면 슬롯 이름이 확정되지 않게)
-                    }
-                    else if (reading.m_signal == CharacterSignal::SIGNAL_NAME)     // 원정대 이름을 찾음
-                    {
-                        wasLoading = false;                                        // 로딩 끝
-                        characterResult.m_screenName = std::string{ CharacterDetector::SCREEN_NAME };   // 캐릭터
-                        characterResult.m_characterName = Core::TextEncoding::WideToUTF8(reading.m_name); // 이름 (UTF-8)
-                        characterResult.m_values.push_back(ScanValue{ std::string{ CharacterDetector::SOURCE_VALUE_KEY }, static_cast<std::int64_t>(reading.m_source) });   // 찾은 곳
-                        if (reading.m_itemLevel) characterResult.m_values.push_back(ScanValue{ std::string{ CharacterDetector::ITEM_LEVEL_VALUE_KEY },
-                            std::llround(*reading.m_itemLevel * CharacterDetector::ITEM_LEVEL_SCALE) });   // 정보 창 아이템 레벨 (× 100)
-                        const bool isSameAsConfirmed = lastCharacterName == characterResult.m_characterName;   // 확정한 캐릭터를 다시 봄
-                        if (auto confirmed = characterConfirmer.Feed(characterResult))   // 두 번 연속 같으면 확정
-                        {
-                            lastCharacterName = confirmed->m_characterName;        // 확정 이름 기록
-                            const std::scoped_lock lock{ m_mutex };                // 큐 보호
-                            m_results.push_back(std::move(*confirmed));            // 큐에 추가
-                        }
-                        if (isSameAsConfirmed) nextCharacterScan = steadyNow + characterInterval * STEADY_INTERVAL_FACTOR;   // 같은 캐릭터면 천천히
-                    }
-                    else                                                           // 못 찾음 → 연속 횟수만 초기화 (지금 캐릭터는 유지)
-                    {
-                        characterConfirmer.Reset(CharacterDetector::SCREEN_NAME);  // 캐릭터 연속 횟수 초기화
-                        if (!isLobby && (!reading.m_unknownName.empty() || reading.m_hasUnknownPlate))   // 이름을 못 맞춤 → 직접 고를 때 별칭 · 모양으로 쓰도록 알림 (선택 화면 글자는 별칭 후보로 안 씀)
-                        {
-                            characterResult.m_screenName = std::string{ CharacterDetector::UNKNOWN_SCREEN_NAME };   // 못 맞춘 이름
-                            characterResult.m_characterName = Core::TextEncoding::WideToUTF8(reading.m_unknownName);   // 읽은 글자
-                            if (auto confirmed = characterConfirmer.Feed(characterResult))   // 두 번 연속 같으면
-                            {
-                                const std::scoped_lock lock{ m_mutex };            // 큐 보호
-                                m_results.push_back(std::move(*confirmed));        // 큐에 추가
-                            }
-                        }
-                    }
+                    std::vector<ScanResult> characterResults = characterTracker.Step(*characterDetector, *frame, text, steadyNow, characterInterval);   // 읽고 판단 (잠금 밖에서)
+                    const std::scoped_lock lock{ m_mutex };                        // 큐 · 진단 보호
+                    const double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - scanStart).count() * MILLISECONDS_PER_SECOND;   // 밀리초
+                    m_diagnostics.m_characterScanMs = Average(m_diagnostics.m_characterScanMs, elapsed);   // 평균
+                    m_diagnostics.m_nameplate = characterTracker.GetPlateBounds(); // 이름표 위치
+                    std::ranges::move(characterResults, std::back_inserter(m_results));   // 큐에 추가
                 }
             }
 

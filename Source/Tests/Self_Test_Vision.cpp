@@ -305,6 +305,121 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         for (const auto& [text, isPassed] : outcomes) reporter.Check(isPassed, "2부 정보 창 샘플", text);   // 기록
     }
 
+    // 정보 창 · 이름표 우선순위: 이름표를 잘못 읽어도 정보 창이 이기고, 정보 창으로 확인한 캐릭터는 이름표 오인식으로 안 바뀜
+    void CheckCharacterPriority(Reporter& reporter, const std::filesystem::path& reportPath)   // 출처 우선순위 · 닮은 이름 · 실제 화면
+    {
+        // 1) 그림 없이: 출처 우선순위
+        const auto makePlate = [](std::wstring name, bool isExact)                    // 이름표 읽기 하나 만들기
+            {
+                Vision::CharacterReading reading;                                     // 결과
+                reading.m_signal = Vision::CharacterSignal::SIGNAL_NAME;              // 이름 찾음
+                reading.m_source = Vision::CharacterSource::SOURCE_NAMEPLATE;         // 이름표
+                reading.m_name = std::move(name);                                     // 이름
+                reading.m_isExact = isExact;                                          // 똑같이 읽었는지
+                return reading;                                                       // 돌려줌
+            };
+        Vision::CharacterArbiter arbiter;                                             // 우선순위 도구
+        const bool isFreeFirst = !arbiter.IsHeld(makePlate(L"도토리", true));         // 확인 전에는 이름표를 그대로 씀
+        arbiter.Confirm(L"가람별", Vision::CharacterSource::SOURCE_INFO_WINDOW);      // 정보 창으로 확인
+        bool isHeldLong = true;                                                       // 보류가 이어졌는지
+        for (int count = 1; count < Vision::CharacterArbiter::PLATE_OVERRIDE_REPEATS; ++count) isHeldLong = arbiter.IsHeld(makePlate(L"도토리", true)) && isHeldLong;   // 다른 이름표가 이어짐
+        const bool isReleased = !arbiter.IsHeld(makePlate(L"도토리", true));          // 오래 이어지면 따름 (로딩을 놓친 경우)
+        bool isFuzzyHeld = true;                                                      // 비슷하게만 읽은 이름표
+        for (int count = 0; count <= Vision::CharacterArbiter::PLATE_OVERRIDE_REPEATS; ++count) isFuzzyHeld = arbiter.IsHeld(makePlate(L"도토리", false)) && isFuzzyHeld;   // 끝까지 보류
+        arbiter.Reset();                                                              // 로딩 · 선택 화면
+        reporter.Check(isFreeFirst && isHeldLong && isReleased && isFuzzyHeld && !arbiter.IsHeld(makePlate(L"도토리", true)),   // 다섯 단계가 모두 맞아야 통과
+            "현재 캐릭터 · 정보 창으로 확인한 뒤의 다른 이름표는 보류 (오래 이어지거나 로딩이면 풀림)");   // 우선순위
+
+        // 2) 그림 없이: 비슷한 이름이 둘이면 이름표만으로 정하지 않음
+        constexpr int SCREEN_WIDTH{ 1920 };                                           // 가짜 화면 가로
+        constexpr int SCREEN_HEIGHT{ 1080 };                                          // 가짜 화면 세로
+        constexpr std::array<std::uint8_t, Vision::FrameImage::BYTES_PER_PIXEL> PLATE_COLOR{ 180, 235, 240, 255 };                   // 연한 노란색 (BGRA)
+        constexpr Vision::PixelRect PLATE_BOUNDS{ 940, 380, 40, 14 };                 // 이름표 자리
+        std::vector<std::uint8_t> pixels(static_cast<std::size_t>(SCREEN_WIDTH) * SCREEN_HEIGHT * Vision::FrameImage::BYTES_PER_PIXEL);   // 픽셀
+        for (std::size_t index = 0; index < pixels.size(); ++index) pixels[index] = PLATE_COLOR[index % Vision::FrameImage::BYTES_PER_PIXEL];   // 노란 화면
+        const Vision::FrameImage yellow{ SCREEN_WIDTH, SCREEN_HEIGHT, std::move(pixels) };   // 화면
+        Vision::TextResult plateText;                                                 // 이름표 OCR 결과 ("가람별"을 한 자모 틀리게 읽음)
+        plateText.m_lines.push_back(Vision::TextLine{ L"가암별", PLATE_BOUNDS, { Vision::TextWord{ L"가암별", PLATE_BOUNDS } } });   // 한 줄
+        const auto alone = Vision::CharacterDetector{ { L"가람별", L"도토리" } }.Parse(plateText, SCREEN_WIDTH, SCREEN_HEIGHT, &yellow);    // 비슷한 이름 없음
+        const auto twins = Vision::CharacterDetector{ { L"가람별", L"가랑별" } }.Parse(plateText, SCREEN_WIDTH, SCREEN_HEIGHT, &yellow);   // 비슷한 이름 있음
+        reporter.Check(alone.m_name == L"가람별" && twins.m_signal == Vision::CharacterSignal::SIGNAL_NONE, "현재 캐릭터 · 비슷한 이름이 둘이면 이름표만으로 정하지 않음");   // 비슷한 이름
+
+        // 3) 실제 화면: 캡처 3장 + 이름표가 다른 캐릭터로 보이는 합성 2장
+        const auto folder = FindSampleFolder(reportPath.parent_path());               // 샘플 폴더
+        const std::filesystem::path sampleFolder = folder ? folder->parent_path() / L"vision" / L"2026-12-27" : std::filesystem::path{};   // 이번 샘플 폴더
+        const std::vector<std::wstring> names = folder ? ReadSampleLines(sampleFolder / L"character_priority_names.txt") : std::vector<std::wstring>{};   // 정답 (첫 줄 = 정보 창, 둘째 줄 = 잘못 보이는 이름표)
+        constexpr std::size_t NAME_LINES{ 2 };                                        // 필요한 줄 수
+        if (names.size() < NAME_LINES) { reporter.Note("정보 창 우선순위 샘플 검사 건너뜀 (샘플 없음)"); return; }   // 개발 PC가 아님
+        std::vector<std::pair<std::string, bool>> outcomes;                           // (내용, 통과)
+        std::optional<bool> isFoundWithoutLevel;                                      // 레벨 없이도 정답을 고르는지 (닮은 이름 검사가 레벨 판정까지 탔는지 확인용)
+        std::thread worker{ [&]                                                       // OCR 일꾼 스레드
+            {
+                constexpr double SAVED_LEVEL{ 1789.38 };                              // 저장된 레벨 (화면 1789.37의 반올림)
+                constexpr double OTHER_LEVEL{ 1700.62 };                              // 다른 캐릭터의 저장된 레벨
+                constexpr std::int64_t EXPECTED_LEVEL{ 178937 };                      // 화면 레벨 × 100
+                constexpr std::chrono::milliseconds TICK{ 200 };                      // 감시 주기
+                constexpr std::chrono::seconds INTERVAL{ 1 };                         // 캐릭터 확인 간격
+                constexpr int PLATE_TICKS{ 30 };                                      // 이름표만 보이는 시간 (6초)
+                constexpr int INFO_TICKS{ 50 };                                       // 정보 창을 연 시간 (10초)
+                const Vision::VisionApartment apartment;                              // WinRT · DPI 준비
+                const Vision::TextRecognizer recognizer;                              // OCR 엔진
+                const Vision::CharacterDetector detector{ { names[1], names[0] }, {}, nullptr, { OTHER_LEVEL, SAVED_LEVEL } };   // 인식기
+                const std::string own = Core::TextEncoding::WideToUTF8(names[0]);     // 정답
+                const std::string wrong = Core::TextEncoding::WideToUTF8(names[1]);   // 잘못 보이는 이름
+                const auto plate = Vision::ImageFile::Load(sampleFolder / L"character_wrong_plate.png");   // 다른 이름표 화면
+                for (const std::wstring_view file : { L"180.webp", L"181.webp", L"182.webp", L"character_info_wrong_plate.png" })   // 정보 창 화면마다
+                {
+                    const std::string label = Core::TextEncoding::WideToUTF8(file);   // 파일 이름
+                    const auto info = Vision::ImageFile::Load(sampleFolder / file);   // 정보 창 화면
+                    if (!plate || !info) { outcomes.emplace_back(label + " : 파일을 못 읽음", false); continue; }   // 파일 없음
+                    Vision::CharacterTracker tracker;                                 // 감시기와 같은 판단 코드
+                    std::chrono::steady_clock::time_point now{ std::chrono::hours{ 1 } };   // 가짜 시계
+                    std::string current;                                              // 지금 캐릭터
+                    std::int64_t level = 0;                                           // 정보 창 레벨
+                    const auto play = [&](const Vision::FrameImage& frame, int ticks) // 같은 화면을 한동안 보여 줌
+                        {
+                            for (int tick = 0; tick < ticks; ++tick, now += TICK)     // 주기마다
+                            {
+                                if (!tracker.IsDue(now)) continue;                    // 차례가 아님
+                                for (const Vision::ScanResult& result : tracker.Step(detector, frame, recognizer, now, INTERVAL))   // 결과마다
+                                {
+                                    if (result.m_screenName != Vision::CharacterDetector::SCREEN_NAME) continue;   // 캐릭터 확정만
+                                    current = result.m_characterName;                 // 바뀐 캐릭터
+                                    for (const Vision::ScanValue& value : result.m_values)   // 값마다
+                                        if (value.m_key == Vision::CharacterDetector::ITEM_LEVEL_VALUE_KEY) level = value.m_value;   // 레벨
+                                }
+                            }
+                        };
+                    play(*plate, PLATE_TICKS);                                        // 먼저 다른 캐릭터로 잡힘
+                    const bool isWrongFirst = current == wrong;                       // 잘못 잡힌 상태
+                    play(*info, INFO_TICKS);                                          // 정보 창을 엶
+                    const bool isFixed = current == own && level == EXPECTED_LEVEL;   // 바로잡힘
+                    play(*plate, PLATE_TICKS);                                        // 창을 닫고 다시 다른 이름표
+                    outcomes.emplace_back(label + " → 이름표로 잘못 잡힌 뒤에도 정보 창으로 바뀌고, 닫아도 유지", isWrongFirst && isFixed && current == own);   // 결과
+                }
+
+                // 닮은 이름이 원정대에 있을 때 저장된 레벨로 가림 (둘째 글자의 중성을 두 칸 옮긴 가짜 이름)
+                constexpr wchar_t VOWEL_SHIFT{ 56 };                                  // 중성 두 칸 (종성 28 × 2)
+                std::wstring twin = names[0];                                         // 닮은 이름
+                twin[1] = static_cast<wchar_t>(twin[1] + VOWEL_SHIFT);                // 모음만 다름
+                const auto frame = Vision::ImageFile::Load(sampleFolder / L"180.webp");   // 정보 창 화면
+                const Vision::CharacterDetector similar{ { twin, names[0] }, {}, nullptr, { OTHER_LEVEL, SAVED_LEVEL } };   // 닮은 이름이 있는 원정대
+                outcomes.emplace_back("닮은 이름이 있으면 아이템 레벨로 가림", frame && similar.Detect(*frame, recognizer).m_name == names[0]);   // 레벨이 맞는 쪽
+                const Vision::CharacterDetector noLevel{ { twin, names[0] } };        // 같은 원정대, 저장된 레벨 없음
+                if (frame) isFoundWithoutLevel = noLevel.Detect(*frame, recognizer).m_name == names[0];   // 비교 결과만 남김 (이름은 적지 않음)
+                // 저장된 레벨이 오래된 캐릭터를, 레벨이 우연히 같은 닮은 이름으로 바꾸지 않음 (첫 글자의 중성을 한 칸 옮긴 가짜 이름)
+                constexpr double STALE_LEVEL{ 1780.0 };                               // 정답 캐릭터의 오래된 저장 레벨 (화면과 다름)
+                constexpr wchar_t NEXT_VOWEL_SHIFT{ 28 };                             // 중성 한 칸 (종성 28)
+                std::wstring farTwin = names[0];                                      // 정답보다 뚜렷이 먼 닮은 이름
+                farTwin[0] = static_cast<wchar_t>(farTwin[0] + NEXT_VOWEL_SHIFT);     // 모음만 다름
+                const Vision::CharacterDetector stale{ { names[0], farTwin }, {}, nullptr, { STALE_LEVEL, SAVED_LEVEL } };   // 화면 레벨은 닮은 이름 쪽과 같음
+                outcomes.emplace_back("저장된 레벨이 오래돼도 더 가까운 이름을 유지", frame && stale.Detect(*frame, recognizer).m_name == names[0]);   // 이름이 더 가까운 쪽
+            } };
+        worker.join();                                                                // 끝날 때까지 기다림
+        for (const auto& [text, isPassed] : outcomes) reporter.Check(isPassed, "정보 창 우선순위 샘플", text);   // 기록
+        if (isFoundWithoutLevel) reporter.Note(std::format("닮은 이름 샘플 · 저장된 레벨 없이도 정답: {}", *isFoundWithoutLevel ? "예 (이 샘플은 이름만으로 갈림)" : "아니오 (레벨로 가림)"));   // 검사가 무엇을 확인했는지
+    }
+
     // 화면 인식 측정 (v1.10.8): 모든 실제 화면 샘플의 정답률 · 단계별 평균 시간 (같은 샘플을 여러 번 → 개선 전후 비교)
     void CheckVisionBenchmark(Reporter& reporter, const std::filesystem::path& reportPath)
     {

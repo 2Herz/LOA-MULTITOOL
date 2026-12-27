@@ -12,6 +12,7 @@ import LostArkMultiTool.Services.EnchantScrollSearchService;  // 주문서 한 �
 import LostArkMultiTool.Views.AccessoryFinderView;  // 주문서 탭
 import LostArkMultiTool.Views.ArkGemFinderView;  // 젬 탭
 import LostArkMultiTool.Views.CombatSimulatorView;  // 전투력 탭
+import LostArkMultiTool.Models.RefinePlan;  // 재련 슬롯
 import LostArkMultiTool.Views.CombatPhaseEditor;  // 각인 · 아크 그리드 카드 행 (실제 글자)
 import LostArkMultiTool.Core.CombatPhaseModel;  // 카드 행을 만드는 시험 상태
 import LostArkMultiTool.Models.CombatExtraState;  // 코어 등급
@@ -25,6 +26,8 @@ import LostArkMultiTool.Views.GemFinderView;  // 보석 탭
 import LostArkMultiTool.Views.PageLayout;  // 카드 모서리 · 여백 · 그래프 자리
 import LostArkMultiTool.Views.RefineBookFinderView;  // 강화책 탭
 import LostArkMultiTool.Views.RefineSimulatorView;  // 재련 탭
+import LostArkMultiTool.Services.CombatEfficiency;  // 재련 순위 항목
+import LostArkMultiTool.Views.CombatSimulatorDisplay;  // 순위 화면 행
 import LostArkMultiTool.Views.Theme;  // 카드 바탕색
 import LostArkMultiTool.Views.UI.LineChart;  // 그래프 점
 
@@ -38,7 +41,7 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         constexpr float TAB_FAR_NOTCHES{ 1000.0f };      // 끝까지 굴리는 휠 칸 수
         constexpr float TAB_PROBE_INSET{ 2.0f };         // 부품이 없는 여백 안 좌표
         constexpr float TAB_THUMB_MAX_WIDTH{ 8.0f };     // 이보다 좁은 둥근 사각형은 스크롤 막대
-        constexpr std::array<float, 3> TAB_WIDTHS{ 916.0f, 1100.0f, 1440.0f };   // 본문 폭 (여백 포함, 916 = 최소 창)
+        constexpr std::array<float, 4> TAB_WIDTHS{ 916.0f, 1100.0f, 1350.0f, 1440.0f };   // 본문 폭 (여백 포함, 916 = 최소 창)
         constexpr std::array<float, 2> TAB_HEIGHTS{ 600.0f, 900.0f };            // 본문 높이
         constexpr std::size_t TAB_TREND_COUNT{ 5 };      // 그래프 · 추이 선에 넣는 점 수
 
@@ -292,7 +295,7 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         {
             constexpr std::size_t SLOT_ROWS{ 8 };        // 슬롯 수
             constexpr std::size_t MATERIAL_ROWS{ 6 };    // 재료 수
-            constexpr std::size_t COST_ROWS{ 14 };       // 비용 구간 수
+            constexpr std::size_t COST_ROWS{ 25 };       // 비용 표 단계 수
             constexpr std::size_t STAGE_ROWS{ 25 };      // 단계 수
             auto view{ std::make_unique<Views::RefineSimulatorView>(platform) };   // 화면
             view->ShowSlots(std::vector<Views::RefineSlotRow>(SLOT_ROWS));   // 슬롯 표
@@ -581,6 +584,141 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
                 detail.empty() ? std::format("행 {} · 가장 빠듯한 여유 {:.1f}", rows.size(), tightest) : detail);   // 결과
         }
         catch (const std::exception& error) { reporter.Check(false, "각인 · 아크 그리드 카드 글자", error.what()); }   // 렌더러 실패
+    }
+
+    // ===== 장비 표 연마 칸 (바뀐 단계 "3 → 5" 굵은 글자가 연마 열 안) =====
+    void CheckPolishCellText(Reporter& reporter)   // 연마 칸 글자 검사 본체
+    {
+        constexpr float TALL_HEIGHT{ 3600.0f };      // 모든 카드가 보이는 본문 높이 (가짜 화면 안)
+        constexpr float MEASURE_WIDTH{ 2000.0f };    // 줄바꿈 없이 재는 너비
+        constexpr std::size_t GEAR_ROWS{ 16 };       // 장비 수
+        constexpr std::wstring_view CHANGE_TEXT{ L"3 → 5" };   // 바뀐 연마 칸 글자
+        try   // 렌더러를 못 만들면 실패 기록
+        {
+            Views::OverlayWindow window;             // 숨은 창
+            Views::DX11Renderer renderer{ window.GetNativeHandle(), window.GetDPI(), Views::SurfaceMode::SURFACE_TRANSPARENT };   // 실제 글자 재기
+            FakeClipboardPlatform platform{ L"" };   // 가짜 운영체제
+            Views::CombatGearRow row;                // 연마를 바꾼 행
+            row.m_partName = L"귀걸이";              // 부위
+            row.m_targetAdvanced = CHANGE_TEXT;      // 바뀐 단계
+            row.m_isTargetAdvancedEditable = true;   // 입력 가능
+            row.m_hasAdvancedChange = true;          // 강조 (굵게)
+            std::string detail;                      // 처음 어긋난 곳
+            for (const float width : TAB_WIDTHS)     // 본문 폭마다
+            {
+                auto view{ std::make_unique<Views::CombatSimulatorView>(platform) };   // 화면
+                view->ShowGears(std::vector<Views::CombatGearRow>(GEAR_ROWS, row));    // 장비 표
+                TabProbeRenderer probe;              // 칸 영역 기록
+                probe.m_realRenderer = &renderer;    // 줄임표도 실제 글꼴로
+                view->Render(probe, Core::RectF{ TAB_CONTENT_LEFT, TAB_CONTENT_TOP, TAB_CONTENT_LEFT + width, TAB_CONTENT_TOP + TALL_HEIGHT });   // 그리기
+                const std::optional<Core::RectF> gear{ FindTabCard(probe.m_marks, GetTabCards(probe.m_marks), L"장비 · 위상 · 연마 (16부위)") };   // 장비 카드
+                if (!gear) { detail = std::format("폭 {:.0f} 장비 카드 없음", width); break; }   // 카드 없음
+                TabMarks inside;                     // 장비 카드 안 글자
+                std::size_t fitted{};                // 온전히 들어간 연마 칸 수
+                for (const TabProbeRenderer::Mark& mark : probe.m_marks)   // 기록마다
+                {
+                    if (mark.m_rect.m_left < gear->m_left || mark.m_rect.m_right > gear->m_right || mark.m_rect.m_top < gear->m_top || mark.m_rect.m_bottom > gear->m_bottom + TAB_EDGE_TOLERANCE) continue;   // 카드 밖
+                    inside.push_back(mark);          // 카드 안 기록
+                    if (mark.m_text == CHANGE_TEXT && mark.m_style.m_weight == Core::FontWeight::BOLD   // 굵게 그린 바뀐 단계
+                        && mark.m_rect.m_right - mark.m_rect.m_left + TAB_EDGE_TOLERANCE >= renderer.MeasureString(mark.m_text, mark.m_style, MEASURE_WIDTH).m_width) ++fitted;   // 굵은 글자가 칸 안
+                }
+                const std::string problem{ CheckDrawnText(inside, renderer) };   // 카드 안 모든 글자 (머리말 안내 포함)
+                if (detail.empty() && (fitted != GEAR_ROWS || !problem.empty())) detail = std::format("폭 {:.0f} · 들어간 칸 {} · {}", width, fitted, problem);   // 처음 실패
+            }
+            reporter.Check(detail.empty(), "장비 표 · 폭 916/1100/1440 · 연마 칸 굵은 \"3 → 5\"가 열 안 · 머리말 안내 안 잘림 (실제 글꼴)", detail);   // 결과
+        }
+        catch (const std::exception& error) { reporter.Check(false, "장비 표 · 연마 칸 글자", error.what()); }   // 렌더러 실패
+    }
+
+    // ===== 재련 글자 (폭 1140: 순위의 "방어구 재련 20 → 21 ×6 바늘", 재료 표의 귀속 칩 · 부족분) =====
+    void CheckRefineText(Reporter& reporter)   // 재련 글자 검사 본체
+    {
+        constexpr float CHECK_WIDTH{ 1140.0f };       // 본문 폭
+        constexpr float TALL_HEIGHT{ 3600.0f };       // 모든 카드가 보이는 본문 높이
+        constexpr float MEASURE_WIDTH{ 2000.0f };     // 줄바꿈 없이 재는 너비
+        constexpr std::size_t MATERIAL_ROWS{ 6 };     // 재료 수
+        constexpr std::size_t RANK_ROWS{ 10 };        // 순위 행 수
+        constexpr std::size_t ARMOR_COUNT{ 6 };       // 묶은 방어구 수
+        constexpr std::wstring_view BOUND_CHIP{ L"귀속(보유량)" };                       // 귀속 칩 글자
+        constexpr std::wstring_view SHORT_COST{ L"99,999,999 (부족 99,999,999)" };       // 가장 긴 비용 글자
+        try   // 렌더러를 못 만들면 실패 기록
+        {
+            Views::OverlayWindow window;             // 숨은 창
+            Views::DX11Renderer renderer{ window.GetNativeHandle(), window.GetDPI(), Views::SurfaceMode::SURFACE_TRANSPARENT };   // 실제 글자 재기
+            FakeClipboardPlatform platform{ L"" };   // 가짜 운영체제
+            const auto countFitted{ [&renderer](const TabMarks& marks, std::wstring_view text) {   // 온전히 들어간 글자 수
+                return std::ranges::count_if(marks, [&](const TabProbeRenderer::Mark& mark) { return mark.m_text == text   // 칸 너비 ≥ 글자 너비
+                    && mark.m_rect.m_right - mark.m_rect.m_left + TAB_EDGE_TOLERANCE >= renderer.MeasureString(mark.m_text, mark.m_style, MEASURE_WIDTH).m_width; }); } };   // 칸 ≥ 글자
+            const auto draw{ [&renderer](Views::FinderViewBase& view) {   // 그려서 기록
+                TabProbeRenderer probe;             // 기록
+                probe.m_realRenderer = &renderer;   // 실제 글꼴
+                view.Render(probe, Core::RectF{ TAB_CONTENT_LEFT, TAB_CONTENT_TOP, TAB_CONTENT_LEFT + CHECK_WIDTH, TAB_CONTENT_TOP + TALL_HEIGHT });   // 그리기
+                return probe.m_marks; } };          // 기록 목록
+
+            // 재료 표
+            Views::RefineMaterialRow material;       // 귀속 · 부족 행
+            material.m_name = L"루멘테르 융화 재료";  // 가장 긴 이름
+            material.m_price = L"99,999,999";        // 가격
+            material.m_trade = BOUND_CHIP;           // 귀속 칩
+            material.m_isBound = true;               // 귀속
+            material.m_owned = L"99,999,999";        // 보유
+            material.m_amount = L"99,999,999";       // 기대 소모
+            material.m_isShort = true;               // 부족
+            material.m_cost = SHORT_COST;            // 비용 (부족 N)
+            Views::RefineSimulatorView refine{ platform };   // 재련 화면
+            refine.ShowMaterials(std::vector<Views::RefineMaterialRow>(MATERIAL_ROWS, material));   // 재료 표
+            const TabMarks refineMarks{ draw(refine) };   // 그리기
+            const auto chips{ countFitted(refineMarks, BOUND_CHIP) };   // 온전한 칩
+            const auto costs{ countFitted(refineMarks, SHORT_COST) };   // 온전한 비용
+            reporter.Check(chips == static_cast<std::ptrdiff_t>(MATERIAL_ROWS) && costs == static_cast<std::ptrdiff_t>(MATERIAL_ROWS),   // 칩 · 비용 6줄 모두
+                "재련 재료 표 · 폭 1140 · \"귀속(보유량)\" 칩 · \"(부족 N)\" 안 잘림 (실제 글꼴)", std::format("칩 {} · 비용 {}", chips, costs));   // 결과
+
+            // 순위 표
+            Services::EfficiencyItem item;           // 묶은 방어구 재련 항목
+            item.m_kind = Services::EfficiencyKind::EFFICIENCY_REFINE;   // 재련
+            item.m_refineSlot = Models::RefineSlot::SLOT_HELMET;         // 방어구
+            item.m_slotName = "투구";                // 부위
+            item.m_from = 20;                        // 지금 단계
+            item.m_to = 21;                          // 다음 단계
+            item.m_count = ARMOR_COUNT;              // ×6
+            item.m_isSupportUsed = true;             // 바늘
+            item.m_gainPercent = 0.46;               // 오르는 %
+            item.m_gold = 54'700'000.0;              // 큰 골드
+            item.m_goldPerPercent = 118'000'000.0;   // 1%당
+            item.m_priceState = Services::EfficiencyPriceState::PRICE_KNOWN;   // 시세 있음
+            std::vector<Views::CombatEfficiencyRow> rows{ Views::BuildEfficiencyRows(std::vector<Services::EfficiencyItem>(RANK_ROWS, item)) };   // 앱과 같은 행
+            Views::CombatSimulatorView combat{ platform };   // 전투력 화면
+            combat.ShowEfficiency(rows, L"", L"");   // 순위 표
+            const TabMarks combatMarks{ draw(combat) };   // 그리기
+            const std::wstring longName{ L"방어구 재련 20 → 21 ×6 바늘" };   // 한 줄 이름
+            const auto whole{ countFitted(combatMarks, longName) };          // 온전한 한 줄 이름
+            const auto wrapped{ rows.empty() ? 0 : countFitted(combatMarks, rows.front().m_shortName) };   // 온전한 두 줄 이름
+            reporter.Check(!rows.empty() && rows.front().m_name == longName && whole + wrapped == static_cast<std::ptrdiff_t>(RANK_ROWS),   // 모든 행의 이름
+                "골드당 순위 표 · 폭 1140 · \"방어구 재련 20 → 21 ×6 바늘\" 안 잘림 (실제 글꼴)", std::format("한 줄 {} · 두 줄 {}", whole, wrapped));   // 결과
+
+            // 순위 안내 줄: 가장 긴 모양 (시세 시각 + 둘째 줄 재료 시세 안내)
+            constexpr std::wstring_view NOTE_WORD{ L"보유 재료 미반영" };   // 안내에 꼭 있어야 하는 말
+            Views::CombatEfficiencyNote noteState;   // 안내 상태
+            noteState.m_isSearched = true;           // 조회함
+            noteState.m_oldestPriceAt = 0;           // 시세 시각 있음
+            noteState.m_isCoreMissing = true;        // 마력핵 시세 없음
+            noteState.m_isRefineMissing = true;      // 재련 재료 시세 없음
+            const std::wstring note{ Views::BuildEfficiencyNote(noteState) };   // 앱과 같은 글자
+            combat.SetEfficiencyNote(note, false);   // 안내 넣기
+            const TabMarks noteMarks{ draw(combat) };   // 그리기
+            const auto found{ std::ranges::find(noteMarks, note, &TabProbeRenderer::Mark::m_text) };   // 안내 글자 기록
+            Core::SizeF needed{};   // 필요한 크기
+            float shown{};          // 보이는 높이
+            if (found != noteMarks.end())   // 그려졌으면
+            {
+                needed = renderer.MeasureString(note, found->m_style, found->m_rect.m_right - found->m_rect.m_left);   // 그 폭에서 필요한 크기
+                shown = found->m_rect.m_bottom - found->m_rect.m_top;   // 보이는 높이
+            }
+            reporter.Check(note.contains(NOTE_WORD) && found != noteMarks.end() && needed.m_height <= shown + TAB_EDGE_TOLERANCE   // 말 · 높이
+                && needed.m_width <= found->m_rect.m_right - found->m_rect.m_left + TAB_EDGE_TOLERANCE,   // 너비
+                "골드당 순위 안내 · 폭 1140 · \"보유 재료 미반영\" 포함 · 안 잘림 (실제 글꼴)", std::format("필요 {:.1f} · 보임 {:.1f}", needed.m_height, shown));   // 결과
+        }
+        catch (const std::exception& error) { reporter.Check(false, "재련 글자 (폭 1140)", error.what()); }   // 렌더러 실패
     }
 
     // ===== 가디언 프론티어 보상 탭 (카드 겹침 · 휠 · 글자) =====

@@ -192,7 +192,7 @@ def extract(armory: dict):
                     if name == '무기 공격력' and is_percent: feature['polish_weapon_percent'] += value   # 무기 공격력 %
                     elif name == '기본 공격력' and not is_percent: feature['polish_flat'] += value   # 기본 공격력
                     elif name.startswith('힘'): feature['polish_main_stat'] += value   # 힘 · 민첩 · 지능
-                    elif name in ('극대화', '숙련도'): feature['polish_special'] += value   # 특수 효과 (계산 제외 후보)
+                    elif name in ('극대화', '숙련도'): feature['polish_special'] += value   # 특수 효과 (딜러, 앱은 v1.24.0부터 1점 = 로그 0.0002로 계산)
                     else: feature['polish_other_lines'] += 1                       # 그 밖 줄 수
 
     damage_gems = []                                                               # 피해 칸 (1 + 피해량 %)

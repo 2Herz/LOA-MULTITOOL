@@ -43,7 +43,6 @@ namespace LostArkMultiTool::Views
         constexpr std::wstring_view SKIP_SEPARATOR{ L", " };   // 건너뛴 슬롯 사이 구분 글자
         constexpr std::wstring_view SKIP_NO_GEAR_TEXT{ L"장비가 없어요" };   // 건너뛴 이유: 장비 없음
         constexpr std::wstring_view SKIP_ESTHER_TEXT{ L"에스더 무기" };      // 건너뛴 이유: 에스더 무기 (연마 단계로 슬롯 단계가 정해져 API 값과 다를 수 있음)
-        constexpr std::wstring_view SKIP_NO_FIELD_TEXT{ L"무기고 응답에 칸이 없어요" };   // 건너뛴 이유: 무기고 모델에 허리띠 칸 없음
         constexpr std::wstring_view SKIP_TARGET_TEXT{ L"넣어 둔 목표보다 높아요" };   // 건너뛴 이유: 다른 탭의 조회 결과로 사용자가 정한 목표가 밀려 올라감
         constexpr std::string_view GRADE_ESTHER{ "에스더" };   // API 등급 이름 중 에스더
 
@@ -55,7 +54,7 @@ namespace LostArkMultiTool::Views
         {
             SOURCE_GEAR,       // 장비 부위 (EnhanceLevel = 슬롯 재련 단계)
             SOURCE_VAMBRACE,   // 완갑 (m_extra.m_vambraceLevel)
-            SOURCE_NONE        // 읽을 칸 없음 (허리띠 → 직접 입력)
+            SOURCE_BELT        // 허리띠 (m_beltItem)
         };
 
         // 슬롯 하나의 무기고 연결
@@ -74,7 +73,7 @@ namespace LostArkMultiTool::Views
             SlotArmoryLink{ ArmorySource::SOURCE_GEAR, Models::GearPart::PART_CHEST },      // 상의
             SlotArmoryLink{ ArmorySource::SOURCE_GEAR, Models::GearPart::PART_GLOVES },     // 장갑
             SlotArmoryLink{ ArmorySource::SOURCE_GEAR, Models::GearPart::PART_PANTS },      // 하의
-            SlotArmoryLink{ ArmorySource::SOURCE_NONE, Models::GearPart::PART_WEAPON }      // 허리띠 (무기고 모델에 칸 없음)
+            SlotArmoryLink{ ArmorySource::SOURCE_BELT, Models::GearPart::PART_WEAPON }      // 허리띠
         };
 
         // 무기고에서 슬롯 하나를 읽은 결과 (읽을 수 없으면 m_stage가 비고 이유가 채워짐)
@@ -102,10 +101,14 @@ namespace LostArkMultiTool::Views
                 if (!level.has_value()) return SlotReadResult{ std::nullopt, SKIP_NO_GEAR_TEXT };   // 완갑 없음
                 return SlotReadResult{ std::clamp(*level, RefineData::MIN_STAGE, RefineData::MAX_STAGE), std::wstring_view{} };   // 범위 맞춤
             }
-            case ArmorySource::SOURCE_NONE:
-                break;
+            case ArmorySource::SOURCE_BELT:   // 허리띠 (재련 단계 = EnhanceLevel)
+            {
+                const std::optional<Models::GearItem>& belt{ armory.m_beltItem };   // 허리띠
+                if (!belt.has_value()) return SlotReadResult{ std::nullopt, SKIP_NO_GEAR_TEXT };   // 허리띠 없음
+                return SlotReadResult{ std::clamp(belt->m_enhancement, RefineData::MIN_STAGE, RefineData::MAX_STAGE), std::wstring_view{} };   // 범위 맞춤
             }
-            return SlotReadResult{ std::nullopt, SKIP_NO_FIELD_TEXT };   // 읽을 칸 없음
+            }
+            return SlotReadResult{ std::nullopt, SKIP_NO_GEAR_TEXT };   // 모르는 방법 (표에는 없음)
         }
     }
 

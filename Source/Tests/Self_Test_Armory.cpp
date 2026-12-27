@@ -310,11 +310,12 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
             const Models::BookState& book{ sample.m_extra.m_books[index] };   // 실제
             if (book.m_name == CASES[index].m_name && book.m_slotLevel == CASES[index].m_slot && book.m_level == CASES[index].m_book && book.m_isRelic) ++matched;   // 일치
         }
-        constexpr double FIXTURE_ENGRAVING_FACTOR{ 1.117283 };   // exp(2 × (0.0085 + 6 × 0.0057) + 3 × 0.0085)
+        constexpr int FIXTURE_ENGRAVING_STEPS{ 17 };             // 슬롯 레벨 합 14 (7 + 7) + 각인서 단계 합 3
+        const double FIXTURE_ENGRAVING_FACTOR{ std::exp(ExpectedRates::ENGRAVING_STEP_RATE * FIXTURE_ENGRAVING_STEPS) };   // 1.114939
         constexpr double FACTOR_TOLERANCE{ 1e-6 };               // 비교 오차
         const Core::PhaseMeasure measure{ Core::MeasurePhaseState(Core::BuildPhaseState(sample)) };   // 잰 값
         reporter.Check(matched == CASES.size() && std::abs(measure.m_engravingFactor - FIXTURE_ENGRAVING_FACTOR) < FACTOR_TOLERANCE && measure.m_arkGridFactor == 1.0,   // 일치 수 · 요소 값
-            "무기고 2부 · 축소본 각인 슬롯 7/7/0/0/0 · 모두 유물 · 각인 요소 1.117283 (아크 그리드 없음 = 1)",   // 검사 이름
+            std::format("무기고 2부 · 축소본 각인 슬롯 7/7/0/0/0 · 모두 유물 · 각인 요소 {:.6f} (아크 그리드 없음 = 1)", FIXTURE_ENGRAVING_FACTOR),   // 검사 이름
             std::format("{}/{} · {:.6f} · {:.6f}", matched, CASES.size(), measure.m_engravingFactor, measure.m_arkGridFactor));   // 결과
     }
 }

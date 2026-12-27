@@ -504,8 +504,8 @@ namespace LostArkMultiTool::Views
                 if (isShown) tool.Update(deltaSeconds);                                                  // 화면까지 갱신
                 else tool.UpdateBackground(deltaSeconds);                                                // 백그라운드 작업만
             }
-            m_visionManager->Update(deltaSeconds);   // 화면 인식 결과 반영 (현재 캐릭터)
         }
+        m_visionManager->Update(deltaSeconds);   // 화면 인식 결과 반영 (현재 캐릭터, 오버레이는 점검 중에도 보이므로 멈추면 옛 캐릭터로 굳음)
         UpdateCursor();   // 대화상자가 닫히는 등 마우스를 움직이지 않아도 커서가 바뀔 수 있음
     }
 

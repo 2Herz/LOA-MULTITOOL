@@ -16,6 +16,7 @@ API 키
     python tools/Collect-Phase2Armory.py --seed 이름1 이름2     # 시작 이름 더하기
     python tools/Collect-Phase2Armory.py --supporters 200       # 서포터 4직업(바드 · 홀리나이트 · 발키리 · 도화가) 서포터 칭호를 직업마다 200명까지
     python tools/Collect-Phase2Armory.py --recheck              # 받은 캐릭터 전부를 recheck/<오늘>/에 다시 받기 (원본은 그대로, 전투력 갱신 지연 걸러내기용)
+    python tools/Collect-Phase2Armory.py --fresh 1200           # 받은 원정대와 겹치지 않는 새 캐릭터를 armory_fresh/에 1200명까지 (계수 검증용, 끊기면 이어받음)
 종료 코드: 0 = 성공, 1 = 일부 실패, 2 = 실행 오류 (키 없음 등)
 """
 import argparse          # 명령줄 인자
@@ -24,6 +25,7 @@ import hashlib           # 캐릭터 이름 해시
 import importlib.util    # 같은 폴더 도구 모듈 불러오기
 import json              # 무기고 저장
 import os                # 경로
+import random            # 시작 이름 섞기
 import sys               # 종료 코드 · 출력 인코딩
 import time              # 요청 간격 · 받은 시각
 import urllib.error      # HTTP 오류 구분
@@ -37,6 +39,29 @@ NAMES_PATH = os.path.join(OUT_DIR, 'names.json')                                
 RECHECK_ROOT = os.path.join(ROOT, 'Verify', 'combat_phase2', 'recheck')                     # 다시 받기 저장 위치 (날짜 폴더, gitignore)
 SUPPORTER_TITLES = {'바드': '절실한 구원', '홀리나이트': '축복의 오라', '발키리': '해방자', '도화가': '만개'}   # 서포터 직업 → 서포터 아크 패시브 칭호 (Fit-Phase2Combat.py와 같음)
 SUPPORTER_PROGRESS_EVERY = 10                                                               # 서포터 수집 진행 표시 간격
+FRESH_DIR = os.path.join(ROOT, 'Verify', 'combat_phase2', 'armory_fresh')                   # 새 캐릭터 저장 위치 (gitignore)
+FRESH_TRIED_PATH = os.path.join(FRESH_DIR, 'tried.json')                                    # 이미 물어본 시작 이름 (끊겼을 때 이어받기, gitignore)
+FRESH_PER_ROSTER = 4                                                                        # 원정대 하나에서 받을 최대 캐릭터 수 (한 사람에게 쏠리지 않게)
+FRESH_INTERVAL_SECONDS = 0.66                                                                # 새 캐릭터 요청 시작 간격 (분당 약 90회, 제한 100회 아래)
+FRESH_EXPLORE_RATE = 0.2                                                                    # 잘 나오는 뒷말만 쓰지 않고 아무 뒷말이나 시험하는 비율
+FRESH_PROGRESS_EVERY = 25                                                                   # 새 캐릭터 진행 표시 간격
+FRESH_SEED = 20261227                                                                       # 시작 이름 섞기 고정 씨앗
+FRESH_PREFIXES = ('꼬마 아기 작은 큰 귀요미 귀여운 예쁜 멋진 검은 하얀 빨간 파란 푸른 붉은 은빛 금빛 달빛 별빛 새벽 아침 저녁 노을 여름 겨울 가을 봄날 바람 구름 하늘 바다 '
+                  '눈꽃 벚꽃 장미 딸기 사과 포도 레몬 망고 복숭아 자몽 수박 감자 고구마 옥수수 당근 양파 마늘 김치 만두 떡볶이 라면 치킨 피자 초코 커피 우유 치즈 버터 '
+                  '고양이 강아지 토끼 여우 늑대 호랑이 사자 판다 펭귄 수달 다람쥐 햄스터 오리 병아리 참새 부엉이 나비 잠자는 배고픈 졸린 화난 웃는 행복한 슬픈 외로운 '
+                  '천재 바보 초보 고수 전설 최강 무적 폭풍 번개 얼음 불꽃 강철 황금 다이아 루비 진주 유리 종이 인형 마법 요정 천사 악마 유령 용사 왕자 공주 대왕 할머니 할아버지 '
+                  '엄마 아빠 언니 오빠 누나 막내 선생 박사 사장 부장 백수 직장인 퇴근 월급 주말 휴가 낮잠 야근 '
+                  '하얀눈 첫눈 소나기 무지개 안개 이슬 서리 햇살 햇님 달님 별님 은하수 우주 지구 화성 목성 토성 혜성 유성 태양 보름달 초승달 그믐 자정 정오 오후 '
+                  '튤립 국화 백합 민들레 해바라기 라일락 수국 동백 매화 연꽃 소나무 대나무 단풍 낙엽 도토리 밤톨 호두 땅콩 아몬드 캐슈넛 호박 오이 가지 토마토 상추 배추 무우 '
+                  '김밥 순대 튀김 어묵 우동 돈까스 카레 짜장 짬뽕 탕수육 냉면 국밥 삼겹살 곱창 족발 보쌈 갈비 불고기 비빔밥 계란 두부 된장 고추장 간장 소금 설탕 후추 꿀단지 '
+                  '케이크 쿠키 도넛 마카롱 와플 푸딩 젤리 사탕 껌딱지 콜라 사이다 맥주 소주 막걸리 와인 녹차 홍차 라떼 모카 카푸치노 에스프레소 빙수 팥빵 식빵 호빵 붕어빵 '
+                  '돌고래 고래 상어 문어 오징어 새우 가재 거북이 개구리 도마뱀 공룡 코끼리 기린 하마 코알라 캥거루 다람이 너구리 두더지 고슴도치 비둘기 까치 까마귀 독수리 올빼미 '
+                  '검정 분홍 보라 초록 노랑 하양 주황 남색 회색 민트 핑크 블랙 화이트 레드 블루 실버 골드 라임 체리 베리 로즈 루나 스텔라 제로 '
+                  '느린 빠른 강한 약한 착한 나쁜 이상한 수상한 평범한 특별한 완벽한 게으른 부지런한 똑똑한 멍청한 용감한 겁많은 조용한 시끄러운 뜨거운 차가운 따뜻한 시원한 달콤한 매콤한').split()   # 흔한 닉네임 앞말
+FRESH_SUFFIXES = ('바드 홀나 도화가 발키리 소서 블레이드 데모닉 리퍼 버서커 디트 워로드 슬레이어 배마 인파 기공 창술 스커 브커 블래 호크 건슬 데헌 스카 서머너 알카 기상 환수 '
+                  '법사 전사 암살 총잡이 누나 언니 아빠 엄마 이 님 짱 맨 킹 왕 냥 멍 콩 별 꽃 '
+                  '블레 소울 브레 스트 디스트 홀리 도화 발키 환수사 기상술사 창술사 기공사 인파이터 배틀 가디언 나이트 요정 소녀 소년 공주 왕자 토끼 고양이 곰 달 비 눈 봄 '
+                  '맛 빵 떡 단 러버 마스터 도둑 장인 요리사 박사').split()   # 흔한 닉네임 뒷말 (직업 줄임말 포함)
 PROGRESS_EVERY = 100                                                                        # 다시 받기 진행 표시 간격
 ARMORY_URL = 'https://developer-lostark.game.onstove.com/armories/characters/{}'            # 무기고 전체
 SIBLINGS_URL = 'https://developer-lostark.game.onstove.com/characters/{}/siblings'          # 원정대 목록
@@ -190,6 +215,91 @@ def collect_supporters(api_key: str, names_table: dict, target: int, seeds: list
     return EXIT_OK if failed == 0 else EXIT_PARTIAL
 
 
+class FreshStarts:
+    """시작 이름 후보: 앞말 × 뒷말 조합을 뒷말별로 모아 두고, 새 캐릭터가 잘 나온 뒷말부터 꺼냄 (고정 씨앗)"""
+
+    def __init__(self, tried: set):
+        self.random = random.Random(FRESH_SEED)                                             # 고정 씨앗 난수
+        self.groups = {}                                                                    # 뒷말 → 남은 이름
+        for suffix in ('',) + tuple(dict.fromkeys(FRESH_SUFFIXES)):                         # 뒷말마다 ('' = 앞말 단독)
+            names = [prefix + suffix for prefix in dict.fromkeys(FRESH_PREFIXES) if prefix + suffix not in tried]   # 안 물어본 이름
+            self.random.shuffle(names)                                                      # 섞기
+            self.groups[suffix] = names
+        self.score = {suffix: [1, 2] for suffix in self.groups}                             # 뒷말별 [나온 캐릭터, 물어본 수] (시작 값은 골고루 시험하게)
+
+    def take(self):
+        """다음 (이름, 뒷말), 다 썼으면 (None, '')"""
+        left = [suffix for suffix, names in self.groups.items() if names]                   # 이름이 남은 뒷말
+        if not left: return None, ''                                                        # 다 씀
+        explore = self.random.random() < FRESH_EXPLORE_RATE                                 # 아무 뒷말이나 시험할지
+        suffix = self.random.choice(left) if explore else max(left, key=lambda item: self.score[item][0] / self.score[item][1])   # 뒷말 고르기
+        return self.groups[suffix].pop(), suffix
+
+    def learn(self, suffix: str, found: int):
+        """이 뒷말에서 나온 새 캐릭터 수 기록"""
+        self.score[suffix][0] += found; self.score[suffix][1] += 1
+
+
+class Pacer:
+    """요청 시작 간격 맞추기 (응답이 오래 걸린 만큼은 덜 쉼)"""
+
+    def __init__(self): self.last = 0.0                                                     # 마지막 요청 시각
+
+    def wait(self):
+        time.sleep(max(0.0, self.last + FRESH_INTERVAL_SECONDS - time.monotonic()))         # 모자란 만큼만 쉼
+        self.last = time.monotonic()
+
+
+def collect_fresh(api_key: str, known: set, target: int, max_tries: int) -> int:
+    """받은 원정대와 겹치지 않는 새 캐릭터 모으기 (공식 API만, 원정대마다 FRESH_PER_ROSTER명까지)"""
+    os.makedirs(FRESH_DIR, exist_ok=True)                                                   # 저장 폴더
+    names_path = os.path.join(FRESH_DIR, os.path.basename(NAMES_PATH))                      # 새 캐릭터 이름 ↔ 해시 표
+    table = json.load(open(names_path, encoding='utf-8')) if os.path.exists(names_path) else {}   # 이어받기
+    tried = set(json.load(open(FRESH_TRIED_PATH, encoding='utf-8'))) if os.path.exists(FRESH_TRIED_PATH) else set()   # 물어본 이름
+    seen, count, rosters, asked, failed = set(table.values()), len(table), 0, 0, 0          # 본 이름 · 받은 수 · 쓴 원정대 · 물어본 수 · 실패
+    starts, pacer = FreshStarts(tried), Pacer()                                             # 후보 · 요청 간격
+    while count < target and asked < max_tries:                                             # 다 모으거나 시도 한도까지
+        start, suffix = starts.take()                                                       # 다음 후보
+        if start is None: break                                                             # 후보를 다 씀
+        if start in seen: continue                                                          # 이미 본 원정대
+        asked += 1
+        pacer.wait()                                                                        # 호출 간격
+        try:
+            siblings = request_json(SIBLINGS_URL.format(urllib.parse.quote(start)), api_key) or []   # 원정대 목록 (없는 이름이면 빈 값)
+        except Exception as error:                                                          # 이 이름만 실패
+            failed += 1
+            print(f'[FAIL] 원정대 {name_hash(start)}: {error}', flush=True)
+            continue
+        tried.add(start)                                                                    # 물어봄
+        members = [sibling.get('CharacterName') or '' for sibling in siblings]              # 원정대 이름
+        if not members or known.intersection(members) or seen.intersection(members):        # 없는 이름 · 기존 표본 · 이미 받은 원정대면 뺌
+            starts.learn(suffix, 0); continue
+        seen.update(members)                                                                # 다시 안 봄
+        fits = [sibling['CharacterName'] for sibling in siblings if item_level(sibling.get('ItemAvgLevel')) >= MIN_ITEM_LEVEL]   # 1700 이상
+        random.Random(name_hash(start)).shuffle(fits)                                       # 높은 캐릭터만 뽑히지 않게 섞음
+        starts.learn(suffix, len(fits[:FRESH_PER_ROSTER]))                                  # 뒷말 성적
+        rosters += bool(fits)                                                               # 쓸 수 있는 원정대
+        for name in fits[:FRESH_PER_ROSTER]:                                                # 캐릭터마다
+            if count >= target: break                                                       # 다 모음
+            pacer.wait()                                                                    # 호출 간격
+            try:
+                armory = request_json(ARMORY_URL.format(urllib.parse.quote(name)), api_key) or {}   # 무기고 전체
+            except Exception as error:                                                      # 이 캐릭터만 실패
+                failed += 1
+                print(f'[FAIL] 무기고 {name_hash(name)}: {error}', flush=True)
+                continue
+            profile = armory.get('ArmoryProfile') or {}                                     # 프로필
+            if item_level(profile.get('ItemAvgLevel')) < MIN_ITEM_LEVEL or not profile.get('CombatPower'): continue   # 1700 미만 · 전투력 없음
+            armory['FetchedAt'] = time.strftime('%Y-%m-%d %H:%M:%S')                        # 받은 시각
+            with open(os.path.join(FRESH_DIR, f'{name_hash(name)}.json'), 'w', encoding='utf-8') as handle: json.dump(armory, handle, ensure_ascii=False)   # 저장
+            table[name_hash(name)] = name; count += 1                                       # 해시 표 · 받은 수
+            if count % FRESH_PROGRESS_EVERY == 0: print(f'[OK] 새 캐릭터 {count}/{target}명 · 원정대 {rosters}개 · 물어본 이름 {asked}개', flush=True)   # 진행 표시 (이름 없음)
+        with open(names_path, 'w', encoding='utf-8') as handle: json.dump(table, handle, ensure_ascii=False)   # 끊겨도 이어받게 저장
+        with open(FRESH_TRIED_PATH, 'w', encoding='utf-8') as handle: json.dump(sorted(tried), handle, ensure_ascii=False)   # 물어본 이름 저장
+    print(f'새 캐릭터 수집 완료 · {count}/{target}명 · 원정대 {rosters}개 · 물어본 이름 {asked}개 · 실패 {failed}', flush=True)
+    return EXIT_OK if failed == 0 and count >= target else EXIT_PARTIAL                     # 덜 모였으면 일부 실패
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description='2부 전투력 계수용 무기고 모으기')
     parser.add_argument('--limit', type=int, default=DEFAULT_LIMIT, help='이번에 받을 최대 캐릭터 수')
@@ -197,6 +307,8 @@ def main() -> int:
     parser.add_argument('--seed', nargs='*', default=[], help='시작 이름 더하기')
     parser.add_argument('--recheck', action='store_true', help='받은 캐릭터 전부를 recheck/<오늘>/에 다시 받기')
     parser.add_argument('--supporters', type=int, default=0, help='서포터 4직업을 직업마다 이 수까지 (서포터 칭호 기준)')
+    parser.add_argument('--fresh', type=int, default=0, help='받은 원정대와 겹치지 않는 새 캐릭터를 이 수까지 armory_fresh/에')
+    parser.add_argument('--max-tries', type=int, default=10**9, help='--fresh에서 물어볼 최대 시작 이름 수')
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding='utf-8')                                                # 한글 출력
 
@@ -207,6 +319,7 @@ def main() -> int:
 
     os.makedirs(OUT_DIR, exist_ok=True)                                                     # 저장 폴더
     names_table = json.load(open(NAMES_PATH, encoding='utf-8')) if os.path.exists(NAMES_PATH) else {}   # 해시 → 이름
+    if args.fresh > 0: return collect_fresh(api_key, set(names_table.values()) | set(seed_names([])), args.fresh, args.max_tries)   # 새 캐릭터 (기존 표본 · 시작 이름의 원정대 제외)
     if args.supporters > 0: return collect_supporters(api_key, names_table, args.supporters, args.seed)   # 서포터 집중 수집
     if args.recheck: return recheck(api_key, names_table, args.limit if args.limit != DEFAULT_LIMIT else len(names_table))   # 다시 받기 (한도 기본 = 전부)
     queue = seed_names(args.seed)                                                           # 처리할 이름 (앞에서부터)

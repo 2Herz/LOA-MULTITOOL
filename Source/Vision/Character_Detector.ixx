@@ -10,6 +10,7 @@ import LostArkMultiTool.Vision.TextRecognizer;  // 글자 인식 가져오기
 // 2) 머리 위 이름표: 내 이름만 연한 노란색 → 색으로 잘라 기억한 모양과 비교 (OCR 없음, 가장 빠름)
 // 3) 처음 보는 이름표: 이름표만 3배로 OCR → 원정대 이름과 맞으면 그 모양을 기억
 // 4) 캐릭터 정보 창(P): "Lv." 줄 바로 위가 이름 (화면 전체 OCR, 이름표가 안 보일 때)
+//    이름표로 찾았어도 화면 전체를 읽는 차례에는 정보 창을 먼저 믿음 (이름표를 잘못 읽어도 정보 창을 열면 바로잡힘)
 // 5) 캐릭터 선택 화면: 아래쪽 "게임시작" · "서버 선택" 같은 버튼 글자 → 아직 접속 전이라 캐릭터를 정하지 않음 (화면 전체 OCR, 정보 창 · 이름표보다 먼저)
 // - 이름 비교는 한글 자모(초성 · 중성 · 종성) 단위 → "숡"을 "숙"으로 읽는 OCR 실수는 한 글자 차이로 봄
 // - 직접 고른 캐릭터(별칭): OCR이 늘 다르게 읽는 이름은 "읽은 글자 → 캐릭터" 짝으로 기억해 정확히 같으면 바로 알아봄
@@ -44,6 +45,7 @@ export namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 �
         bool m_hasUnknownPlate{};                                   // 내 이름표는 보이지만 누군지 모름 (모양은 기억 대기 → 직접 고르면 기억)
         std::optional<PixelRect> m_plateBounds;                     // 찾은 내 이름표 위치 (설정 탭 미리 보기용)
         bool m_isFullScanned{};                                     // 이번에 화면 전체 OCR을 돌렸는지 (선택 화면인지 확인했는지, Detect만 채움)
+        bool m_isExact{};                                           // 읽은 글자가 이름과 똑같았는지 (이름표만 채움, 비슷하게 맞춘 이름은 덜 믿음)
     };
 
     // 별칭 하나 (OCR이 읽은 글자 → 원정대 캐릭터 이름)
@@ -65,12 +67,14 @@ export namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 �
         static constexpr int ITEM_LEVEL_SCALE{ 100 };                                  // 아이템 레벨 소수 둘째 자리까지 정수로
 
         // 원정대 이름 · 별칭 · 이름표 모양 기억 (기억이 없으면 모양 비교 · 학습을 하지 않음)
-        CharacterDetector(std::vector<std::wstring> names, std::vector<CharacterAlias> aliases = {}, std::shared_ptr<NameplateMemory> memory = nullptr);
+        // itemLevels: 저장된 아이템 레벨 (이름과 같은 순서, 정보 창에서 비슷한 이름을 가릴 때만 씀, 비면 안 씀)
+        CharacterDetector(std::vector<std::wstring> names, std::vector<CharacterAlias> aliases = {}, std::shared_ptr<NameplateMemory> memory = nullptr, std::vector<double> itemLevels = {});   // 생성자
 
         [[nodiscard]] bool HasNames() const noexcept;                  // 비교할 이름이 있는지
 
         // 프레임 한 장 읽기 (감시 스레드에서만), isFullScanAllowed가 false면 화면 전체 OCR(정보 창 찾기)을 건너뜀 (무거워서 가끔만)
-        // isVerifyRequired: 시작 · 로딩 직후처럼 아직 선택 화면이 아닌지 모를 때 → 이름표로 이름을 찾아도 화면 전체 OCR까지 보고 선택 화면이면 SIGNAL_LOBBY (isFullScanAllowed일 때만)
+        // isFullScanAllowed면 이름표로 이름을 찾아도 화면 전체를 봄 → 선택 화면이면 SIGNAL_LOBBY, 정보 창이 열려 있으면 정보 창 이름이 먼저
+        // isVerifyRequired: 시작 · 로딩 직후 (지금은 화면 전체를 보면 늘 확인하므로 결과가 같음, 부르는 쪽 형식 유지용)
         [[nodiscard]] CharacterReading Detect(const FrameImage& frame, const TextRecognizer& text, bool isFullScanAllowed = true, bool isVerifyRequired = false) const;
 
         // OCR 결과 해석 (위치는 프레임 기준, frame이 있으면 이름표 글자색도 봄, 자체 검사용으로도 공개)
@@ -86,8 +90,14 @@ export namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 �
         [[nodiscard]] static bool IsLobbyScreen(const TextResult& text, int frameHeight);                   // 캐릭터 선택 화면인지 (아래쪽 버튼 글자 두 개 이상)
 
     private:
+        // 2부 정보 창 읽기 (제목 위치 기준), 원정대 이름이 아니면 nullopt + unknownName에 읽은 글자
+        [[nodiscard]] std::optional<CharacterReading> ReadPart2Window(const FrameImage& frame, const TextRecognizer& text, const PixelRect& title, std::wstring& unknownName) const;   // 2부 정보 창
+        // 읽은 글자들과 비슷한 이름 중 저장된 레벨이 화면 레벨과 맞는 단 하나의 캐릭터 번호 (없거나 둘 이상이면 nullopt)
+        [[nodiscard]] std::optional<std::size_t> FindByLevel(std::span<const std::wstring> reads, double itemLevel) const;   // 레벨로 가리기
+
         std::vector<std::wstring> m_names;          // 원정대 이름 (원래 글자)
         std::vector<std::wstring> m_compactNames;   // 띄어쓰기를 뺀 비교용 이름 (같은 순서)
+        std::vector<double> m_itemLevels;           // 저장된 아이템 레벨 (이름과 같은 순서, 비어 있을 수 있음)
         std::vector<CharacterAlias> m_aliases;      // 별칭 (읽은 글자는 띄어쓰기 없이)
         std::shared_ptr<NameplateMemory> m_memory;  // 이름표 모양 기억 (화면 스레드와 함께 씀, 잠금은 기억이 함)
     };

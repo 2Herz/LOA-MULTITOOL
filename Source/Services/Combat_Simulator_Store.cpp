@@ -82,6 +82,12 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
         constexpr std::string_view KEY_POLISH{ "Polish" };     // 연마 부위 목표 배열 키
         constexpr std::string_view KEY_REFINE{ "Refine" };     // 슬롯 재련 목표 배열 키
         constexpr std::string_view KEY_STAGE{ "Stage" };       // 목표 재련 단계 키
+        constexpr std::string_view KEY_FROM{ "From" };         // 시작 값 키 (목표를 정할 때의 현재 위상 · 단계 · 레벨 합)
+        constexpr std::string_view KEY_BOOK_FROM{ "BookFrom" };       // 시작 각인서 단계 키
+        constexpr std::string_view KEY_SLOT_FROM{ "SlotFrom" };       // 시작 각인 슬롯 레벨 키
+        constexpr std::string_view KEY_GRADE_FROM{ "GradeFrom" };     // 시작 코어 등급 키
+        constexpr std::string_view KEY_POINTS_FROM{ "PointsFrom" };   // 시작 코어 포인트 키
+        constexpr std::string_view KEY_GEM_STARTS{ "GemStarts" };     // 시작 보석 레벨 배열 키
         constexpr std::string_view KEY_ENGRAVINGS{ "Engravings" };   // 각인 목표 배열 키
         constexpr std::string_view KEY_BOOK{ "Book" };         // 목표 각인서 단계 키
         constexpr std::string_view KEY_SLOT{ "Slot" };         // 목표 각인 슬롯 레벨 키
@@ -93,6 +99,8 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
         constexpr int PHASE_MAX_CORE_POINT{ Models::CombatPhaseData::MAX_ARK_CORE_POINT };         // 2부 코어 최고 포인트
         constexpr int PHASE_MAX_ARK_GEM_LEVEL{ Models::CombatPhaseData::MAX_ARK_GEM_LEVEL };       // 2부 젬 효과 최고 레벨 합
         constexpr int MAX_CORE_INDEX{ static_cast<int>(Models::ARK_CORE_COUNT) - 1 };              // 마지막 코어 칸 번호
+        constexpr int PHASE_MAX_POLISH_STAGE{ Models::CombatPhaseData::MAX_POLISH_STAGE };   // 2부 연마 최고 단계
+        constexpr int PHASE_MAX_GEAR_GRADE{ static_cast<int>(Models::CombatPhaseData::GEAR_GRADE_OPTIONS.size()) - 1 };   // 2부 장비 등급 마지막 칸 번호
         constexpr int PHASE_MAX_REFINE_STAGE{ Models::CombatPhaseData::MAX_REFINE_STAGE };   // 2부 슬롯 재련 최고 단계
         constexpr int PHASE_MAX_GEM_LEVEL{ Models::CombatPhaseData::MAX_GEM_LEVEL };   // 2부 보석 최대 레벨 (성휘 12)
         constexpr int PHASE_MAX_PHASE{ Models::CombatPhaseData::MAX_PHASE };           // 2부 최고 위상
@@ -268,6 +276,29 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
             return Models::CombatExtra::Clamp(extra);  // 입력 범위에 맞춰 보정하고 반환
         }
 
+        // 객체 하나의 칸 모음 (값이 없는 칸은 키도 쓰지 않음)
+        struct ObjectParts  // 객체 칸 모음
+        {
+            std::vector<std::string> m_keys;    // 키 목록
+            std::vector<JSONValue> m_values;    // 값 목록 (키와 같은 순서)
+
+            void Add(std::string_view key, JSONValue value)  // 칸 하나 추가
+            {
+                m_keys.emplace_back(key);  // 키
+                m_values.push_back(std::move(value));  // 값
+            }
+
+            void AddNumber(std::string_view key, const std::optional<int>& value)  // 값이 있을 때만 숫자 칸 추가
+            {
+                if (value.has_value()) Add(key, MakeNumber(*value));  // 없으면 키를 쓰지 않음
+            }
+
+            [[nodiscard]] JSONValue Take()  // 모은 칸 → 객체 (한 번만 부름)
+            {
+                return JSONValue::CreateObject(std::move(m_keys), std::move(m_values));  // 객체 반환
+            }
+        };
+
         // 각인 · 아크 그리드 목표 읽기 (키가 없는 예전 파일이면 빈 목록 = 현재 유지)
         void ReadSetupTargets(const JSONValue& root, CombatPhaseSettings& phase)  // 각인 · 아크 그리드 목표 읽기
         {
@@ -277,6 +308,8 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
                 ReadString(item.FindMember(KEY_NAME), target.m_name);  // 각인 이름
                 target.m_bookLevel = ReadInt(item.FindMember(KEY_BOOK), PHASE_MAX_BOOK_LEVEL);  // 각인서 단계 (없으면 현재 유지)
                 target.m_slotLevel = ReadInt(item.FindMember(KEY_SLOT), PHASE_MAX_SLOT_LEVEL);  // 슬롯 레벨 (없으면 현재 유지)
+                target.m_startBook = ReadInt(item.FindMember(KEY_BOOK_FROM), PHASE_MAX_BOOK_LEVEL);  // 시작 각인서 단계 (없으면 모름)
+                target.m_startSlot = ReadInt(item.FindMember(KEY_SLOT_FROM), PHASE_MAX_SLOT_LEVEL);  // 시작 슬롯 레벨 (없으면 모름)
                 if (!target.m_name.empty()) phase.m_engravingTargets.push_back(std::move(target));  // 이름을 읽었을 때만 추가
             }
             for (const JSONValue& item : root.FindMember(KEY_ARK_CORES).GetItems())  // 코어 목표마다
@@ -288,6 +321,8 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
                 ReadString(item.FindMember(KEY_NAME), target.m_name);  // 코어 이름
                 if (const std::optional<int> grade{ ReadInt(item.FindMember(KEY_GRADE), MAX_CORE_GRADE) }; grade.has_value()) target.m_grade = static_cast<Models::ArkCoreGrade>(*grade);  // 등급 (유물 · 고대가 아니면 복원할 때 거름)
                 target.m_points = ReadInt(item.FindMember(KEY_POINTS), PHASE_MAX_CORE_POINT);  // 포인트 (없으면 현재 유지)
+                if (const std::optional<int> start{ ReadInt(item.FindMember(KEY_GRADE_FROM), MAX_CORE_GRADE) }; start.has_value()) target.m_startGrade = static_cast<Models::ArkCoreGrade>(*start);  // 시작 등급 (없으면 모름)
+                target.m_startPoints = ReadInt(item.FindMember(KEY_POINTS_FROM), PHASE_MAX_CORE_POINT);  // 시작 포인트 (없으면 모름)
                 phase.m_arkCoreTargets.push_back(std::move(target));  // 코어 목표 추가
             }
             for (const JSONValue& item : root.FindMember(KEY_ARK_GEMS).GetItems())  // 젬 효과 목표마다
@@ -297,6 +332,7 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
                 const std::optional<int> level{ ReadInt(item.FindMember(KEY_LEVEL), PHASE_MAX_ARK_GEM_LEVEL) };  // 레벨 합
                 if (target.m_name.empty() || !level.has_value()) continue;  // 이름 · 레벨을 못 읽으면 건너뜀
                 target.m_level = *level;  // 레벨 합 기록
+                target.m_startLevel = ReadInt(item.FindMember(KEY_FROM), PHASE_MAX_ARK_GEM_LEVEL);  // 시작 레벨 합 (없으면 모름)
                 phase.m_arkGemTargets.push_back(std::move(target));  // 젬 효과 목표 추가
             }
         }
@@ -304,17 +340,6 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
         // 각인 · 아크 그리드 목표 쓰기 (바꾼 것이 있는 묶음만 → 안 바꾼 파일은 예전과 같은 모양)
         void WriteSetupTargets(const CombatPhaseSettings& phase, std::vector<std::string>& keys, std::vector<JSONValue>& values)  // 각인 · 아크 그리드 목표 쓰기
         {
-            // 키 · 값 목록 → 객체 하나 (값이 없는 칸은 키도 쓰지 않음)
-            struct ObjectParts  // 객체 칸 모음
-            {
-                std::vector<std::string> m_keys;    // 키 목록
-                std::vector<JSONValue> m_values;    // 값 목록 (키와 같은 순서)
-                void Add(std::string_view key, JSONValue value)  // 칸 하나 추가
-                {
-                    m_keys.emplace_back(key);  // 키
-                    m_values.push_back(std::move(value));  // 값
-                }
-            };
             const auto addArray{ [&keys, &values](std::string_view key, std::vector<JSONValue> items)  // 비어 있지 않은 배열만 추가하는 람다
             {
                 if (items.empty()) return;  // 바꾼 것이 없으면 키를 쓰지 않음
@@ -327,9 +352,11 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
             {
                 ObjectParts parts;  // 객체 칸 목록
                 parts.Add(KEY_NAME, MakeString(target.m_name));  // 각인 이름
-                if (target.m_bookLevel.has_value()) parts.Add(KEY_BOOK, MakeNumber(*target.m_bookLevel));  // 바꾼 각인서 단계
-                if (target.m_slotLevel.has_value()) parts.Add(KEY_SLOT, MakeNumber(*target.m_slotLevel));  // 바꾼 슬롯 레벨
-                engravings.push_back(JSONValue::CreateObject(std::move(parts.m_keys), std::move(parts.m_values)));  // 객체 추가
+                parts.AddNumber(KEY_BOOK, target.m_bookLevel);  // 바꾼 각인서 단계
+                parts.AddNumber(KEY_SLOT, target.m_slotLevel);  // 바꾼 슬롯 레벨
+                parts.AddNumber(KEY_BOOK_FROM, target.m_startBook);  // 시작 각인서 단계
+                parts.AddNumber(KEY_SLOT_FROM, target.m_startSlot);  // 시작 슬롯 레벨
+                engravings.push_back(parts.Take());  // 객체 추가
             }
             addArray(KEY_ENGRAVINGS, std::move(engravings));  // 각인 목표 묶음
 
@@ -340,13 +367,22 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
                 parts.Add(KEY_INDEX, MakeNumber(target.m_slotIndex));  // 코어 칸 번호
                 parts.Add(KEY_NAME, MakeString(target.m_name));  // 코어 이름
                 if (target.m_grade.has_value()) parts.Add(KEY_GRADE, MakeNumber(static_cast<int>(*target.m_grade)));  // 바꾼 등급
-                if (target.m_points.has_value()) parts.Add(KEY_POINTS, MakeNumber(*target.m_points));  // 바꾼 포인트
-                cores.push_back(JSONValue::CreateObject(std::move(parts.m_keys), std::move(parts.m_values)));  // 객체 추가
+                parts.AddNumber(KEY_POINTS, target.m_points);  // 바꾼 포인트
+                if (target.m_startGrade.has_value()) parts.Add(KEY_GRADE_FROM, MakeNumber(static_cast<int>(*target.m_startGrade)));  // 시작 등급
+                parts.AddNumber(KEY_POINTS_FROM, target.m_startPoints);  // 시작 포인트
+                cores.push_back(parts.Take());  // 객체 추가
             }
             addArray(KEY_ARK_CORES, std::move(cores));  // 코어 목표 묶음
 
             std::vector<JSONValue> gems;  // 젬 효과 목표 JSON 목록
-            for (const CombatArkGemTarget& target : phase.m_arkGemTargets) gems.push_back(MakeObject({ { KEY_NAME, MakeString(target.m_name) }, { KEY_LEVEL, MakeNumber(target.m_level) } }));  // 효과 이름 · 레벨 합
+            for (const CombatArkGemTarget& target : phase.m_arkGemTargets)  // 젬 효과 목표마다
+            {
+                ObjectParts parts;  // 객체 칸 목록
+                parts.Add(KEY_NAME, MakeString(target.m_name));  // 효과 이름
+                parts.Add(KEY_LEVEL, MakeNumber(target.m_level));  // 목표 레벨 합
+                parts.AddNumber(KEY_FROM, target.m_startLevel);  // 시작 레벨 합
+                gems.push_back(parts.Take());  // 객체 추가
+            }
             addArray(KEY_ARK_GEMS, std::move(gems));  // 젬 효과 목표 묶음
         }
 
@@ -359,12 +395,17 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
             {
                 phase.m_gemTargets.push_back(ReadInt(level, PHASE_MAX_GEM_LEVEL).value_or(MIN_VALUE));  // 0 ~ 12 (0 = 현재 유지, 매니저가 거름)
             }
+            for (const JSONValue& level : root.FindMember(KEY_GEM_STARTS).GetItems())  // 보석 시작 레벨마다 (키가 없는 예전 파일이면 빈 목록)
+            {
+                phase.m_gemStarts.push_back(ReadInt(level, PHASE_MAX_GEM_LEVEL).value_or(MIN_VALUE));  // 0 ~ 12 (0 = 모름)
+            }
             phase.m_prowessTarget = ReadInt(root.FindMember(KEY_PROWESS), PHASE_MAX_PROWESS);  // 예전 기량 목표 (계산에 안 쓰고 보존만, 숫자가 아니면 없음)
             for (const JSONValue& slot : root.FindMember(KEY_SLOTS).GetItems())  // 마력 주입 슬롯 목표마다
             {
                 CombatPhaseSlotTarget target;  // 슬롯 목표
                 ReadString(slot.FindMember(KEY_TYPE), target.m_type);  // 부위 Type
                 target.m_phase = ReadInt(slot.FindMember(KEY_PHASE), PHASE_MAX_PHASE).value_or(MIN_VALUE);  // 목표 위상 (없으면 0 = 현재 유지)
+                target.m_startPhase = ReadInt(slot.FindMember(KEY_FROM), PHASE_MAX_PHASE);  // 시작 위상 (없으면 모름)
                 for (const JSONValue& line : slot.FindMember(KEY_LINES).GetItems())  // 줄 목표마다
                 {
                     CombatPhaseLineTarget lineTarget;  // 줄 목표
@@ -384,6 +425,10 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
                     ReadString(line, key);  // 종류 키 읽기
                     target.m_lines.push_back(std::move(key));  // 줄 목표 추가
                 }
+                target.m_stage = ReadInt(part.FindMember(KEY_STAGE), PHASE_MAX_POLISH_STAGE);  // 목표 연마 단계 (0 ~ 5로 맞춤, 없으면 현재 유지)
+                target.m_startStage = ReadInt(part.FindMember(KEY_FROM), PHASE_MAX_POLISH_STAGE);  // 시작 연마 단계 (없으면 모름)
+                target.m_grade = ReadInt(part.FindMember(KEY_GRADE), PHASE_MAX_GEAR_GRADE);  // 목표 등급 칸 번호 (예전 파일이면 없음 = 현재 유지)
+                target.m_startGrade = ReadInt(part.FindMember(KEY_GRADE_FROM), PHASE_MAX_GEAR_GRADE);  // 시작 등급 칸 번호 (없으면 모름)
                 phase.m_polishTargets.push_back(std::move(target));  // 부위 목표 추가
             }
             for (const JSONValue& part : root.FindMember(KEY_REFINE).GetItems())  // 슬롯 재련 목표마다 (키가 없는 예전 파일이면 빈 목록 = 현재 유지)
@@ -393,6 +438,7 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
                 const std::optional<int> stage{ ReadInt(part.FindMember(KEY_STAGE), PHASE_MAX_REFINE_STAGE) };  // 목표 단계 (0 ~ 25로 맞춤)
                 if (target.m_type.empty() || !stage.has_value()) continue;  // 부위 · 단계를 못 읽으면 건너뜀 (0단계도 목표가 될 수 있어서 기본값으로 채우지 않음)
                 target.m_stage = *stage;  // 목표 단계 기록
+                target.m_startStage = ReadInt(part.FindMember(KEY_FROM), PHASE_MAX_REFINE_STAGE);  // 시작 재련 단계 (없으면 모름)
                 phase.m_refineTargets.push_back(std::move(target));  // 부위 목표 추가
             }
             ReadSetupTargets(root, phase);  // 각인 · 아크 그리드 목표
@@ -409,20 +455,44 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
                 std::vector<JSONValue> lines;  // 줄 목표 JSON 목록
                 lines.reserve(slot.m_lines.size());  // 개수만큼 메모리 미리 확보
                 for (const CombatPhaseLineTarget& line : slot.m_lines) lines.push_back(MakeObject({ { KEY_KIND, MakeString(line.m_kind) }, { KEY_GRADE, MakeString(line.m_grade) } }));  // 종류 · 등급 이름
-                slots.push_back(MakeObject({ { KEY_TYPE, MakeString(slot.m_type) }, { KEY_PHASE, MakeNumber(slot.m_phase) }, { KEY_LINES, JSONValue::CreateArray(std::move(lines)) } }));  // Type · 위상 · 줄
+                ObjectParts parts;  // 객체 칸 목록
+                parts.Add(KEY_TYPE, MakeString(slot.m_type));  // 부위 Type
+                parts.Add(KEY_PHASE, MakeNumber(slot.m_phase));  // 목표 위상
+                parts.Add(KEY_LINES, JSONValue::CreateArray(std::move(lines)));  // 줄 목표
+                parts.AddNumber(KEY_FROM, slot.m_startPhase);  // 시작 위상 (위상을 바꾼 슬롯만)
+                slots.push_back(parts.Take());  // 객체 추가
             }
             std::vector<JSONValue> polish;  // 연마 부위 목표 JSON 목록
             polish.reserve(phase.m_polishTargets.size());  // 개수만큼 메모리 미리 확보
             for (const CombatPolishPartTarget& part : phase.m_polishTargets)  // 부위 목표마다
             {
-                polish.push_back(MakeObject({ { KEY_TYPE, MakeString(part.m_type) }, { KEY_LINES, MakeStrings(part.m_lines) } }));  // Type · 줄별 종류 키
+                ObjectParts parts;  // 객체 칸 목록
+                parts.Add(KEY_TYPE, MakeString(part.m_type));  // 부위 Type
+                parts.Add(KEY_LINES, MakeStrings(part.m_lines));  // 줄별 종류 키
+                parts.AddNumber(KEY_STAGE, part.m_stage);  // 목표 연마 단계 (바꾼 부위만, 안 바꾸면 예전 형식 그대로)
+                parts.AddNumber(KEY_FROM, part.m_startStage);  // 시작 연마 단계 (바꾼 부위만)
+                parts.AddNumber(KEY_GRADE, part.m_grade);  // 목표 등급 (바꾼 부위만, 안 바꾸면 예전 형식 그대로)
+                parts.AddNumber(KEY_GRADE_FROM, part.m_startGrade);  // 시작 등급 (바꾼 부위만)
+                polish.push_back(parts.Take());  // 객체 추가
             }
             std::vector<JSONValue> refine;  // 슬롯 재련 목표 JSON 목록
             refine.reserve(phase.m_refineTargets.size());  // 개수만큼 메모리 미리 확보
-            for (const CombatRefineTarget& part : phase.m_refineTargets) refine.push_back(MakeObject({ { KEY_TYPE, MakeString(part.m_type) }, { KEY_STAGE, MakeNumber(part.m_stage) } }));  // Type · 목표 단계
+            for (const CombatRefineTarget& part : phase.m_refineTargets)  // 부위 목표마다
+            {
+                ObjectParts parts;  // 객체 칸 목록
+                parts.Add(KEY_TYPE, MakeString(part.m_type));  // 부위 Type
+                parts.Add(KEY_STAGE, MakeNumber(part.m_stage));  // 목표 단계
+                parts.AddNumber(KEY_FROM, part.m_startStage);  // 시작 단계
+                refine.push_back(parts.Take());  // 객체 추가
+            }
 
             std::vector<std::string> keys{ std::string{ KEY_CHARACTER_NAME }, std::string{ KEY_GEM_TARGETS } };  // 키 목록 (캐릭터 · 보석)
             std::vector<JSONValue> values{ MakeString(phase.m_characterName), MakeNumbers(phase.m_gemTargets) };  // 값 목록
+            if (!phase.m_gemStarts.empty())  // 보석 시작 레벨이 있으면 (보석 목표를 바꿨을 때만)
+            {
+                keys.emplace_back(KEY_GEM_STARTS);  // 키 추가
+                values.push_back(MakeNumbers(phase.m_gemStarts));  // 값 추가
+            }
             if (phase.m_prowessTarget.has_value())  // 기량 목표가 있으면
             {
                 keys.emplace_back(KEY_PROWESS);  // 키 추가

@@ -166,7 +166,10 @@ def update_status(options) -> None:
             if state == 'done' and not step.get('end'): step['end'] = now_text()
             if state != 'done': step.pop('end', None)
             step['state'] = state
-    if options.agent is not None: status['agents'] = [dict(zip(('name', 'role', 'path'), item.split('|')), since=now_text()) for item in options.agent if item]
+    if options.agent is not None:                                                  # 담당 바꾸기 (같은 일을 계속하면 맡은 시각 유지)
+        since = {(agent.get('name'), agent.get('role')): agent.get('since') for agent in status.get('agents', [])}
+        agents = [dict(zip(('name', 'role', 'path'), item.split('|'))) for item in options.agent if item]
+        status['agents'] = [dict(agent, since=since.get((agent.get('name'), agent.get('role'))) or now_text()) for agent in agents]
     if options.log is not None: status['log'] = dict(zip(('title', 'path'), options.log.split('|', 1))) if options.log else None
     if options.done:                                                               # 끝
         for step in status['steps']: step['state'] = 'done'; step.setdefault('end', now_text())

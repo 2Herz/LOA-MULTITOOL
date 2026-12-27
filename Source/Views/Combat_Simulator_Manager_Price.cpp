@@ -16,6 +16,8 @@ import LostArkMultiTool.Models.CharacterArmory;  // 캐릭터 무기고 모델 �
 import LostArkMultiTool.Models.CombatPhaseData;  // 2부 수치 데이터 가져오기 (위상 · 보석 범위)
 import LostArkMultiTool.Models.GemCatalog;  // 거래소 보석 이름 가져오기
 import LostArkMultiTool.Models.InfusionData;  // 마력핵 시세 키 가져오기
+import LostArkMultiTool.Models.RefineData;  // 재련 재료 시세 키 가져오기
+import LostArkMultiTool.Models.RefinePlan;  // 재련 재료 시세 형식 가져오기
 import LostArkMultiTool.Models.RateLimitState;  // 호출 한도 상태 모델 가져오기
 import LostArkMultiTool.Views.CombatPhaseEditor;  // 2부 목록형 카드 편집기 가져오기
 import LostArkMultiTool.Views.CombatSimulatorDisplay;  // 화면 글자 · 표 행 만들기 가져오기
@@ -38,6 +40,29 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         {
             const Models::GemType* type{ Models::GemCatalog::FindType(level <= Core::APPConstants::RADIANT_GEM_MAX_LEVEL ? RADIANT_GEM_TYPE : STELLAR_GEM_TYPE) };  // 레벨에 맞는 종류
             return type != nullptr ? Models::GemCatalog::MakeItemName(*type, level) : std::string{};  // 이름 (종류 표가 바뀌어 못 찾으면 빈 글자)
+        }
+
+        // 재련 재료 시세 (귀속재료 계산기가 받아 둔 값을 읽기만 함 → API 호출 없음, 모르는 재료는 0)
+        [[nodiscard]] Models::RefinePrices ReadRefinePrices(const MaterialPriceProvider& provider)  // provider = 귀속재료 계산기 시세
+        {
+            Models::RefinePrices prices;  // 결과 (모두 0에서 시작)
+            for (std::size_t index{}; index < Models::RefineData::MATERIAL_COUNT; ++index)  // 재료마다
+            {
+                const std::string_view key{ Models::RefineData::GetMaterialInfo(static_cast<Models::RefineData::RefineMaterial>(index)).m_rosterKey };  // 귀속재료 계산기 키
+                if (!key.empty()) prices.m_prices[index] = provider.FindMaterialPrice(key).value_or(0.0);  // 1개 단가 (골드는 키가 없어 건너뜀)
+            }
+            return prices;  // 시세 반환
+        }
+
+        // 재련 재료 시세가 하나라도 없는지 (골드 제외)
+        [[nodiscard]] bool IsRefinePriceMissing(const MaterialPriceProvider& provider)  // 하나라도 없으면 true
+        {
+            const Models::RefinePrices prices{ ReadRefinePrices(provider) };  // 지금 시세
+            for (std::size_t index{}; index < Models::RefineData::MATERIAL_COUNT; ++index)  // 재료마다
+            {
+                if (index != Models::RefineData::ToIndex(Models::RefineData::RefineMaterial::MATERIAL_GOLD) && prices.m_prices[index] <= 0.0) return true;  // 시세 없는 재료
+            }
+            return false;  // 모두 있음
         }
     }
 
@@ -119,7 +144,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         m_gemPriceRevision = cache.GetPriceRevision();  // 번호 기억
     }
 
-    // 순위 다시 계산: 현재 상태(목표 아님) + 보석 최저가 + 마력핵 시세 → 카드 행
+    // 순위 다시 계산: 현재 상태(목표 아님) + 보석 최저가 + 마력핵 · 재련 재료 시세 → 카드 행
     void CombatSimulatorManager::RefreshEfficiency()
     {
         m_isEfficiencyDirty = false;  // 처리 표시
@@ -144,6 +169,8 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             prices.m_corePrices[group] = m_priceProvider->FindMaterialPrice(Models::InfusionData::GetCoreMaterialKey(static_cast<Data::EnchantGroup>(group)));  // 묶음 마력핵 시세
         }
 
+        if (m_priceProvider != nullptr) prices.m_refinePrices = ReadRefinePrices(*m_priceProvider);  // 재련 재료 (읽기만)
+
         const std::vector<Services::EfficiencyItem> items{ Services::BuildEfficiencyItems(m_current, m_armory->m_gemBounds, prices) };  // 순위 계산
         m_view->ShowEfficiency(BuildEfficiencyRows(items), std::move(empty.m_title), std::move(empty.m_hint));  // 카드 채우기 (행이 없으면 빈 상태 문구)
     }
@@ -167,6 +194,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             {
                 return !m_priceProvider->FindMaterialPrice(Models::InfusionData::GetCoreMaterialKey(slot.m_group)).has_value();  // 묶음 시세 확인
             });
+            note.m_isRefineMissing = !m_current.m_refineParts.empty() && (m_priceProvider == nullptr || IsRefinePriceMissing(*m_priceProvider));  // 재련 부위가 있는데 재료 시세가 하나라도 없는지
         }
         m_view->SetEfficiencyNote(BuildEfficiencyNote(note), note.m_priceError.has_value());  // 안내 줄 반영 (오류면 강조)
     }

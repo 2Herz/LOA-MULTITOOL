@@ -24,12 +24,15 @@ namespace LostArkMultiTool::Core::SelfTest
         {
             CheckCombatCoefficients(reporter);                   // 전투력 계수
             CheckRefineTables(reporter);                         // 재련 표
+            CheckRefineHoldings(reporter);                       // 재련 귀속 재료 · 보유
+            CheckRefineStageStore(reporter);                     // 재련 단계 계산 · 저장
             CheckVersionResource(reporter);                      // 실행 파일 버전 정보
             CheckArmoryParsePaths(reporter, reportPath);         // 무기고 해석 두 경로 · 오류 경로
             CheckVision(reporter);                               // 화면 인식 기반
             CheckCharacterMatching(reporter);                    // 현재 캐릭터 이름 맞추기
             CheckCharacterSamples(reporter, reportPath);         // 현재 캐릭터 실제 화면 샘플
             CheckCharacterPart2Samples(reporter, reportPath);    // 2부 캐릭터 정보 창 샘플
+            CheckCharacterPriority(reporter, reportPath);        // 정보 창 · 이름표 우선순위
             CheckOverlay(reporter);                              // 인게임 오버레이 투명 창
             CheckTextLayoutCache(reporter);                      // 글자 배치 LRU 캐시
             CheckMiniToolPanel(reporter);                        // 인게임 오버레이 미니 모드
@@ -57,10 +60,21 @@ namespace LostArkMultiTool::Core::SelfTest
             CheckPhaseTables(reporter);                          // 2부 수치표
             CheckPhaseModel(reporter, reportPath);               // 2부 상대 모델
             CheckPhaseRefine(reporter, reportPath);              // 2부 추정 계수 · 슬롯 재련 · 역할별 식
+            CheckPolishStage(reporter);                          // 2부 목표 연마 단계 · 저장
+            CheckPolishArmory(reporter, reportPath);             // 2부 연마 부위 찾기 · 장비 표 강조
             CheckPhaseSetup(reporter);                           // 2부 각인 · 아크 그리드 배율 · 잠금
             CheckPhaseSetupStore(reporter);                      // 2부 각인 · 아크 그리드 목표 저장
+            CheckTargetExpiry(reporter);                         // 2부 이미 지나간 목표 버리기
+            CheckPolishSpecial(reporter);                        // 2부 연마 특수
+            CheckGemLevels(reporter);                            // 2부 보석 레벨 경계
+            CheckExcludedText(reporter);                         // 계산 제외 표시 · 배율 이름
+            CheckExcludedLayout(reporter);                       // 폭 1140 계산 제외 카드
+            CheckGearGradeParse(reporter, reportPath);           // 장비 기본 효과 % · 등급 칸
+            CheckGearGrade(reporter);                            // 목표 등급 계산 · 잠금 · 저장
+            CheckGearGradeTable(reporter, reportPath);           // 장비 표 등급 선택
             CheckArmorySetup(reporter, reportPath);              // 2부 각인 · 아크 그리드 해석
             CheckCombatEfficiency(reporter, reportPath);         // 골드당 전투력 순위 (보석 · 위상 · 다시 뽑기)
+            CheckRefineEfficiency(reporter, reportPath);         // 골드당 순위의 재련 항목
             CheckInfusionCharacter(reporter, reportPath);        // 마력 주입 계산기 캐릭터 조회 기반 (축소본)
             CheckBuffRows(reporter, reportPath);                 // 버프 2줄 배치
             CheckBuffRawSamples(reporter, reportPath);           // 버프 박스 없는 원본 (붙은 숫자 자르기)
@@ -85,6 +99,8 @@ namespace LostArkMultiTool::Core::SelfTest
             CheckGoldText(reporter);                             // 골드 글자
             CheckMovedTabLayouts(reporter);                      // 옮긴 탭 배치
             CheckSetupCardText(reporter);                        // 각인 · 아크 그리드 카드 글자 잘림
+            CheckPolishCellText(reporter);                       // 장비 표 연마 칸 글자 잘림
+            CheckRefineText(reporter);                           // 재련 순위 이름 · 재료 표 글자
             CheckFrontierTables(reporter);                       // 가디언 프론티어 보상표
             CheckFrontierCalculator(reporter);                   // 가디언 프론티어 합계 계산
             CheckFrontierStore(reporter);                        // 가디언 프론티어 저장 파일 (임시 폴더)

@@ -13,7 +13,8 @@ export namespace LostArkMultiTool::Views::RefineSimulatorCommon
 
     // ===== 1회 시도 비용 표 =====
     inline constexpr std::array<Models::RefineData::EquipmentKind, Models::RefineData::KIND_COUNT> COST_KIND_ORDER{
-        Models::RefineData::EquipmentKind::KIND_WEAPON, Models::RefineData::EquipmentKind::KIND_ARMOR };   // 표 순서 (무기 7구간 → 방어구 7구간, 행 = 종류 순서 × 구간 수 + 구간)
+        Models::RefineData::EquipmentKind::KIND_WEAPON, Models::RefineData::EquipmentKind::KIND_VAMBRACE, Models::RefineData::EquipmentKind::KIND_ARMOR };   // 묶음 목록 순서 (행 = 시작 단계)
+    inline constexpr std::array<std::wstring_view, Models::RefineData::KIND_COUNT> COST_KIND_NAMES{ L"무기", L"완갑", L"방어구" };   // 묶음 이름 (COST_KIND_ORDER 순서)
 
     // ===== 숫자 표시 =====
     inline constexpr int GOLD_DECIMALS{ 0 };   // 골드 · 수량 소수 자리

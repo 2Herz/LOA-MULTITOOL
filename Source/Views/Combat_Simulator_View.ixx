@@ -14,7 +14,7 @@ import LostArkMultiTool.Views.UI.TextBox;  // 입력 상자 부품 가져오기
 export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내기 시작
 {
     // 장비 표 열 (매니저가 고친 칸을 구분할 때 사용)
-    // 2부 화면: 부위 | 아이템 | 슬롯 재련 | 현재 위상 | 목표 위상 | 연마 (열 이름은 1부 그대로 두고 쓰임새만 바꿈)
+    // 2부 화면: 부위 | 아이템 | 슬롯 재련 | 현재 위상 | 목표 위상 | 목표 연마 (열 이름은 1부 그대로 두고 쓰임새만 바꿈)
     enum class CombatGearColumn : std::size_t
     {
         COLUMN_PART,  // 부위 열
@@ -22,7 +22,7 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         COLUMN_CURRENT_ENHANCEMENT,  // 2부: 슬롯 재련 단계 (읽기 전용, 계산 제외)
         COLUMN_CURRENT_ADVANCED,  // 2부: 현재 위상 (읽기 전용)
         COLUMN_TARGET_ENHANCEMENT,    // 2부: 목표 위상 (마력 주입 부위만 직접 입력)
-        COLUMN_TARGET_ADVANCED,       // 2부: 연마 단계 (읽기 전용, m_isTargetAdvancedEditable이 거짓이면 읽기 전용 모양)
+        COLUMN_TARGET_ADVANCED,       // 2부: 목표 연마 단계 (직접 입력, m_isTargetAdvancedEditable이 거짓이면 읽기 전용 모양)
         COLUMN_COUNT  // 열 개수 (끝 표식)
     };
 
@@ -35,10 +35,16 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         std::wstring m_currentEnhancement;  // 2부: 슬롯 재련 글자
         std::wstring m_currentAdvanced;  // 2부: 현재 위상 글자
         std::wstring m_targetEnhancement;  // 2부: 목표 위상 글자
-        std::wstring m_targetAdvanced;  // 2부: 연마 단계 글자
+        std::wstring m_targetAdvanced;  // 2부: 연마 단계 글자 ("3단계", 바뀌었으면 "3 → 5")
         bool m_isTargetEditable{};               // 목표 칸 입력 가능 (2부: 위상이 있는 마력 주입 부위만)
-        bool m_isTargetAdvancedEditable{};       // 마지막 칸 입력 가능 (2부: 늘 거짓 → 읽기 전용)
+        bool m_isTargetAdvancedEditable{};       // 마지막 칸 입력 가능 (2부: 기본 효과를 읽은 에스더가 아닌 부위)
         bool m_hasChange{};                      // 목표가 현재와 다름 (목표 칸 강조)
+        std::wstring m_targetAdvancedEdit;       // 2부: 연마 칸 편집을 시작할 때 채울 숫자 (목표 단계)
+        bool m_hasAdvancedChange{};              // 2부: 목표 연마가 현재와 다름 (연마 칸만 강조)
+        std::vector<std::wstring> m_gradeChoices;       // 2부: 목표 등급 선택지 (GEAR_GRADE_OPTIONS 순서, 잠긴 부위면 빈 목록)
+        std::optional<std::size_t> m_selectedGrade;     // 2부: 목표 등급이 선택지 중 몇 번째인지
+        std::wstring m_gradeHint;                       // 2부: 이 행을 골랐을 때 등급 선택 상자 옆 안내 (비어 있으면 기본 안내)
+        bool m_hasGradeChange{};                        // 2부: 목표 등급이 현재와 다름 (아이템 칸 강조)
     };
 
     // 보석 표 열
@@ -151,6 +157,7 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         // ===== 사용자 동작 알림 (CombatSimulatorManager가 연결) =====
         void SetOnSearch(std::function<void(const std::wstring& characterName)> onSearch);  // 조회 요청 알림 연결
         void SetOnGearCellEdited(std::function<void(std::size_t row, CombatGearColumn column, const std::wstring& text)> onGearCellEdited);  // 장비 칸 편집 알림 연결
+        void SetOnGearGradeSelected(std::function<void(std::size_t row, std::size_t gradeIndex)> onGearGradeSelected);  // 장비 목표 등급 선택 알림 연결
         void SetOnQualityChanged(std::function<void(const std::wstring& text)> onQualityChanged);  // 무기 품질 변경 알림 연결
         void SetOnGemTargetSelected(std::function<void(std::size_t index)> onGemTargetSelected);  // 보석 목표 선택 알림 연결
         void SetOnGemCellEdited(std::function<void(std::size_t row, const std::wstring& text)> onGemCellEdited);   // 목표 레벨 칸만
@@ -228,6 +235,8 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         void FillEfficiencyGrid(float gridWidth);  // 순위 표 열 너비 맞춤 + 칸 채우기 (내용 · 너비가 바뀌었을 때만)
         [[nodiscard]] EfficiencyWidths MeasureEfficiency(bool isShort) const;  // 글자가 잘리지 않는 열 너비 (실제 글자 폭)
         void FillReadOnlyGrid(ListCard& card, float gridWidth);  // 읽기 전용 표: 열 너비 맞춤 + 긴 글자 줄바꿈 (내용 · 너비가 바뀌었을 때만)
+        void SyncGearGrade();                         // 장비 표에서 고른 행에 맞춰 등급 선택 상자 · 안내 갱신
+        void OnGearGradeChoice();                     // 등급 선택 상자에서 고름
         void SyncCardEditor(std::size_t cardIndex);   // 선택한 행에 맞춰 선택 상자 · 안내 갱신
         void OnCardChoice(std::size_t cardIndex);     // 선택 상자에서 고름
 
@@ -249,6 +258,8 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         UI::Label& m_qualityLabel;  // 기량 안내 글자 (1부 무기 품질 칸 자리)
         UI::TextBox& m_qualityBox;  // 기량 칸 (잠금)
         UI::Grid& m_gemGrid;  // 보석 표
+        UI::ComboBox& m_gearGradeBox;  // 고른 장비 행의 목표 등급 선택 상자
+        UI::Label& m_gearGradeHint;  // 등급 선택 상자 옆 안내
         UI::Grid& m_gearGrid;  // 장비 표
         std::array<ListCard, static_cast<std::size_t>(CombatCard::CARD_COUNT)> m_cards;  // 목록형 카드 배열
         UI::Label& m_noteLabel;  // 추정 안내 글자
@@ -262,6 +273,7 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         Panel m_gemPanel;   // 보석 · 기량 카드
         Panel m_gearPanel;  // 장비 카드
 
+        std::vector<CombatGearRow> m_gearRows;  // 장비 표 행 목록 (고른 행의 등급 선택지를 찾을 때 사용)
         CombatResultText m_result;  // 히어로 · KPI 글자
         std::vector<CombatEfficiencyRow> m_efficiencyRows;  // 순위 행 목록
         std::wstring m_efficiencyEmptyTitle;  // 순위가 없을 때 제목
@@ -273,6 +285,7 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
 
         std::function<void(const std::wstring&)> m_onSearch;  // 조회 알림 콜백
         std::function<void(std::size_t, CombatGearColumn, const std::wstring&)> m_onGearCellEdited;  // 장비 칸 편집 알림 콜백
+        std::function<void(std::size_t, std::size_t)> m_onGearGradeSelected;  // 장비 목표 등급 선택 알림 콜백 (행 · 등급 칸 번호)
         std::function<void(const std::wstring&)> m_onQualityChanged;  // 무기 품질 변경 알림 콜백
         std::function<void(std::size_t)> m_onGemTargetSelected;  // 보석 목표 선택 알림 콜백
         std::function<void(std::size_t, const std::wstring&)> m_onGemCellEdited;  // 보석 칸 편집 알림 콜백

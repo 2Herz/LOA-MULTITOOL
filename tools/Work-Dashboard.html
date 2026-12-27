@@ -44,6 +44,8 @@ ol li.done{color:var(--ink)}
 .feed .item{display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:8px;padding:5px 0;border-top:1px solid var(--line);font-size:13px}
 .feed .item:first-child{border-top:0}
 .big{font-size:28px;font-weight:700;line-height:1.1}
+.clock{text-align:right;white-space:nowrap}
+@media (max-width:640px){.clock{text-align:left}}
 .chart{position:relative;margin-top:8px}
 svg{display:block;width:100%;height:120px;overflow:visible}
 .tip{position:absolute;top:0;pointer-events:none;background:var(--ink);color:var(--card);font-size:12px;padding:3px 7px;border-radius:5px;white-space:nowrap;transform:translateX(-50%);display:none}
@@ -59,7 +61,7 @@ pre{margin:0;font:12px/1.55 Consolas,"D2Coding",monospace;white-space:pre-wrap;o
 <main>
 <div class="off wide" id="off">⚠ 현황판 연결이 끊겼어요. 아래는 마지막으로 받은 내용이에요.</div>
 <section class="wide">
-  <div class="top"><div><h1 id="title">불러오는 중</h1><div class="sub" id="summary"></div></div><div class="sub num" id="clock"></div></div>
+  <div class="top"><div><h1 id="title">불러오는 중</h1><div class="sub" id="summary"></div></div><div class="clock"><div class="sub" id="clocklabel"></div><div class="big num" id="clock"></div><div class="sub num" id="clockfrom"></div></div></div>
   <div class="meter" role="progressbar" aria-label="전체 진행" aria-valuemin="0" aria-valuemax="100" id="meter"><i id="fill" style="width:0"></i></div>
   <ol id="steps"></ol>
 </section>
@@ -75,27 +77,32 @@ pre{margin:0;font:12px/1.55 Consolas,"D2Coding",monospace;white-space:pre-wrap;o
 const $=id=>document.getElementById(id);
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e};
 const hm=t=>new Date(t*1000).toLocaleTimeString('ko-KR',{hour12:false,hour:'2-digit',minute:'2-digit',second:'2-digit'});
-const span=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?`${h}시간 ${m}분`:m?`${m}분 ${s%60}초`:`${s}초`};
+const span=s=>{s=Math.max(0,Math.floor(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?`${h}시간 ${m}분 ${s%60}초`:m?`${m}분 ${s%60}초`:`${s}초`};
 const iso=t=>new Date(t).getTime()/1000;
+let skew=0;                                                     // 서버 시각 - 브라우저 시각 (초)
+const elapsed=(e,from,before='',after='')=>{e.dataset.from=from;e.dataset.before=before;e.dataset.after=after;return e};   // 시작 시각을 달아 두면 1초마다 다시 씀
+const beat=()=>document.querySelectorAll('[data-from]').forEach(e=>{e.textContent=e.dataset.before+span(Date.now()/1000+skew-e.dataset.from)+e.dataset.after});
 const NS='http://www.w3.org/2000/svg';let points=[];
 function draw(s){
   $('title').textContent=s.title;
   const done=s.steps.filter(x=>x.state==='done').length,n=s.steps.length,now=s.steps.find(x=>x.state==='active');
   const rate=n?Math.round((done+(now?.5:0))/n*100):0;
   $('summary').textContent=s.finished?'모두 끝났어요':n?`${n}단계 중 ${done}단계 완료${now?' · 지금 '+now.name:''}`:'';
-  $('clock').textContent=s.started?`${s.finished?'걸린 시간':'시작한 지'} ${span((s.finished?iso(s.finished):s.now)-iso(s.started))}`:'';
+  skew=s.now-Date.now()/1000;const clock=$('clock');                 // 시계는 서버 응답을 기다리지 않고 1초마다 움직임
+  $('clocklabel').textContent=s.started?(s.finished?'걸린 시간':'시작한 지'):'';$('clockfrom').textContent=s.started?`${hm(iso(s.started))} 시작${s.finished?` · ${hm(iso(s.finished))} 끝`:''}`:'';
+  if(s.started&&!s.finished)elapsed(clock,iso(s.started));else{delete clock.dataset.from;clock.textContent=s.started?span(iso(s.finished)-iso(s.started)):''}
   $('fill').style.width=(s.finished?100:rate)+'%';$('meter').setAttribute('aria-valuenow',s.finished?100:rate);
   $('steps').replaceChildren(...s.steps.map((x,i)=>{const li=el('li',x.state);li.append(el('span','dot',x.state==='done'?'✓':i+1));const b=el('span','',x.name);
-    b.append(el('span','time num',x.state==='done'?(x.start&&x.end&&iso(x.end)-iso(x.start)>1?span(iso(x.end)-iso(x.start)):'완료'):x.state==='active'?`진행 중 · ${span(s.now-iso(x.start))}`:'대기'));li.append(b);return li}));
+    const time=el('span','time num',x.state==='done'?(x.start&&x.end&&iso(x.end)-iso(x.start)>1?span(iso(x.end)-iso(x.start)):'완료'):'대기');if(x.state==='active')elapsed(time,iso(x.start),'진행 중 · ');b.append(time);li.append(b);return li}));
   $('agents').replaceChildren(...(s.agents.length?s.agents.map(a=>{const quiet=a.last?s.now-a.last:null,live=quiet!==null&&quiet<120,row=el('div','agent');row.append(el('div','face'+(live?' live':''),a.name.slice(0,2)));
-    const t=el('div');t.append(el('div','doing',a.activity),el('div','sub num',`${a.name} · ${a.role}`),el('div','sub num',quiet===null?'시작을 기다리는 중':`마지막 움직임 ${span(quiet)} 전`));row.append(t);return row}):[el('div','empty',s.finished?'작업이 끝났어요.':'지금은 민지가 직접 하고 있어요.')]));
+    const t=el('div');t.append(el('div','doing',a.activity),el('div','sub num',`${a.name} · ${a.role}`),a.since?elapsed(el('div','sub num'),iso(a.since),'맡은 지 '):'',quiet===null?el('div','sub num','시작을 기다리는 중'):elapsed(el('div','sub num'),a.last,'마지막 움직임 ',' 전'));row.append(t);return row}):[el('div','empty',s.finished?'작업이 끝났어요.':'지금은 민지가 직접 하고 있어요.')]));
   const files=[...s.files].sort((a,b)=>b.added+b.removed-a.added-a.removed),max=Math.max(1,...files.map(f=>f.added+f.removed));
   $('total').textContent=files.reduce((v,f)=>v+f.added+f.removed,0).toLocaleString()+'줄';
   $('files').replaceChildren(...(files.length?files.map(f=>{const r=el('div','row');r.title=f.name;r.append(el('span','name',f.name.split('/').pop()),el('span','counts num',`+${f.added} −${f.removed}`));const b=el('div','bar');
     for(const [v,c] of [[f.added,'--add'],[f.removed,'--del']])if(v){const i=el('i');i.style.width=`${v/max*100}%`;i.style.background=`var(${c})`;b.append(i)}r.append(b);return r}):[el('div','empty','커밋 안 한 변경이 없어요.')]));
   $('feed').replaceChildren(...(s.feed.length?s.feed.slice(0,10).map(f=>{const d=el('div','item');const sign=v=>(v<0?'−':'+')+Math.abs(v);d.append(el('span','sub',hm(f.time)),el('span','name',f.file.split('/').pop()),el('span','sub',f.added||f.removed?`더한 줄 ${sign(f.added)} · 뺀 줄 ${sign(f.removed)}`:'✓'));return d}):[el('div','empty','현황판을 켠 뒤로 바뀐 파일이 아직 없어요.')]));
   $('logbox').hidden=!s.log;if(s.log){$('logtitle').textContent=`${s.log.title} 로그`;$('log').textContent=s.log.lines.join('\n')||'아직 나온 글자가 없어요.'}
-  points=s.history.length?[...s.history,[s.now,s.history.at(-1)[1]]]:[];chart();
+  points=s.history.length?[...s.history,[s.now,s.history.at(-1)[1]]]:[];chart();beat();
 }
 let scale=null;
 function chart(){const svg=$('svg');svg.replaceChildren();if(points.length<2)return;
@@ -109,7 +116,7 @@ $('chart').addEventListener('pointermove',e=>{if(!scale)return;const r=$('chart'
   const p=points.filter(q=>q[0]<=t).at(-1)||points[0],tip=$('tip');tip.style.display='block';tip.style.left=Math.min(r.width-60,Math.max(60,f*r.width))+'px';tip.textContent=`${hm(t)} · ${p[1].toLocaleString()}줄`});
 $('chart').addEventListener('pointerleave',()=>$('tip').style.display='none');
 async function tick(){try{const r=await fetch('/state');if(!r.ok)throw 0;draw(await r.json());$('off').style.display='none'}catch{$('off').style.display='block'}setTimeout(tick,2000)}
-tick();
+tick();setInterval(beat,1000);
 </script>
 </body>
 </html>

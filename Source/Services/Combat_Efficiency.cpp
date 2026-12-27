@@ -4,7 +4,10 @@ import std;  // 표준 라이브러리 모듈 가져오기
 import LostArkMultiTool.Core.CombatPhaseModel;  // 2부 전투력 상대 모델 가져오기
 import LostArkMultiTool.Models.CombatPhaseData;  // 2부 수치 데이터 가져오기 (위상 · 보석 범위)
 import LostArkMultiTool.Models.InfusionData;  // 마력 주입 확률 · 비용 표 가져오기
+import LostArkMultiTool.Models.RefineData;  // 재련 단계 범위 · 슬롯 종류 가져오기
+import LostArkMultiTool.Models.RefinePlan;  // 재련 슬롯 · 결과 형식 가져오기
 import LostArkMultiTool.Services.InfusionCalculator;  // 위상 평균 주입 수 · 비용 계산 가져오기
+import LostArkMultiTool.Services.RefineCalculator;  // 재련 평균 시도 비용 계산 가져오기
 
 namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
 {
@@ -13,6 +16,8 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
         namespace PhaseData = Models::CombatPhaseData;     // 2부 수치 데이터 (짧게 쓰기)
         namespace InfusionData = Models::InfusionData;     // 마력 주입 확률 (짧게 쓰기)
         namespace Infusion = Services::InfusionCalculator; // 마력 주입 계산 (짧게 쓰기)
+        namespace RefineData = Models::RefineData;         // 재련 표 (짧게 쓰기)
+        namespace Refine = Services::RefineCalculator;     // 재련 계산 (짧게 쓰기)
 
         constexpr double NO_CHANGE_RATIO{ 1.0 };      // 변화 없음 배율
         constexpr double PERCENT_SCALE{ 100.0 };      // 비율 → 퍼센트
@@ -29,6 +34,25 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
         constexpr double ORDERS_ALL_SAME{ 1.0 };        // 세 줄이 모두 같음
         constexpr double ORDERS_TWO_SAME{ 3.0 };        // 두 줄만 같음
         constexpr double ORDERS_ALL_DIFFERENT{ 6.0 };   // 세 줄이 모두 다름
+
+        // 장비 Type ↔ 재련 슬롯 연결 하나
+        struct RefineSlotLink   // 이름으로 슬롯을 찾기 위한 짝
+        {
+            std::string_view m_type;       // API 장비 Type (UTF-8)
+            Models::RefineSlot m_slot{};   // 재련 슬롯
+        };
+
+        // 장비 Type → 재련 슬롯 표 ("어깨" = 예전 API의 견갑 이름)
+        constexpr auto REFINE_SLOT_LINKS{ std::to_array<RefineSlotLink>({   // { 장비 Type, 재련 슬롯 } 목록
+            { "무기", Models::RefineSlot::SLOT_WEAPON },      // 무기
+            { "완갑", Models::RefineSlot::SLOT_VAMBRACE },    // 완갑
+            { "투구", Models::RefineSlot::SLOT_HELMET },      // 투구
+            { "견갑", Models::RefineSlot::SLOT_SHOULDER },    // 견갑
+            { "어깨", Models::RefineSlot::SLOT_SHOULDER },    // 견갑 (예전 이름)
+            { "상의", Models::RefineSlot::SLOT_CHEST },       // 상의
+            { "장갑", Models::RefineSlot::SLOT_GLOVES },      // 장갑
+            { "하의", Models::RefineSlot::SLOT_PANTS },       // 하의
+            { "허리띠", Models::RefineSlot::SLOT_BELT } }) };   // 허리띠
 
         // 줄 하나의 결과 후보 (종류 · 등급 하나, 전투력에 안 들어가는 후보는 하나로 합침)
         struct RerollOption
@@ -248,6 +272,72 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
             items.push_back(std::move(item));   // 항목 추가
         }
 
+        // 에스더 장비인지 (연마 부위 목록의 등급으로 확인, 재련 부위 Type은 서로 겹치지 않음)
+        [[nodiscard]] bool IsEstherPart(const Core::PhaseCombatState& current, std::string_view type)   // type = 장비 Type (UTF-8)
+        {
+            const auto found{ std::ranges::find(current.m_polishParts, type, &Core::PhasePolishPart::m_type) };   // 같은 부위
+            return found != current.m_polishParts.end() && found->m_gradeName == PhaseData::ESTHER_GRADE_NAME;    // 등급이 에스더
+        }
+
+        // 재련 한 단계의 평균 골드 (선택 재료를 넣는 쪽 · 안 넣는 쪽 중 싼 쪽, 시세가 없는 쪽은 뺌 · 둘 다 없으면 골드 없음)
+        void SetRefineGold(EfficiencyItem& item, const EfficiencyPrices& prices)   // item의 골드 · 상태 · 선택 재료 여부를 채움
+        {
+            const Models::RefineCostTable defaultCosts{};   // 비어 있는 표 = 기본 비용
+            std::optional<double> gold;                     // 더 싼 쪽의 골드
+            for (const bool useSupport : { false, true })   // 안 넣음 → 전량 넣음
+            {
+                const std::optional<Models::RefineStageResult> stage{ Refine::CalculateStage(item.m_refineSlot, item.m_from, useSupport, defaultCosts, prices.m_refinePrices) };   // 평균 시도 비용
+                if (!stage.has_value() || stage->m_isPriceMissing) continue;               // 단계를 모르거나 시세가 없는 재료를 씀
+                if (gold.has_value() && stage->m_expectedCost >= *gold) continue;          // 더 싸지 않음 (같으면 안 넣는 쪽)
+                gold = stage->m_expectedCost;         // 더 싼 골드
+                item.m_isSupportUsed = useSupport;    // 그때 선택 재료를 넣는지
+            }
+            SetGold(item, gold);   // 골드 · 상태
+        }
+
+        // D. 재련 한 단계 (평균값, 단계 · 전투력 폭이 같은 방어구는 재료도 같아서 한 줄로 묶음)
+        void AddRefineItems(const Core::PhaseCombatState& current, const EfficiencyPrices& prices, std::vector<EfficiencyItem>& items)   // items 뒤에 붙임
+        {
+            std::vector<EfficiencyItem> refineItems;     // 재련 항목
+            Core::PhaseCombatState changed{ current };   // 슬롯 하나만 바꿔 볼 상태
+            for (std::size_t index{}; index < current.m_refineParts.size(); ++index)   // 재련 부위마다
+            {
+                const Core::PhaseRefinePart& now{ current.m_refineParts[index] };   // 지금 부위
+                const auto link{ std::ranges::find(REFINE_SLOT_LINKS, std::string_view{ now.m_type }, &RefineSlotLink::m_type) };   // 재련 슬롯 찾기
+                if (link == REFINE_SLOT_LINKS.end() || IsEstherPart(current, now.m_type)) continue;                // 모르는 부위 · 재련으로 못 올리는 에스더
+                if (now.m_stage < RefineData::MIN_STAGE || now.m_stage >= RefineData::MAX_STAGE) continue;         // 최고 단계 · 잘못된 단계
+
+                EfficiencyItem item;   // 새 항목
+                item.m_kind = EfficiencyKind::EFFICIENCY_REFINE;   // 재련
+                item.m_refineSlot = link->m_slot;                  // 슬롯
+                item.m_slotName = now.m_type;                      // 부위 이름
+                item.m_from = now.m_stage;                         // 지금 단계
+                item.m_to = now.m_stage + ONE_STEP;                // 다음 단계
+
+                Core::ApplyRefineStage(changed.m_refineParts[index], now, item.m_to);   // 이 슬롯만 한 단계 올림
+                item.m_gainPercent = GetGain(current, changed) * PERCENT_SCALE;         // 오르는 %
+                changed.m_refineParts[index] = now;                                     // 되돌림
+                if (item.m_gainPercent <= GAIN_EPSILON) continue;                       // 안 오르면 뺌
+
+                if (Models::GetSlotKind(item.m_refineSlot) == RefineData::EquipmentKind::KIND_ARMOR)   // 방어구면 묶을 줄 찾기
+                {
+                    const auto same{ std::ranges::find_if(refineItems, [&item](const EfficiencyItem& other)   // 단계 · 전투력 폭이 같은 방어구
+                    {
+                        return Models::GetSlotKind(other.m_refineSlot) == RefineData::EquipmentKind::KIND_ARMOR && other.m_from == item.m_from   // 같은 방어구 묶음이고 시작 단계가 같음
+                            && std::abs(other.m_gainPercent - item.m_gainPercent) <= GAIN_EPSILON;   // 방어구는 슬롯마다 재료가 같아 단계가 같으면 골드도 같음
+                    }) };   // 묶을 줄 찾기 끝
+                    if (same != refineItems.end())   // 이미 있으면
+                    {
+                        ++same->m_count;   // 개수만 늘림
+                        continue;          // 다음 부위
+                    }
+                }
+                SetRefineGold(item, prices);              // 골드 · 상태
+                refineItems.push_back(std::move(item));   // 항목 추가
+            }
+            std::ranges::move(refineItems, std::back_inserter(items));   // 전체 목록에 붙임
+        }
+
         // 정렬 순서 (이득 → 1%당 골드 적은 순 → 시세 없음, 비율이 없는 묶음은 전투력이 많이 오르는 순)
         [[nodiscard]] bool IsBetter(const EfficiencyItem& left, const EfficiencyItem& right) noexcept
         {
@@ -309,6 +399,7 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
             AddPhaseItem(current, slotIndex, prices, items);    // B. 위상
             AddRerollItem(current, slotIndex, prices, items);   // C. 옵션
         }
+        AddRefineItems(current, prices, items);   // D. 재련
         std::ranges::stable_sort(items, IsBetter);   // 순위대로 (같으면 만든 순서 유지)
         return items;   // 순위
     }

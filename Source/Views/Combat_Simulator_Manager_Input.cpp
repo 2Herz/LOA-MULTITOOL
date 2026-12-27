@@ -1,6 +1,6 @@
 module LostArkMultiTool.Views.CombatSimulatorManager;  // 전투력 시뮬레이터 매니저 모듈 구현 파일
 
-// 전투력 시뮬레이터 매니저 중 사용자 입력: 장비 표(목표 재련 · 위상) · 보석 목표 · 마력 주입 줄 · 연마 줄 · 각인과 아크 그리드
+// 전투력 시뮬레이터 매니저 중 사용자 입력: 장비 표(목표 재련 · 위상 · 연마 · 등급) · 보석 목표 · 마력 주입 줄 · 연마 줄 · 각인과 아크 그리드
 
 import std;  // 표준 라이브러리 모듈 가져오기
 import LostArkMultiTool.Core.CharacterArmoryStore;  // 캐릭터 무기고 공용 저장소 가져오기
@@ -44,8 +44,8 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             return static_cast<int>(Core::NumberFormat::ParseNumber(text));  // 숫자로 변환해 반환
         }
 
-        // 목표 재련 입력 글자 → 단계 (0 ~ 25로 맞춤, 비었거나 숫자가 아닌 글자가 섞이면 nullopt = 현재 단계)
-        [[nodiscard]] std::optional<int> ParseRefineStage(std::wstring_view text) noexcept
+        // 목표 재련 · 연마 입력 글자 → 단계 (0 ~ maxStage로 맞춤, 비었거나 숫자가 아닌 글자가 섞이면 nullopt = 현재 단계)
+        [[nodiscard]] std::optional<int> ParseRefineStage(std::wstring_view text, int maxStage) noexcept  // 단계 입력 글자 읽기
         {
             constexpr int DECIMAL_BASE{ 10 };  // 십진수 자리 올림
             const std::wstring_view trimmed{ TrimSpaces(text) };  // 양 끝 공백을 뺀 글자
@@ -55,17 +55,22 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             for (const wchar_t character : trimmed)  // 글자마다
             {
                 if (character < L'0' || character > L'9') return std::nullopt;  // 숫자가 아니면 값 없음
-                stage = std::min(stage * DECIMAL_BASE + static_cast<int>(character - L'0'), Data::MAX_REFINE_STAGE);  // 최고 단계를 넘으면 최고 단계로 (긴 숫자도 넘치지 않음)
+                stage = std::min(stage * DECIMAL_BASE + static_cast<int>(character - L'0'), maxStage);  // 최고 단계를 넘으면 최고 단계로 (긴 숫자도 넘치지 않음)
             }
-            return std::max(stage, Data::MIN_REFINE_STAGE);  // 단계 반환
+            return stage;  // 단계 반환 (숫자만 읽으므로 0 이상)
         }
     }
 
     // ===================== 사용자 입력 =====================
 
-    // 장비 표: 위 8행 = 목표 재련, 마력 주입 슬롯 행 = 목표 위상 입력 → 1 ~ 11로 맞춰서 반영 (다른 칸 · 숫자가 아니면 원래 값으로)
+    // 장비 표: 마지막 열 = 목표 연마, 위 8행 = 목표 재련, 마력 주입 슬롯 행 = 목표 위상 입력 → 1 ~ 11로 맞춰서 반영 (다른 칸 · 숫자가 아니면 원래 값으로)
     void CombatSimulatorManager::OnGearCellEdited(std::size_t row, CombatGearColumn column, const std::wstring& text)
     {
+        if (column == CombatGearColumn::COLUMN_TARGET_ADVANCED)  // 연마 칸이면 (모든 행)
+        {
+            OnPolishCellEdited(row, text);  // 목표 연마 처리
+            return;  // 처리 끝
+        }
         if (column == CombatGearColumn::COLUMN_TARGET_ENHANCEMENT && row < REFINE_ROW_COUNT)  // 슬롯 재련 행의 목표 칸이면
         {
             OnRefineCellEdited(row, text);  // 목표 재련 처리
@@ -90,6 +95,41 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         RefreshResult();  // 결과 갱신
     }
 
+    // 연마 칸: 목표 단계 입력 → 0 ~ 5로 맞춰서 반영 (빈 값 · 문자면 현재 단계로 되돌림, 잠긴 부위 · 안 낀 부위는 무시)
+    void CombatSimulatorManager::OnPolishCellEdited(std::size_t row, const std::wstring& text)  // 목표 연마 입력 처리
+    {
+        if (m_armory == nullptr) return;  // 조회 전이면 무시
+        const std::optional<std::size_t> index{ FindPolishIndex(*m_armory, m_current, row) };  // 이 행의 연마 부위 번호 (귀걸이 · 반지는 순서로 구분)
+        if (!index.has_value() || *index >= m_target.m_polishParts.size())  // 부위를 못 찾으면
+        {
+            RefreshGears();  // 장비 표를 원래 값으로 되돌림
+            return;  // 처리 끝
+        }
+
+        const Core::PhasePolishPart& now{ m_current.m_polishParts[*index] };  // 현재 부위
+        Core::ApplyPolishStage(m_target.m_polishParts[*index], now, ParseRefineStage(text, Data::MAX_POLISH_STAGE).value_or(now.m_stage));  // 목표 단계 반영 (못 읽으면 현재 단계, 잠긴 부위는 그대로)
+        StoreTargets();  // 목표 기록
+        SaveData();  // 파일에 저장
+        RefreshGears();  // 장비 표 갱신
+        RefreshCards();  // 연마 효과 카드(단계) · 계산 제외 카드(고대 안내) 갱신
+        RefreshResult();  // 결과 갱신
+    }
+
+    // 장비 표에서 고른 행의 목표 등급 (연마 목표 단계는 그대로, 잠긴 부위 · 안 낀 부위는 무시)
+    void CombatSimulatorManager::OnGearGradeSelected(std::size_t row, std::size_t gradeIndex)  // 목표 등급 처리
+    {
+        if (m_armory == nullptr) return;  // 조회 전이면 무시
+        const std::optional<std::size_t> index{ FindPolishIndex(*m_armory, m_current, row) };  // 이 행의 부위 번호 (귀걸이 · 반지는 순서로 구분)
+        if (index.has_value() && *index < m_target.m_polishParts.size())  // 부위를 찾았으면
+        {
+            Core::ApplyGearGrade(m_target.m_polishParts[*index], m_current.m_polishParts[*index], gradeIndex);  // 목표 등급 반영 (현재 등급이면 현재 값으로 돌아감)
+            StoreTargets();  // 목표 기록
+            SaveData();  // 파일에 저장
+        }
+        RefreshGears();  // 장비 표 갱신 (못 바꿨으면 선택 표시를 되돌림)
+        RefreshResult();  // 결과 갱신
+    }
+
     // 슬롯 재련 행: 목표 단계 입력 → 0 ~ 25로 맞춰서 반영 (빈 값 · 문자면 현재 단계로 되돌림, 안 낀 부위는 무시)
     void CombatSimulatorManager::OnRefineCellEdited(std::size_t row, const std::wstring& text)
     {
@@ -103,7 +143,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         }
 
         const Core::PhaseRefinePart& now{ m_current.m_refineParts[*index] };  // 현재 부위
-        Core::ApplyRefineStage(m_target.m_refineParts[*index], now, ParseRefineStage(text).value_or(now.m_stage));  // 목표 단계 반영 (못 읽으면 현재 단계)
+        Core::ApplyRefineStage(m_target.m_refineParts[*index], now, ParseRefineStage(text, Data::MAX_REFINE_STAGE).value_or(now.m_stage));  // 목표 단계 반영 (못 읽으면 현재 단계)
         StoreTargets();  // 목표 기록
         SaveData();  // 파일에 저장
         RefreshGears();  // 장비 표 갱신

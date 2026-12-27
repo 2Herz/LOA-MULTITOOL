@@ -18,12 +18,13 @@ namespace LostArkMultiTool::Services::RefineCalculator
         constexpr double LUCKY_PERCENTILE{ 0.10 };                       // 운 좋은 10%
         constexpr double MEDIAN_PERCENTILE{ 0.50 };                      // 중앙값
         constexpr double UNLUCKY_PERCENTILE{ 0.90 };                     // 운 나쁜 10%
+        constexpr double GOLD_UNIT_PRICE{ 1.0 };                         // 골드 1 = 1골드
 
         // 단계 하나를 시뮬레이션에서 빨리 돌리기 위한 값
         struct StageRule
         {
             int m_successRate{};   // 1회 성공 확률 (만분율)
-            int m_gain{};          // 실패 1회 장인의 기운 (만분율)
+            int m_gain{};          // 실패 1회 장인의 기운 (RefineData::ARTISAN_ENERGY_FULL이 100%)
         };
 
         // 백분위 위치의 값 (정렬된 목록, 비면 기본값)
@@ -37,7 +38,7 @@ namespace LostArkMultiTool::Services::RefineCalculator
         }
 
         // 시뮬레이션 결과 (시도 수 · 골드 목록) → 분포
-        [[nodiscard]] Models::RefineDistribution MakeDistribution(std::vector<int> tries, std::vector<double> costs, bool hasCost)
+        [[nodiscard]] Models::RefineDistribution MakeDistribution(std::vector<int> tries, std::vector<double> costs)   // 목록을 정렬해서 쓰므로 값으로 받음
         {
             Models::RefineDistribution distribution;   // 채울 분포
             if (tries.empty()) return distribution;   // 시뮬레이션 없음
@@ -49,7 +50,7 @@ namespace LostArkMultiTool::Services::RefineCalculator
             distribution.m_medianTries = PickPercentile(tries, MEDIAN_PERCENTILE);     // 50%
             distribution.m_unluckyTries = PickPercentile(tries, UNLUCKY_PERCENTILE);   // 90%
 
-            if (!hasCost || costs.empty()) return distribution;   // 비용 미입력이면 시도 수만
+            if (costs.empty()) return distribution;   // 골드 목록이 없으면 시도 수만
             std::ranges::sort(costs);   // 백분위용 정렬
             distribution.m_meanCost = std::accumulate(costs.begin(), costs.end(), 0.0) / static_cast<double>(costs.size());   // 평균 골드
             distribution.m_luckyCost = PickPercentile(costs, LUCKY_PERCENTILE);       // 10% 골드
@@ -58,18 +59,43 @@ namespace LostArkMultiTool::Services::RefineCalculator
             return distribution;
         }
 
-        // 재료 1개의 골드 환산 단가 (귀속이면 0)
-        [[nodiscard]] double GetUnitCost(const Models::RefinePrices& prices, RefineMaterial material) noexcept
+        // 재료 1개의 골드 환산 단가 (귀속 여부와 상관없음 → 귀속은 살 수량에서만 반영)
+        [[nodiscard]] double GetUnitPrice(const Models::RefinePrices& prices, RefineMaterial material) noexcept   // 1개당 골드
         {
-            const std::size_t index{ RefineData::ToIndex(material) };   // 배열 번호
-            return prices.m_isBound[index] ? 0.0 : prices.m_prices[index];   // 귀속 = 0
+            return material == RefineMaterial::MATERIAL_GOLD ? GOLD_UNIT_PRICE : prices.m_prices[RefineData::ToIndex(material)];   // 골드는 항상 1
         }
 
-        // 거래 재료인데 시세가 없는지 (골드 · 귀속 제외)
-        [[nodiscard]] bool IsPriceMissing(const Models::RefinePrices& prices, RefineMaterial material) noexcept
+        // 재료 묶음 → 골드 환산 (보유 반영 전)
+        [[nodiscard]] double GetMaterialCost(const Models::MaterialAmounts& amounts, const Models::RefinePrices& prices) noexcept   // 재료마다 수량 × 단가를 더함
         {
-            const std::size_t index{ RefineData::ToIndex(material) };   // 배열 번호
-            return material != RefineMaterial::MATERIAL_GOLD && !prices.m_isBound[index] && prices.m_prices[index] <= 0.0;   // 시세 0인 거래 재료
+            double cost{};   // 합계
+            for (std::size_t index{}; index < RefineData::MATERIAL_COUNT; ++index)   // 재료마다
+            {
+                cost += amounts[index] * GetUnitPrice(prices, static_cast<RefineMaterial>(index));   // 수량 × 단가
+            }
+            return cost;   // 골드 합계 돌려줌
+        }
+
+        // 비용이 드는데 시세가 없는 재료가 있는지
+        [[nodiscard]] bool HasMissingPrice(const Models::MaterialAmounts& amounts, const Models::RefinePrices& prices) noexcept   // amounts = 비용이 드는 수량
+        {
+            for (std::size_t index{}; index < RefineData::MATERIAL_COUNT; ++index)   // 재료마다
+            {
+                if (amounts[index] > 0.0 && GetUnitPrice(prices, static_cast<RefineMaterial>(index)) <= 0.0) return true;   // 시세 0인 재료를 씀
+            }
+            return false;   // 모두 시세가 있음
+        }
+
+        // 필요한 재료 묶음 → 비용을 내야 하는 수량 묶음 (귀속 재료만 보유를 뺌)
+        [[nodiscard]] Models::MaterialAmounts GetPurchaseAmounts(const Models::MaterialAmounts& needed, const Models::RefinePrices& prices,   // needed = 모든 슬롯의 소모 합계
+            const Models::MaterialAmounts& holdings) noexcept   // 보유는 모든 슬롯이 함께 쓰는 재고
+        {
+            Models::MaterialAmounts purchases{};   // 결과
+            for (std::size_t index{}; index < RefineData::MATERIAL_COUNT; ++index)   // 재료마다
+            {
+                purchases[index] = GetPurchaseAmount(needed[index], holdings[index], prices.m_isBound[index]);   // 재료별 규칙
+            }
+            return purchases;   // 재료별 구매 수량 돌려줌
         }
 
         // 슬롯 하나 시뮬레이션 1회: 단계마다 성공할 때까지 시도 (장인의 기운 100%면 확정 성공) → 단계별 시도 수를 stageTries에 기록
@@ -93,7 +119,7 @@ namespace LostArkMultiTool::Services::RefineCalculator
         }
     }
 
-    // 장기백 (정수 만분율이라 오차 없음: 30% → 실패 4번째에 120% ≥ 100% → 5번째 시도 확정)
+    // 장기백 (정수라 오차 없음: 3% → 실패마다 1.395% → 실패 72번째에 100.44% ≥ 100% → 73번째 시도 확정)
     int CalculateMaxTries(int successRate) noexcept
     {
         if (successRate <= 0) return 0;   // 확률 0은 계산 불가
@@ -118,6 +144,45 @@ namespace LostArkMultiTool::Services::RefineCalculator
             reachProbability *= failRate;   // 다음 시도까지 올 확률
         }
         return expected;
+    }
+
+    // 비용을 내야 하는 수량
+    double GetPurchaseAmount(double needed, double holding, bool isBound) noexcept   // 재료 하나의 수량
+    {
+        if (!isBound) return needed;   // 거래 가능 = 가진 것도 팔 수 있는 골드라서 전부 비용
+        return std::max(0.0, needed - std::max(0.0, holding));   // 귀속 = 보유를 먼저 쓰고 부족분만
+    }
+
+    // 슬롯 하나 · 단계 하나
+    std::optional<Models::RefineStageResult> CalculateStage(Models::RefineSlot slot, int fromStage, bool useSupport,   // 보유 반영 전 값
+        const Models::RefineCostTable& costTable, const Models::RefinePrices& prices)   // 고친 비용 · 재료 단가
+    {
+        const EquipmentKind kind{ Models::GetSlotKind(slot) };   // 무기 · 완갑 · 방어구
+        const std::optional<RefineData::StageInfo> info{ RefineData::FindStageInfo(kind, fromStage) };   // 표의 한 줄
+        if (!info.has_value()) return std::nullopt;   // 0 ~ 24 밖
+
+        Models::RefineStageResult stage;   // 단계 결과
+        stage.m_fromStage = fromStage;   // 시작 단계
+        stage.m_successRate = RefineData::GetSuccessRate(kind, fromStage, useSupport);   // 확률 (선택 재료 반영)
+        stage.m_expectedTries = CalculateExpectedTries(stage.m_successRate);             // 기대 시도
+        stage.m_maxTries = CalculateMaxTries(stage.m_successRate);                       // 장기백
+
+        // 1회 재료: 강화석 · 루멘테르 · 골드 + 선택 재료 전량
+        const Models::RefineAttemptCost cost{ Models::ResolveCost(*info, costTable[RefineData::ToKindIndex(kind)][RefineData::ToStageIndex(fromStage)]) };   // 기본값 + 고친 값 (번호는 위에서 확인)
+        Models::MaterialAmounts& attempt{ stage.m_attemptMaterials };   // 채울 칸
+        attempt[RefineData::ToIndex(RefineData::GetStoneMaterial(kind))] = cost.m_amounts[static_cast<std::size_t>(Models::RefineCostField::FIELD_STONE)];           // 파괴석 · 수호석
+        attempt[RefineData::ToIndex(RefineMaterial::MATERIAL_LUMENTER_FUSION)] = cost.m_amounts[static_cast<std::size_t>(Models::RefineCostField::FIELD_FUSION)];   // 루멘테르
+        attempt[RefineData::ToIndex(RefineMaterial::MATERIAL_GOLD)] = cost.m_amounts[static_cast<std::size_t>(Models::RefineCostField::FIELD_GOLD)];                // 골드
+        if (useSupport) attempt[RefineData::ToIndex(RefineData::GetSupportMaterial(kind))] = info->m_supportCount;                                                  // 불씨 · 바늘 전량
+
+        for (std::size_t index{}; index < RefineData::MATERIAL_COUNT; ++index)   // 재료마다
+        {
+            stage.m_expectedMaterials[index] = attempt[index] * stage.m_expectedTries;   // 기대 소모
+        }
+        stage.m_attemptCost = GetMaterialCost(attempt, prices);                    // 1회 골드 환산
+        stage.m_expectedCost = stage.m_attemptCost * stage.m_expectedTries;        // 기대 골드
+        stage.m_isPriceMissing = HasMissingPrice(attempt, prices);                 // 시세 없는 재료
+        return stage;   // 단계 결과 돌려줌
     }
 
     Models::RefineResult Calculate(const Models::RefineRequest& request, const Models::RefineCostTable& costTable,
@@ -145,8 +210,6 @@ namespace LostArkMultiTool::Services::RefineCalculator
 
         // 2) 단계별 기대값 · 비용 (슬롯마다)
         std::array<std::vector<StageRule>, Models::REFINE_SLOT_COUNT> slotRules{};          // 시뮬레이션용 단계 규칙
-        std::array<std::vector<std::optional<double>>, Models::REFINE_SLOT_COUNT> slotAttemptCosts{};   // 시뮬레이션용 1회 골드
-        bool isAllCostSet{ true };   // 모든 계산 단계에 비용이 있는지
         for (std::size_t slotIndex{}; slotIndex < Models::REFINE_SLOT_COUNT; ++slotIndex)   // 슬롯을 차례로
         {
             const Models::RefineSlotSetting& setting{ request.m_slots[slotIndex] };   // 입력
@@ -154,65 +217,21 @@ namespace LostArkMultiTool::Services::RefineCalculator
             slotResult.m_isActive = setting.m_isSelected && setting.m_target > setting.m_start;   // 계산 대상 여부
             if (!slotResult.m_isActive) continue;   // 대상이 아니면 건너뜀
 
-            const EquipmentKind kind{ Models::GetSlotKind(static_cast<Models::RefineSlot>(slotIndex)) };   // 무기 · 방어구
-            const RefineMaterial stone{ RefineData::GetStoneMaterial(kind) };       // 파괴석 · 수호석
-            const RefineMaterial support{ RefineData::GetSupportMaterial(kind) };   // 불씨 · 바늘
-            const double supportCount{ setting.m_useSupport ? static_cast<double>(RefineData::GetSupportCount(kind)) : 0.0 };   // 1회 선택 재료 수
-            double slotCost{};   // 비용 입력 단계의 기대 골드 합계
-
             for (int fromStage{ setting.m_start }; fromStage < setting.m_target; ++fromStage)   // 현재 → 목표
             {
-                const int rate{ RefineData::GetSuccessRate(fromStage, setting.m_useSupport) };   // 확률
-                const std::optional<std::size_t> bandIndex{ RefineData::FindBandIndex(fromStage) };   // 구간
-                Models::RefineStageResult stage;   // 단계 결과
-                stage.m_fromStage = fromStage;
-                stage.m_successRate = rate;
-                stage.m_expectedTries = CalculateExpectedTries(rate);
-                stage.m_maxTries = CalculateMaxTries(rate);
+                const std::optional<Models::RefineStageResult> stage{ CalculateStage(static_cast<Models::RefineSlot>(slotIndex), fromStage, setting.m_useSupport, costTable, prices) };   // 단계 하나
+                if (!stage.has_value()) continue;   // 표에 없는 단계 (0 ~ 24 밖)
 
-                // 선택 재료는 수량이 정해져 있어 비용 입력과 관계없이 기대 소모를 셈
-                slotResult.m_materials[RefineData::ToIndex(support)] += supportCount * stage.m_expectedTries;   // 기대 불씨 · 바늘
-                if (supportCount > 0.0 && IsPriceMissing(prices, support)) result.m_isPriceMissing = true;      // 선택 재료 시세 없음
-
-                const Models::RefineAttemptCost* cost{ bandIndex.has_value()
-                    ? &costTable[RefineData::ToKindIndex(kind)][*bandIndex] : nullptr };   // 이 구간의 1회 비용 (경계 검사 끝난 번호)
-                if (cost != nullptr && Models::HasAttemptCost(*cost))   // 비용을 입력한 구간
-                {
-                    const double stoneAmount{ cost->m_amounts[static_cast<std::size_t>(Models::RefineCostField::FIELD_STONE)] };   // 강화석
-                    const double fusionAmount{ cost->m_amounts[static_cast<std::size_t>(Models::RefineCostField::FIELD_FUSION)] }; // 루멘테르
-                    const double goldAmount{ cost->m_amounts[static_cast<std::size_t>(Models::RefineCostField::FIELD_GOLD)] };     // 골드
-                    const double attempt{ stoneAmount * GetUnitCost(prices, stone)
-                        + fusionAmount * GetUnitCost(prices, RefineMaterial::MATERIAL_LUMENTER_FUSION)
-                        + goldAmount * GetUnitCost(prices, RefineMaterial::MATERIAL_GOLD)
-                        + supportCount * GetUnitCost(prices, support) };   // 1회 골드 환산
-                    stage.m_attemptCost = attempt;
-                    stage.m_expectedCost = attempt * stage.m_expectedTries;   // 기대 골드
-                    slotCost += *stage.m_expectedCost;
-
-                    slotResult.m_materials[RefineData::ToIndex(stone)] += stoneAmount * stage.m_expectedTries;                               // 기대 강화석
-                    slotResult.m_materials[RefineData::ToIndex(RefineMaterial::MATERIAL_LUMENTER_FUSION)] += fusionAmount * stage.m_expectedTries;   // 기대 루멘테르
-                    slotResult.m_materials[RefineData::ToIndex(RefineMaterial::MATERIAL_GOLD)] += goldAmount * stage.m_expectedTries;        // 기대 골드
-                    if (stoneAmount > 0.0 && IsPriceMissing(prices, stone)) result.m_isPriceMissing = true;                                   // 강화석 시세 없음
-                    if (fusionAmount > 0.0 && IsPriceMissing(prices, RefineMaterial::MATERIAL_LUMENTER_FUSION)) result.m_isPriceMissing = true;   // 루멘테르 시세 없음
-                }
-                else
-                {
-                    ++slotResult.m_missingCostStages;   // 비용 미입력 단계
-                }
-
-                slotResult.m_expectedTries += stage.m_expectedTries;   // 슬롯 기대 시도
-                slotResult.m_maxTries += stage.m_maxTries;             // 슬롯 장기백
-                slotRules[slotIndex].push_back(StageRule{ rate, RefineData::GetArtisanGain(rate) });   // 시뮬레이션 규칙
-                slotAttemptCosts[slotIndex].push_back(stage.m_attemptCost);                            // 시뮬레이션 1회 골드
-                slotResult.m_stages.push_back(stage);
+                slotResult.m_expectedTries += stage->m_expectedTries;   // 슬롯 기대 시도
+                slotResult.m_maxTries += stage->m_maxTries;             // 슬롯 장기백
+                slotResult.m_expectedCost += stage->m_expectedCost;     // 슬롯 기대 골드 (보유 반영 전)
+                for (std::size_t index{}; index < RefineData::MATERIAL_COUNT; ++index) slotResult.m_materials[index] += stage->m_expectedMaterials[index];   // 슬롯 기대 재료
+                slotRules[slotIndex].push_back(StageRule{ stage->m_successRate, RefineData::GetArtisanGain(stage->m_successRate) });   // 시뮬레이션 규칙
+                slotResult.m_stages.push_back(*stage);   // 단계별 상세 목록에 추가
             }
-
-            if (slotResult.m_missingCostStages == 0) slotResult.m_expectedCost = slotCost;   // 모든 단계에 비용이 있을 때만
-            else isAllCostSet = false;   // 하나라도 비면 전체도 미입력
 
             result.m_expectedTries += slotResult.m_expectedTries;            // 전체 기대 시도
             result.m_maxTries += slotResult.m_maxTries;                      // 전체 장기백
-            result.m_missingCostStages += slotResult.m_missingCostStages;    // 전체 미입력 단계
             for (std::size_t index{}; index < RefineData::MATERIAL_COUNT; ++index) result.m_materials[index] += slotResult.m_materials[index];   // 재료 합계
         }
 
@@ -232,44 +251,45 @@ namespace LostArkMultiTool::Services::RefineCalculator
         }
         for (std::size_t trial{}; trial < static_cast<std::size_t>(SIMULATION_TRIAL_COUNT); ++trial)   // 반복
         {
+            Models::MaterialAmounts trialMaterials{};   // 이번 시행에서 모든 슬롯이 쓴 재료
             for (std::size_t slotIndex{}; slotIndex < Models::REFINE_SLOT_COUNT; ++slotIndex)   // 슬롯마다
             {
                 if (!result.m_slots[slotIndex].m_isActive) continue;   // 대상 아님
                 SimulateSlot(slotRules[slotIndex], random, roll, stageTries);   // 1회 진행
+                const std::vector<Models::RefineStageResult>& stages{ result.m_slots[slotIndex].m_stages };   // 단계별 1회 재료 · 골드 (규칙과 같은 순서)
                 int tries{};      // 이 슬롯 시도 합
-                double cost{};    // 이 슬롯 골드 합 (비용 입력 단계만)
+                double cost{};    // 이 슬롯 골드 합 (보유 반영 전)
                 for (std::size_t stage{}; stage < stageTries.size(); ++stage)
                 {
                     tries += stageTries[stage];   // 시도 합
-                    cost += static_cast<double>(stageTries[stage]) * slotAttemptCosts[slotIndex][stage].value_or(0.0);   // 골드 합
+                    const double stageCount{ static_cast<double>(stageTries[stage]) };   // 이 단계 시도 수
+                    cost += stageCount * stages[stage].m_attemptCost;   // 골드 합
+                    for (std::size_t index{}; index < RefineData::MATERIAL_COUNT; ++index) trialMaterials[index] += stageCount * stages[stage].m_attemptMaterials[index];   // 이번 시행의 재료 소모
                 }
                 slotTries[slotIndex].push_back(tries);   // 슬롯 목록
                 slotCosts[slotIndex].push_back(cost);
                 totalTries[trial] += tries;   // 전체 목록
-                totalCosts[trial] += cost;
             }
+            totalCosts[trial] = GetMaterialCost(GetPurchaseAmounts(trialMaterials, prices, holdings), prices);   // 모든 슬롯 소모 합계에서 보유를 한 번만 뺀 골드
         }
         for (std::size_t slotIndex{}; slotIndex < Models::REFINE_SLOT_COUNT; ++slotIndex)   // 슬롯 분포
         {
             Models::RefineSlotResult& slotResult{ result.m_slots[slotIndex] };
             if (!slotResult.m_isActive) continue;   // 대상 아님
-            slotResult.m_distribution = MakeDistribution(std::move(slotTries[slotIndex]), std::move(slotCosts[slotIndex]), slotResult.m_missingCostStages == 0);
+            slotResult.m_distribution = MakeDistribution(std::move(slotTries[slotIndex]), std::move(slotCosts[slotIndex]));   // 보유 반영 전
         }
-        result.m_distribution = MakeDistribution(std::move(totalTries), std::move(totalCosts), isAllCostSet);   // 전체 분포
+        result.m_distribution = MakeDistribution(std::move(totalTries), std::move(totalCosts));   // 전체 분포 (보유 반영 후)
         result.m_trialCount = SIMULATION_TRIAL_COUNT;
 
-        // 4) 보유 재료: 기대 소모에서 먼저 쓰고 그만큼 골드를 뺌 (골드 · 귀속 재료는 원래 비용이 골드 자체거나 0이라 제외)
-        double expectedCost{};   // 보유 반영 전 기대 골드
-        for (const Models::RefineSlotResult& slotResult : result.m_slots) expectedCost += slotResult.m_expectedCost.value_or(0.0);   // 슬롯 합
-        for (std::size_t index{}; index < RefineData::MATERIAL_COUNT; ++index)
+        // 4) 보유 재료: 귀속 재료만 기대 소모 합계에서 먼저 쓰고 부족분만 비용 (슬롯마다 빼지 않아 이중으로 빠지지 않음)
+        const Models::MaterialAmounts purchases{ GetPurchaseAmounts(result.m_materials, prices, holdings) };   // 비용을 내야 하는 수량
+        for (std::size_t index{}; index < RefineData::MATERIAL_COUNT; ++index)   // 재료마다
         {
-            const RefineMaterial material{ static_cast<RefineMaterial>(index) };   // 재료
-            if (material == RefineMaterial::MATERIAL_GOLD) continue;   // 골드는 보유 차감 없음
-            const double used{ std::clamp(holdings[index], 0.0, result.m_materials[index]) };   // 쓴 보유 수량 (기대 소모를 넘지 않음)
-            result.m_usedHoldings[index] = used;
-            result.m_holdingSavings += used * GetUnitCost(prices, material);   // 줄어든 골드
+            result.m_usedHoldings[index] = result.m_materials[index] - purchases[index];   // 보유에서 쓴 수량 (거래 재료는 0)
         }
-        if (isAllCostSet) result.m_totalCost = std::max(0.0, expectedCost - result.m_holdingSavings);   // 비용이 모두 있을 때만 총액
+        result.m_holdingSavings = GetMaterialCost(result.m_usedHoldings, prices);   // 줄어든 골드
+        result.m_totalCost = GetMaterialCost(purchases, prices);                    // 재료별 비용의 합
+        result.m_isPriceMissing = HasMissingPrice(purchases, prices);               // 비용이 드는데 시세가 없는 재료
         return result;
     }
 }

@@ -118,13 +118,21 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         std::vector<std::wstring> names;                                    // 넓은 글자 이름들
         names.reserve(m_characterNames.size());                             // 자리 확보
         for (const std::string& name : m_characterNames) names.push_back(Core::TextEncoding::UTF8ToWide(name));   // UTF-8 → 넓은 글자
+        std::vector<double> itemLevels;                                     // 저장된 아이템 레벨 (정보 창에서 비슷한 이름을 가릴 때)
+        itemLevels.reserve(m_characterNames.size());                        // 자리 확보
+        const RosterProvider& roster = m_roster;                            // 원정대 (읽기만)
+        for (const std::string& name : m_characterNames)                    // 이름과 같은 순서로
+        {
+            const Models::Character* character{ roster.FindCharacter(name) };   // 저장된 캐릭터
+            itemLevels.push_back(character != nullptr ? character->GetItemLevel() : 0.0);   // 레벨 (모르면 0 → 어떤 레벨과도 안 맞음)
+        }
         std::vector<Vision::CharacterAlias> aliases;                        // 별칭 (넓은 글자)
         for (const Vision::SavedCharacterAlias& alias : m_visionSettings->GetCharacterAliases())   // 저장된 별칭마다
         {
             if (std::ranges::find(m_characterNames, alias.m_name) == m_characterNames.end()) continue;   // 원정대에 없는 캐릭터는 뺌
             aliases.push_back(Vision::CharacterAlias{ Core::TextEncoding::UTF8ToWide(alias.m_readText), Core::TextEncoding::UTF8ToWide(alias.m_name) });
         }
-        m_screenWatcher->SetCharacterNames(std::move(names), std::move(aliases), m_nameplateMemory);   // 넘기기 (모양 기억은 공유)
+        m_screenWatcher->SetCharacterNames(std::move(names), std::move(aliases), m_nameplateMemory, std::move(itemLevels));   // 넘기기 (모양 기억은 공유)
     }
 
     // 현재 캐릭터 바꾸기 → 오버레이 패널이 그 캐릭터로 (같은 캐릭터면 알아본 방법 · 읽은 레벨만 갱신)

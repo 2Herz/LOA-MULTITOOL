@@ -22,7 +22,6 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         constexpr double MIN_DARK_ROW_RATIO{ 0.95 };                   // 검은 띠 줄: 이 비율 이상이 검은 픽셀 (게임 화면은 아래 단축키 막대 때문에 0.6 근처)
         constexpr double MAX_TRACK_DARK_RATIO{ 0.70 };                 // 진행 막대 줄: 검은 픽셀이 이 비율 이하인 줄이 하나는 있어야 함
         constexpr int ROW_SAMPLE_STEP{ 2 };                            // 줄을 볼 때 가로로 건너뛰는 칸 (속도)
-
         // ----- 로딩 화면 (OCR 보조) -----
         constexpr std::wstring_view LOADING_TIP_TEXT{ L"팁" };          // 로딩 화면 아래쪽 제목
         constexpr std::array<std::wstring_view, 2> STORAGE_TITLES{ L"원정대창고", L"개인창고" };   // 창고 창 제목 (띄어쓰기 없이, 보이면 이름 인식을 건너뜀)
@@ -30,14 +29,12 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         constexpr double LOADING_TIP_MIN_Y_RATIO{ 0.70 };              // "팁"은 화면 아래쪽 (위에서 이 비율보다 아래)
         constexpr double LOADING_TIP_MIN_X_RATIO{ 0.35 };              // "팁" 가로 가운데 범위 시작
         constexpr double LOADING_TIP_MAX_X_RATIO{ 0.65 };              // "팁" 가로 가운데 범위 끝
-
         // ----- 캐릭터 선택 화면 (OCR) -----
         constexpr std::array<std::wstring_view, 5> LOBBY_BUTTON_TEXTS{ L"게임시작", L"서버선택", L"외형변경", L"캐릭터명변경", L"캐릭터삭제" };   // 선택 화면 아래쪽 버튼 (띄어쓰기 없이, 게임 안 ESC 메뉴와 겹치는 "환경설정"은 뺌)
         constexpr double LOBBY_BUTTON_MIN_Y_RATIO{ 0.85 };             // 버튼은 화면 아래쪽 (위에서 이 비율보다 아래, ESC 메뉴는 가운데라 제외)
         constexpr std::size_t LOBBY_SHORT_TEXT_LENGTH{ 4 };            // 이 길이 이하 버튼 글자는 정확히 같아야 함 (짧은 말은 한 글자만 달라도 다른 말)
         constexpr std::size_t LOBBY_LONG_TEXT_DISTANCE{ 1 };           // 긴 버튼 글자는 한 글자 오인식까지
         constexpr std::size_t LOBBY_MIN_BUTTONS{ 2 };                  // 서로 다른 버튼이 이만큼 보여야 선택 화면 (채팅 · 오버레이 글자 한 줄로는 안 바뀜)
-
         // ----- 캐릭터 정보 창 -----
         constexpr std::wstring_view LEVEL_PREFIX_UPPER{ L"LV" };       // 전투 레벨 줄 머리 ("Lv.70.00", 대문자로 비교)
         constexpr wchar_t ROMAN_SIX{ 0x2165 };                         // Ⅵ (OCR이 "v."를 로마 숫자로 읽음)
@@ -54,7 +51,6 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         constexpr double PLATE_PADDING_RATIO{ 1.0 };                   // 이름표 OCR 여백 (글자 높이 배수)
         constexpr std::size_t MIN_NAME_LENGTH{ 2 };                    // 이름 글자 수 하한 (별칭 후보)
         constexpr std::size_t MAX_NAME_LENGTH{ 12 };                   // 이름 글자 수 상한 (별칭 후보)
-
         // ----- 2부 캐릭터 정보 창 ("Lv." 줄이 없고 위에서부터 직업 · 이름 · "장착 아이템 레벨" 제목 · 숫자 · "전투력") -----
         // 창을 옮길 수 있어 화면 좌표 대신 제목 글자를 기준으로, 거리는 모두 제목 글자 가로 폭의 배수로 적음 (게임 화면 크기가 달라도 같은 비율)
         constexpr std::wstring_view PART2_TITLE_TEXT{ L"장착아이템레벨" };   // 기준 제목 (띄어쓰기 없이)
@@ -77,7 +73,10 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         constexpr int SIMILAR_JAMO_COST{ 1 };                          // 모양이 닮은 자모로 잘못 읽은 값
         constexpr int OTHER_JAMO_COST{ 2 };                            // 닮지 않은 자모로 잘못 읽은 값
         constexpr int MAX_NAME_COST{ 2 };                              // 이름으로 볼 값 상한 (닮은 자모 두 개 또는 다른 자모 하나)
-
+        constexpr int PLATE_NAME_COST_MARGIN{ 2 };                     // 이름표: 둘째로 비슷한 이름이 이만큼은 더 멀어야 믿음 (비슷한 이름이 둘이면 정보 창을 기다림)
+        constexpr int LEVEL_NAME_COST{ 4 };                            // 아이템 레벨로 가릴 때 후보로 볼 이름 값 상한
+        constexpr std::size_t LEVEL_NAME_MIN_READS{ 2 };               // 그 후보로 읽힌 횟수 하한
+        constexpr double LEVEL_MATCH_TOLERANCE{ 0.02 };                // 저장된 레벨과 화면 레벨이 같다고 볼 차이 (소수 셋째 자리 반올림)
         // 작은 글씨 OCR이 서로 바꿔 읽는 닮은 자모 묶음 (한글 자모 번호 순서표와 함께 씀)
         constexpr std::wstring_view CHO_ORDER{ L"ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ" };                      // 초성 번호 순서
         constexpr std::wstring_view JUNG_ORDER{ L"ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ" };                 // 중성 번호 순서
@@ -93,7 +92,6 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
             FILTER_SMOOTH,    // 흑백 부드러운 확대
             FILTER_BINARY,    // 부드러운 확대 + 흰 바탕 검은 글자
         };
-
         // 읽기 방법 하나 (방법마다 틀리는 자모가 달라 여러 번 읽어 비교)
         struct ReadMethod
         {
@@ -102,7 +100,6 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
             double m_top;          // 영역 위 (제목 폭 배수)
             double m_bottom;       // 영역 아래 (제목 폭 배수)
         };
-
         // 이름 읽기 방법들
         constexpr std::array<ReadMethod, 7> PART2_NAME_METHODS
         { {
@@ -114,7 +111,6 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
             { ReadFilter::FILTER_BINARY, 4, PART2_NAME_THIN_TOP, PART2_NAME_THIN_BOTTOM },    // 이름 줄만 이진화 4배
             { ReadFilter::FILTER_BINARY, 5, PART2_NAME_THIN_TOP, PART2_NAME_THIN_BOTTOM },    // 이름 줄만 이진화 5배
         } };
-
         // 레벨 숫자 읽기 방법들
         constexpr std::array<ReadMethod, 3> PART2_LEVEL_METHODS
         { {
@@ -122,7 +118,6 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
             { ReadFilter::FILTER_SMOOTH, 3, PART2_LEVEL_TOP, PART2_LEVEL_BOTTOM },            // 부드럽게 3배
             { ReadFilter::FILTER_BINARY, 3, PART2_LEVEL_TOP, PART2_LEVEL_BOTTOM },            // 이진화 3배
         } };
-
         // ----- 머리 위 이름표 -----
         constexpr double PLATE_MIN_X_RATIO{ 0.30 };                    // 이름표 찾을 영역 가로 시작 (내 캐릭터는 화면 가운데 근처)
         constexpr double PLATE_MAX_X_RATIO{ 0.70 };                    // 이름표 찾을 영역 가로 끝
@@ -130,7 +125,6 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         constexpr double PLATE_MAX_Y_RATIO{ 0.55 };                    // 이름표 찾을 영역 세로 끝 (캐릭터 머리 위)
         constexpr double PLATE_ANCHOR_Y_RATIO{ 0.36 };                 // 내 이름표가 보통 있는 높이 (가까운 이름 우선)
         constexpr std::size_t LIST_NAME_COUNT{ 2 };                    // 원정대 이름이 이만큼 넘게 보이면 목록 창 → 노란 이름만 인정
-
         // ----- 이름표 글자색 (내 이름 = 연한 노란색, 다른 사람 = 흰색, 칭호 = 주황) -----
         constexpr int MIN_TEXT_BRIGHTNESS{ 150 };                      // 이보다 밝은 픽셀만 글자로 봄 (바탕 제외)
         constexpr int MIN_YELLOW_CHANNEL{ 165 };                       // 빨강 · 초록이 이 이상 (연한 색)
@@ -141,7 +135,6 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         constexpr int CHANNEL_GREEN{ 1 };                              // BGRA 초록 위치
         constexpr int CHANNEL_RED{ 2 };                                // BGRA 빨강 위치
         constexpr int BRIGHTNESS_CHANNELS{ 3 };                        // 밝기 평균에 쓰는 채널 수
-
         // ----- 이름 비교 (자모 단위) -----
         constexpr wchar_t HANGUL_FIRST{ 0xAC00 };                      // 한글 음절 첫 글자 (가)
         constexpr wchar_t HANGUL_LAST{ 0xD7A3 };                       // 한글 음절 끝 글자 (힣)
@@ -331,6 +324,24 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
             return best;   // 이름 번호
         }
 
+        // 이름표에서 읽은 글자가 맞춘 이름 하나에만 가까운지 (다른 원정대 이름도 비슷하게 가까우면 false → 이름표만으로 정하지 않음)
+        [[nodiscard]] bool IsClearName(std::span<const std::wstring> names, std::wstring_view matched, std::wstring_view read)   // 이름이 뚜렷한지
+        {
+            const auto cost = FindNameCost(matched, read);                                           // 맞춘 이름과 다른 정도
+            if (!cost) return true;                                                                  // 글자 수가 달라 견줄 수 없음 (자모 거리로 이미 하나만 고름)
+            return std::ranges::none_of(names, [&](const std::wstring& name)                         // 다른 이름마다
+                {
+                    const auto other = name == matched ? std::nullopt : FindNameCost(name, read);    // 그 이름과 다른 정도
+                    return other && *other < *cost + PLATE_NAME_COST_MARGIN;                         // 비슷하게 가까움
+                });   // 다른 이름 비교 끝
+        }
+
+        // 두 사각형이 겹치는지
+        [[nodiscard]] bool IsOverlapped(const PixelRect& first, const PixelRect& second) noexcept   // 겹침 확인
+        {
+            return first.m_x < second.GetRight() && second.m_x < first.GetRight() && first.m_y < second.GetBottom() && second.m_y < first.GetBottom();   // 가로 · 세로 모두 겹침
+        }
+
         // 2부 정보 창의 장착 아이템 레벨 (여러 방법 중 같은 값이 두 번 이상 나온 것만, 아니면 nullopt)
         [[nodiscard]] std::optional<double> ReadPart2Level(const FrameImage& frame, const TextRecognizer& text, const PixelRect& title)
         {
@@ -358,11 +369,13 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
             std::size_t m_distance{};   // 자모 거리
             bool m_isOwnColor{};        // 연한 노란색인지
             double m_anchorDistance{};  // 기준점까지 거리 (제곱)
+            PixelRect m_bounds;         // 단어 위치
         };
     }
 
-    CharacterDetector::CharacterDetector(std::vector<std::wstring> names, std::vector<CharacterAlias> aliases, std::shared_ptr<NameplateMemory> memory)
+    CharacterDetector::CharacterDetector(std::vector<std::wstring> names, std::vector<CharacterAlias> aliases, std::shared_ptr<NameplateMemory> memory, std::vector<double> itemLevels)   // 생성자 (이름 · 별칭 · 모양 기억 · 레벨)
         : m_names{ std::move(names) }       // 원래 이름
+        , m_itemLevels{ std::move(itemLevels) }   // 저장된 레벨
         , m_aliases{ std::move(aliases) }   // 별칭
         , m_memory{ std::move(memory) }     // 이름표 모양 기억
     {
@@ -508,7 +521,6 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         if (compact.empty()) return std::nullopt;                                // 빈 단어
         for (const CharacterAlias& alias : m_aliases)                            // 별칭부터 (직접 고른 캐릭터)
             if (alias.m_readText == compact) return std::pair{ alias.m_name, std::size_t{ 0 } };   // 정확히 같으면 그 캐릭터
-
         std::optional<std::size_t> bestIndex;                                    // 가장 잘 맞는 이름 번호
         std::size_t bestDistance = std::numeric_limits<std::size_t>::max();      // 그 거리
         bool isAmbiguous = false;                                                // 같은 거리 다른 이름이 있는지
@@ -549,7 +561,6 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
             return CharacterReading{ CharacterSignal::SIGNAL_LOBBY, CharacterSource::SOURCE_NONE, {}, std::nullopt, {}, false };   // 아직 접속 전
 
         CharacterReading reading;                                                                    // 결과 (기본: 못 찾음)
-
         // 창고 창이 열려 있으면 이름을 찾지 않음 (창고 · 소지품 글자를 원정대 이름으로 잘못 읽어 다른 캐릭터로 바뀌던 문제, 지금 캐릭터 유지)
         if (IsStorageOpen(text)) return reading;                                                     // 건너뜀
 
@@ -606,9 +617,10 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
                 if (!isInside) continue;                                                             // 영역 밖
                 auto matched = MatchName(word.m_text);                                               // 원정대 이름인지
                 if (!matched) continue;                                                              // 아님 (칭호 · 다른 사람)
+                if (matched->second > 0 && !IsClearName(m_compactNames, OCRTextParser::Compact(matched->first), OCRTextParser::Compact(word.m_text))) continue;   // 비슷한 이름이 또 있음 → 이름표만으로 못 정함
                 const bool isOwnColor = frame != nullptr && IsOwnNameColor(*frame, word.m_bounds);   // 노란 이름인지
                 const double distance = (x - anchorX) * (x - anchorX) + (y - anchorY) * (y - anchorY);   // 기준점과의 거리
-                candidates.push_back(PlateCandidate{ std::move(matched->first), matched->second, isOwnColor, distance });   // 후보
+                candidates.push_back(PlateCandidate{ std::move(matched->first), matched->second, isOwnColor, distance, word.m_bounds });   // 후보
             }
         }
         std::vector<std::wstring> distinctNames;                                                     // 서로 다른 이름들
@@ -627,11 +639,68 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
             reading.m_signal = CharacterSignal::SIGNAL_NAME;                                         // 이름 찾음
             reading.m_source = CharacterSource::SOURCE_NAMEPLATE;                                    // 이름표
             reading.m_name = best->m_name;                                                           // 이름
+            reading.m_isExact = best->m_distance == 0;                                               // 글자가 똑같았는지
+            reading.m_plateBounds = best->m_bounds;                                                  // 글자 위치
         }
         return reading;   // 결과 (못 찾으면 SIGNAL_NONE + 정보 창 레벨 · 별칭 후보)
     }
 
-    CharacterReading CharacterDetector::Detect(const FrameImage& frame, const TextRecognizer& text, bool isFullScanAllowed, bool isVerifyRequired) const
+    std::optional<std::size_t> CharacterDetector::FindByLevel(std::span<const std::wstring> reads, double itemLevel) const   // 레벨로 캐릭터 가리기
+    {
+        std::optional<std::size_t> found;                                                            // 레벨이 맞는 캐릭터
+        for (std::size_t index = 0; index < std::min(m_itemLevels.size(), m_compactNames.size()); ++index)   // 원정대마다
+        {
+            if (std::abs(m_itemLevels[index] - itemLevel) > LEVEL_MATCH_TOLERANCE) continue;         // 레벨이 다름
+            if (found) return std::nullopt;                                                          // 같은 레벨이 둘 → 가릴 수 없음
+            found = index;                                                                           // 후보
+        }
+        if (!found) return std::nullopt;                                                             // 저장된 레벨이 옛날 것이거나 남의 창
+        const auto near = std::ranges::count_if(reads, [&](const std::wstring& read)                 // 이름도 비슷하게 읽힌 횟수
+            {
+                const auto cost = FindNameCost(m_compactNames[*found], read);                        // 다른 정도
+                return cost && *cost <= LEVEL_NAME_COST;                                             // 비슷함
+            });   // 비슷한 읽기 세기 끝
+        return near >= static_cast<std::ptrdiff_t>(LEVEL_NAME_MIN_READS) ? found : std::nullopt;     // 이름까지 비슷해야 인정 (레벨만 같은 남의 창 제외)
+    }
+
+    std::optional<CharacterReading> CharacterDetector::ReadPart2Window(const FrameImage& frame, const TextRecognizer& text, const PixelRect& title, std::wstring& unknownName) const   // 2부 정보 창 읽기
+    {
+        std::map<std::wstring, std::size_t> votes;                                                   // 이름마다 맞은 읽기 수
+        std::vector<std::wstring> reads;                                                             // 읽은 글자들
+        std::optional<std::wstring> chosen;                                                          // 정한 이름
+        bool isExact = false;                                                                        // 정한 이름과 글자가 똑같이 읽혔는지 (별칭 포함)
+        for (const ReadMethod& method : PART2_NAME_METHODS)                                          // 방법마다 (정해지면 바로 끝)
+        {
+            const std::wstring read = ReadPart2Name(frame, text, title, method);                     // 이름 읽기
+            if (read.empty()) continue;                                                              // 못 읽음
+            reads.push_back(read);                                                                   // 모으기
+            auto matched = MatchName(read);                                                          // 원정대 이름 · 별칭
+            if (!matched)                                                                            // 안 맞음 → 닮은 자모까지 비교
+                if (const auto index = FindSimilarName(m_compactNames, read)) matched = std::pair{ m_names[*index], SHORT_NAME_MAX_DISTANCE };   // 가까운 이름
+            if (!matched) continue;                                                                  // 원정대에 없는 이름
+            if (++votes[matched->first] < PART2_NAME_MIN_VOTES && matched->second > 0) continue;     // 아직 표가 모자람
+            isExact = matched->second == 0;                                                          // 똑같이 읽음
+            chosen = std::move(matched->first);                                                      // 정함
+            break;                                                                                   // 끝
+        }
+
+        const auto level = reads.empty() || (!chosen && m_itemLevels.empty()) ? std::nullopt : ReadPart2Level(frame, text, title);   // 레벨 (이름을 정했거나 레벨로 가릴 수 있을 때만)
+        const auto sumCost = [&reads](const std::wstring& name)                                      // 읽은 글자 전체와 다른 정도의 합 (작을수록 가까움)
+            {
+                return std::ranges::fold_left(reads, 0, [&name](int sum, const std::wstring& read) { return sum + FindNameCost(name, read).value_or(static_cast<int>(FindJamoDistance(name, read)) * OTHER_JAMO_COST); });   // 자리를 못 맞추면 자모 거리로 셈
+            };   // 합 구하기 끝
+        const int allowance = static_cast<int>(reads.size()) * SIMILAR_JAMO_COST;                    // 읽기마다 닮은 자모 하나까지는 OCR 실수로 봐줌 (늘 같은 자모를 틀리게 읽으면 정답이 조금 더 멀게 나옴)
+        if (const auto index = level ? FindByLevel(reads, *level) : std::nullopt)                    // 레벨 · 이름이 모두 맞는 단 하나의 캐릭터
+            if (!chosen || (!isExact && sumCost(m_compactNames[*index]) <= sumCost(OCRTextParser::Compact(*chosen)) + allowance)) chosen = m_names[*index];   // 정한 이름보다 뚜렷이 멀면 안 바꿈 (저장된 레벨이 옛것이면 우연히 같을 수 있음)
+        if (chosen)                                                                                  // 한 캐릭터로 정해짐
+            return CharacterReading{ CharacterSignal::SIGNAL_NAME, CharacterSource::SOURCE_INFO_WINDOW, std::move(*chosen), level, {}, false };   // 정보 창 결과
+        const auto count = [&reads](const std::wstring& read) { return std::ranges::count(reads, read); };   // 같은 글자가 나온 수
+        const auto frequent = std::ranges::max_element(reads, {}, count);                            // 가장 자주 나온 글자
+        if (unknownName.empty() && frequent != reads.end()) unknownName = *frequent;                 // 별칭 후보 (남의 정보 창이거나 못 읽음 → 확정하지 않음)
+        return std::nullopt;                                                                         // 못 정함
+    }
+
+    CharacterReading CharacterDetector::Detect(const FrameImage& frame, const TextRecognizer& text, bool isFullScanAllowed, [[maybe_unused]] bool isVerifyRequired) const   // 프레임에서 캐릭터 찾기
     {
         const int width = frame.GetWidth();                                                          // 프레임 가로
         const int height = frame.GetHeight();                                                        // 프레임 세로
@@ -640,7 +709,6 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
 
         CharacterReading reading;                                                                    // 결과
         std::optional<CharacterReading> plateReading;                                                // 이름표로 찾은 이름 (선택 화면 확인을 기다림)
-        const bool isLobbyCheckNeeded = isVerifyRequired && isFullScanAllowed;                      // 이름표로 찾아도 화면 전체로 선택 화면이 아닌지 볼지
         const auto blob = HasNames() ? NameplateMemory::FindOwnNameplate(frame) : std::nullopt;      // 내 이름표 (연한 노란 글자)
         const auto toResult = [](std::wstring name, CharacterSource source)                          // 이름 결과 만들기
             {
@@ -660,11 +728,15 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
                 {
                     for (const TextWord& word : line.m_words)                                        // 단어마다
                     {
-                        if (auto matched = MatchName(word.m_text))                                   // 원정대 이름
+                        auto matched = MatchName(word.m_text);                                       // 원정대 이름인지
+                        if (matched && matched->second > 0 && !IsClearName(m_compactNames, OCRTextParser::Compact(matched->first), OCRTextParser::Compact(word.m_text)))   // 비슷하게만 읽었고 다른 이름과도 가까우면
+                            matched.reset();                                                         // 비슷한 이름이 또 있음 → 이름표만으로 정하지 않음
+                        if (matched)                                                                 // 원정대 이름
                         {
                             CharacterReading read_reading = toResult(std::move(matched->first), CharacterSource::SOURCE_NAMEPLATE);   // 결과
                             read_reading.m_plateBounds = blob->m_bounds;                             // 이름표 위치
-                            if (isLobbyCheckNeeded) { plateReading = std::move(read_reading); break; }   // 선택 화면이 아닌지 화면 전체로 본 뒤에 정함
+                            read_reading.m_isExact = matched->second == 0;                           // 글자가 똑같았는지
+                            if (isFullScanAllowed) { plateReading = std::move(read_reading); break; }   // 선택 화면 · 정보 창을 화면 전체로 본 뒤에 정함
                             if (m_memory) m_memory->Learn(Core::TextEncoding::WideToUTF8(read_reading.m_name), blob->m_shape);   // 모양 기억
                             return read_reading;
                         }
@@ -691,40 +763,27 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
             CharacterReading parsed = Parse(*whole, width, height, &frame);                          // 해석
             parsed.m_isFullScanned = true;                                                           // 화면 전체를 봄
             if (parsed.m_signal == CharacterSignal::SIGNAL_LOBBY || parsed.m_signal == CharacterSignal::SIGNAL_LOADING) return parsed;   // 선택 화면 · "팁" 로딩 화면 (이름표 이름보다 먼저)
+            // 2부 정보 창: "Lv." 줄이 없어 Parse가 못 찾음 → "장착 아이템 레벨" 제목 위의 이름을 확대해서 읽음 (이름표 글자보다 확실해서 먼저 봄)
+            const bool isInfoFound = parsed.m_signal == CharacterSignal::SIGNAL_NAME && parsed.m_source == CharacterSource::SOURCE_INFO_WINDOW;   // 1부 방식으로 이미 찾음
+            const auto title = HasNames() && !isInfoFound && !IsStorageOpen(*whole) ? FindPart2Title(*whole) : std::nullopt;   // 제목 (창고 창이 열려 있으면 안 봄)
+            if (title)                                                                               // 2부 정보 창이 열려 있음
+            {
+                if (auto info = ReadPart2Window(frame, text, *title, parsed.m_unknownName))          // 정보 창 읽기
+                {
+                    info->m_isFullScanned = true;                                                    // 화면 전체를 봄
+                    return *info;                                                                    // 가장 확실 → 끝
+                }
+            }
+            if (isInfoFound) return parsed;                                                          // 1부 정보 창 (이름표보다 먼저)
             if (plateReading)                                                                        // 선택 화면이 아님 → 이름표로 찾은 이름 확정
             {
                 if (m_memory) m_memory->Learn(Core::TextEncoding::WideToUTF8(plateReading->m_name), blob->m_shape);   // 모양 기억
                 plateReading->m_isFullScanned = true;                                                // 화면 전체로 확인함
                 return *plateReading;                                                                // 이름표 이름
             }
-            // 2부 정보 창: "Lv." 줄이 없어 Parse가 못 찾음 → "장착 아이템 레벨" 제목 위의 이름을 확대해서 읽음 (이름표 글자보다 확실해서 먼저 봄)
-            const bool isInfoFound = parsed.m_signal == CharacterSignal::SIGNAL_NAME && parsed.m_source == CharacterSource::SOURCE_INFO_WINDOW;   // 1부 방식으로 이미 찾음
-            const auto title = HasNames() && !isInfoFound && !IsStorageOpen(*whole) ? FindPart2Title(*whole) : std::nullopt;   // 제목 (창고 창이 열려 있으면 안 봄)
-            if (title)                                                                               // 2부 정보 창이 열려 있음
-            {
-                std::map<std::wstring, std::size_t> votes;                                           // 이름마다 맞은 읽기 수
-                std::vector<std::wstring> reads;                                                     // 읽은 글자들 (별칭 후보용)
-                for (const ReadMethod& method : PART2_NAME_METHODS)                                  // 방법마다 (정해지면 바로 끝)
-                {
-                    const std::wstring read = ReadPart2Name(frame, text, *title, method);            // 이름 읽기
-                    if (read.empty()) continue;                                                      // 못 읽음
-                    reads.push_back(read);                                                           // 모으기
-                    auto matched = MatchName(read);                                                  // 원정대 이름 · 별칭
-                    if (!matched)                                                                    // 안 맞음 → 닮은 자모까지 비교
-                        if (const auto index = FindSimilarName(m_compactNames, read)) matched = std::pair{ m_names[*index], SHORT_NAME_MAX_DISTANCE };   // 가까운 이름
-                    if (!matched) continue;                                                          // 원정대에 없는 이름
-                    if (++votes[matched->first] < PART2_NAME_MIN_VOTES && matched->second > 0) continue;   // 아직 표가 모자람
-                    CharacterReading info{ CharacterSignal::SIGNAL_NAME, CharacterSource::SOURCE_INFO_WINDOW, std::move(matched->first), ReadPart2Level(frame, text, *title), {}, false };   // 정보 창 결과
-                    info.m_isFullScanned = true;                                                     // 화면 전체를 봄
-                    return info;                                                                     // 가장 확실 → 끝
-                }
-                const auto count = [&reads](const std::wstring& read) { return std::ranges::count(reads, read); };   // 같은 글자가 나온 수
-                const auto frequent = std::ranges::max_element(reads, {}, count);                    // 가장 자주 나온 글자
-                if (parsed.m_unknownName.empty() && frequent != reads.end()) parsed.m_unknownName = *frequent;   // 별칭 후보 (남의 정보 창이거나 못 읽음 → 확정하지 않음)
-            }
             if (parsed.m_signal == CharacterSignal::SIGNAL_NAME)                                     // 찾음
             {
-                if (blob && m_memory && parsed.m_source == CharacterSource::SOURCE_NAMEPLATE)        // 이름표 글자로 찾았으면 모양도 기억
+                if (blob && m_memory && parsed.m_plateBounds && IsOverlapped(blob->m_bounds, *parsed.m_plateBounds))   // 이름표 글자로 찾았으면 모양도 기억 (글자와 떨어진 노란 이펙트를 기억하던 문제 → 겹칠 때만)
                     m_memory->Learn(Core::TextEncoding::WideToUTF8(parsed.m_name), blob->m_shape);
                 return parsed;                                                                       // 결과
             }

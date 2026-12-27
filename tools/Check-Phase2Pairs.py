@@ -11,22 +11,24 @@
 import argparse
 import glob
 import importlib.util
+import json
 import os
+import re
 
 import numpy as np
-
-import json
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))                  # 프로젝트 폴더
 DATA_DIR = os.path.join(ROOT, 'Verify', 'combat_phase2')                            # 수집 폴더
 REPORT_PATH = os.path.join(DATA_DIR, 'pair_report.md')                              # 보고서
-AMPLIFY_RATE = 7.5e-5                                                               # 공격 증폭력 1당 공격력 배율
+AMPLIFY_RATE = 7e-5                                                                 # 공격 증폭력 1당 공격력 배율
 SKILL_POWER_EXPONENT = 1.3                                                          # 스킬 위력 지수 (딜러)
 SKILL_DAMAGE_EXPONENT = 1.0                                                         # 스킬 피해 지수 (딜러)
-GEM_DAMAGE_EXPONENT = 1.0                                                           # 피해 칸 보석 지수 (딜러, 스킬 11칸 평균에 곱함)
-GEM_HASTE_EXPONENT = 1.3                                                            # 가속 칸 보석 지수 (딜러, 스킬 11칸 평균에 곱함)
+GEM_LOGS = (0, 0, 0.0020, 0.0060, 0.0100, 0.0140, 0.0180, 0.0224, 0.0268, 0.0306, 0.0346, 0.0389, 0.0414)   # 보석 한 개의 로그 배율 (딜러, 1 ~ 12레벨, 피해 · 가속 같음)
+POLISH_SPECIAL_RATE = 0.0002                                                        # 연마 특수 효과 1점의 로그 배율
+POLISH_SPECIALS = {False: ('극대화', '숙련도'), True: ('가호', '성흔')}                 # 역할마다 세는 연마 특수 효과
+WEAPON_TYPES = ('무기', '완갑', '인장', '성물')                                        # 기본 효과가 무기 공격력인 부위
 SUPPORT_EXPONENT = 3.2                                                              # 지원 줄 합 지수 (서포터)
-SUPPORT_GEM_RATE = 0.33                                                             # 보석 레벨 합 100당 로그 배율 (서포터)
+SUPPORT_GEM_RATE = 0.40                                                             # 보석 레벨 합 100당 로그 배율 (서포터)
 MIN_ITEM_LEVEL = 1740.0                                                             # 검증 대상 최소 아이템 레벨
 PERCENT = 100.0                                                                     # % 환산
 MIN_CHANGE = 1e-6                                                                   # 이보다 작으면 안 바뀐 것
@@ -42,7 +44,7 @@ CORE_GRADES = ('고대', '유물')                                              
 SETUP_NAMES = ('각인 슬롯 첫 레벨', '각인 슬롯 다음 레벨', '각인서 단계 합', '젬 1', '젬 2', '젬 3', '고대 코어 수', '코어 17P 초과 포인트')   # 각인 · 그리드 항
 SETUP_GEMS = {False: ('grid_attack_percent', 'grid_boss_percent', 'grid_additional_percent'),
               True: ('grid_ally_damage_percent', 'grid_ally_attack_percent', 'grid_brand_percent')}   # 역할마다 세는 젬 효과
-SETUP_RATES = {False: (0.0085, 0.0057, 0.0085, 1.0, 1.0, 1.0, 0.008, 0.0018), True: (0.0085, 0.0048, 0.0063, 0.9, 0.7, 0.3, 0.0099, 0.0013)}   # 앱 계수 (v1.22.0)
+SETUP_RATES = {False: (0.0064, 0.0064, 0.0064, 1.0, 1.0, 1.0, 0.008, 0.0018), True: (0.0064, 0.0064, 0.0064, 0.9, 0.7, 0.3, 0.0099, 0.0013)}   # 앱 계수 (v1.24.0)
 
 
 def load_fit():
@@ -68,6 +70,30 @@ def attack_log(sample: dict, with_amplify: bool) -> float:
     return float(np.log(base) + (np.log1p(AMPLIFY_RATE * value(sample, 'amplify')) if with_amplify else 0.0))   # 증폭력
 
 
+def enrich(fit, document: dict, sample: dict) -> dict:
+    """특징에 보석 로그 합 · 연마 특수 합 · '장비 기본 효과 +%'를 더함"""
+    numbers, supporter = sample['numbers'], sample['supporter']                    # 특징 · 역할
+    levels = [int(re.sub(r'\D', '', str(skill[key].get('Level'))) or 0) for skill in document.get('ArmorySkills') or [] for key in ('DamageGem', 'HasteGem') if skill.get(key)]   # 보석 레벨
+    numbers['gem_log'] = sum(GEM_LOGS[min(level, len(GEM_LOGS) - 1)] for level in levels)   # 보석 로그 합
+    special, weapon, weapon_extra, main_extra = 0.0, 0.0, 0.0, 0.0                 # 특수 합 · 무기 공격력 합 · 늘어난 무기 공격력 · 늘어난 주스탯
+    for item in document.get('ArmoryEquipment') or []:                             # 부위마다
+        base, percent = '', 0.0                                                    # 기본 효과 글자 · 장비 기본 효과 %
+        for head, body in fit.tooltip_boxes(json.loads(item.get('Tooltip') or '{}')):   # 상자마다
+            text = fit.strip_tags(body)                                            # 태그 뺀 글자
+            if fit.strip_tags(head).strip() == '기본 효과': base = text              # 기본 효과 상자
+            found = re.search(r'장비 기본 효과 \+([\d.]+)', text)                    # 추가 효과 줄
+            if found: percent = float(found.group(1)) / PERCENT                    # % → 비율
+            if '[연마]' in head: special += sum(amount for name, amount, _ in fit.effect_lines(body) if name in POLISH_SPECIALS[supporter])   # 연마 특수
+        found = re.search(r'무기 공격력 \+(\d+)' if item.get('Type') in WEAPON_TYPES else r'(?:힘|민첩|지능) \+(\d+)', base)   # 기본 효과 숫자
+        amount = float(found.group(1)) if found else 0.0                           # 없으면 0
+        if item.get('Type') in WEAPON_TYPES: weapon += amount; weapon_extra += amount * percent   # 무기 공격력
+        else: main_extra += amount * percent                                       # 주스탯
+    numbers['polish_special_role'] = special                                       # 역할에 맞는 특수 합
+    if weapon > 0.0: numbers['weapon_attack'] *= 1.0 + weapon_extra / weapon       # 무기 공격력에 반영
+    numbers['main_stat'] += main_extra                                             # 주스탯에 반영
+    return sample
+
+
 def previous_log(sample: dict) -> float:
     """v1.17.2 상대 모델 (비교용)"""
     return attack_log(sample, False) + percent_log(sample, 'skill_power', 'skill_damage') + float(np.log(max(value(sample, 'gem_damage_mean'), 1.0)))
@@ -75,9 +101,9 @@ def previous_log(sample: dict) -> float:
 
 def terms(sample: dict) -> list:
     """지수를 곱할 항 (공격력 · 증폭력 제외)"""
-    if sample['supporter']:                                                        # 서포터: 지원 합 · 보석 레벨 합
-        return [percent_log(sample, 'support_skill_power', 'support_skill_damage'), (value(sample, 'damage_gem_level_sum') + value(sample, 'haste_gem_level_sum')) / PERCENT]
-    return [percent_log(sample, 'skill_power'), percent_log(sample, 'skill_damage'), value(sample, 'gem_damage_slot_log'), value(sample, 'gem_haste_slot_log')]   # 딜러
+    if sample['supporter']:                                                        # 서포터: 지원 합 · 보석 레벨 합 · 연마 특수
+        return [percent_log(sample, 'support_skill_power', 'support_skill_damage'), (value(sample, 'damage_gem_level_sum') + value(sample, 'haste_gem_level_sum')) / PERCENT, value(sample, 'polish_special_role')]
+    return [percent_log(sample, 'skill_power'), percent_log(sample, 'skill_damage'), value(sample, 'gem_log'), value(sample, 'polish_special_role')]   # 딜러
 
 
 def robust_fit(design, target):
@@ -117,7 +143,7 @@ def check(title: str, pairs: list, exponents: tuple, names: tuple) -> list:
              f'| 변화 없음으로 봄 | {summarize(target)} |', f'| v1.17.2 | {summarize(target - previous)} |',
              f'| **앱 추정 계수** | {summarize(target - attack - design @ np.array(exponents))} |',
              '| 계수를 다시 맞춘 교차검증 | ' + ' | '.join(f'{number:.2f}%' for number in np.mean(folds, axis=0)) + ' |', '', '| 항 | 앱 계수 | 자유롭게 맞춘 값 | 바뀐 쌍 |', '|---|---|---|---|']
-    lines += [f'| {name} | {fixed} | {fitted:.2f} | {int((np.abs(design[:, index]) > MIN_CHANGE).sum())} |' for index, (name, fixed, fitted) in enumerate(zip(names, exponents, free))]   # 계수 표
+    lines += [f'| {name} | {fixed} | {fitted:.4g} | {int((np.abs(design[:, index]) > MIN_CHANGE).sum())} |' for index, (name, fixed, fitted) in enumerate(zip(names, exponents, free))]   # 계수 표
     return lines + ['']
 
 
@@ -136,7 +162,7 @@ def read_setup(document: dict, sample: dict):
 
 def app_log(sample: dict) -> float:
     """각인 · 그리드를 뺀 앱 모델 (로그)"""
-    exponents = (SUPPORT_EXPONENT, SUPPORT_GEM_RATE) if sample['supporter'] else (SKILL_POWER_EXPONENT, SKILL_DAMAGE_EXPONENT, GEM_DAMAGE_EXPONENT, GEM_HASTE_EXPONENT)   # 역할 지수
+    exponents = (SUPPORT_EXPONENT, SUPPORT_GEM_RATE, POLISH_SPECIAL_RATE) if sample['supporter'] else (SKILL_POWER_EXPONENT, SKILL_DAMAGE_EXPONENT, 1.0, POLISH_SPECIAL_RATE)   # 역할 지수
     return attack_log(sample, True) + float(np.dot(terms(sample), exponents))      # 합
 
 
@@ -162,6 +188,7 @@ def main() -> None:
         old, new = load(origin), load(path)                                        # 전 · 후 응답
         before, after = fit.extract(old), fit.extract(new)                         # 전 · 후 특징
         if not before or not after or before['supporter'] != after['supporter'] or before['class'] != after['class']: continue   # 읽기 실패 · 역할 바뀜
+        before, after = enrich(fit, old, before), enrich(fit, new, after)          # 보석 표 · 연마 특수 · 장비 기본 효과 %
         if min(value(before, 'gem_count'), value(after, 'gem_count')) <= 0 or value(before, 'item_level') < MIN_ITEM_LEVEL: continue   # 보석 정보 없음 · 낮은 레벨
         first, second = read_setup(old, before), read_setup(new, after)            # 전 · 후 각인 · 그리드
         if first and second and before['title'] == after['title'] and first[0] == second[0] and np.abs(np.subtract(first[1], second[1])).max() > MIN_CHANGE:   # 각인 종류는 그대로, 수치만 바뀜
@@ -170,8 +197,8 @@ def main() -> None:
         pairs[before['supporter']].append((before, after))                         # 저장
     lines = ['# 2부 전투력 추정 계수 검증 (바꾸기 전 / 후 쌍)', '', f'- 먼저 받은 무기고와 {os.path.basename(folder)}에 다시 받은 무기고 비교',
              f'- 보석 정보 있음 · 아이템 레벨 {MIN_ITEM_LEVEL:.0f} 이상 · 각인과 아크 그리드가 그대로인 캐릭터', f'- 공격 증폭력: 공격력 × (1 + {AMPLIFY_RATE} × 증폭력)', '']
-    lines += check('딜러', pairs[False], (SKILL_POWER_EXPONENT, SKILL_DAMAGE_EXPONENT, GEM_DAMAGE_EXPONENT, GEM_HASTE_EXPONENT), ('스킬 위력', '스킬 피해', '보석 피해 (스킬 11칸)', '보석 가속 (스킬 11칸)'))
-    lines += check('서포터', pairs[True], (SUPPORT_EXPONENT, SUPPORT_GEM_RATE), ('스킬 위력 · 피해 지원 합', '보석 레벨 합 ÷ 100'))
+    lines += check('딜러', pairs[False], (SKILL_POWER_EXPONENT, SKILL_DAMAGE_EXPONENT, 1.0, POLISH_SPECIAL_RATE), ('스킬 위력', '스킬 피해', '보석 표 합', '연마 특수 1점'))
+    lines += check('서포터', pairs[True], (SUPPORT_EXPONENT, SUPPORT_GEM_RATE, POLISH_SPECIAL_RATE), ('스킬 위력 · 피해 지원 합', '보석 레벨 합 ÷ 100', '연마 특수 1점'))
     lines += check_setup('딜러', setups[False], False) + check_setup('서포터', setups[True], True)   # 각인 · 그리드
     with open(REPORT_PATH, 'w', encoding='utf-8') as handle: handle.write('\n'.join(lines))   # 보고서
     print('\n'.join(lines))

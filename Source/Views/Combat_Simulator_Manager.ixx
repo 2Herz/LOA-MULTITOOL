@@ -20,7 +20,7 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
     // ToolManager(탭으로 동작) 상속 (Application이 하나만 만들어 소유)
     // 화면구성 · 렌더링 = CombatSimulatorView, 화면 글자 = CombatSimulatorDisplay, 카드 행 = CombatPhaseEditor,
     // 계산 = CombatPhaseModel (실제 전투력 기준 상대 모델: 예상 = 실제 × 목표 피해 배율 ÷ 현재 피해 배율, 1부 계수는 쓰지 않음),
-    // 골드당 전투력 순위 = CombatEfficiency (보석 시세는 여기서 백그라운드 조회 · 보석 최저가 탭과 GemPriceCache를 함께 씀, 마력핵 시세는 MaterialPriceProvider에서 읽고 [시세 갱신] 때 그쪽 갱신을 요청, 순위는 저장하지 않음),
+    // 골드당 전투력 순위 = CombatEfficiency (보석 시세는 여기서 백그라운드 조회 · 보석 최저가 탭과 GemPriceCache를 함께 씀, 마력핵 · 재련 재료 시세는 MaterialPriceProvider에서 읽고 [시세 갱신] 때 그쪽 갱신을 요청, 순위는 저장하지 않음),
     // 저장 = CombatSimulatorStore (마지막 캐릭터 이름 + 2부 목표 "Phase2", 1부 목표는 지우지 않고 그대로 둠), 조회 = CharacterArmoryStore (재련 · 마력 주입 탭과 결과를 함께 씀)
     class CombatSimulatorManager final : public Core::ToolManager
     {
@@ -78,7 +78,9 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         void RefreshEfficiencyNote();  // 순위 카드 안내 줄 · 시세 갱신 버튼 상태
 
         // ===== 사용자 입력 =====
-        void OnGearCellEdited(std::size_t row, CombatGearColumn column, const std::wstring& text);  // 장비 칸 편집 처리 (2부: 위 8행 = 목표 재련, 그 아래 = 목표 위상)
+        void OnGearCellEdited(std::size_t row, CombatGearColumn column, const std::wstring& text);  // 장비 칸 편집 처리 (2부: 위 8행 = 목표 재련, 그 아래 = 목표 위상, 마지막 열 = 목표 연마)
+        void OnPolishCellEdited(std::size_t row, const std::wstring& text);  // 목표 연마 단계 처리 (0 ~ 5, 빈 값 · 문자면 현재 단계)
+        void OnGearGradeSelected(std::size_t row, std::size_t gradeIndex);  // 장비 표에서 고른 행의 목표 등급 처리
         void OnRefineCellEdited(std::size_t row, const std::wstring& text);  // 슬롯 재련 행의 목표 단계 처리 (0 ~ 25, 빈 값 · 문자면 현재 단계)
         void OnQualityChanged(const std::wstring& text);  // 2부: 기량 칸 (계산 제외 · 입력 잠금, 알림이 오면 현재 값으로 되돌림)
         void OnGemTargetSelected(std::size_t index);                       // 모든 보석 목표 (한꺼번에)

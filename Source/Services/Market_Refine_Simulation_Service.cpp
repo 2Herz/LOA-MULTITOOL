@@ -31,9 +31,9 @@ namespace LostArkMultiTool::Services
         constexpr std::string_view KEY_START{ "Start" };               // 현재 단계
         constexpr std::string_view KEY_TARGET{ "Target" };             // 목표 단계
         constexpr std::string_view KEY_SUPPORT{ "Support" };           // 선택 재료 사용
-        constexpr std::string_view KEY_COSTS{ "Costs" };               // 구간별 1회 비용 목록
-        constexpr std::string_view KEY_KIND{ "Kind" };                 // 무기 · 방어구
-        constexpr std::string_view KEY_FROM{ "From" };                 // 구간 첫 시작 단계 (구간 번호 대신 단계로 저장 → 구간이 바뀌어도 읽힘)
+        constexpr std::string_view KEY_STAGE_COSTS{ "StageCosts" };    // 고친 단계별 1회 비용 목록 (예전 구간별 "Costs"와 뜻이 달라 키를 따로 둠)
+        constexpr std::string_view KEY_KIND{ "Kind" };                 // 무기 · 완갑 · 방어구
+        constexpr std::string_view KEY_FROM{ "From" };                 // 시작 단계 (20 = 20 → 21)
         constexpr std::string_view KEY_STONE{ "Stone" };               // 파괴석 · 수호석 수량
         constexpr std::string_view KEY_FUSION{ "Fusion" };             // 루멘테르 융화 재료 수량
         constexpr std::string_view KEY_GOLD{ "Gold" };                 // 골드
@@ -45,12 +45,16 @@ namespace LostArkMultiTool::Services
         // 슬롯 이름 (RefineSlot 순서, 저장 파일 값)
         constexpr std::array<std::string_view, Models::REFINE_SLOT_COUNT> SLOT_NAMES{ "무기", "완갑", "투구", "견갑", "상의", "장갑", "하의", "허리띠" };
         // 종류 이름 (EquipmentKind 순서, 저장 파일 값)
-        constexpr std::array<std::string_view, RefineData::KIND_COUNT> KIND_NAMES{ "방어구", "무기" };
+        constexpr std::array<std::string_view, RefineData::KIND_COUNT> KIND_NAMES{ "방어구", "무기", "완갑" };   // 무기 · 완갑 · 방어구 저장 이름
         // 비용 항목 키 (RefineCostField 순서)
         constexpr std::array<std::string_view, Models::REFINE_COST_FIELD_COUNT> COST_FIELD_KEYS{ KEY_STONE, KEY_FUSION, KEY_GOLD };
+        // SlotRefine 안에서 이 모델이 읽고 쓰는 키 (나머지는 보존)
+        constexpr std::array KNOWN_SLOT_KEYS{ KEY_SLOTS, KEY_STAGE_COSTS, KEY_PRICES, KEY_BOUND, KEY_HOLDINGS, KEY_LAST_UPDATED };   // 보존 목록에서 뺄 키
 
         // ===== 범위 =====
         constexpr double GOLD_PRICE{ 1.0 };                       // 골드 1 = 1골드
+        constexpr bool SKIP_GOLD{ false };                        // 가격 목록: 골드 뺌 (항상 1)
+        constexpr bool INCLUDE_GOLD{ true };                      // 보유 목록: 골드 포함 (귀속 골드 보유량)
         constexpr double MAX_MATERIAL_PRICE{ 99'999'999.0 };      // 가격 최대값
         constexpr double MAX_HOLDING_AMOUNT{ 9'999'999'999.0 };   // 보유 수량 최대값 (골드 보유까지 담을 수 있게)
         constexpr double MAX_ATTEMPT_AMOUNT{ 99'999'999.0 };      // 1회 비용 항목 최대값
@@ -80,8 +84,8 @@ namespace LostArkMultiTool::Services
             return std::clamp(static_cast<int>(value), RefineData::MIN_STAGE, RefineData::MAX_STAGE);   // 범위 안으로
         }
 
-        // { 이름: 수량 } 객체 → 재료별 수량 (모르는 이름은 건너뜀, 읽은 게 있으면 true)
-        bool ReadMaterialObject(const JSONValue& object, double maxValue, Models::MaterialAmounts& amounts)
+        // { 이름: 수량 } 객체 → 재료별 수량 (모르는 이름은 건너뜀, 읽은 게 있으면 true, isGoldIncluded = 골드도 읽을지)
+        bool ReadMaterialObject(const JSONValue& object, double maxValue, bool isGoldIncluded, Models::MaterialAmounts& amounts)   // amounts에 읽은 값만 덮어씀
         {
             bool hasValue{};   // 하나라도 읽었는지
             const std::vector<std::string>& names{ object.GetKeys() };      // 이름 목록
@@ -89,21 +93,23 @@ namespace LostArkMultiTool::Services
             for (std::size_t index{}; index < std::min(names.size(), values.size()); ++index)   // 짧은 쪽까지 (경계 검사)
             {
                 const std::optional<RefineMaterial> material{ FindMaterial(names[index]) };   // 이름 → 재료
-                if (!material.has_value() || *material == RefineMaterial::MATERIAL_GOLD) continue;   // 모르는 재료 · 골드는 건너뜀
+                if (!material.has_value()) continue;   // 모르는 재료
+                if (*material == RefineMaterial::MATERIAL_GOLD && !isGoldIncluded) continue;   // 골드 가격은 항상 1이라 읽지 않음
                 amounts[RefineData::ToIndex(*material)] = std::clamp(values[index].GetNumber(), 0.0, maxValue);   // 범위 안으로
                 hasValue = true;
             }
             return hasValue;
         }
 
-        // 재료별 수량 → { 이름: 수량 } 객체 (0 이하 · 골드는 뺌)
-        [[nodiscard]] JSONValue BuildMaterialObject(const Models::MaterialAmounts& amounts)
+        // 재료별 수량 → { 이름: 수량 } 객체 (0 이하는 뺌, isGoldIncluded = 골드도 넣을지)
+        [[nodiscard]] JSONValue BuildMaterialObject(const Models::MaterialAmounts& amounts, bool isGoldIncluded)   // 저장용 객체로 바꿈
         {
             std::vector<std::string> keys;     // 이름
             std::vector<JSONValue> values;     // 수량
             for (std::size_t index{}; index < RefineData::MATERIAL_COUNT; ++index)   // 재료 순서대로
             {
-                if (index == RefineData::ToIndex(RefineMaterial::MATERIAL_GOLD) || amounts[index] <= 0.0) continue;   // 골드 · 0은 저장하지 않음
+                if (amounts[index] <= 0.0) continue;   // 0은 저장하지 않음
+                if (index == RefineData::ToIndex(RefineMaterial::MATERIAL_GOLD) && !isGoldIncluded) continue;   // 골드 가격은 항상 1이라 저장하지 않음
                 keys.emplace_back(RefineData::GetMaterialInfo(static_cast<RefineMaterial>(index)).m_name);   // 이름 키
                 values.push_back(JSONValue::CreateNumber(amounts[index]));                                   // 수량 값
             }
@@ -111,8 +117,15 @@ namespace LostArkMultiTool::Services
         }
     }
 
+    // 기본 저장 파일
     MarketRefineSimulationService::MarketRefineSimulationService()
-        : m_fileStore{ Core::APPConstants::REFINE_SIMULATOR_DATA_FILE_NAME }
+        : MarketRefineSimulationService{ Core::APPConstants::REFINE_SIMULATOR_DATA_FILE_NAME }   // 사용자 데이터 폴더
+    {
+    }
+
+    // 저장 파일을 지정해 만들고 읽기
+    MarketRefineSimulationService::MarketRefineSimulationService(std::string_view fileName)   // 기본값을 채운 뒤 파일을 읽음
+        : m_fileStore{ fileName }   // 상대 이름이면 사용자 데이터 폴더, 전체 경로면 그 파일
     {
         // 기본값: 8슬롯 모두 선택 · 0 → 0단계 · 선택 재료 안 씀 (RefineSlotSetting 기본값), 골드 단가 1
         m_prices.m_prices[RefineData::ToIndex(RefineMaterial::MATERIAL_GOLD)] = GOLD_PRICE;
@@ -123,7 +136,7 @@ namespace LostArkMultiTool::Services
     {
         // 변환이 끝까지 성공한 파일만 반영 (실패하면 백업으로 다시 시도, 둘 다 없으면 기본값)
         std::optional<Models::RefineRequest> loadedRequest;   // 읽은 슬롯 입력
-        Models::RefineCostTable costTable{};                  // 읽은 1회 비용
+        Models::RefineCostTable costTable{};                  // 읽은 고친 1회 비용
         Models::RefinePrices prices{ m_prices };              // 읽은 가격 · 귀속
         bool hasPrices{};                                     // 가격을 읽었는지
         std::optional<std::int64_t> lastUpdated;              // 읽은 갱신 시각
@@ -131,6 +144,8 @@ namespace LostArkMultiTool::Services
         Models::MaterialAmounts holdings{};                   // 읽은 보유 수량
         std::vector<std::string> preservedKeys;               // 보존할 최상위 키
         std::vector<JSONValue> preservedValues;               // 보존할 값
+        std::vector<std::string> preservedSlotKeys;           // 보존할 SlotRefine 안의 키
+        std::vector<JSONValue> preservedSlotValues;           // 보존할 SlotRefine 안의 값
 
         JSONLoadResult result{ m_fileStore.Load([&](const JSONValue& root)
         {
@@ -139,6 +154,8 @@ namespace LostArkMultiTool::Services
             // 최상위: CharacterName · SlotRefine 말고는 읽지 않고 보존 (1부 TargetMode · Starts · Prices · Holdings 등)
             preservedKeys.clear();     // 손상 파일 → 백업으로 다시 읽을 때를 위해 앞 시도 값을 비움
             preservedValues.clear();
+            preservedSlotKeys.clear();   // 2부 묶음의 보존 키도 비움
+            preservedSlotValues.clear();   // 2부 묶음의 보존 값도 비움
             costTable = Models::RefineCostTable{};   // 1회 비용 초기화
             prices = m_prices;                       // 가격 · 귀속 초기화
             holdings = Models::MaterialAmounts{};    // 보유 초기화
@@ -155,6 +172,15 @@ namespace LostArkMultiTool::Services
             characterName = Core::TextEncoding::UTF8ToWide(root.FindMember(KEY_CHARACTER_NAME).GetString());   // 없으면 빈 글자
 
             const JSONValue& slotRefine{ root.FindMember(KEY_SLOT_REFINE) };   // 2부 묶음 (없으면 null → 아래는 모두 기본값)
+            const std::vector<std::string>& slotKeys{ slotRefine.GetKeys() };      // 2부 묶음의 키
+            const std::vector<JSONValue>& slotValues{ slotRefine.GetValues() };    // 2부 묶음의 값
+            for (std::size_t index{}; index < std::min(slotKeys.size(), slotValues.size()); ++index)   // 경계 검사
+            {
+                if (std::ranges::contains(KNOWN_SLOT_KEYS, std::string_view{ slotKeys[index] })) continue;   // 아래에서 읽고 다시 쓰는 키
+                preservedSlotKeys.push_back(slotKeys[index]);       // 키 그대로 (예전 구간별 비용 등)
+                preservedSlotValues.push_back(slotValues[index]);   // 값 그대로
+            }
+
             Models::RefineRequest request{ m_request };   // 기본값에서 시작
             for (const JSONValue& entry : slotRefine.FindMember(KEY_SLOTS).GetItems())   // 슬롯 목록
             {
@@ -169,27 +195,29 @@ namespace LostArkMultiTool::Services
                 request.m_slots[static_cast<std::size_t>(std::distance(SLOT_NAMES.begin(), found))] = setting;
             }
 
-            for (const JSONValue& entry : slotRefine.FindMember(KEY_COSTS).GetItems())   // 1회 비용 목록
+            for (const JSONValue& entry : slotRefine.FindMember(KEY_STAGE_COSTS).GetItems())   // 고친 1회 비용 목록
             {
                 const auto kindFound{ std::ranges::find(KIND_NAMES, entry.FindMember(KEY_KIND).GetString()) };   // 종류 이름 찾기
-                if (kindFound == KIND_NAMES.end()) continue;   // 모르는 종류
-                const std::optional<std::size_t> bandIndex{ RefineData::FindBandIndex(static_cast<int>(entry.FindMember(KEY_FROM).GetNumber())) };   // 단계 → 구간
-                if (!bandIndex.has_value()) continue;   // 범위 밖
-                Models::RefineAttemptCost& cost{ costTable[static_cast<std::size_t>(std::distance(KIND_NAMES.begin(), kindFound))][*bandIndex] };   // 채울 칸
+                const JSONValue& from{ entry.FindMember(KEY_FROM) };   // 시작 단계 칸
+                if (kindFound == KIND_NAMES.end() || from.GetType() != JSONType::NUMBER_VALUE) continue;   // 모르는 종류 · 단계 없음
+                const double fromStage{ from.GetNumber() };   // 시작 단계
+                if (!(fromStage >= RefineData::MIN_STAGE && fromStage < RefineData::MAX_STAGE)) continue;   // 범위 밖
+                Models::RefineCostOverride& cost{ costTable[static_cast<std::size_t>(std::distance(KIND_NAMES.begin(), kindFound))][RefineData::ToStageIndex(static_cast<int>(fromStage))] };   // 채울 칸
                 for (std::size_t field{}; field < Models::REFINE_COST_FIELD_COUNT; ++field)   // 항목마다
                 {
-                    cost.m_amounts[field] = std::clamp(entry.FindMember(COST_FIELD_KEYS[field]).GetNumber(), 0.0, MAX_ATTEMPT_AMOUNT);   // 범위 안으로
+                    const JSONValue& amount{ entry.FindMember(COST_FIELD_KEYS[field]) };   // 고친 값 (없으면 기본값)
+                    if (amount.GetType() == JSONType::NUMBER_VALUE) cost.m_amounts[field] = std::clamp(amount.GetNumber(), 0.0, MAX_ATTEMPT_AMOUNT);   // 범위 안으로
                 }
             }
 
             Models::MaterialAmounts loadedPrices{ prices.m_prices };   // 가격 읽기용
-            hasPrices = ReadMaterialObject(slotRefine.FindMember(KEY_PRICES), MAX_MATERIAL_PRICE, loadedPrices);   // 2부 재료 가격만
+            hasPrices = ReadMaterialObject(slotRefine.FindMember(KEY_PRICES), MAX_MATERIAL_PRICE, SKIP_GOLD, loadedPrices);   // 2부 재료 가격만
             prices.m_prices = loadedPrices;
             for (const JSONValue& name : slotRefine.FindMember(KEY_BOUND).GetItems())   // 귀속 목록
             {
                 if (const std::optional<RefineMaterial> material{ FindMaterial(name.GetString()) }) prices.m_isBound[RefineData::ToIndex(*material)] = true;
             }
-            ReadMaterialObject(slotRefine.FindMember(KEY_HOLDINGS), MAX_HOLDING_AMOUNT, holdings);   // 보유 수량
+            ReadMaterialObject(slotRefine.FindMember(KEY_HOLDINGS), MAX_HOLDING_AMOUNT, INCLUDE_GOLD, holdings);   // 보유 수량
 
             const double updated{ slotRefine.FindMember(KEY_LAST_UPDATED).GetNumber() };   // 갱신 시각
             if (updated > 0.0) lastUpdated = static_cast<std::int64_t>(updated);
@@ -209,6 +237,8 @@ namespace LostArkMultiTool::Services
         m_holdings = holdings;
         m_preservedKeys = std::move(preservedKeys);       // 1부 키는 다시 저장할 때 그대로 씀
         m_preservedValues = std::move(preservedValues);
+        m_preservedSlotKeys = std::move(preservedSlotKeys);       // SlotRefine 안의 모르는 키도 그대로 씀
+        m_preservedSlotValues = std::move(preservedSlotValues);   // 위 키의 값
     }
 
     const Models::RefineRequest& MarketRefineSimulationService::GetRequest() const noexcept
@@ -243,13 +273,20 @@ namespace LostArkMultiTool::Services
 
     const Models::RefineCostTable& MarketRefineSimulationService::GetCostTable() const noexcept
     {
-        return m_costTable;   // 구간별 1회 비용
+        return m_costTable;   // 고친 단계별 1회 비용
     }
 
-    // 1회 비용 한 칸 (경계 검사 · 범위 맞춤)
-    void MarketRefineSimulationService::SetAttemptCost(EquipmentKind kind, std::size_t bandIndex, Models::RefineCostField field, double amount)
+    // 1회 비용 한 칸 (비우거나 기본값과 같으면 고치지 않은 것으로 봄 → 저장하지 않음)
+    void MarketRefineSimulationService::SetAttemptCost(EquipmentKind kind, int fromStage, Models::RefineCostField field, std::optional<double> amount)   // 저장은 Save에서
     {
-        m_costTable.at(RefineData::ToKindIndex(kind)).at(bandIndex).m_amounts.at(static_cast<std::size_t>(field)) = std::clamp(amount, 0.0, MAX_ATTEMPT_AMOUNT);   // 범위 밖이면 std::out_of_range
+        const std::optional<RefineData::StageInfo> info{ RefineData::FindStageInfo(kind, fromStage) };   // 표의 한 줄
+        if (!info.has_value()) throw std::out_of_range{ "재련 시뮬레이터 단계가 범위를 벗어났습니다." };   // 0 ~ 24 밖
+
+        const std::size_t fieldIndex{ static_cast<std::size_t>(field) };   // 항목 번호
+        std::optional<double>& cell{ m_costTable.at(RefineData::ToKindIndex(kind)).at(RefineData::ToStageIndex(fromStage)).m_amounts.at(fieldIndex) };   // 고칠 칸 (경계 검사)
+        cell = amount;   // 새 값
+        if (cell.has_value()) cell = std::clamp(*cell, 0.0, MAX_ATTEMPT_AMOUNT);   // 범위 안으로
+        if (cell == Models::GetDefaultCost(*info).m_amounts.at(fieldIndex)) cell.reset();   // 기본값과 같으면 되돌림
     }
 
     const std::wstring& MarketRefineSimulationService::GetCharacterName() const noexcept
@@ -362,21 +399,22 @@ namespace LostArkMultiTool::Services
                   JSONValue::CreateBool(setting.m_useSupport) }));
         }
 
-        // 1회 비용 목록 (입력한 구간만)
-        std::vector<JSONValue> costEntries;   // 구간별 객체
+        // 1회 비용 목록 (고친 칸만)
+        std::vector<JSONValue> costEntries;   // 단계별 객체
         for (std::size_t kind{}; kind < RefineData::KIND_COUNT; ++kind)   // 종류마다
         {
-            for (std::size_t band{}; band < RefineData::BAND_COUNT; ++band)   // 구간마다
+            for (std::size_t stage{}; stage < RefineData::STAGE_COUNT; ++stage)   // 단계마다
             {
-                const Models::RefineAttemptCost& cost{ m_costTable[kind][band] };   // 입력
-                if (!Models::HasAttemptCost(cost)) continue;   // 비어 있으면 저장하지 않음
+                const Models::RefineCostOverride& cost{ m_costTable[kind][stage] };   // 고친 값
+                if (cost == Models::RefineCostOverride{}) continue;   // 고친 칸이 없으면 저장하지 않음
                 std::vector<std::string> keys{ std::string{ KEY_KIND }, std::string{ KEY_FROM } };   // 키
                 std::vector<JSONValue> values{ JSONValue::CreateString(std::string{ KIND_NAMES[kind] }),
-                    JSONValue::CreateNumber(static_cast<double>(RefineData::GetBand(band).m_firstFrom)) };   // 값
+                    JSONValue::CreateNumber(static_cast<double>(RefineData::MIN_STAGE) + static_cast<double>(stage)) };   // 값
                 for (std::size_t field{}; field < Models::REFINE_COST_FIELD_COUNT; ++field)   // 항목마다
                 {
+                    if (!cost.m_amounts[field].has_value()) continue;   // 기본값인 항목은 뺌
                     keys.emplace_back(COST_FIELD_KEYS[field]);
-                    values.push_back(JSONValue::CreateNumber(cost.m_amounts[field]));
+                    values.push_back(JSONValue::CreateNumber(*cost.m_amounts[field]));   // 고친 수량
                 }
                 costEntries.push_back(JSONValue::CreateObject(std::move(keys), std::move(values)));
             }
@@ -390,9 +428,11 @@ namespace LostArkMultiTool::Services
         }
 
         // SlotRefine 묶음
-        std::vector<std::string> slotKeys{ std::string{ KEY_SLOTS }, std::string{ KEY_COSTS }, std::string{ KEY_PRICES }, std::string{ KEY_BOUND }, std::string{ KEY_HOLDINGS } };
+        std::vector<std::string> slotKeys{ std::string{ KEY_SLOTS }, std::string{ KEY_STAGE_COSTS }, std::string{ KEY_PRICES }, std::string{ KEY_BOUND }, std::string{ KEY_HOLDINGS } };   // 키
         std::vector<JSONValue> slotValues{ JSONValue::CreateArray(std::move(slotEntries)), JSONValue::CreateArray(std::move(costEntries)),
-            BuildMaterialObject(m_prices.m_prices), JSONValue::CreateArray(std::move(boundNames)), BuildMaterialObject(m_holdings) };
+            BuildMaterialObject(m_prices.m_prices, SKIP_GOLD), JSONValue::CreateArray(std::move(boundNames)), BuildMaterialObject(m_holdings, INCLUDE_GOLD) };   // 값
+        slotKeys.append_range(m_preservedSlotKeys);         // 모르는 키는 그대로 (예전 구간별 비용 등)
+        slotValues.append_range(m_preservedSlotValues);     // 그 값
         if (m_lastUpdated.has_value())   // 갱신 시각이 있을 때만
         {
             slotKeys.emplace_back(KEY_LAST_UPDATED);

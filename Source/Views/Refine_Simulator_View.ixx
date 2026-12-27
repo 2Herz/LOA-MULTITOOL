@@ -7,6 +7,7 @@ import LostArkMultiTool.Views.FinderViewBase;   // 부품 묶음 · 프레임 �
 import LostArkMultiTool.Views.PageLayout;
 import LostArkMultiTool.Views.UI.Button;
 import LostArkMultiTool.Views.UI.CheckBox;
+import LostArkMultiTool.Views.UI.ComboBox;   // 1회 비용 묶음 목록
 import LostArkMultiTool.Views.UI.Grid;
 import LostArkMultiTool.Views.UI.Label;
 import LostArkMultiTool.Views.UI.TextBox;
@@ -24,7 +25,7 @@ export namespace LostArkMultiTool::Views
         COLUMN_EXPECTED_TRIES,   // 기대 시도 합계
         COLUMN_MAX_TRIES,        // 장기백 합계
         COLUMN_DISTRIBUTION,     // 시뮬레이션 중앙값 · 운 나쁜 10%
-        COLUMN_COST,             // 기대 골드
+        COLUMN_COST,             // 기대 골드 (보유 반영 전)
         COLUMN_COUNT             // 열 수
     };
 
@@ -36,19 +37,19 @@ export namespace LostArkMultiTool::Views
         COLUMN_TRADE,     // 누르면 거래 ↔ 귀속
         COLUMN_OWNED,     // 보유 수량 (직접 입력 · 귀속재료 계산기에서 불러오기)
         COLUMN_AMOUNT,    // 기대 소모
-        COLUMN_COST,      // 기대 골드 (보유분 제외)
+        COLUMN_COST,      // 비용 (귀속 = 보유로 모자란 만큼, 거래 = 전부)
         COLUMN_COUNT      // 열 수
     };
 
-    // 1회 시도 비용 표 열 (공식 미공개 → 사용자 입력)
+    // 1회 시도 비용 표 열 (행 = 시작 단계, 고른 묶음 하나만 보임)
     enum class RefineCostColumn : std::size_t
     {
-        COLUMN_KIND,      // 무기 · 방어구
-        COLUMN_BAND,      // 구간 ("0→1 ~ 4→5")
+        COLUMN_STAGE,     // 단계 ("20 → 21")
         COLUMN_RATE,      // 기본 확률
-        COLUMN_STONE,     // 파괴석 · 수호석 (직접 입력)
-        COLUMN_FUSION,    // 루멘테르 융화 재료 (직접 입력)
-        COLUMN_GOLD,      // 골드 (직접 입력)
+        COLUMN_STONE,     // 파괴석 · 수호석 (직접 입력, 비우면 기본값)
+        COLUMN_FUSION,    // 루멘테르 융화 재료 (직접 입력, 비우면 기본값)
+        COLUMN_GOLD,      // 골드 (직접 입력, 비우면 기본값)
+        COLUMN_SUPPORT,   // 선택 재료 전량 (불씨 · 바늘 수)
         COLUMN_COUNT      // 열 수
     };
 
@@ -61,14 +62,13 @@ export namespace LostArkMultiTool::Views
         bool m_isSelected{};            // 포함 여부 (칩 색)
         std::wstring m_start;           // 현재 단계
         std::wstring m_target;          // 목표 단계
-        std::wstring m_support;         // "불씨 25" · "바늘 20" · "안 씀"
+        std::wstring m_support;         // "불씨 씀" · "바늘 씀" · "안 씀"
         bool m_useSupport{};            // 선택 재료 사용 (칩 색)
         std::wstring m_expectedTries;   // "12.4회"
         std::wstring m_maxTries;        // "35회"
         std::wstring m_distribution;    // "11 · 19회"
-        std::wstring m_cost;            // "59.0만 G" · "비용 미입력"
+        std::wstring m_cost;            // "59.0만 G" (보유 반영 전)
         bool m_hasResult{};             // 결과가 있는 행 (글자색)
-        bool m_isCostMissing{};         // 비용 미입력 (주의 색)
     };
 
     // 재료 표 한 행
@@ -77,25 +77,31 @@ export namespace LostArkMultiTool::Views
         std::wstring m_name;             // 재료 이름
         std::wstring m_price;            // 가격
         bool m_isPriceEditable{};        // 골드는 1 고정
-        std::wstring m_trade;            // "거래" · "귀속" (골드: "일반 골드" · "귀속 골드")
+        std::wstring m_trade;            // "거래" · "귀속(보유량)" (골드: "일반 골드" · "귀속(보유량)")
         bool m_isBound{};                // 귀속 여부
         std::wstring m_owned;            // 보유 수량 (편집 칸)
         std::wstring m_amount;           // 기대 소모 (없으면 "-")
-        bool m_isShort{};                // 보유가 기대 소모보다 적음 (기대 소모 칸 강조)
-        std::wstring m_cost;             // 기대 골드 (귀속이면 "-")
+        bool m_isShort{};                // 귀속 재료의 보유가 기대 소모보다 적음 (기대 소모 칸 강조)
+        std::wstring m_cost;             // 비용 ("0" · "1,234 (부족 56)" · "1,234" · 안 쓰면 "-")
+    };
+
+    // 1회 시도 비용 표의 고칠 수 있는 칸
+    struct RefineCostCell   // 글자와 고친 여부를 함께 넘김
+    {
+        std::wstring m_text;   // 수량
+        bool m_isChanged{};    // 사용자가 고친 값 (강조)
     };
 
     // 1회 시도 비용 표 한 행
     struct RefineCostRow
     {
-        std::wstring m_kind;     // "무기" · "방어구"
-        std::wstring m_band;     // "0→1 ~ 4→5"
-        std::wstring m_rate;     // "30%"
-        std::wstring m_stone;    // 강화석 수량 (비면 빈 칸)
-        std::wstring m_fusion;   // 루멘테르 수량
-        std::wstring m_gold;     // 골드
-        bool m_isUsed{};         // 지금 계산에 쓰이는 구간 (강조)
-        bool m_isMissing{};      // 쓰이는데 비어 있음 (주의 색)
+        std::wstring m_stage;      // "20 → 21"
+        std::wstring m_rate;       // "3%"
+        RefineCostCell m_stone;    // 강화석 수량
+        RefineCostCell m_fusion;   // 루멘테르 수량
+        RefineCostCell m_gold;     // 골드
+        std::wstring m_support;    // 선택 재료 전량
+        bool m_isUsed{};           // 지금 계산에 쓰이는 단계 (강조)
     };
 
     // 단계별 상세 표 한 행
@@ -105,10 +111,9 @@ export namespace LostArkMultiTool::Views
         std::wstring m_rate;           // "10%" · "20% (선택 재료)"
         std::wstring m_expectedTries;  // 기대 시도
         std::wstring m_maxTries;       // 장기백
-        std::wstring m_attemptCost;    // 1회 골드 환산 (미입력이면 "미입력")
+        std::wstring m_attemptCost;    // 1회 골드 환산
         std::wstring m_expectedCost;   // 기대 골드
         std::wstring m_cumulative;     // 누적 기대 골드
-        bool m_isCostMissing{};        // 비용 미입력 (주의 색)
     };
 
     // 재련 시뮬레이터 화면 구성 (2부 슬롯 재련)
@@ -132,6 +137,7 @@ export namespace LostArkMultiTool::Views
         void SetOnMaterialCellClicked(std::function<void(std::size_t row, RefineMaterialColumn column)> onMaterialCellClicked);
         void SetOnMaterialCellEdited(std::function<void(std::size_t row, RefineMaterialColumn column, const std::wstring& text)> onMaterialCellEdited);
         void SetOnCostCellEdited(std::function<void(std::size_t row, RefineCostColumn column, const std::wstring& text)> onCostCellEdited);
+        void SetOnCostKindChanged(std::function<void(std::size_t kindIndex)> onCostKindChanged);   // 1회 비용 묶음을 고름 (SetCostKinds 순서)
 
         // ===== 입력 줄 · 상태 줄 =====
         void SetAutoRefreshChecked(bool isChecked) noexcept;   // 코드에서 바꿈 (알림 없음)
@@ -151,6 +157,7 @@ export namespace LostArkMultiTool::Views
         // ===== 표 =====
         void ShowSlots(const std::vector<RefineSlotRow>& rows);
         void ShowMaterials(const std::vector<RefineMaterialRow>& rows);
+        void SetCostKinds(std::vector<std::wstring> names, std::size_t selectedIndex);   // 1회 비용 묶음 목록 (알림 없음)
         void ShowCosts(const std::vector<RefineCostRow>& rows);
         void ShowStages(std::wstring title, std::wstring totalText, const std::vector<RefineStageRow>& rows);   // 제목 = "단계별 상세 · 무기"
 
@@ -165,7 +172,7 @@ export namespace LostArkMultiTool::Views
         void PlaceInputs(Core::RectF& area);                              // 입력 줄 · 상태 줄 (쓴 만큼 area가 줄어듦)
         void PlaceSlotCard(Core::RectF& column);                          // 슬롯 재련 카드 (열 맨 위에서 떼어 냄, 아래 셋도 같음)
         void PlaceMaterialCard(Core::RectF& column);                      // 재료 가격 · 보유 카드
-        void PlaceCostCard(Core::RectF& column);                          // 1회 시도 비용 카드
+        void PlaceCostCard(Core::RectF& column);                          // 1회 시도 비용 카드 (제목 오른쪽 묶음 목록 포함)
         void PlaceStageCard(Core::RectF& column, float availableHeight);  // 단계별 상세 카드 (availableHeight를 넘으면 표 안에서 스크롤)
         void RenderCards(Core::Renderer& renderer) const;                 // 부품 아래에 깔리는 것 (이름 · 히어로 · 카드 · 안내 줄)
         void RequestLookup();       // 이름 칸의 글자를 확정해서 조회 알림
@@ -183,6 +190,7 @@ export namespace LostArkMultiTool::Views
         UI::Label& m_summaryLabel;         // 입력 안내 · 오류
         UI::Grid& m_slotGrid;
         UI::Grid& m_materialGrid;
+        UI::ComboBox& m_costKindBox;       // 1회 시도 비용 묶음 (무기 · 완갑 · 방어구)
         UI::Grid& m_costGrid;              // 1회 시도 비용 표
         UI::Grid& m_stageGrid;             // 단계별 상세 표
 
@@ -210,5 +218,6 @@ export namespace LostArkMultiTool::Views
         std::function<void(std::size_t, RefineMaterialColumn)> m_onMaterialCellClicked;
         std::function<void(std::size_t, RefineMaterialColumn, const std::wstring&)> m_onMaterialCellEdited;
         std::function<void(std::size_t, RefineCostColumn, const std::wstring&)> m_onCostCellEdited;
+        std::function<void(std::size_t)> m_onCostKindChanged;      // 1회 비용 묶음 알림
     };
 }

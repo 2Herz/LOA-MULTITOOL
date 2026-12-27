@@ -104,7 +104,7 @@ namespace LostArkMultiTool::Views
         MarkChanged(false);   // 저장 + 다시 계산 + 화면 갱신
     }
 
-    // 거래 칸을 누르면 거래 ↔ 귀속 (귀속 재료는 비용 0)
+    // 거래 칸을 누르면 거래 ↔ 귀속 (귀속 = 보유를 먼저 쓰고 부족분만 비용, 보유 수량 · 저장 값은 그대로)
     void RefineSimulatorManager::OnMaterialCellClicked(std::size_t row, RefineMaterialColumn column)
     {
         if (row >= RefineData::MATERIAL_COUNT || column != RefineMaterialColumn::COLUMN_TRADE) return;   // 경계 검사 · 거래 칸만
@@ -144,12 +144,18 @@ namespace LostArkMultiTool::Views
         MarkChanged(true);
     }
 
-    // 1회 시도 비용 입력 (행 = 무기 7구간 → 방어구 7구간, 비우면 0 = 미입력)
-    void RefineSimulatorManager::OnCostCellEdited(std::size_t row, RefineCostColumn column, const std::wstring& text)
+    // 1회 시도 비용 표의 묶음 고르기 (보이는 표만 바꿈, 저장 · 계산 없음)
+    void RefineSimulatorManager::OnCostKindChanged(std::size_t kindIndex)   // kindIndex = 묶음 목록에서 고른 번호
     {
-        const std::size_t kindIndex{ row / RefineData::BAND_COUNT };   // 종류 번호 (표 순서)
-        const std::size_t bandIndex{ row % RefineData::BAND_COUNT };   // 구간 번호
         if (kindIndex >= COST_KIND_ORDER.size()) return;   // 경계 검사
+        m_costKindIndex = kindIndex;   // 보일 묶음
+        RefreshCosts();                // 표 갱신
+    }
+
+    // 1회 시도 비용 입력 (행 = 시작 단계 0 ~ 24, 비우면 표의 기본값으로 되돌림)
+    void RefineSimulatorManager::OnCostCellEdited(std::size_t row, RefineCostColumn column, const std::wstring& text)   // row = 시작 단계
+    {
+        if (row >= RefineData::STAGE_COUNT || m_costKindIndex >= COST_KIND_ORDER.size()) return;   // 경계 검사
 
         Models::RefineCostField field{};   // 고칠 항목
         switch (column)
@@ -161,14 +167,14 @@ namespace LostArkMultiTool::Views
         }
 
         const std::wstring_view trimmed{ TrimSpaces(text) };   // 양 끝 공백 제거
-        const std::optional<double> amount{ trimmed.empty() ? std::optional<double>{ 0.0 } : ParseNumber(std::wstring{ trimmed }) };   // 비우면 0
-        if (!amount.has_value())
+        const std::optional<double> amount{ trimmed.empty() ? std::nullopt : ParseNumber(std::wstring{ trimmed }) };   // 비우면 nullopt = 기본값
+        if (!trimmed.empty() && !amount.has_value())   // 글자가 있는데 숫자가 아님
         {
             RefreshCosts();   // 잘못 입력했으면 원래 값으로 되돌림
             return;
         }
 
-        m_service->SetAttemptCost(COST_KIND_ORDER[kindIndex], bandIndex, field, *amount);   // 1회 비용 한 칸
+        m_service->SetAttemptCost(COST_KIND_ORDER[m_costKindIndex], RefineData::MIN_STAGE + static_cast<int>(row), field, amount);   // 1회 비용 한 칸
         MarkChanged(false);   // 저장 + 다시 계산 + 표 갱신 (1회 비용 표 포함)
     }
 }

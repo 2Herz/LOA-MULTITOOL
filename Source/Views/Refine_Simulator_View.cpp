@@ -9,6 +9,7 @@ import LostArkMultiTool.Views.PageLayout;
 import LostArkMultiTool.Views.Theme;
 import LostArkMultiTool.Views.UI.Button;
 import LostArkMultiTool.Views.UI.CheckBox;
+import LostArkMultiTool.Views.UI.ComboBox;   // 1회 비용 묶음 목록
 import LostArkMultiTool.Views.UI.ControlHost;
 import LostArkMultiTool.Views.UI.Grid;
 import LostArkMultiTool.Views.UI.Label;
@@ -22,46 +23,46 @@ namespace LostArkMultiTool::Views
         // ===== 슬롯 표 =====
         constexpr std::size_t SLOT_COLUMN_COUNT{ static_cast<std::size_t>(RefineSlotColumn::COLUMN_COUNT) };   // 열 수
         constexpr std::array<std::wstring_view, SLOT_COLUMN_COUNT> SLOT_HEADERS{
-            L"슬롯", L"계산", L"현재", L"목표", L"선택 재료", L"기대 시도", L"장기백", L"중앙 · 불운 10%", L"기대 골드" };   // 머리글
+            L"슬롯", L"계산", L"현재", L"목표", L"선택 재료", L"기대 시도", L"장기백", L"중앙 · 불운 10%", L"골드(보유 전)" };   // 머리글
         constexpr std::array<float, SLOT_COLUMN_COUNT> SLOT_WIDTHS{   // 열 너비
             64.0f,      // "허리띠" 굵게 42
             64.0f,      // 칩 "포함" 26
             56.0f,      // "현재" 26 (두 자리 숫자를 고치는 칸이라 여유)
             56.0f,      // "목표" 26
-            84.0f,      // 칩 "바늘 20" 46
+            86.0f,      // 칩 "바늘 씀" 47
             80.0f,      // "9,999.9회" 59
             78.0f,      // "99,999회" 56
             132.0f,     // "99,999 · 99,999회" 110
-            104.0f };   // "10,000.0만 G" 81 → 합계 718
+            104.0f };   // "10,000.0만 G" 81 · 머리글 "골드(보유 전)" 79 → 합계 720
         // 열 정렬
         constexpr std::array<Core::TextAlign, SLOT_COLUMN_COUNT> SLOT_ALIGNS{ Core::TextAlign::LEADING, Core::TextAlign::CENTER, Core::TextAlign::TRAILING, Core::TextAlign::TRAILING,
             Core::TextAlign::CENTER, Core::TextAlign::TRAILING, Core::TextAlign::TRAILING, Core::TextAlign::TRAILING, Core::TextAlign::TRAILING };   // 이름 왼쪽 · 칩 가운데 · 숫자 오른쪽
 
         // ===== 재료 표 =====
         constexpr std::size_t MATERIAL_COLUMN_COUNT{ static_cast<std::size_t>(RefineMaterialColumn::COLUMN_COUNT) };   // 열 수
-        constexpr std::array<std::wstring_view, MATERIAL_COLUMN_COUNT> MATERIAL_HEADERS{ L"재료", L"가격", L"거래", L"보유", L"기대 소모", L"기대 골드" };   // 머리글
+        constexpr std::array<std::wstring_view, MATERIAL_COLUMN_COUNT> MATERIAL_HEADERS{ L"재료", L"가격", L"거래", L"보유", L"기대 소모", L"비용" };   // 머리글
         constexpr std::array<float, MATERIAL_COLUMN_COUNT> MATERIAL_WIDTHS{   // 열 너비
             144.0f,     // "루멘테르 융화 재료" 122
             82.0f,      // "9,999,999" 61
-            94.0f,      // 칩 "귀속 골드" 57
+            118.0f,     // 칩 "귀속(보유량)" 80
             90.0f,      // "99,999,999" 68
             90.0f,      // "99,999,999" 68
-            112.0f };   // "999,999,999 G" 91 → 합계 612
+            204.0f };   // "99,999,999 (부족 99,999,999)" 182 → 합계 728
         constexpr std::array<Core::TextAlign, MATERIAL_COLUMN_COUNT> MATERIAL_ALIGNS{ Core::TextAlign::LEADING, Core::TextAlign::TRAILING, Core::TextAlign::CENTER,   // 열 정렬
             Core::TextAlign::TRAILING, Core::TextAlign::TRAILING, Core::TextAlign::TRAILING };   // 이름 왼쪽 · 칩 가운데 · 숫자 오른쪽
 
         // ===== 1회 시도 비용 표 =====
         constexpr std::size_t COST_COLUMN_COUNT{ static_cast<std::size_t>(RefineCostColumn::COLUMN_COUNT) };   // 열 수
-        constexpr std::array<std::wstring_view, COST_COLUMN_COUNT> COST_HEADERS{ L"종류", L"구간", L"확률", L"파괴석 · 수호석", L"루멘테르", L"골드" };   // 머리글
+        constexpr std::array<std::wstring_view, COST_COLUMN_COUNT> COST_HEADERS{ L"단계", L"확률", L"파괴석 · 수호석", L"루멘테르", L"골드", L"불씨 · 바늘" };   // 머리글
         constexpr std::array<float, COST_COLUMN_COUNT> COST_WIDTHS{   // 열 너비
-            64.0f,     // "방어구" 굵게 42
-            136.0f,    // "15→16 ~ 19→20" 굵게 113
-            56.0f,     // "1.5%" 33
-            112.0f,    // 머리글 "파괴석 · 수호석" 90
+            80.0f,     // "24 → 25" 굵게 57
+            56.0f,     // "30%" 27
+            112.0f,    // 머리글 "파괴석 · 수호석" 91
             84.0f,     // "99,999.99" 61
-            84.0f };   // "9,999,999" 61 → 합계 536
-        constexpr std::array<Core::TextAlign, COST_COLUMN_COUNT> COST_ALIGNS{ Core::TextAlign::LEADING, Core::TextAlign::LEADING, Core::TextAlign::TRAILING,   // 열 정렬
-            Core::TextAlign::TRAILING, Core::TextAlign::TRAILING, Core::TextAlign::TRAILING };   // 종류 · 구간 왼쪽 · 숫자 오른쪽
+            94.0f,     // "999,999.99" 굵게 72
+            88.0f };   // 머리글 "불씨 · 바늘" 65 → 합계 514
+        constexpr std::array<Core::TextAlign, COST_COLUMN_COUNT> COST_ALIGNS{ Core::TextAlign::LEADING, Core::TextAlign::TRAILING, Core::TextAlign::TRAILING,   // 열 정렬
+            Core::TextAlign::TRAILING, Core::TextAlign::TRAILING, Core::TextAlign::TRAILING };   // 단계 왼쪽 · 숫자 오른쪽
 
         // ===== 단계별 상세 표 =====
         constexpr std::size_t STAGE_COL_STAGE{ 0 };        // 단계
@@ -99,9 +100,9 @@ namespace LostArkMultiTool::Views
         constexpr std::wstring_view SETUP_TITLE{ L"슬롯 재련" };                     // 슬롯 카드 제목
         constexpr std::wstring_view SETUP_FOOTER_TEXT{ L"슬롯 이름 = 단계별 상세 · 계산 · 선택 재료 칸 = 누르면 전환 · 현재 · 목표 = 직접 입력 (0~25)" };   // 슬롯 표 아래 안내
         constexpr std::wstring_view MATERIAL_TITLE{ L"재료 가격 · 보유" };           // 재료 카드 제목
-        constexpr std::wstring_view MATERIAL_FOOTER_TEXT{ L"거래 칸을 누르면 귀속 → 비용에서 빠짐" };   // 재료 표 아래 안내
+        constexpr std::wstring_view MATERIAL_FOOTER_TEXT{ L"거래 = 필요한 만큼 전부 비용 · 귀속(보유량) = 보유를 먼저 쓰고 부족분만 비용 (거래 칸을 누르면 전환)" };   // 재료 표 아래 안내
         constexpr std::wstring_view COST_TITLE{ L"1회 시도 비용" };                  // 1회 비용 카드 제목
-        constexpr std::wstring_view COST_FOOTER_TEXT{ L"공식 미공개 → 게임 재련 창의 1회 재료를 직접 입력 (비우면 비용 미입력)" };   // 1회 비용 표 아래 안내
+        constexpr std::wstring_view COST_FOOTER_TEXT{ L"칸을 고치면 그 값으로 계산해요 · 비우면 원래 값으로 돌아가요" };   // 1회 비용 표 아래 안내
         constexpr std::wstring_view STAGE_TITLE{ L"단계별 상세" };                   // 단계별 상세 카드 제목 (기본)
         constexpr std::wstring_view STAGE_EMPTY_TITLE{ L"보여 줄 단계가 없어요" };    // 단계별 상세가 비었을 때
         constexpr std::wstring_view STAGE_EMPTY_HINT{ L"슬롯을 [포함]으로 두고 목표를 현재보다 높게 넣은 뒤 슬롯 이름을 누르세요." };   // 할 일
@@ -129,15 +130,16 @@ namespace LostArkMultiTool::Views
 
         // ===== 배치 (DIP) =====
         constexpr float BOTH_INSETS{ PageLayout::GRID_CARD_INSET + PageLayout::GRID_CARD_INSET };   // 카드와 표 사이 양쪽
-        constexpr float SLOT_CARD_MIN_WIDTH{ std::accumulate(SLOT_WIDTHS.begin(), SLOT_WIDTHS.end(), BOTH_INSETS) };               // 슬롯 카드 최소 너비 (734)
-        constexpr float MATERIAL_CARD_MIN_WIDTH{ std::accumulate(MATERIAL_WIDTHS.begin(), MATERIAL_WIDTHS.end(), BOTH_INSETS) };   // 재료 카드 최소 너비 (628)
-        constexpr float COST_CARD_MIN_WIDTH{ std::accumulate(COST_WIDTHS.begin(), COST_WIDTHS.end(), BOTH_INSETS) };               // 1회 비용 카드 최소 너비 (552)
+        constexpr float SLOT_CARD_MIN_WIDTH{ std::accumulate(SLOT_WIDTHS.begin(), SLOT_WIDTHS.end(), BOTH_INSETS) };               // 슬롯 카드 최소 너비 (736)
+        constexpr float MATERIAL_CARD_MIN_WIDTH{ std::accumulate(MATERIAL_WIDTHS.begin(), MATERIAL_WIDTHS.end(), BOTH_INSETS) };   // 재료 카드 최소 너비 (744)
+        constexpr float COST_CARD_MIN_WIDTH{ std::accumulate(COST_WIDTHS.begin(), COST_WIDTHS.end(), BOTH_INSETS) };               // 1회 비용 카드 최소 너비 (530)
         constexpr float STAGE_CARD_MIN_WIDTH{ std::accumulate(STAGE_WIDTHS.begin(), STAGE_WIDTHS.end(), BOTH_INSETS) };            // 단계별 상세 카드 최소 너비 (656)
-        constexpr float WIDE_BODY_WIDTH{ SLOT_CARD_MIN_WIDTH + PageLayout::CARD_GAP + MATERIAL_CARD_MIN_WIDTH };                   // 이 너비부터 (슬롯 · 상세 | 재료 · 비용) 두 열 (1376)
-        constexpr float MIDDLE_BODY_WIDTH{ STAGE_CARD_MIN_WIDTH + PageLayout::CARD_GAP + COST_CARD_MIN_WIDTH };                    // 이 너비부터 슬롯 아래 (재료 · 상세 | 비용) 두 열 (1222)
-        constexpr std::array WIDE_WEIGHTS{ SLOT_CARD_MIN_WIDTH, MATERIAL_CARD_MIN_WIDTH };       // 넓은 창 두 열 비율 (최소 너비 비율 → 양쪽 모두 최소 이상)
-        constexpr std::array MIDDLE_WEIGHTS{ STAGE_CARD_MIN_WIDTH, COST_CARD_MIN_WIDTH };        // 중간 창 두 열 비율
+        constexpr float RESULT_COLUMN_MIN_WIDTH{ std::max({ SLOT_CARD_MIN_WIDTH, MATERIAL_CARD_MIN_WIDTH, STAGE_CARD_MIN_WIDTH }) };   // 왼쪽 열(슬롯 · 재료 · 상세) 최소 너비 (744)
+        constexpr float WIDE_BODY_WIDTH{ RESULT_COLUMN_MIN_WIDTH + PageLayout::CARD_GAP + COST_CARD_MIN_WIDTH };                       // 이 너비부터 (슬롯 · 재료 · 상세 | 1회 비용) 두 열 (1288)
+        constexpr std::array WIDE_WEIGHTS{ RESULT_COLUMN_MIN_WIDTH, COST_CARD_MIN_WIDTH };       // 두 열 비율 (최소 너비 비율 → 양쪽 모두 최소 이상)
         constexpr float ALL_ROWS_HEIGHT{ 10'000.0f };       // 표 안에서 스크롤하지 않고 모든 행을 보임 (입력 표)
+        constexpr float COST_KIND_BOX_WIDTH{ 104.0f };      // 1회 비용 묶음 목록 너비 ("방어구" 굵게 42 + 안쪽 여백 12 + 화살표 28 + 여유)
+        constexpr float HALF{ 0.5f };                       // 가운데 맞춤
         constexpr float NO_FOOTER_HEIGHT{ 8.0f };           // 안내 줄이 없는 카드의 아래 여백
         constexpr float STATUS_LINE_HEIGHT{ 20.0f };        // 상태 줄 최소 높이 (한 줄)
         constexpr float SUMMARY_LEFT_OFFSET{ 110.0f };      // 슬롯 카드 제목 오른쪽 안내가 시작하는 자리 (여백 18 + "슬롯 재련" 74 + 간격)
@@ -201,6 +203,7 @@ namespace LostArkMultiTool::Views
         , m_summaryLabel{ m_host.Emplace<UI::Label>(std::wstring{}, SUMMARY_TEXT_STYLE, Theme::TEXT_COLOR) }   // 슬롯 카드 제목 오른쪽 안내
         , m_slotGrid{ m_host.Emplace<UI::Grid>(platform, MakeColumns(SLOT_HEADERS, SLOT_WIDTHS, SLOT_ALIGNS), 0) }   // 슬롯 재련 표
         , m_materialGrid{ m_host.Emplace<UI::Grid>(platform, MakeColumns(MATERIAL_HEADERS, MATERIAL_WIDTHS, MATERIAL_ALIGNS), 0) }   // 재료 가격 · 보유 표
+        , m_costKindBox{ m_host.Emplace<UI::ComboBox>() }   // 1회 비용 묶음 목록
         , m_costGrid{ m_host.Emplace<UI::Grid>(platform, MakeColumns(COST_HEADERS, COST_WIDTHS, COST_ALIGNS), 0) }   // 1회 시도 비용 표
         , m_stageGrid{ m_host.Emplace<UI::Grid>(platform, MakeColumns(STAGE_HEADERS, STAGE_WIDTHS, STAGE_ALIGNS), 0) }   // 단계별 상세 표
         , m_stageTitle{ STAGE_TITLE }   // 슬롯을 고르기 전 상세 카드 제목
@@ -257,6 +260,13 @@ namespace LostArkMultiTool::Views
         {
             if (const auto onMaterialCellEdited{ m_onMaterialCellEdited }) onMaterialCellEdited(row, static_cast<RefineMaterialColumn>(column), text);
         });
+
+        // 1회 비용 묶음: 고르면 그 묶음의 표로 (내용은 매니저가 채움)
+        m_costKindBox.SetOnSelectionChanged([this]   // 사용자가 다른 묶음을 골랐을 때
+        {
+            const std::optional<std::size_t> selected{ m_costKindBox.GetSelectedIndex() };   // 고른 번호
+            if (const auto onCostKindChanged{ m_onCostKindChanged }; onCostKindChanged && selected.has_value()) onCostKindChanged(*selected);   // 매니저에 알림
+        });   // 묶음 알림 연결 끝
 
         // 1회 비용 표: 수량 칸 편집
         m_costGrid.SetEditInput(false, IsPriceCharacter);
@@ -319,6 +329,11 @@ namespace LostArkMultiTool::Views
     void RefineSimulatorView::SetOnCostCellEdited(std::function<void(std::size_t row, RefineCostColumn column, const std::wstring& text)> onCostCellEdited)
     {
         m_onCostCellEdited = std::move(onCostCellEdited);   // 1회 비용 편집 알림 연결
+    }
+
+    void RefineSimulatorView::SetOnCostKindChanged(std::function<void(std::size_t kindIndex)> onCostKindChanged)   // 매니저가 연결
+    {
+        m_onCostKindChanged = std::move(onCostKindChanged);   // 1회 비용 묶음 알림 연결
     }
 
     void RefineSimulatorView::SetAutoRefreshChecked(bool isChecked) noexcept
@@ -403,11 +418,11 @@ namespace LostArkMultiTool::Views
             setCell(RefineSlotColumn::COLUMN_MAX_TRIES, slot.m_maxTries, resultStyle, false);
             setCell(RefineSlotColumn::COLUMN_DISTRIBUTION, slot.m_distribution, resultStyle, false);
             setCell(RefineSlotColumn::COLUMN_COST, slot.m_cost, UI::GridCellStyle{ Theme::READONLY_BACK_COLOR,
-                slot.m_isCostMissing ? Theme::CAUTION_TEXT_COLOR : (slot.m_hasResult ? Theme::HIGHLIGHT_TEXT_COLOR : Theme::MUTED_TEXT_COLOR) }, false);   // 미입력 = 주의 색
+                slot.m_hasResult ? Theme::HIGHLIGHT_TEXT_COLOR : Theme::MUTED_TEXT_COLOR }, false);   // 보유 반영 전 골드
         }
     }
 
-    // 재료 표 다시 채우기 (가격 · 보유 = 편집 칸, 거래 칸 = 귀속이면 강조, 보유 부족 = 기대 소모 빨간 글자)
+    // 재료 표 다시 채우기 (가격 · 보유 = 편집 칸, 거래 칸 = 귀속이면 강조, 귀속 재료의 보유 부족 = 기대 소모 빨간 글자)
     void RefineSimulatorView::ShowMaterials(const std::vector<RefineMaterialRow>& rows)
     {
         const UI::GridCellStyle readonlyStyle{ Theme::READONLY_BACK_COLOR, Theme::TEXT_COLOR };   // 읽기 전용 칸
@@ -437,7 +452,13 @@ namespace LostArkMultiTool::Views
         }
     }
 
-    // 1회 비용 표 다시 채우기 (계산에 쓰이는 구간 = 굵은 이름, 안 쓰이는 구간 = 흐린 글자, 쓰이는데 비면 주의 색)
+    void RefineSimulatorView::SetCostKinds(std::vector<std::wstring> names, std::size_t selectedIndex)   // 목록을 바꾸면 선택이 풀려 다시 고름
+    {
+        m_costKindBox.SetItems(std::move(names));         // 묶음 이름
+        m_costKindBox.SetSelectedIndex(selectedIndex);    // 지금 보이는 묶음
+    }
+
+    // 1회 비용 표 다시 채우기 (계산에 쓰이는 단계 = 굵은 이름, 안 쓰이는 단계 = 흐린 글자, 고친 칸 = 굵은 강조 색)
     void RefineSimulatorView::ShowCosts(const std::vector<RefineCostRow>& rows)
     {
         if (m_costGrid.GetRowCount() != rows.size()) InvalidateLayout();   // 행 수가 바뀌면 카드 높이도 바뀜
@@ -452,19 +473,24 @@ namespace LostArkMultiTool::Views
                 m_costGrid.SetCellEditable(row, ToColumn(column), isEditable);
             } };
 
-            const Core::Color& labelColor{ cost.m_isMissing ? Theme::CAUTION_TEXT_COLOR : (cost.m_isUsed ? Theme::HEADER_TEXT_COLOR : Theme::MUTED_TEXT_COLOR) };   // 구간 글자색
-            const UI::GridCellStyle labelStyle{ Theme::LABEL_BACK_COLOR, labelColor, cost.m_isUsed ? Core::FontWeight::BOLD : Core::FontWeight::NORMAL };   // 이름 칸
-            const UI::GridCellStyle inputStyle{ Theme::INPUT_BACK_COLOR, cost.m_isUsed ? Theme::TEXT_COLOR : Theme::MUTED_TEXT_COLOR };   // 입력 칸
-            setCell(RefineCostColumn::COLUMN_KIND, cost.m_kind, labelStyle, false);
-            setCell(RefineCostColumn::COLUMN_BAND, cost.m_band, labelStyle, false);
-            setCell(RefineCostColumn::COLUMN_RATE, cost.m_rate, UI::GridCellStyle{ Theme::READONLY_BACK_COLOR, Theme::TEXT_COLOR }, false);
-            setCell(RefineCostColumn::COLUMN_STONE, cost.m_stone, inputStyle, true);
-            setCell(RefineCostColumn::COLUMN_FUSION, cost.m_fusion, inputStyle, true);
-            setCell(RefineCostColumn::COLUMN_GOLD, cost.m_gold, inputStyle, true);
+            const Core::Color& textColor{ cost.m_isUsed ? Theme::TEXT_COLOR : Theme::MUTED_TEXT_COLOR };   // 쓰이지 않는 단계는 흐리게
+            const auto setInput{ [&setCell, &textColor](RefineCostColumn column, const RefineCostCell& cell)   // 고칠 수 있는 칸
+            {
+                setCell(column, cell.m_text, UI::GridCellStyle{ Theme::INPUT_BACK_COLOR, cell.m_isChanged ? Theme::ACCENT_COLOR : textColor,   // 편집 칸 바탕 · 고친 칸이면 강조 색
+                    cell.m_isChanged ? Core::FontWeight::BOLD : Core::FontWeight::NORMAL }, true);   // 고친 칸 = 굵은 강조 색
+            } };
+            const UI::GridCellStyle readonlyStyle{ Theme::READONLY_BACK_COLOR, textColor };   // 읽기 전용 칸
+            setCell(RefineCostColumn::COLUMN_STAGE, cost.m_stage, UI::GridCellStyle{ Theme::LABEL_BACK_COLOR, cost.m_isUsed ? Theme::HEADER_TEXT_COLOR : Theme::MUTED_TEXT_COLOR,   // 쓰이는 단계면 밝은 글자
+                cost.m_isUsed ? Core::FontWeight::BOLD : Core::FontWeight::NORMAL }, false);   // 단계 이름
+            setCell(RefineCostColumn::COLUMN_RATE, cost.m_rate, readonlyStyle, false);         // 기본 확률
+            setInput(RefineCostColumn::COLUMN_STONE, cost.m_stone);                            // 강화석
+            setInput(RefineCostColumn::COLUMN_FUSION, cost.m_fusion);                          // 루멘테르
+            setInput(RefineCostColumn::COLUMN_GOLD, cost.m_gold);                              // 골드
+            setCell(RefineCostColumn::COLUMN_SUPPORT, cost.m_support, readonlyStyle, false);   // 선택 재료 전량
         }
     }
 
-    // 단계별 상세 + 총 기대 골드 (비용 미입력 행 = 주의 색)
+    // 단계별 상세 + 총 기대 골드
     void RefineSimulatorView::ShowStages(std::wstring title, std::wstring totalText, const std::vector<RefineStageRow>& rows)
     {
         m_stageTitle = std::move(title);      // 카드 제목 (슬롯 이름 포함)
@@ -484,9 +510,7 @@ namespace LostArkMultiTool::Views
             m_stageGrid.SetCellText(row, STAGE_COL_CUMULATIVE, stage.m_cumulative);
             for (std::size_t column{}; column < STAGE_COLUMN_COUNT; ++column)   // 열마다 모양
             {
-                const bool isCostColumn{ column == STAGE_COL_ATTEMPT || column == STAGE_COL_COST || column == STAGE_COL_CUMULATIVE };   // 골드 열
-                const Core::Color& textColor{ isCostColumn && stage.m_isCostMissing ? Theme::CAUTION_TEXT_COLOR
-                    : (column == STAGE_COL_CUMULATIVE ? Theme::HIGHLIGHT_TEXT_COLOR : Theme::TEXT_COLOR) };   // 글자색
+                const Core::Color& textColor{ column == STAGE_COL_CUMULATIVE ? Theme::HIGHLIGHT_TEXT_COLOR : Theme::TEXT_COLOR };   // 누적만 골드색
                 const bool isStrong{ column == STAGE_COL_STAGE || column == STAGE_COL_CUMULATIVE };   // 굵게
                 m_stageGrid.SetCellStyle(row, column, UI::GridCellStyle{ Theme::CELL_BACK_COLOR, textColor, isStrong ? Core::FontWeight::BOLD : Core::FontWeight::NORMAL });
             }
@@ -514,39 +538,29 @@ namespace LostArkMultiTool::Views
         InvalidateLayout();                                       // 아래 내용을 옮김
     }
 
-    // 위에서부터: 입력 줄 → 상태 줄 → 히어로 띠 → 카드 4장 (넓으면 두 열, 중간이면 슬롯 아래 두 열, 좁으면 쌓기)
+    // 위에서부터: 입력 줄 → 상태 줄 → 히어로 띠 → 카드 4장 (넓으면 두 열, 좁으면 쌓기)
     float RefineSimulatorView::PlacePage(Core::RectF area, float viewHeight)
     {
         PlaceInputs(area);                                                          // 입력 줄 · 상태 줄
         m_heroBounds = PageLayout::TakeTop(area, PageLayout::HERO_BAND_HEIGHT);      // 히어로 띠
 
         const float width{ area.GetWidth() };                                       // 본문 너비
-        if (width >= WIDE_BODY_WIDTH)                                               // 왼쪽 = 슬롯 · 상세 (결과) | 오른쪽 = 재료 · 1회 비용 (입력)
+        if (width >= WIDE_BODY_WIDTH)                                               // 왼쪽 = 슬롯 · 재료 · 상세 | 오른쪽 = 1회 비용 (25단계라 가장 긴 표)
         {
             const std::vector<Core::RectF> columns{ PageLayout::SplitColumns(area, WIDE_WEIGHTS.size(), PageLayout::CARD_GAP, WIDE_WEIGHTS) };   // 두 열로 나눔
             Core::RectF left{ columns.front() };                                    // 왼쪽 열
             Core::RectF right{ columns.back() };                                    // 오른쪽 열
-            PlaceMaterialCard(right);                                               // 재료
             PlaceCostCard(right);                                                   // 1회 비용
-            PlaceSlotCard(left);                                                    // 슬롯 표 (가장 큰 표)
-            PlaceStageCard(left, m_costCard.m_bounds.m_bottom - left.m_top);         // 상세는 오른쪽 열 아래 끝에 맞춤
-        }
-        else if (width >= MIDDLE_BODY_WIDTH)                                        // 슬롯 표를 전체 너비로, 그 아래 재료 · 상세 | 1회 비용
-        {
-            PlaceSlotCard(area);   // 전체 너비
-            const std::vector<Core::RectF> columns{ PageLayout::SplitColumns(area, MIDDLE_WEIGHTS.size(), PageLayout::CARD_GAP, MIDDLE_WEIGHTS) };   // 슬롯 표 아래를 두 열로 나눔
-            Core::RectF left{ columns.front() };                                    // 왼쪽 열
-            Core::RectF right{ columns.back() };                                    // 오른쪽 열
-            PlaceCostCard(right);   // 오른쪽 = 1회 비용
-            PlaceMaterialCard(left);   // 왼쪽 위 = 재료
+            PlaceSlotCard(left);                                                    // 슬롯 표
+            PlaceMaterialCard(left);                                                // 재료
             PlaceStageCard(left, viewHeight);                                       // 한 화면을 넘으면 표 안에서 스크롤
         }
         else                                                                        // 좁은 창: 전체 너비로 쌓음
         {
-            PlaceSlotCard(area);   // 결과가 있는 표를 맨 위에
-            PlaceMaterialCard(area);   // 재료
-            PlaceCostCard(area);   // 1회 비용
+            PlaceSlotCard(area);                // 결과가 있는 표를 맨 위에
+            PlaceMaterialCard(area);            // 재료
             PlaceStageCard(area, viewHeight);   // 상세가 한 화면을 넘으면 표 안에서 스크롤
+            PlaceCostCard(area);                // 1회 비용 (기본값이 들어 있어 볼 일이 적고 가장 길어서 맨 아래)
         }
         return std::max(m_costCard.m_bounds.m_bottom, m_stageCard.m_bounds.m_bottom);   // 가장 아래 카드
     }
@@ -586,10 +600,14 @@ namespace LostArkMultiTool::Views
 
     void RefineSimulatorView::PlaceCostCard(Core::RectF& column)   // 1회 시도 비용 카드
     {
-        const std::size_t rowCount{ m_costGrid.GetRowCount() };                      // 무기 7구간 + 방어구 7구간
+        const std::size_t rowCount{ m_costGrid.GetRowCount() };                      // 고른 묶음의 25단계
         // 모든 행이 보이는 높이
         m_costCard = PageLayout::LayoutTableCard(PageLayout::TakeTop(column, PageLayout::FitTableCardHeight(rowCount, ALL_ROWS_HEIGHT, Theme::GRID_ROW_HEIGHT_COMPACT)), rowCount == 0);
         m_costGrid.SetBounds(m_costCard.m_gridBounds);   // 표 부품 자리
+        const Core::RectF& card{ m_costCard.m_bounds };                              // 카드 전체
+        const float boxTop{ card.m_top + (PageLayout::CARD_HEADER_HEIGHT - PageLayout::CONTROL_HEIGHT) * HALF };   // 제목 줄 세로 가운데
+        const float boxRight{ card.m_right - PageLayout::CARD_PADDING };             // 목록 오른쪽
+        m_costKindBox.SetBounds(Core::RectF{ boxRight - COST_KIND_BOX_WIDTH, boxTop, boxRight, boxTop + PageLayout::CONTROL_HEIGHT });   // 제목 오른쪽 묶음 목록
     }
 
     void RefineSimulatorView::PlaceStageCard(Core::RectF& column, float availableHeight)   // 단계별 상세 카드 (남은 높이를 넘으면 표 안에서 스크롤)

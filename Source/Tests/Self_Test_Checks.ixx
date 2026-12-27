@@ -12,7 +12,22 @@ export namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페
     void CheckPhaseRefine(Reporter& reporter, const std::filesystem::path& reportPath);   // 2부 추정 계수 · 슬롯 재련 · 역할별 식
     void CheckPhaseSetup(Reporter& reporter);   // 2부 각인 · 아크 그리드 배율 · 잠금
     void CheckPhaseSetupStore(Reporter& reporter);   // 2부 각인 · 아크 그리드 목표 저장 · 복원
+    void CheckTargetExpiry(Reporter& reporter);   // 2부 이미 지나간 목표 버리기 (저장 → 복원)
+    void CheckPolishSpecial(Reporter& reporter);   // 2부 연마 특수 (역할 · 목표 줄 · 저장 복원)
+    void CheckGemLevels(Reporter& reporter);   // 2부 보석 레벨 0 ~ 13
+    void CheckExcludedText(Reporter& reporter);   // "(계산 제외)" 표시 · 배율 이름
+    void CheckExcludedLayout(Reporter& reporter);   // 폭 1140 계산 제외 카드 · 아래 안내
+    void CheckGearGradeParse(Reporter& reporter, const std::filesystem::path& reportPath);   // 장비 기본 효과 % · 등급 칸 해석
+    void CheckGearGrade(Reporter& reporter);   // 목표 등급 계산 · 잠금 · 저장
+    void CheckGearGradeTable(Reporter& reporter, const std::filesystem::path& reportPath);   // 장비 표 등급 강조 · 선택지 · 안내 자리
     void CheckCombatEfficiency(Reporter& reporter, const std::filesystem::path& reportPath);   // 골드당 전투력 순위 (보석 · 위상 · 다시 뽑기)
+
+    // ===== 2부 목표 연마 단계 (Self_Test_Polish.cpp) =====
+    void CheckPolishStage(Reporter& reporter);   // 연마 단계 계산 · 잠금 · 저장 (직접 만든 상태)
+    void CheckPolishArmory(Reporter& reporter, const std::filesystem::path& reportPath);   // 연마 부위 찾기 · 장비 표 강조 (축소본)
+
+    // ===== 골드당 순위의 재련 (Self_Test_Refine_Efficiency.cpp) =====
+    void CheckRefineEfficiency(Reporter& reporter, const std::filesystem::path& reportPath);   // 재련 항목 골드 · 묶음 · 순서
 
     // ===== 무기고 해석 (Self_Test_Armory.cpp) =====
     void CheckArmoryParsePaths(Reporter& reporter, const std::filesystem::path& reportPath);   // 무기고 해석 두 경로 · 오류 경로
@@ -33,6 +48,8 @@ export namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페
     void CheckMaterialsSecondUpdate(Reporter& reporter);   // 2부 귀속재료 키 · 옛 키 보존 · 요청 수
     void CheckAssetFetch(Reporter& reporter);   // 2부 자산 계산 (가짜 API)
     void CheckRefineBookSecondUpdate(Reporter& reporter);   // 2부 강화책 정렬
+    void CheckRefineHoldings(Reporter& reporter);   // 재련 귀속 재료 · 보유
+    void CheckRefineStageStore(Reporter& reporter);   // 재련 단계 하나 계산 · 고친 비용 · 저장 파일
 
     // ===== 시세 · 검색기 (Self_Test_Market.cpp) =====
     void CheckGemCatalog(Reporter& reporter);   // 2부 보석 목록 · 이름 · 조회 키
@@ -46,6 +63,7 @@ export namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페
     void CheckCharacterMatching(Reporter& reporter);   // 현재 캐릭터 이름 맞추기
     void CheckCharacterSamples(Reporter& reporter, const std::filesystem::path& reportPath);   // 현재 캐릭터 실제 화면 샘플
     void CheckCharacterPart2Samples(Reporter& reporter, const std::filesystem::path& reportPath);   // 2부 캐릭터 정보 창 실제 화면 샘플
+    void CheckCharacterPriority(Reporter& reporter, const std::filesystem::path& reportPath);   // 정보 창 · 이름표 우선순위
     void CheckSerkaRaidSamples(Reporter& reporter, const std::filesystem::path& reportPath);   // 세르카 원본 OCR (시계 · 인원 · 전투 분석기)
     void CheckCubeBossSamples(Reporter& reporter, const std::filesystem::path& reportPath);   // 큐브 보스 체력 · 서포터 화면 (체력 · 시간 없음)
     void CheckVisionBenchmark(Reporter& reporter, const std::filesystem::path& reportPath);   // 화면 인식 정답률 · 속도 측정
@@ -97,6 +115,8 @@ export namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페
     // ===== 옮긴 탭 배치 (Self_Test_Layout.cpp) =====
     void CheckMovedTabLayouts(Reporter& reporter);   // 탭 7개 배치 · 휠
     void CheckSetupCardText(Reporter& reporter);   // 각인 · 아크 그리드 카드 글자가 칸에 들어가는지
+    void CheckPolishCellText(Reporter& reporter);   // 장비 표 연마 칸 "3 → 5" 글자가 열 폭에 들어가는지
+    void CheckRefineText(Reporter& reporter);   // 재련 순위 이름 · 재료 표 귀속 칩 · 부족 글자
     void CheckFrontierLayout(Reporter& reporter);   // 가디언 프론티어 보상 탭 배치 · 글자
     void CheckGemNextLevelText(Reporter& reporter);   // 보석 다음 레벨까지 차액 표시
 }

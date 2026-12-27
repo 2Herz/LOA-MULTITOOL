@@ -22,7 +22,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::array<std::wstring_view, GEAR_COLUMN_COUNT> GEAR_HEADERS{  // 장비 표 머리글
             L"부위", L"아이템", L"슬롯 재련", L"현재 위상", L"목표", L"연마" };   // 2부 열 이름 (CombatGearColumn 쓰임새와 같은 순서, 목표 = 위 8행은 재련 · 나머지는 위상)
         // 열 너비 = 맑은 고딕으로 잰 가장 긴 글자(머리글 13 · 칸 14) + 칸 여백 20 (DIP, 카드가 더 넓으면 같은 비율로 늘어남)
-        constexpr std::array<float, GEAR_COLUMN_COUNT> GEAR_WEIGHTS{ 64.0f, 284.0f, 78.0f, 78.0f, 64.0f, 64.0f };  // 부위 "목걸이" 42 · 아이템 "운명의 전율 계승된 잔혹한 파괴의 할버드" 263 · 머리글 "슬롯 재련" 57 · "10단계" 43
+        constexpr std::array<float, GEAR_COLUMN_COUNT> GEAR_WEIGHTS{ 64.0f, 284.0f, 78.0f, 78.0f, 64.0f, 64.0f };  // 부위 "목걸이" 42 · 아이템 "운명의 전율 계승된 잔혹한 파괴의 할버드" 263 · 머리글 "슬롯 재련" 57 · "10단계" 43 · 굵은 "3 → 5" 41
 
         // ===== 보석 표 =====
         constexpr std::size_t GEM_COLUMN_COUNT{ static_cast<std::size_t>(CombatGemColumn::COLUMN_COUNT) };  // 보석 표 열 개수
@@ -75,16 +75,16 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view QUALITY_PLACEHOLDER{ L"0" };  // 2부 기량 칸 안내 글자 (1부 무기 품질 칸 자리, 계산 제외라 현재 값만 표시)
         constexpr std::wstring_view GEM_TARGET_TEXT{ L"모든 보석 목표 레벨" };  // 보석 전체 목표 칸 위 이름
         constexpr std::wstring_view GEAR_PANEL_TITLE{ L"장비 · 위상 · 연마 (16부위)" };  // 2부 장비 상자 제목
-        constexpr std::wstring_view GEAR_PANEL_HINT{ L"목표: 재련 0 ~ 25 · 위상 1 ~ 11" };  // 장비 머리말 오른쪽 안내
+        constexpr std::wstring_view GEAR_PANEL_HINT{ L"목표: 재련 0 ~ 25 · 위상 1 ~ 11 · 연마 0 ~ 5" };  // 장비 머리말 오른쪽 안내
         constexpr std::wstring_view OPTION_PANEL_TITLE{ L"보석 · 기량" };  // 2부 보석 · 기량 상자 제목 (무기 품질은 2부에 없어서 숨김)
         constexpr std::wstring_view OPTION_PANEL_HINT{ L"현재 → 목표" };  // 보석 머리말 오른쪽 안내
         constexpr std::wstring_view HERO_LABEL{ L"예상 전투력 (추정)" };  // 히어로 이름 (실제 전투력 기준 상대 계산)
         constexpr std::wstring_view KPI_CURRENT_LABEL{ L"실제 전투력 (API)" };  // KPI 실제 전투력 (프로필 CombatPower)
         constexpr std::wstring_view KPI_CHANGE_LABEL{ L"증감" };  // KPI 증감
-        constexpr std::wstring_view KPI_ITEM_LEVEL_LABEL{ L"아이템 레벨" };  // KPI 아이템 레벨 (2부 화면은 연마 단계를 바꾸지 않아서 현재 값)
+        constexpr std::wstring_view KPI_ITEM_LEVEL_LABEL{ L"아이템 레벨" };  // KPI 아이템 레벨 (현재 값, 목표 연마로 오르는 레벨은 표시하지 않음)
         constexpr std::wstring_view KPI_TOP_LABEL{ L"1위 1%당 골드" };  // KPI 순위 1위 항목의 1%당 골드
         constexpr std::wstring_view NO_VALUE_TEXT{ L"-" };  // KPI 값 없음
-        constexpr std::wstring_view NOTE_TEXT{ L"※ 추정치예요. 2부 전투력 공식은 비공개라 실제 전투력(API)에 '바꾼 뒤 배율 ÷ 지금 배율'을 곱해요. 장비를 실제로 바꾼 캐릭터로 맞춰 본 오차는 보통 0.2%, 크면 1% 안팎이에요. 아이템 레벨 1740 미만은 확인하지 못했어요. 각인 · 아크 그리드는 추정 계수로 계산해요. 넣지 않은 효과는 '계산 제외' 카드에 있어요." };  // 2부 추정치 안내 문구 (오차 = 딜러 358명 · 서포터 40명 검증, 추가 안내까지 두 줄 안에 들어가게 짧게)
+        constexpr std::wstring_view NOTE_TEXT{ L"※ 추정치예요. 2부 전투력 공식은 비공개라 실제 전투력(API)에 '바꾼 뒤 배율 ÷ 지금 배율'을 곱해요. 장비를 실제로 바꾼 캐릭터로 맞춰 본 오차는 보통 0.2%, 크면 1% 안팎이에요. 아이템 레벨 1740 미만은 확인하지 못했어요. 보석 · 각인 · 아크 그리드 · 연마 특수는 추정 계수로 계산해요. 넣지 않은 효과는 '계산 제외' 카드에 있어요." };  // 2부 추정치 안내 문구 (오차 = 딜러 358명 · 서포터 40명 검증, 추가 안내까지 두 줄 안에 들어가게 짧게)
         constexpr std::wstring_view NOTE_EXTRA_SEPARATOR{ L" " };  // 안내 문구와 추가 안내 사이 구분 글자
 
         // 안내 문구 전체 글자 (추정치 안내 + 필요할 때 추가 안내)
@@ -119,6 +119,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr float LABEL_GAP{ 6.0f };  // 안내 글자와 부품 사이 간격
         constexpr float QUALITY_BOX_WIDTH{ 64.0f };  // 기량 칸 너비 ("9999" 32 + 여백 24)
         constexpr float CHOICE_BOX_MAX_WIDTH{ 360.0f };  // 선택 상자 최대 너비 ("특수 효과 · 번뜩임 +1,234 (계산 제외)" 239 + 여백 · 화살표 40)
+        constexpr float GEAR_GRADE_BOX_WIDTH{ 180.0f };  // 장비 목표 등급 선택 상자 너비 (가장 긴 "고대 (1800) · 현재" 121 + 여백 · 화살표 40)
         constexpr float PRICE_BUTTON_WIDTH{ 96.0f };  // 시세 갱신 버튼 너비 ("시세 갱신" 61)
         constexpr float GRID_HEIGHT_ALLOWANCE{ 2.0f };  // 픽셀 맞춤 때문에 마지막 행이 빠지지 않게 두는 여유
         constexpr float EMPTY_CARD_HEIGHT{ 118.0f };  // 표가 없는 카드 높이 (제목 46 + 안내)
@@ -278,6 +279,8 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         , m_qualityLabel{ m_host.Emplace<UI::Label>(std::wstring{}, SMALL_LABEL_STYLE, Theme::MUTED_TEXT_COLOR) }  // 기량 안내 글자 생성
         , m_qualityBox{ m_host.Emplace<UI::TextBox>(platform, std::wstring{ QUALITY_PLACEHOLDER }) }  // 기량 칸 생성
         , m_gemGrid{ m_host.Emplace<UI::Grid>(platform, MakeGemColumns(), 0) }  // 보석 표 생성
+        , m_gearGradeBox{ m_host.Emplace<UI::ComboBox>() }  // 장비 목표 등급 선택 상자 생성
+        , m_gearGradeHint{ m_host.Emplace<UI::Label>(std::wstring{}, NOTE_TEXT_STYLE, Theme::MUTED_TEXT_COLOR) }  // 등급 안내 글자 생성 (글자는 SyncGearGrade가 채움)
         , m_gearGrid{ m_host.Emplace<UI::Grid>(platform, MakeGearColumns(), 0) }  // 장비 표 생성
         , m_noteLabel{ m_host.Emplace<UI::Label>(BuildNoteText({}), NOTE_TEXT_STYLE, Theme::MUTED_TEXT_COLOR) }  // 추정치 안내 글자 생성
         , m_rankPanel{ Core::RectF{}, std::wstring{ EFFICIENCY_TITLE }, std::wstring{} }  // 순위 카드 초기화 (오른쪽 안내 자리는 버튼)
@@ -302,6 +305,11 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         {
             if (const auto onGearCellEdited{ m_onGearCellEdited }) onGearCellEdited(row, static_cast<CombatGearColumn>(column), text);  // 등록된 콜백이 있으면 행 · 열 · 글자를 알림
         });
+
+        // 장비 목표 등급: 표에서 행을 고르면 선택 상자에 그 부위의 등급이 나옴 (Combat_Simulator_View_Gear.cpp)
+        m_gearGrid.SetOnSelectionChanged([this] { SyncGearGrade(); });  // 행을 고르면 선택 상자 · 안내 갱신
+        m_gearGradeBox.SetOnSelectionChanged([this] { OnGearGradeChoice(); });  // 등급을 고르면 알림
+        SyncGearGrade();  // 처음에는 잠금 · 기본 안내
 
         // 무기 품질: 숫자만, 입력할 때마다 알림 (범위 확인은 매니저가)
         m_qualityBox.SetIMEAllowed(false);  // 품질 입력 칸은 한글 입력기 사용 안 함
@@ -413,37 +421,6 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
     {
         m_statusLabel.SetText(std::move(text));  // 상태 글자 반영
         m_statusLabel.SetColor(isError ? Theme::ALERT_TEXT_COLOR : Theme::TEXT_COLOR);  // 오류면 경고색, 아니면 기본색
-    }
-
-    // 장비 표 다시 채우기 (목표 칸 = 편집 가능하면 어두운 입력 바탕, 바뀐 칸은 강조색 · 굵게, 아이템 = 등급 색)
-    void CombatSimulatorView::ShowGears(const std::vector<CombatGearRow>& rows)  // 장비 표 다시 채우기
-    {
-        const UI::GridCellStyle readonlyStyle{ Theme::READONLY_BACK_COLOR, Theme::TEXT_COLOR };  // 읽기 전용 칸 모양
-        const UI::GridCellStyle lockedStyle{ Theme::READONLY_BACK_COLOR, Theme::MUTED_TEXT_COLOR };  // 잠긴 칸 모양 (흐린 글자색)
-
-        if (m_gearGrid.GetRowCount() != rows.size()) InvalidateLayout();  // 행 수가 바뀌면 카드 높이를 다시 계산
-        m_gearGrid.SetRowCount(rows.size());  // 행 개수 맞추기
-        for (std::size_t row{}; row < rows.size(); ++row)  // 행마다
-        {
-            const CombatGearRow& gear{ rows[row] };  // 이번 행의 장비
-            const auto setCell{ [this, row](CombatGearColumn column, const std::wstring& text, const UI::GridCellStyle& style, bool isEditable)  // 칸 하나를 채우는 람다
-            {
-                m_gearGrid.SetCellText(row, ToColumn(column), text);  // 칸 글자 설정
-                m_gearGrid.SetCellStyle(row, ToColumn(column), style);  // 칸 모양 설정
-                m_gearGrid.SetCellEditable(row, ToColumn(column), isEditable);  // 칸 편집 가능 여부 설정
-            } };
-
-            const UI::GridCellStyle targetStyle{ Theme::INPUT_BACK_COLOR, gear.m_hasChange ? Theme::UP_TEXT_COLOR : Theme::TEXT_COLOR,  // 목표 칸 모양 (바뀌었으면 강조색 · 굵게)
-                gear.m_hasChange ? Core::FontWeight::BOLD : Core::FontWeight::NORMAL };
-
-            setCell(CombatGearColumn::COLUMN_PART, gear.m_partName, UI::GridCellStyle{ Theme::LABEL_BACK_COLOR, Theme::HEADER_TEXT_COLOR, Core::FontWeight::BOLD }, false);  // 부위 이름 칸 (편집 불가)
-            setCell(CombatGearColumn::COLUMN_ITEM, gear.m_itemName, UI::GridCellStyle{ Theme::CELL_BACK_COLOR, Theme::GetGradeColor(gear.m_gradeName), Core::FontWeight::BOLD }, false);  // 아이템 이름 칸 (등급 색, 편집 불가)
-            setCell(CombatGearColumn::COLUMN_CURRENT_ENHANCEMENT, gear.m_currentEnhancement, readonlyStyle, false);  // 2부 현재 슬롯 재련 칸
-            setCell(CombatGearColumn::COLUMN_CURRENT_ADVANCED, gear.m_currentAdvanced, readonlyStyle, false);  // 2부 현재 위상 칸
-            setCell(CombatGearColumn::COLUMN_TARGET_ENHANCEMENT, gear.m_targetEnhancement, gear.m_isTargetEditable ? targetStyle : lockedStyle, gear.m_isTargetEditable);  // 2부 목표 칸 (위 8행 = 재련, 마력 주입 부위 = 위상)
-            const bool isAdvancedEditable{ gear.m_isTargetEditable && gear.m_isTargetAdvancedEditable };  // 상급 재련 편집 가능 여부
-            setCell(CombatGearColumn::COLUMN_TARGET_ADVANCED, gear.m_targetAdvanced, isAdvancedEditable ? targetStyle : readonlyStyle, isAdvancedEditable);  // 2부 연마 단계 칸 (입력 없음 → 읽기 전용 모양)
-        }
     }
 
     void CombatSimulatorView::SetQualityText(std::wstring currentText)  // 무기 품질 안내 글자 설정
@@ -858,7 +835,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 
     float CombatSimulatorView::GetGearHeight() const   // 장비 카드 높이
     {
-        return GetGridCardHeight(m_gearGrid.GetRowCount(), Theme::GRID_ROW_HEIGHT_COMPACT);  // 모든 부위가 보이는 높이
+        return GetGridCardHeight(m_gearGrid.GetRowCount(), Theme::GRID_ROW_HEIGHT_COMPACT) + Theme::CONTROL_HEIGHT + INNER_GAP;  // 등급 선택 줄 + 모든 부위가 보이는 높이
     }
 
     // 목록형 카드 높이: 고치는 카드 = 선택 상자 · 안내 + 표 (12행까지), 읽기 전용 카드 = 모든 행
@@ -909,7 +886,13 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
     void CombatSimulatorView::PlaceGearCard(const Core::RectF& bounds)   // 장비 카드와 표 놓기
     {
         m_gearPanel.m_bounds = bounds;  // 카드 영역 기록
-        m_gearGrid.SetBounds(GetGridBounds(bounds, bounds.m_top + PageLayout::CARD_HEADER_HEIGHT));  // 장비 표
+        const float left{ bounds.m_left + PageLayout::CARD_PADDING };  // 안쪽 왼쪽
+        const float right{ std::max(left, bounds.m_right - PageLayout::CARD_PADDING) };  // 안쪽 오른쪽
+        const float top{ bounds.m_top + PageLayout::CARD_HEADER_HEIGHT };  // 등급 선택 줄 위쪽
+        const float boxRight{ std::min(right, left + GEAR_GRADE_BOX_WIDTH) };  // 선택 상자 오른쪽
+        m_gearGradeBox.SetBounds(Core::RectF{ left, top, boxRight, top + Theme::CONTROL_HEIGHT });  // 등급 선택 상자 (펼친 목록이 표 위에 덮임)
+        m_gearGradeHint.SetBounds(Core::RectF{ std::min(right, boxRight + INNER_GAP), top, right, top + Theme::CONTROL_HEIGHT });  // 옆 안내 (두 줄까지)
+        m_gearGrid.SetBounds(GetGridBounds(bounds, top + Theme::CONTROL_HEIGHT + INNER_GAP));  // 장비 표
     }
 
     // 목록형 카드: (고치는 카드) 선택 상자 / 선택한 행 안내 / 표, (읽기 전용 카드) 표만

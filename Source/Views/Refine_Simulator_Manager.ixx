@@ -76,7 +76,8 @@ export namespace LostArkMultiTool::Views
         void OnSlotCellEdited(std::size_t row, RefineSlotColumn column, const std::wstring& text);
         void OnMaterialCellClicked(std::size_t row, RefineMaterialColumn column);
         void OnMaterialCellEdited(std::size_t row, RefineMaterialColumn column, const std::wstring& text);
-        void OnCostCellEdited(std::size_t row, RefineCostColumn column, const std::wstring& text);   // 1회 시도 비용 입력
+        void OnCostCellEdited(std::size_t row, RefineCostColumn column, const std::wstring& text);   // 1회 시도 비용 입력 (비우면 기본값)
+        void OnCostKindChanged(std::size_t kindIndex);   // 1회 시도 비용 표의 묶음 고르기 (COST_KIND_ORDER 번호)
 
         // ===== 화면 갱신 =====
         void RefreshAll();
@@ -107,6 +108,7 @@ export namespace LostArkMultiTool::Views
         bool m_isCalculationDirty{ true };
         bool m_isManualCalculation{};                                 // [계산] 버튼으로 시작한 계산이 끝나기를 기다리는 중 (끝나면 토스트)
         std::size_t m_focusSlot{};                                    // 단계별 상세에 보이는 슬롯 번호 (RefineSlot 순서, 기본 = 무기)
+        std::size_t m_costKindIndex{};                                // 1회 시도 비용 표에 보이는 묶음 번호 (COST_KIND_ORDER 순서, 기본 = 무기)
 
         bool m_isRunningAuto{};
         bool m_isAutoRefreshWanted{};

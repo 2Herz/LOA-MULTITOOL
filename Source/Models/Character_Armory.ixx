@@ -56,6 +56,7 @@ export namespace LostArkMultiTool::Models  // 모델 네임스페이스 내보�
         std::vector<GearEffectLine> m_polishLines;    // 2부 연마 효과 줄 (툴팁 "[연마] N단계" 상자 본문, T4 고대부터 열림, 없으면 빈 목록)
         double m_phaseBaseAttackPercent{};            // 2부 위상 기본 효과 "기본 공격력 +0.70%" → 0.70 (위상 1 · 없으면 0)
         double m_attackAmplify{};                     // 2부 슬롯 재련 효과 "공격 증폭력 +1830" → 1830 (없으면 0)
+        double m_baseEffectPercent{};                 // 2부 추가 효과 "장비 기본 효과 +3.00%" → 3.00 (m_mainStat · m_weaponAttack은 이 %를 뺀 툴팁 숫자, 없으면 0)
     };
 
     // 캐릭터 무기고 (API /armories/characters/{이름} → 프로필 · 장비 · 스킬 보석 · 각인 · 아크 패시브 · 아크 그리드 등 통합 응답)

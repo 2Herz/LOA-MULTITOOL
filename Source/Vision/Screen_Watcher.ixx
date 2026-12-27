@@ -8,6 +8,7 @@ import LostArkMultiTool.Vision.BuffDetector;  // 버프 타이머 형식 가져�
 import LostArkMultiTool.Vision.CombatAnalyzerDetector;  // 전투 분석기 형식 가져오기
 import LostArkMultiTool.Vision.FrameImage;  // 캡처 프레임 가져오기
 import LostArkMultiTool.Vision.NameplateMemory;  // 이름표 모양 기억 가져오기
+import LostArkMultiTool.Vision.TextRecognizer;  // 글자 인식 가져오기
 
 // 게임 화면 상시 감시
 // - 감시 스레드가 짧은 주기로 게임 창을 보고, 켜진 인식(보스 체력 · 전투 분석기 · 버프 · 현재 캐릭터)의 차례가 온 주기에만 프레임을 받음
@@ -58,6 +59,45 @@ export namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 �
 
         int m_requiredRepeats;                                  // 필요한 연속 횟수
         std::map<std::string, State, std::less<>> m_states;     // 화면별 상태
+    };
+
+    // 현재 캐릭터 출처 우선순위: 정보 창으로 확인한 캐릭터는 이름표 오인식으로 바뀌지 않게 지킴 (로딩 · 선택 화면이면 처음부터)
+    class CharacterArbiter   // 출처 우선순위 도구
+    {
+    public:
+        static constexpr int PLATE_OVERRIDE_REPEATS{ 10 };                        // 다른 이름표가 글자까지 똑같이 이만큼 이어지면 이름표를 따름 (로딩을 놓친 경우)
+
+        [[nodiscard]] bool IsHeld(const CharacterReading& reading);               // 이번 이름을 넘길지 (정보 창으로 확인한 뒤의 이름표면 true)
+        void Confirm(std::wstring_view name, CharacterSource source);             // 확정한 캐릭터 기록
+        void Reset() noexcept;                                                    // 처음부터 (로딩 · 선택 화면)
+
+    private:
+        std::wstring m_name;            // 정보 창으로 확인한 캐릭터 (없으면 빈 글자)
+        std::wstring m_disputedName;    // 이어서 보이는 다른 이름표
+        int m_disputeCount{};           // 그 연속 횟수
+    };
+
+    // 현재 캐릭터 판단 (프레임을 차례대로 받아 로딩 · 선택 화면 · 정보 창 · 이름표를 보고 확정, 감시 스레드 전용 · 자체 검사도 같은 코드로 확인)
+    class CharacterTracker   // 현재 캐릭터 판단 도구
+    {
+    public:
+        [[nodiscard]] bool IsDue(std::chrono::steady_clock::time_point now) const noexcept;   // 확인할 차례인지
+        // 프레임 한 장을 읽고 판단 → 화면 스레드에 알릴 결과들 (없으면 빈 목록)
+        [[nodiscard]] std::vector<ScanResult> Step(const CharacterDetector& detector, const FrameImage& frame, const TextRecognizer& text,   // 인식기 · 프레임 · 글자 인식
+            std::chrono::steady_clock::time_point now, std::chrono::milliseconds interval);   // 지금 시각 · 확인 간격
+        [[nodiscard]] const std::optional<PixelRect>& GetPlateBounds() const noexcept;         // 마지막으로 찾은 이름표 위치
+
+    private:
+        ScanConfirmer m_confirmer;                                // 확정 도구 (로딩 화면이면 새로 만듦)
+        CharacterArbiter m_arbiter;                               // 정보 창 · 이름표 우선순위
+        std::chrono::steady_clock::time_point m_nextScan{};       // 다음 확인 시각
+        std::chrono::steady_clock::time_point m_nextFullScan{};   // 다음 화면 전체 OCR 시각
+        std::optional<ScanResult> m_lastInfo;                     // 마지막으로 확정한 정보 창 결과 (같은 내용이면 다시 읽지 않음)
+        std::string m_lastName;                                   // 마지막으로 확정한 캐릭터 (같으면 확인 간격을 늘림)
+        std::optional<PixelRect> m_plateBounds;                   // 마지막 이름표 위치
+        bool m_wasLoading{};                                      // 직전 확인이 로딩 화면이었는지 (로딩 알림은 한 번만)
+        bool m_isLobby{};                                         // 캐릭터 선택 화면에 있는지 (이 동안은 이름을 무시 → 접속한 뒤부터 확정)
+        bool m_isScreenChecked{};                                 // 화면 전체 OCR로 선택 화면이 아님을 봤는지 (시작 · 로딩 · 선택 화면 뒤엔 다시 봐야 함)
     };
 
     // 영역 변경 감지 (지난번 표본과 픽셀 차이 평균(SAD / 픽셀 수)을 비교 → 같으면 OCR을 건너뛰고 지난 결과를 씀)
@@ -142,7 +182,8 @@ export namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 �
 
         void SetInterval(std::chrono::milliseconds interval) noexcept;// 감시 주기 (다음 주기부터)
         // 현재 캐릭터 인식에 쓸 원정대 이름 · 별칭 · 이름표 모양 기억 (이름이 비면 로딩 화면만 봄)
-        void SetCharacterNames(std::vector<std::wstring> names, std::vector<CharacterAlias> aliases = {}, std::shared_ptr<NameplateMemory> memory = nullptr);
+        // itemLevels: 저장된 아이템 레벨 (이름과 같은 순서, 정보 창에서 비슷한 이름을 가릴 때 씀)
+        void SetCharacterNames(std::vector<std::wstring> names, std::vector<CharacterAlias> aliases = {}, std::shared_ptr<NameplateMemory> memory = nullptr, std::vector<double> itemLevels = {});   // 원정대 이름 바꾸기
         void SetCharacterScanEnabled(bool isEnabled) noexcept;        // 현재 캐릭터 확인 켜기 · 끄기 (끄면 화면 전체 OCR을 하지 않음)
         void SetCharacterInterval(std::chrono::milliseconds interval) noexcept;   // 현재 캐릭터 확인 간격 (같은 캐릭터를 계속 보면 두 배로 늘어남)
         void SetPreviewEnabled(bool isEnabled) noexcept;              // 미리 보기 그림 만들기 켜기 · 끄기 (설정 탭이 보일 때만)
@@ -185,6 +226,7 @@ export namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 �
         WatcherDiagnostics m_diagnostics;                              // 감시 상태 (m_mutex로 보호)
         std::vector<std::wstring> m_characterNames;                    // 원정대 이름 (m_mutex로 보호)
         std::vector<CharacterAlias> m_characterAliases;                // 별칭 (m_mutex로 보호)
+        std::vector<double> m_characterLevels;                       // 저장된 아이템 레벨 (이름과 같은 순서, 잠금 보호)
         std::shared_ptr<NameplateMemory> m_nameplateMemory;            // 이름표 모양 기억 (m_mutex로 보호, 기억 자체는 스스로 잠금)
         std::uint64_t m_characterNamesVersion{};                       // 이름이 바뀐 횟수 (감시 스레드가 새로 받을 때 비교, m_mutex로 보호)
         std::atomic<bool> m_isRunning{};                               // 감시 중인지

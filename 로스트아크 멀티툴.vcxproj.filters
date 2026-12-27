@@ -589,6 +589,18 @@
     <ClCompile Include="Source\Tests\Self_Test_Frontier.cpp">
       <Filter>1. 코어\1. 기반\4. 시간\4. 자체검사</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Tests\Self_Test_Polish.cpp">
+      <Filter>1. 코어\1. 기반\4. 시간\4. 자체검사</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Tests\Self_Test_Targets.cpp">
+      <Filter>1. 코어\1. 기반\4. 시간\4. 자체검사</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Tests\Self_Test_Special.cpp">
+      <Filter>1. 코어\1. 기반\4. 시간\4. 자체검사</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Tests\Self_Test_Refine_Efficiency.cpp">
+      <Filter>1. 코어\1. 기반\4. 시간\4. 자체검사</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Tests\Self_Test_Armory.cpp">
       <Filter>1. 코어\1. 기반\4. 시간\4. 자체검사</Filter>
     </ClCompile>
@@ -1391,6 +1403,9 @@
       <Filter>4. 뷰\13. 전투력시뮬레이터</Filter>
     </ClCompile>
     <ClCompile Include="Source\Views\Combat_Simulator_View.cpp">
+      <Filter>4. 뷰\13. 전투력시뮬레이터</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Views\Combat_Simulator_View_Gear.cpp">
       <Filter>4. 뷰\13. 전투력시뮬레이터</Filter>
     </ClCompile>
     <ClCompile Include="Source\Views\Combat_Simulator_Manager.ixx">

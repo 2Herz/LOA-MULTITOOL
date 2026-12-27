@@ -7,25 +7,27 @@ import LostArkMultiTool.Models.CombatPhaseData;  // 2부 수치 데이터 가져
 
 // 2부 전투력 시뮬레이터의 상대 모델 (2부 전투력 공식이 공개되지 않아서 절대값을 만들지 않음)
 //   예상 전투력 = 실제 전투력(API) × (바꾼 뒤 피해 배율 ÷ 지금 피해 배율)
-//   피해 배율 = 공격력 × 공격 증폭력 × 스킬 × 보석 피해 × 보석 가속 × 각인 × 아크 그리드 요소 (서로 곱함)
+//   피해 배율 = 공격력 × 공격 증폭력 × 스킬 × 보석 피해 × 보석 가속 × 각인 × 아크 그리드 × 연마 특수 요소 (서로 곱함)
 //     공격력 = (√(주스탯 × 무기 공격력 ÷ 6) + 기본 공격력 합) × (1 + 기본 공격력 % 합)
-//       주스탯 = 장비 기본 효과 힘 · 민첩 · 지능 합 + 마력 주입 · 연마 힘민지 줄
-//       무기 공격력 = 기본 효과 무기 공격력 합(무기 · 완갑 · 인장 · 성물) × (1 + 연마 무기 공격력 % 합)
+//       주스탯 = 장비 기본 효과 힘 · 민첩 · 지능 합 + 목표 연마 단계로 늘어난 기본 효과 + 마력 주입 · 연마 힘민지 줄
+//       무기 공격력 = (기본 효과 무기 공격력 합(무기 · 완갑 · 인장 · 성물) + 목표 연마 단계로 늘어난 기본 효과) × (1 + 연마 무기 공격력 % 합)
+//       목표 연마 기본 효과 = 현재 기본 효과 × 1.0283467^(목표 단계 − 현재 단계) (5단계 = 1.15배, 새로 생기는 연마 효과 줄은 넣지 않음)
 //       기본 공격력 합 = 마력 주입 · 연마 기본 공격력 줄 / 기본 공격력 % 합 = 보석 슬롯 공용 효과 + 위상 기본 효과
-//     공격 증폭력 = 1 + 0.000075 × 슬롯 재련 8부위 공격 증폭력 합
+//     공격 증폭력 = 1 + 0.00007 × 슬롯 재련 8부위 공격 증폭력 합
 //     딜러: 스킬 = (1 + 스킬 위력 % 합)^1.3 × (1 + 스킬 피해 % 합)^1.0
-//           보석 피해 = 피해 칸마다 (1 + 피해량 %)를 곱한 뒤 1/11 제곱 (스킬 칸 11개, 보석 없는 스킬은 1)
-//           보석 가속 = 가속 칸마다 1 ÷ (1 − 재사용 대기시간 감소 %)를 곱한 뒤 1.3/11 제곱
+//           보석 = exp(보석마다 레벨의 로그값 합) (피해 칸 · 가속 칸이 같은 표: 6레벨 0.0180 · 7 0.0224 · 8 0.0268 · 9 0.0306 · 10 0.0346 · 11 0.0389 · 12 0.0414)
+//                  1 ~ 5레벨은 자료가 없어 6레벨에서 한 레벨마다 0.0040씩 내림 (0 아래로는 안 감)
 //     서포터: 스킬 = (1 + (스킬 위력 지원 + 스킬 피해 지원 %) 합)^3.2
-//             보석 = exp(0.33 × 보석 레벨 합 ÷ 100) (피해 칸 몫 = 보석 피해 요소, 가속 칸 몫 = 보석 가속 요소)
-//     각인 = exp(각인마다 (슬롯 1레벨이면 first + 그다음 레벨마다 next) 합 + b × 각인서 단계 합)
-//       딜러 first 0.0085 · next 0.0057 · b 0.0085 / 서포터 first 0.0085 · next 0.0048 · b 0.0063 (유물 각인만)
+//             보석 = exp(0.40 × 보석 레벨 합 ÷ 100)
+//     보석은 역할과 상관없이 피해 칸 몫 = 보석 피해 요소, 가속 칸 몫 = 보석 가속 요소 (보석의 기본 공격력 %는 공격력에 따로 들어감)
+//     각인 = exp(0.0064 × (슬롯 레벨 합 + 각인서 단계 합)) (딜러 · 서포터가 같음, 유물 각인만)
 //     아크 그리드 = exp(고대 코어 수 × g + 17P를 넘은 포인트 합 × p) × 젬마다 (1 + 젬 %)^k
 //       딜러 g 0.008 · p 0.0018 · k: 공격력 · 보스 피해 · 추가 피해 1 / 서포터 g 0.0099 · p 0.0013 · k: 아군 피해 강화 0.9 · 아군 공격 강화 0.7 · 낙인력 0.3
 //       고대 · 유물이고 17P 이상인 코어만 (그 밖은 자료가 없어 추정하지 않음)
-//     기량은 넣지 않음 (2부 전투력 회귀 1,200명에서 영향 확인 안 됨, v1.17.2)
+//     연마 특수 = exp(0.0002 × 특수 효과 점수 합) (딜러 = 극대화 + 숙련도, 서포터 = 가호 + 성흔, 역할에 안 맞는 줄은 계산 제외)
+//     치명 · 특화 · 신속 · 기량은 넣지 않음: 배율 1 + 0.02517 × 쓴 특성 포인트 합 (32 → 31포인트 게임 실측), 특성끼리 옮겨도 같고 실제 전투력에 이미 들어 있음
 // 계수는 모두 추정: 장비를 실제로 바꾼 딜러 358명 · 서포터 40명의 바꾸기 전 / 후로 검증 (아이템 레벨 1740 이상, tools/Check-Phase2Pairs.py)
-//   오차 중앙값 / 90% 지점: 딜러 0.15% / 0.97% · 서포터 0.14% / 0.74% (1740 미만은 검증하지 않음)
+//   연마 특수 = 특수 효과가 바뀐 딜러 195명 · 서포터 25명 전후 / 딜러 보석 = 보석이 바뀐 162명 / 각인 = 슬롯이 바뀐 224명
 // 화면 · API를 모르는 순수 계산 (CombatSimulatorManager가 상태를 만들어 넘김)
 export namespace LostArkMultiTool::Core  // 코어 네임스페이스 내보내기 시작
 {
@@ -68,7 +70,7 @@ export namespace LostArkMultiTool::Core  // 코어 네임스페이스 내보내�
         std::optional<Models::CombatPhaseData::PolishKind> m_kind;  // 효과 종류 (모르면 nullopt → 계산 제외)
         double m_value{};                                           // 수치 (% 효과는 0.30 = 0.30%)
         bool m_isPercent{};                                         // 퍼센트 효과인지
-        std::string m_name;                                         // 툴팁 효과 이름 (UTF-8)
+        std::string m_name;                                         // 툴팁 효과 이름 (UTF-8, 특수 효과는 이 이름으로 역할에 맞는지 구분)
 
         [[nodiscard]] bool operator==(const PhasePolishLine& other) const = default;  // 모든 멤버가 같으면 같은 줄 (기본 비교 연산)
     };
@@ -80,6 +82,11 @@ export namespace LostArkMultiTool::Core  // 코어 네임스페이스 내보내�
         Models::CombatPhaseData::PolishGroup m_group{};    // 무기 묶음 / 방어구 묶음 (번뜩임 값 표)
         int m_stage{};                                     // 연마 단계 (0 ~ 5)
         std::vector<PhasePolishLine> m_lines;              // 연마 효과 줄 (T4 고대부터, 유물은 빈 목록)
+        std::string m_gradeName;                           // 장비 등급 (에스더는 목표 단계 잠금, UTF-8)
+        double m_baseEffect{};                             // 현재 기본 효과 (무기 묶음 = 무기 공격력, 방어구 묶음 = 힘민지, 못 읽었으면 0)
+        double m_effectIncrease{};                         // 목표 단계 · 등급으로 늘어난 기본 효과 (장비 기본 효과 %까지 곱한 값의 차이, 현재 그대로면 0, 내리면 음수)
+        double m_basePercent{};                            // 현재 장비의 "장비 기본 효과 +N%" (m_baseEffect에는 안 들어 있음, 없으면 0)
+        std::optional<std::size_t> m_grade;                // 등급 칸 번호 (GEAR_GRADE_OPTIONS, 현재 부위 = 현재 등급 · 목표 부위 = 목표 등급, 에스더 · 모르는 등급이면 nullopt)
 
         [[nodiscard]] bool operator==(const PhasePolishPart& other) const = default;  // 모든 멤버가 같으면 같은 부위 (기본 비교 연산)
     };
@@ -120,8 +127,8 @@ export namespace LostArkMultiTool::Core  // 코어 네임스페이스 내보내�
     // 2부 계산 입력 한 벌 (현재 · 목표가 같은 모양, 목표는 현재를 복사한 뒤 고침)
     struct PhaseCombatState
     {
-        double m_baseMainStat{};                  // 장비 기본 효과 힘 · 민첩 · 지능 합 (마력 주입 · 연마 줄 제외)
-        double m_baseWeaponAttack{};              // 기본 효과 무기 공격력 합 (무기 · 완갑 · 인장 · 성물)
+        double m_baseMainStat{};                  // 장비 기본 효과 힘 · 민첩 · 지능 합 (장비 기본 효과 % 포함, 마력 주입 · 연마 줄 제외)
+        double m_baseWeaponAttack{};              // 기본 효과 무기 공격력 합 (무기 · 완갑 · 인장 · 성물, 장비 기본 효과 % 포함)
         std::vector<int> m_gemLevels;             // 보석 레벨 (장착 순서)
         std::vector<PhaseGemSlot> m_gemSlots;     // 보석 칸 (m_gemLevels와 같은 순서)
         std::vector<PhaseSlot> m_slots;           // 마력 주입 슬롯
@@ -147,7 +154,7 @@ export namespace LostArkMultiTool::Core  // 코어 네임스페이스 내보내�
         double m_attack{};               // 공격력 요소 값 (주스탯 · 무기 공격력이 없으면 0)
         double m_skillPercent{};         // 계산에 넣은 스킬 % 합 (딜러 = 스킬 위력 + 스킬 피해, 서포터 = 지원 합, 참고용)
         double m_gemDamageMean{ 1.0 };   // 피해 칸 보석 (1 + 피해량 %) 평균 (피해 칸 보석이 없으면 1, 참고용 · 배율은 m_gemDamageFactor를 씀)
-        double m_prowessFactor{ 1.0 };   // 기량 배율: 늘 1 (1,200명 회귀에서 전투력 영향이 확인 안 돼 계산에서 뺌, 예전 검사 호환으로 칸만 남김)
+        double m_prowessFactor{ 1.0 };   // 기량 배율: 늘 1 (특성은 쓴 포인트 합만 전투력에 들어가서 계산에서 뺌, 예전 검사 호환으로 칸만 남김)
         bool m_isSupporter{};            // 서포터 식으로 쟀는지
         double m_amplify{};              // 슬롯 재련 공격 증폭력 합
         double m_skillPowerPercent{};    // 스킬 위력 % 합 (딜러만)
@@ -160,6 +167,8 @@ export namespace LostArkMultiTool::Core  // 코어 네임스페이스 내보내�
         double m_engravingFactor{ 1.0 }; // 각인 요소 값 (계산하는 각인이 없으면 1)
         double m_arkGridFactor{ 1.0 };   // 아크 그리드 요소 값 (코어 · 젬 정보가 없으면 1)
         std::array<double, Models::ARK_GEM_EFFECT_COUNT> m_arkGemPercents{};   // 젬 효과 % (툴팁과 같은 값, 역할에 맞는 효과만 · 나머지는 0)
+        double m_polishSpecial{};              // 연마 특수 효과 점수 합 (역할에 맞는 줄만)
+        double m_polishSpecialFactor{ 1.0 };   // 연마 특수 요소 값 (특수 효과가 없으면 1)
     };
 
     // 피해 배율 요소 (화면 배율 내역 순서)
@@ -172,6 +181,7 @@ export namespace LostArkMultiTool::Core  // 코어 네임스페이스 내보내�
         FACTOR_GEM_HASTE,   // 보석 가속 칸
         FACTOR_ENGRAVING,   // 각인 (슬롯 레벨 · 각인서 단계)
         FACTOR_ARK_GRID,    // 아크 그리드 (코어 등급 · 포인트 · 젬)
+        FACTOR_POLISH_SPECIAL,   // 연마 특수 효과 (딜러 극대화 · 숙련도, 서포터 가호 · 성흔)
         FACTOR_COUNT        // 요소 개수 (끝 표식)
     };
     inline constexpr std::size_t PHASE_FACTOR_COUNT{ static_cast<std::size_t>(PhaseFactorKind::FACTOR_COUNT) };  // 요소 개수
@@ -209,6 +219,18 @@ export namespace LostArkMultiTool::Core  // 코어 네임스페이스 내보내�
     // 슬롯 재련 단계 바꾸기 (0 ~ 25로 맞춤, 현재 단계와 같으면 현재 부위 그대로 · 다르면 공격 증폭력을 표 값으로)
     void ApplyRefineStage(PhaseRefinePart& target, const PhaseRefinePart& current, int stage);
 
+    // 목표 연마 단계를 바꿀 수 있는 부위인지 (기본 효과를 읽었고 에스더가 아님)
+    [[nodiscard]] bool IsPolishStageEditable(const PhasePolishPart& part) noexcept;  // 연마 단계 편집 가능 확인 함수 선언
+
+    // 연마 단계 바꾸기 (0 ~ 5로 맞춤, 현재 단계와 같으면 증가분도 현재 그대로 · 다르면 기본 효과 증가분을 계산, 효과 줄은 그대로 · 잠긴 부위면 무시)
+    void ApplyPolishStage(PhasePolishPart& target, const PhasePolishPart& current, int stage);  // 연마 목표 함수 선언
+
+    // 목표 등급을 바꿀 수 있는 부위인지 (기본 효과를 읽었고 등급을 앎, 에스더는 잠금)
+    [[nodiscard]] bool IsGearGradeEditable(const PhasePolishPart& part) noexcept;  // 등급 편집 가능 확인 함수 선언
+
+    // 목표 등급 바꾸기 (gradeIndex = GEAR_GRADE_OPTIONS 칸 번호, 연마 목표 단계 · 효과 줄은 그대로 두고 기본 효과 증가분을 다시 계산 · 잠긴 부위 · 범위 밖이면 무시)
+    void ApplyGearGrade(PhasePolishPart& target, const PhasePolishPart& current, std::size_t gradeIndex);  // 등급 목표 함수 선언
+
     // 각인 목표 바꾸기 (각인서 0 ~ 4 · 슬롯 0 ~ 7로 맞춤, 계산 제외 각인이면 그대로 두고 false)
     bool ApplyEngraving(PhaseEngraving& engraving, int bookLevel, int slotLevel);  // 각인 목표 함수 선언
 
@@ -228,7 +250,7 @@ export namespace LostArkMultiTool::Core  // 코어 네임스페이스 내보내�
     [[nodiscard]] bool IsEngravingCounted(const PhaseEngraving& engraving) noexcept;  // 유물 · 자료 범위 안의 각인인지
     [[nodiscard]] bool IsArkCoreCounted(const PhaseArkCore& core) noexcept;  // 고대 · 유물 17P 이상 코어인지
 
-    // 계산에 넣는 줄인지 (마력 주입 = 역할에 맞는 종류: 딜러는 '지원' 줄 제외 · 서포터는 '지원'이 아닌 스킬 줄 제외, 연마 = 공격력에 들어가는 종류)
+    // 계산에 넣는 줄인지 (마력 주입 = 역할에 맞는 종류: 딜러는 '지원' 줄 제외 · 서포터는 '지원'이 아닌 스킬 줄 제외, 연마 = 공격력에 들어가는 종류 + 역할에 맞는 특수 효과)
     [[nodiscard]] bool IsEnchantLineCounted(const PhaseEnchantLine& line, bool isSupporter) noexcept;
-    [[nodiscard]] bool IsPolishLineCounted(const PhasePolishLine& line) noexcept;
+    [[nodiscard]] bool IsPolishLineCounted(const PhasePolishLine& line, bool isSupporter) noexcept;  // 연마 줄을 계산에 넣는지
 }

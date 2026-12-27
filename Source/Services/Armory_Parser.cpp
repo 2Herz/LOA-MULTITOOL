@@ -60,6 +60,7 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
         constexpr std::string_view ENCHANT_EFFECT_HEADER{ "마력 주입 효과" };      // V11 툴팁의 마력 주입 효과 줄 상자 제목 (인장처럼 위상 기본 효과와 상자가 나뉘어도 같은 제목)
         constexpr std::string_view PHASE_BASE_HEADER{ "위상 기본 효과" };          // V11 툴팁의 위상 기본 효과 상자 제목 (위상 2 이상, 본문 "기본 공격력 +0.70%")
         constexpr std::string_view PHASE_BASE_ATTACK_TEXT{ "기본 공격력" };        // 위상 기본 효과 줄의 효과 이름
+        constexpr std::string_view BASE_EFFECT_PERCENT_TEXT{ "장비 기본 효과" };   // V11 추가 효과 줄의 효과 이름 (기본 효과 숫자에 곱하는 %, 숫자 자체에는 안 들어 있음)
         constexpr std::string_view ATTACK_AMPLIFY_MARKER{ "공격 증폭력" };         // V11 슬롯 재련 효과 "공격 증폭력 +1830" (허리띠는 "+609 · 생명 활성력 +350")
         constexpr std::string_view EFFECT_VALUE_SEPARATOR{ " +" };                 // 효과 줄의 이름과 수치 사이 글자 ("스킬 피해 +0.37%")
         constexpr char DECIMAL_POINT{ '.' };                                       // 수치의 소수점 글자
@@ -632,9 +633,8 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
                 item.m_enchantLines = ReadEffectLines(FindPartBody(*tree, ENCHANT_EFFECT_HEADER));  // "마력 주입 효과" 상자의 줄들 (보통 3줄)
                 item.m_polishLines = ReadEffectLines(FindPartBody(*tree, POLISH_STAGE_MARKER));     // "[연마] N단계" 상자 본문 줄들 (유물은 본문이 비어 빈 목록)
                 for (const Models::GearEffectLine& line : ReadEffectLines(FindPartBody(*tree, PHASE_BASE_HEADER)))  // "위상 기본 효과" 상자의 줄들
-                {
                     if (line.m_isPercent && line.m_name == PHASE_BASE_ATTACK_TEXT) item.m_phaseBaseAttackPercent = line.m_value;  // "기본 공격력 +0.70%" → 0.70
-                }
+                for (const Models::GearEffectLine& line : ReadEffectLines(FindPartBody(*tree, VAMBRACE_EXTRA_HEADER))) if (line.m_isPercent && line.m_name == BASE_EFFECT_PERCENT_TEXT) item.m_baseEffectPercent = line.m_value;  // "추가 효과" 상자(모든 부위가 같은 제목)의 "장비 기본 효과 +3.00%" → 3.00
             }
 
             // 주스탯: 기본 효과 구간에서 힘 · 민첩 · 지능 중 처음 나오는 것

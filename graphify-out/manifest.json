@@ -36,9 +36,9 @@
     "semantic_hash": ""
   },
   "Visual.html": {
-    "mtime": 1798360396.6218069,
-    "seen": 1798361123.2454734,
-    "ast_hash": "ac5f1397605d665eceb59becba7d6e93",
+    "mtime": 1798361125.9123714,
+    "seen": 1798373577.8751266,
+    "ast_hash": "ebd1ae60e275a948876a2cd8f341f21f",
     "semantic_hash": ""
   },
   "\ud328\uce58\ub178\ud2b8.md": {
@@ -222,9 +222,9 @@
     "semantic_hash": ""
   },
   "tools/Collect-Phase2Armory.py": {
-    "mtime": 1798138481.5225084,
-    "seen": 1798138747.2734144,
-    "ast_hash": "c2cebc7a71c42055e36626a60401d7ee",
+    "mtime": 1798372084.1032166,
+    "seen": 1798373577.8732648,
+    "ast_hash": "9258597c10a083ff02893e7395995964",
     "semantic_hash": ""
   },
   "tools/Fit-Phase2Combat.py": {
@@ -246,21 +246,21 @@
     "semantic_hash": ""
   },
   "tools/Work-Dashboard.py": {
-    "mtime": 1798140406.3773758,
-    "seen": 1798141285.4845872,
-    "ast_hash": "0dd6892cfabe6b9b1141fe80b5bbc193",
+    "mtime": 1798382884.2977638,
+    "seen": 1798383975.8496735,
+    "ast_hash": "722bb5a5a1d2ed4d03985b17c7ab8c98",
     "semantic_hash": ""
   },
   "tools/Work-Dashboard.html": {
-    "mtime": 1798140457.702542,
-    "seen": 1798141285.4846523,
-    "ast_hash": "c1456d5ce16b2a86321f1f049b47cf48",
+    "mtime": 1798382865.2670698,
+    "seen": 1798383975.8497474,
+    "ast_hash": "7b4771bdf24ec2253f471bbdfe1b1387",
     "semantic_hash": ""
   },
   "Source/App/Application.cpp": {
-    "mtime": 1798359404.97643,
-    "seen": 1798360394.26226,
-    "ast_hash": "fc2a0d988760f99da105dbb053ae7586",
+    "mtime": 1798376323.2995164,
+    "seen": 1798376786.3361056,
+    "ast_hash": "a97a03b299fd0342c5b739673e8afd0b",
     "semantic_hash": ""
   },
   "Source/App/Application.ixx": {
@@ -536,15 +536,15 @@
     "language": "language=.cpp"
   },
   "Source/Core/Combat_Phase_Model.cpp": {
-    "mtime": 1798354452.9494066,
-    "seen": 1798355699.5371222,
-    "ast_hash": "484e08af16c341424d5e2778cbf4c980",
+    "mtime": 1798382448.5449638,
+    "seen": 1798383975.8462813,
+    "ast_hash": "77280c7d5e3be6a17e927435a0cd3607",
     "semantic_hash": ""
   },
   "Source/Core/Combat_Phase_Model.ixx": {
-    "mtime": 1798354452.9504008,
-    "seen": 1798355699.5371313,
-    "ast_hash": "9051f457feb5834482c45cfc207fc3be",
+    "mtime": 1798382448.5475068,
+    "seen": 1798383975.8462913,
+    "ast_hash": "1bd02f5b4b1747eba1bbd9bc0a77c198",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -757,9 +757,9 @@
     "semantic_hash": ""
   },
   "Source/Core/Refine_Simulation_Service.ixx": {
-    "mtime": 1798031167.5141065,
-    "seen": 1798174761.7201142,
-    "ast_hash": "897be197a3a7a4e08c3953b55b9252f3",
+    "mtime": 1798374700.2218423,
+    "seen": 1798375621.3174906,
+    "ast_hash": "78cd848b385e13b9ad9f54c216579791",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -888,9 +888,9 @@
     "semantic_hash": ""
   },
   "Source/Models/Character_Armory.ixx": {
-    "mtime": 1798147852.4857216,
-    "seen": 1798174761.7201955,
-    "ast_hash": "92a20bff44891b22049d3e55a85edafd",
+    "mtime": 1798382448.6284254,
+    "seen": 1798383975.8467033,
+    "ast_hash": "210bc94d1f3e461efd4cb058173412b3",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -934,15 +934,15 @@
     "language": "language=.cpp"
   },
   "Source/Models/Combat_Phase_Data.cpp": {
-    "mtime": 1798354282.6734264,
-    "seen": 1798355699.542215,
-    "ast_hash": "c64e0a3fdfced18d6eaf139c4a3d4dd8",
+    "mtime": 1798382448.6398458,
+    "seen": 1798383975.8467531,
+    "ast_hash": "629d82a72b35be9ae636792eab5bdea1",
     "semantic_hash": ""
   },
   "Source/Models/Combat_Phase_Data.ixx": {
-    "mtime": 1798354452.9519074,
-    "seen": 1798355699.5422237,
-    "ast_hash": "296f2685854ec36fcf0072db2d3445bf",
+    "mtime": 1798382448.6423645,
+    "seen": 1798383975.8467598,
+    "ast_hash": "16b920dec6ccaa867a8e0d5222124582",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -1117,22 +1117,22 @@
     "language": "language=.cpp"
   },
   "Source/Models/Refine_Data.cpp": {
-    "mtime": 1798031054.358914,
-    "seen": 1798174761.7203374,
-    "ast_hash": "c510d5075a0d79247c775ab517c192a1",
+    "mtime": 1798375690.252732,
+    "seen": 1798376786.3370194,
+    "ast_hash": "f4bd544b36e85f0a769a0dc2bc50b793",
     "semantic_hash": ""
   },
   "Source/Models/Refine_Data.ixx": {
-    "mtime": 1798031054.3569045,
-    "seen": 1798174761.7203412,
-    "ast_hash": "78f635011ba4c2d8e376cf67ebdc6aa5",
+    "mtime": 1798375690.2557333,
+    "seen": 1798376786.3370264,
+    "ast_hash": "0a0c0781543ef2aee1c4637bbcddd1dc",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
   "Source/Models/Refine_Plan.ixx": {
-    "mtime": 1798031082.035644,
-    "seen": 1798174761.720345,
-    "ast_hash": "0520d2e266215a9262ad9a1879bae2db",
+    "mtime": 1798375690.258791,
+    "seen": 1798376786.337032,
+    "ast_hash": "e5ab34640db5743e9d821d7b05ad5873",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -1371,9 +1371,9 @@
     "language": "language=.cpp"
   },
   "Source/Services/Armory_Parser.cpp": {
-    "mtime": 1798354452.9539156,
-    "seen": 1798355699.5428517,
-    "ast_hash": "fe84d01eb1449c5216ccd03bf9ef63a0",
+    "mtime": 1798382448.7728298,
+    "seen": 1798383975.8473537,
+    "ast_hash": "3019d3be407b64efb2ff6843987a1a2b",
     "semantic_hash": ""
   },
   "Source/Services/Armory_Parser.ixx": {
@@ -1410,28 +1410,28 @@
     "language": "language=.cpp"
   },
   "Source/Services/Combat_Efficiency.cpp": {
-    "mtime": 1798170710.7458694,
-    "seen": 1798174761.7205112,
-    "ast_hash": "d6bdfab3af4bc4972355c08c23f0ecac",
+    "mtime": 1798375690.2625742,
+    "seen": 1798376786.3373075,
+    "ast_hash": "70efd4a363d52538c50c944bf9a06471",
     "semantic_hash": ""
   },
   "Source/Services/Combat_Efficiency.ixx": {
-    "mtime": 1798170710.8822463,
-    "seen": 1798174761.7205153,
-    "ast_hash": "32814314ca2813d82214cabced519c59",
+    "mtime": 1798374943.5000765,
+    "seen": 1798375621.3211608,
+    "ast_hash": "93cfee3441bc2a377ae51b9770cc7c72",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
   "Source/Services/Combat_Simulator_Store.cpp": {
-    "mtime": 1798354452.95843,
-    "seen": 1798355699.5429132,
-    "ast_hash": "b2f89dd5f072d54f1ad144a9f74f0367",
+    "mtime": 1798382448.7873938,
+    "seen": 1798383975.8474128,
+    "ast_hash": "6258c2a0140d277992e4ea48f4c69f5a",
     "semantic_hash": ""
   },
   "Source/Services/Combat_Simulator_Store.ixx": {
-    "mtime": 1798354452.958936,
-    "seen": 1798355699.5429199,
-    "ast_hash": "5937f0b173549a0fe6cb1f42419c8c03",
+    "mtime": 1798382448.7906792,
+    "seen": 1798383975.84742,
+    "ast_hash": "cdb638673837ae98ce746c4afc7b159f",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -1644,28 +1644,28 @@
     "language": "language=.cpp"
   },
   "Source/Services/Market_Refine_Simulation_Service.cpp": {
-    "mtime": 1798031273.1817136,
-    "seen": 1798174761.720673,
-    "ast_hash": "b8fde84db3706fc047ad1801ca051f97",
+    "mtime": 1798375690.2675967,
+    "seen": 1798376786.337549,
+    "ast_hash": "f58d91477d1ed1016b3d363f9d527aba",
     "semantic_hash": ""
   },
   "Source/Services/Market_Refine_Simulation_Service.ixx": {
-    "mtime": 1798031196.2033722,
-    "seen": 1798174761.7206786,
-    "ast_hash": "21346d4c44f89d99a6df47c09e369326",
+    "mtime": 1798375040.3528275,
+    "seen": 1798375621.3217075,
+    "ast_hash": "432e6fb492ed78425f87b16d93f38606",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
   "Source/Services/Refine_Calculator.cpp": {
-    "mtime": 1798031148.840231,
-    "seen": 1798174761.720685,
-    "ast_hash": "9be92ffaadd37da31081e742d2092c5d",
+    "mtime": 1798375690.2712562,
+    "seen": 1798376786.337561,
+    "ast_hash": "f9525994b5353ea1f9c8140e2feba5cd",
     "semantic_hash": ""
   },
   "Source/Services/Refine_Calculator.ixx": {
-    "mtime": 1798031148.5684896,
-    "seen": 1798174761.7206912,
-    "ast_hash": "037e2d2bcf8735dfd2ddd5d46957208d",
+    "mtime": 1798375690.2777593,
+    "seen": 1798376786.337567,
+    "ast_hash": "1c08d02f4ef3509557d047ace4fe5dbd",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -1722,9 +1722,9 @@
     "language": "language=.cpp"
   },
   "Source/Tests/Self_Test.cpp": {
-    "mtime": 1798359405.0344787,
-    "seen": 1798360394.264644,
-    "ast_hash": "b121ab47eaf0e31654c2cd6ae5d433b2",
+    "mtime": 1798382607.0685303,
+    "seen": 1798383975.8478858,
+    "ast_hash": "8eeedb711f60a3852740b2edbe19b2ee",
     "semantic_hash": ""
   },
   "Source/Tests/Self_Test.ixx": {
@@ -1735,9 +1735,9 @@
     "language": "language=.cpp"
   },
   "Source/Tests/Self_Test_Armory.cpp": {
-    "mtime": 1798355715.8403604,
-    "seen": 1798356303.2336795,
-    "ast_hash": "1460d2e64c8d09d20bf7c07c95c07283",
+    "mtime": 1798380954.1120005,
+    "seen": 1798382342.504221,
+    "ast_hash": "82bbbac72a307bbb0e2a9f8c4f82c28d",
     "semantic_hash": ""
   },
   "Source/Tests/Self_Test_Boss_Buff.cpp": {
@@ -1747,16 +1747,16 @@
     "semantic_hash": ""
   },
   "Source/Tests/Self_Test_Checks.ixx": {
-    "mtime": 1798359405.0404227,
-    "seen": 1798360394.2647464,
-    "ast_hash": "50c854717f7ba41f8e25bb11ba23c8f1",
+    "mtime": 1798382607.0670202,
+    "seen": 1798383975.847912,
+    "ast_hash": "9949a16ebb1800d805dd1dadb399422c",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
   "Source/Tests/Self_Test_Combat.cpp": {
-    "mtime": 1798355715.8438685,
-    "seen": 1798356303.233703,
-    "ast_hash": "3d5ee8f3497b0f2e766d6757caa9eb9f",
+    "mtime": 1798381975.193099,
+    "seen": 1798382342.5042453,
+    "ast_hash": "15534a1b4743e6e79d414f07bf6d8aa0",
     "semantic_hash": ""
   },
   "Source/Tests/Self_Test_Infusion.cpp": {
@@ -1766,9 +1766,9 @@
     "semantic_hash": ""
   },
   "Source/Tests/Self_Test_Layout.cpp": {
-    "mtime": 1798360714.85759,
-    "seen": 1798361123.243821,
-    "ast_hash": "dad6f9dc49f8427b8848e53c10717a50",
+    "mtime": 1798382607.0695403,
+    "seen": 1798383975.847939,
+    "ast_hash": "28d599418b5ca1d1f72d7db53ef90c58",
     "semantic_hash": ""
   },
   "Source/Tests/Self_Test_Market.cpp": {
@@ -1790,9 +1790,9 @@
     "semantic_hash": ""
   },
   "Source/Tests/Self_Test_Refine.cpp": {
-    "mtime": 1798151914.8065434,
-    "seen": 1798174761.7207906,
-    "ast_hash": "54efa2b5f15536fdb97afcbaac0048b9",
+    "mtime": 1798375121.6427934,
+    "seen": 1798375621.3220465,
+    "ast_hash": "14138db055824ab04baf6b914c9c549a",
     "semantic_hash": ""
   },
   "Source/Tests/Self_Test_Shared.cpp": {
@@ -1814,16 +1814,16 @@
     "semantic_hash": ""
   },
   "Source/Tests/Self_Test_Support.ixx": {
-    "mtime": 1798174500.1304889,
-    "seen": 1798174761.7208064,
-    "ast_hash": "955b266209c24f264a6d3e3b255e986e",
+    "mtime": 1798381975.1936283,
+    "seen": 1798382342.5043998,
+    "ast_hash": "03c3e6e2fcfa5d39c0335924aa8581a1",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
   "Source/Tests/Self_Test_Vision.cpp": {
-    "mtime": 1798190810.5344405,
-    "seen": 1798191885.5627806,
-    "ast_hash": "80fbb2ab9131a92b01b151b082b66ae1",
+    "mtime": 1798381975.1915898,
+    "seen": 1798382342.5044124,
+    "ast_hash": "f1cc928e1a7c41cd0163dcf32964f708",
     "semantic_hash": ""
   },
   "Source/UI/API_Key_Dialog.cpp": {
@@ -2159,48 +2159,48 @@
     "language": "language=.cpp"
   },
   "Source/Views/Combat_Phase_Editor.cpp": {
-    "mtime": 1798355956.7963295,
-    "seen": 1798356303.2342813,
-    "ast_hash": "5b010f2f3ab51797f57f5994d3110db2",
+    "mtime": 1798380709.22425,
+    "seen": 1798382342.5050788,
+    "ast_hash": "835a906bc20571a83b79d7e636a60a53",
     "semantic_hash": ""
   },
   "Source/Views/Combat_Phase_Editor.ixx": {
-    "mtime": 1798354452.9667904,
-    "seen": 1798355699.5443041,
-    "ast_hash": "9285bb49e4f3bfdc48a688f500a99d93",
+    "mtime": 1798380709.2252505,
+    "seen": 1798382342.5050874,
+    "ast_hash": "b942f5f02df092e1817fb0f01e7a1a46",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
   "Source/Views/Combat_Simulator_Display.cpp": {
-    "mtime": 1798354377.1485608,
-    "seen": 1798355699.54431,
-    "ast_hash": "d146abe55c73e670291503063994be5a",
+    "mtime": 1798382448.962292,
+    "seen": 1798383975.8485472,
+    "ast_hash": "dff4c447ed5682a341eb84e4a3dd822f",
     "semantic_hash": ""
   },
   "Source/Views/Combat_Simulator_Display.ixx": {
-    "mtime": 1798170710.8855634,
-    "seen": 1798174761.72103,
-    "ast_hash": "aa8601132f3bad8e7b5f94ad449d3b99",
+    "mtime": 1798374943.5058415,
+    "seen": 1798375621.323438,
+    "ast_hash": "4a95e15263b851372b8cdb8dbf094fee",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
   "Source/Views/Combat_Simulator_Manager.cpp": {
-    "mtime": 1798354377.1520753,
-    "seen": 1798355699.5443213,
-    "ast_hash": "f2c7157e7c7a4d619be24c658990648f",
+    "mtime": 1798382448.967317,
+    "seen": 1798383975.8485608,
+    "ast_hash": "f583b3e061a4568adf02540a848620d7",
     "semantic_hash": ""
   },
   "Source/Views/Combat_Simulator_Manager.ixx": {
-    "mtime": 1798152545.6570852,
-    "seen": 1798174761.721052,
-    "ast_hash": "6b37b9b189ac4b57b988d5830f70dc26",
+    "mtime": 1798382448.9722705,
+    "seen": 1798383975.8485677,
+    "ast_hash": "f0ea4ece8abf6c96ec32b03a99103550",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
   "Source/Views/Combat_Simulator_Manager_Input.cpp": {
-    "mtime": 1798354377.1531613,
-    "seen": 1798355699.5443342,
-    "ast_hash": "6b0ebedfe5a0c460b6c5ce3d950e69c2",
+    "mtime": 1798382448.9780655,
+    "seen": 1798383975.8485749,
+    "ast_hash": "5ec98f7de491636010cbeddbabefb851",
     "semantic_hash": ""
   },
   "Source/Views/Combat_Simulator_Manager_Lookup.cpp": {
@@ -2210,34 +2210,34 @@
     "semantic_hash": ""
   },
   "Source/Views/Combat_Simulator_Manager_Price.cpp": {
-    "mtime": 1798170710.759383,
-    "seen": 1798174761.721064,
-    "ast_hash": "22b6653ae60578319d363144fad9d0d3",
+    "mtime": 1798375690.2797751,
+    "seen": 1798376786.3381174,
+    "ast_hash": "13df4dfdcba810d39e3ddd8601de1b62",
     "semantic_hash": ""
   },
   "Source/Views/Combat_Simulator_Targets.cpp": {
-    "mtime": 1798354452.9667904,
-    "seen": 1798355699.5443523,
-    "ast_hash": "0d808394d8c1e7d697895a4188da30e3",
+    "mtime": 1798382448.9846838,
+    "seen": 1798383975.8485963,
+    "ast_hash": "02590213d0cffe6cc1abd95f911bb57d",
     "semantic_hash": ""
   },
   "Source/Views/Combat_Simulator_Targets.ixx": {
-    "mtime": 1798354282.6790903,
-    "seen": 1798355699.5443578,
-    "ast_hash": "3ad5db3147b32b663b4cd6e1c8c4827b",
+    "mtime": 1798379546.9547663,
+    "seen": 1798382342.5051594,
+    "ast_hash": "a3664bcf02a8b0605d9fe2f9d40d6741",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
   "Source/Views/Combat_Simulator_View.cpp": {
-    "mtime": 1798354452.9693089,
-    "seen": 1798355699.5443633,
-    "ast_hash": "850f31b2e9c108e7bdddf62802208e9c",
+    "mtime": 1798382448.9892142,
+    "seen": 1798383975.8486092,
+    "ast_hash": "c12b23b7a79fde711dc333e26c70d645",
     "semantic_hash": ""
   },
   "Source/Views/Combat_Simulator_View.ixx": {
-    "mtime": 1798354377.1541698,
-    "seen": 1798355699.5443695,
-    "ast_hash": "b0e1fd0943c5412d1899f96d5cf93f9e",
+    "mtime": 1798382448.9922168,
+    "seen": 1798383975.8486164,
+    "ast_hash": "c71520feac161103df0c5d9cd1ed3b1f",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -2513,53 +2513,53 @@
     "semantic_hash": ""
   },
   "Source/Views/Refine_Simulator_Common.ixx": {
-    "mtime": 1798031634.6534226,
-    "seen": 1798174761.7212946,
-    "ast_hash": "6d1d5d45e91099e42680e22774641242",
+    "mtime": 1798374700.2269473,
+    "seen": 1798375621.3239262,
+    "ast_hash": "0625295daeca44158bfc44d370c4cb70",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
   "Source/Views/Refine_Simulator_Manager.cpp": {
-    "mtime": 1798153929.2125735,
-    "seen": 1798174761.7212987,
-    "ast_hash": "68d8d3b39d98bff64984943d267c2b12",
+    "mtime": 1798375690.2827768,
+    "seen": 1798376786.3384457,
+    "ast_hash": "7d388ce638ffbeac638ee9a148017957",
     "semantic_hash": ""
   },
   "Source/Views/Refine_Simulator_Manager.ixx": {
-    "mtime": 1798152724.104308,
-    "seen": 1798174761.7213025,
-    "ast_hash": "bf7e246bc19a067e6e28cc277bc2cd95",
+    "mtime": 1798374700.2299652,
+    "seen": 1798375621.3239439,
+    "ast_hash": "b487f23978b98b183cfc7c63de39796f",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
   "Source/Views/Refine_Simulator_Manager_Display.cpp": {
-    "mtime": 1798177927.5887887,
-    "seen": 1798190461.3988,
-    "ast_hash": "8412705b876f492e64acfb0afd0f6211",
+    "mtime": 1798375690.2857766,
+    "seen": 1798376786.3384573,
+    "ast_hash": "6d9c8e9f1641d0f61713766df02f1c3d",
     "semantic_hash": ""
   },
   "Source/Views/Refine_Simulator_Manager_Input.cpp": {
-    "mtime": 1798031634.651784,
-    "seen": 1798174761.7213113,
-    "ast_hash": "dc882ca34d202a2b4ae4f0f5f5789bf3",
+    "mtime": 1798375690.288298,
+    "seen": 1798376786.3385444,
+    "ast_hash": "5f0a5cb7137849df0ec74bd463545744",
     "semantic_hash": ""
   },
   "Source/Views/Refine_Simulator_Manager_Lookup.cpp": {
-    "mtime": 1798152938.8496883,
-    "seen": 1798174761.7213154,
-    "ast_hash": "23dd83fd81ac2be49a1d15d869d2856e",
+    "mtime": 1798376811.1488752,
+    "seen": 1798382342.5056057,
+    "ast_hash": "f90a689e661901c6aee62b7b94c0f57c",
     "semantic_hash": ""
   },
   "Source/Views/Refine_Simulator_View.cpp": {
-    "mtime": 1798177927.5807586,
-    "seen": 1798190461.3988214,
-    "ast_hash": "1295e6c02136d5670eafcecd52409fad",
+    "mtime": 1798375690.2958233,
+    "seen": 1798376786.338594,
+    "ast_hash": "82b7bc24074d6712d4035a7d8540a378",
     "semantic_hash": ""
   },
   "Source/Views/Refine_Simulator_View.ixx": {
-    "mtime": 1798177927.585274,
-    "seen": 1798190461.3988292,
-    "ast_hash": "147b62fd0e54d7a7d33994793b20ac59",
+    "mtime": 1798375690.3003368,
+    "seen": 1798376786.338603,
+    "ast_hash": "94f7f221afd6ed1d383665f3cd8e3e56",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -2655,15 +2655,15 @@
     "language": "language=.cpp"
   },
   "Source/Vision/Character_Detector.cpp": {
-    "mtime": 1798190810.5375597,
-    "seen": 1798191885.563961,
-    "ast_hash": "e5367f0e90be6ed4385b2a3be7e58c64",
+    "mtime": 1798381825.151691,
+    "seen": 1798382342.5057378,
+    "ast_hash": "99df9a08452187637be46aa670535bd9",
     "semantic_hash": ""
   },
   "Source/Vision/Character_Detector.ixx": {
-    "mtime": 1797492533.3823936,
-    "seen": 1798174761.72139,
-    "ast_hash": "8871435a4f6b97bb83c1b1f3e18eb70b",
+    "mtime": 1798376834.5859003,
+    "seen": 1798382342.505746,
+    "ast_hash": "b97ef6eb2ade6d9a0d8720f7bef587a9",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -2772,15 +2772,15 @@
     "language": "language=.cpp"
   },
   "Source/Vision/Screen_Watcher.cpp": {
-    "mtime": 1798081943.5625603,
-    "seen": 1798174761.7214594,
-    "ast_hash": "03c3d459c1742f5d3256affa7fe55a75",
+    "mtime": 1798376834.6053574,
+    "seen": 1798382342.50586,
+    "ast_hash": "de1e97d18fec2c84df1d733dc928bb0b",
     "semantic_hash": ""
   },
   "Source/Vision/Screen_Watcher.ixx": {
-    "mtime": 1798082556.9610708,
-    "seen": 1798174761.7214632,
-    "ast_hash": "a7a6c5567e24e656e8c24641094f86d6",
+    "mtime": 1798376834.6290731,
+    "seen": 1798382342.5058672,
+    "ast_hash": "d51f7a686021fc98efd21a58cea995d0",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -2798,9 +2798,9 @@
     "language": "language=.cpp"
   },
   "Source/Vision/Vision_Manager.cpp": {
-    "mtime": 1798081957.8569663,
-    "seen": 1798174761.721475,
-    "ast_hash": "097a9a8fa95c2eeb737f13b83ab52c38",
+    "mtime": 1798376258.2635808,
+    "seen": 1798376786.3388608,
+    "ast_hash": "2962cee4a655ce8796ac26549ccde692",
     "semantic_hash": ""
   },
   "Source/Vision/Vision_Manager.ixx": {
@@ -2893,5 +2893,35 @@
     "ast_hash": "d5a6bcacac5d70e1be2e24b51d8f6991",
     "semantic_hash": "",
     "language": "language=.cpp"
+  },
+  "Source/Tests/Self_Test_Polish.cpp": {
+    "mtime": 1798372932.3410535,
+    "seen": 1798373577.865419,
+    "ast_hash": "956f1d3e46293d01af34dc62ce04b2fd",
+    "semantic_hash": ""
+  },
+  "Source/Tests/Self_Test_Refine_Efficiency.cpp": {
+    "mtime": 1798375568.9102507,
+    "seen": 1798375621.3220549,
+    "ast_hash": "68be1a0ea8c3d47430f8740e326e276b",
+    "semantic_hash": ""
+  },
+  "Source/Tests/Self_Test_Special.cpp": {
+    "mtime": 1798383677.9720314,
+    "seen": 1798383975.8480408,
+    "ast_hash": "86a31bf4cac47f724f7e2ac94d51d87f",
+    "semantic_hash": ""
+  },
+  "Source/Tests/Self_Test_Targets.cpp": {
+    "mtime": 1798379711.4909813,
+    "seen": 1798382342.5044055,
+    "ast_hash": "faeabadfa1cbe04c026ae150050a50f4",
+    "semantic_hash": ""
+  },
+  "Source/Views/Combat_Simulator_View_Gear.cpp": {
+    "mtime": 1798382448.9948626,
+    "seen": 1798383975.8486261,
+    "ast_hash": "e34e595d0fc6fbfdd721caa6496a6200",
+    "semantic_hash": ""
   }
 }

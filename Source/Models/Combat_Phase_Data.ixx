@@ -17,6 +17,27 @@ export namespace LostArkMultiTool::Models::CombatPhaseData  // 2부 수치 데�
     inline constexpr int MAX_GEM_LEVEL{ 12 };  // 보석 최고 레벨 (성휘 12)
     inline constexpr int MIN_REFINE_STAGE{ 0 };   // 슬롯 재련 최저 단계 (재련 안 함)
     inline constexpr int MAX_REFINE_STAGE{ 25 };  // 슬롯 재련 최고 단계
+    inline constexpr int MIN_POLISH_STAGE{ 0 };   // 연마 최저 단계 (연마 안 함)
+    inline constexpr int MAX_POLISH_STAGE{ 5 };   // 연마 최고 단계
+    inline constexpr double POLISH_STAGE_RATIO{ 1.0283467 };   // 연마 1단계마다 장비 기본 효과 배율 (5단계 = 1.15배, 모든 부위 · 등급이 같음 · 툴팁 1,194명으로 확인)
+    inline constexpr std::string_view ANCIENT_GRADE_NAME{ "고대" };    // API 장비 등급 이름: 고대 (연마 효과 줄이 있는 등급)
+    inline constexpr std::string_view ESTHER_GRADE_NAME{ "에스더" };   // API 장비 등급 이름: 에스더 (연마 5단계 자료만 있어 목표 단계를 잠금)
+    inline constexpr double GEAR_GRADE_RATIO{ 1.15 };   // 장비 등급 1단계마다 기본 효과 배율 (고급 → 희귀 → … → 고대, 모든 부위가 같음)
+
+    // 장비 표에서 고르는 목표 등급 하나
+    struct GearGradeOption
+    {
+        std::string_view m_name;        // 화면 이름 (UTF-8, "유물" · "고대 +3%")
+        std::string_view m_gradeName;   // API 장비 등급 이름 (UTF-8)
+        int m_step{};                   // 등급 단계 (고급 0 … 고대 5, 1단계마다 GEAR_GRADE_RATIO배)
+        double m_basePercent{};         // 추가 효과 "장비 기본 효과 +N%" (고대만 있음)
+        int m_itemLevel{};              // 연마 0단계 아이템 레벨
+    };
+    // 낮은 등급부터 (저장 파일이 칸 번호를 쓰므로 순서를 바꾸지 않고, 늘릴 때는 뒤에만 추가)
+    inline constexpr std::array<GearGradeOption, 9> GEAR_GRADE_OPTIONS{ {
+        { "고급", "고급", 0, 0.0, 1675 }, { "희귀", "희귀", 1, 0.0, 1700 }, { "영웅", "영웅", 2, 0.0, 1725 },            // 낮은 등급
+        { "전설", "전설", 3, 0.0, 1750 }, { "유물", "유물", 4, 0.0, 1775 }, { "고대", ANCIENT_GRADE_NAME, 5, 0.0, 1800 },   // 높은 등급
+        { "고대 +3%", ANCIENT_GRADE_NAME, 5, 3.0, 1800 }, { "고대 +6%", ANCIENT_GRADE_NAME, 5, 6.0, 1800 }, { "고대 +10%", ANCIENT_GRADE_NAME, 5, 10.0, 1800 } } };   // 장비 기본 효과 %가 붙은 고대
     inline constexpr int MIN_ENGRAVING_LEVEL{ 0 };        // 각인서 단계 · 각인 슬롯 레벨 최저 값
     inline constexpr int MAX_ENGRAVING_BOOK_LEVEL{ 4 };   // 유물 각인서 최고 단계
     inline constexpr int MAX_ENGRAVING_SLOT_LEVEL{ 7 };   // 각인 슬롯 최고 레벨
@@ -25,7 +46,7 @@ export namespace LostArkMultiTool::Models::CombatPhaseData  // 2부 수치 데�
     inline constexpr int MIN_ARK_GEM_LEVEL{ 0 };          // 젬 효과 레벨 합 최저 값
     inline constexpr int MAX_ARK_GEM_LEVEL{ 120 };        // 젬 효과 레벨 합 최고 값 (코어 6개 × 젬 4개 × 효과 5레벨)
     inline constexpr int MAX_PROWESS{ 9999 };  // 저장 파일 기량 목표(Phase2.Prowess)를 읽을 때 상한 (값은 보존만 하고 계산에 쓰지 않음)
-    inline constexpr double PROWESS_DAMAGE_PERCENT_PER_100{ 2.86 };   // 기량 100당 적에게 주는 피해 +2.86% (공식 안내) — 계산에 쓰지 않음 (1,200명 회귀에서 전투력 영향 확인 안 됨)
+    inline constexpr double PROWESS_DAMAGE_PERCENT_PER_100{ 2.86 };   // 기량 100당 적에게 주는 피해 +2.86% (공식 안내) — 계산에 쓰지 않음 (특성은 쓴 포인트 합만 전투력에 들어감)
     inline constexpr std::string_view PROWESS_STAT_TYPE{ "기량" };     // API Stats Type의 기량 이름
 
     // 마력 주입 슬롯 묶음 (보구 = 인장 · 성물, 장신구 = 목걸이 · 귀걸이 · 반지 · 팔찌)
@@ -79,7 +100,7 @@ export namespace LostArkMultiTool::Models::CombatPhaseData  // 2부 수치 데�
         KIND_MAX_MANA,               // 최대 마나
         KIND_MAX_HEALTH,             // 최대 생명력
         KIND_STAGGER,                // 무력화 피해 %
-        KIND_SPECIAL,                // 특수 효과 (극대화 · 숙련도 / 서포터 가호 · 성흔, 3 · 5번째 줄만)
+        KIND_SPECIAL,                // 특수 효과 (딜러 극대화 · 숙련도 / 서포터 가호 · 성흔, 3 · 5번째 줄만, 역할은 IsPolishSpecialForRole로 구분)
         KIND_COUNT                   // 종류 개수 (끝 표식)
     };
 
@@ -99,6 +120,10 @@ export namespace LostArkMultiTool::Models::CombatPhaseData  // 2부 수치 데�
     [[nodiscard]] std::optional<EnchantGroup> FindEnchantGroup(std::string_view type) noexcept;  // 장비 Type → 마력 주입 묶음 (마력 주입 부위가 아니면 nullopt)
     [[nodiscard]] PolishGroup GetPolishGroup(std::string_view type) noexcept;                    // 장비 Type → 연마 수치 묶음 (무기류가 아니면 방어구 묶음)
     [[nodiscard]] std::optional<RefineGroup> FindRefineGroup(std::string_view type) noexcept;    // 장비 Type → 슬롯 재련 묶음 (재련 부위가 아니면 nullopt)
+
+    // ===== 장비 등급 =====
+    // 등급 이름 · 장비 기본 효과 % → GEAR_GRADE_OPTIONS 칸 번호 (표에 없는 %면 그보다 낮은 칸, 에스더 · 모르는 등급이면 nullopt)
+    [[nodiscard]] std::optional<std::size_t> FindGearGrade(std::string_view gradeName, double basePercent) noexcept;  // 목표 등급 칸 찾기
 
     // ===== 슬롯 재련 =====
     // 재련 단계의 공격 증폭력 (장비 등급과 무관, 0단계 · 범위 밖은 0)
@@ -135,7 +160,8 @@ export namespace LostArkMultiTool::Models::CombatPhaseData  // 2부 수치 데�
     [[nodiscard]] std::optional<PolishKind> ParsePolishKind(std::string_view name, bool isPercent) noexcept;  // 툴팁 효과 이름 → 종류 (모르면 nullopt)
     [[nodiscard]] std::string_view GetPolishKindName(PolishKind kind) noexcept;                               // 종류 → 화면 이름 (UTF-8)
     [[nodiscard]] bool IsPolishPercentKind(PolishKind kind) noexcept;                                         // 퍼센트 효과인지 (무기 공격력 · 무력화)
-    [[nodiscard]] bool IsPolishDamageKind(PolishKind kind) noexcept;                                          // 딜러 피해 배율에 넣는 종류인지 (무기 공격력 % · 기본 공격력 · 힘민지)
+    [[nodiscard]] bool IsPolishDamageKind(PolishKind kind) noexcept;                                          // 배율에 넣는 종류인지 (무기 공격력 % · 기본 공격력 · 힘민지 · 특수 효과, 특수 효과는 역할도 맞아야 함)
+    [[nodiscard]] bool IsPolishSpecialForRole(std::string_view name, bool isSupporter) noexcept;              // 특수 효과 이름이 역할에 맞는지 (다른 역할의 이름이 들어 있을 때만 거짓 → 목표로 고른 "특수 효과"는 늘 참)
     [[nodiscard]] bool IsPolishSpecialLine(std::size_t lineIndex) noexcept;                                   // 0부터 센 줄 번호가 3 · 5번째(특수 효과) 줄인지
     // 번뜩임(최고 수치) 값 (그 줄 위치에 나올 수 없는 종류면 nullopt)
     [[nodiscard]] std::optional<double> GetPolishFlashValue(PolishGroup group, bool isSpecialLine, PolishKind kind) noexcept;

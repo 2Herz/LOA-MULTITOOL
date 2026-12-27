@@ -120,7 +120,8 @@ namespace LostArkMultiTool::Models::CombatPhaseData  // 2부 수치 데이터 �
         constexpr std::string_view STAGGER_TEXT{ "무력화" };           // 무력화 피해
         constexpr std::string_view PHYSICAL_DEFENSE_TEXT{ "물리 방어력" };   // 물리 방어력
         constexpr std::string_view MAGIC_DEFENSE_TEXT{ "마법 방어력" };      // 마법 방어력
-        constexpr std::array<std::string_view, 4> SPECIAL_TEXTS{ "극대화", "숙련도", "가호", "성흔" };   // 연마 특수 효과 (딜러 · 서포터)
+        constexpr std::array<std::string_view, 2> DEALER_SPECIAL_TEXTS{ "극대화", "숙련도" };   // 딜러 연마 특수 효과
+        constexpr std::array<std::string_view, 2> SUPPORTER_SPECIAL_TEXTS{ "가호", "성흔" };    // 서포터 연마 특수 효과
 
         // 글자에 후보 중 하나라도 들어 있는지
         template <std::size_t Count>
@@ -162,6 +163,17 @@ namespace LostArkMultiTool::Models::CombatPhaseData  // 2부 수치 데이터 �
     PolishGroup GetPolishGroup(std::string_view type) noexcept  // 장비 Type → 연마 수치 묶음
     {
         return std::ranges::find(POLISH_WEAPON_TYPES, type) != POLISH_WEAPON_TYPES.end() ? PolishGroup::GROUP_WEAPON : PolishGroup::GROUP_ARMOR;  // 무기류면 무기 묶음, 아니면 방어구 묶음
+    }
+
+    std::optional<std::size_t> FindGearGrade(std::string_view gradeName, double basePercent) noexcept  // 등급 이름 · % → 목표 등급 칸 번호
+    {
+        std::optional<std::size_t> found;  // 찾은 칸 번호
+        for (std::size_t index{}; index < GEAR_GRADE_OPTIONS.size(); ++index)  // 낮은 칸부터
+        {
+            const GearGradeOption& option{ GEAR_GRADE_OPTIONS[index] };  // 이번 칸
+            if (option.m_gradeName == gradeName && option.m_basePercent <= basePercent) found = index;  // 같은 등급에서 %를 넘지 않는 가장 높은 칸
+        }
+        return found;  // 칸 번호 (에스더 · 모르는 등급이면 없음)
     }
 
     std::optional<RefineGroup> FindRefineGroup(std::string_view type) noexcept  // 장비 Type → 슬롯 재련 묶음
@@ -298,7 +310,7 @@ namespace LostArkMultiTool::Models::CombatPhaseData  // 2부 수치 데이터 �
         if (name.contains(MAX_MANA_TEXT)) return PolishKind::KIND_MAX_MANA;        // 최대 마나
         if (name.contains(MAX_HEALTH_TEXT)) return PolishKind::KIND_MAX_HEALTH;    // 최대 생명력
         if (name.contains(STAGGER_TEXT)) return PolishKind::KIND_STAGGER;          // 무력화 피해
-        if (ContainsAny(name, SPECIAL_TEXTS)) return PolishKind::KIND_SPECIAL;     // 극대화 · 숙련도 · 가호 · 성흔
+        if (ContainsAny(name, DEALER_SPECIAL_TEXTS) || ContainsAny(name, SUPPORTER_SPECIAL_TEXTS)) return PolishKind::KIND_SPECIAL;   // 극대화 · 숙련도 · 가호 · 성흔
         if (ContainsAny(name, MAIN_STAT_TEXTS)) return PolishKind::KIND_MAIN_STAT; // 힘 · 민첩 · 지능
         return std::nullopt;  // 모르는 효과
     }
@@ -314,9 +326,15 @@ namespace LostArkMultiTool::Models::CombatPhaseData  // 2부 수치 데이터 �
         return kind == PolishKind::KIND_WEAPON_ATTACK_PERCENT || kind == PolishKind::KIND_STAGGER;  // 무기 공격력 · 무력화 피해
     }
 
-    bool IsPolishDamageKind(PolishKind kind) noexcept  // 딜러 피해 배율에 넣는 종류인지
+    bool IsPolishDamageKind(PolishKind kind) noexcept  // 배율에 넣는 종류인지
     {
-        return kind == PolishKind::KIND_WEAPON_ATTACK_PERCENT || kind == PolishKind::KIND_BASE_ATTACK || kind == PolishKind::KIND_MAIN_STAT;  // 무기 공격력 % · 기본 공격력 · 힘민지
+        return kind == PolishKind::KIND_WEAPON_ATTACK_PERCENT || kind == PolishKind::KIND_BASE_ATTACK  // 무기 공격력 % · 기본 공격력
+            || kind == PolishKind::KIND_MAIN_STAT || kind == PolishKind::KIND_SPECIAL;                 // 힘민지 · 특수 효과
+    }
+
+    bool IsPolishSpecialForRole(std::string_view name, bool isSupporter) noexcept  // 특수 효과 이름이 역할에 맞는지
+    {
+        return !ContainsAny(name, isSupporter ? DEALER_SPECIAL_TEXTS : SUPPORTER_SPECIAL_TEXTS);  // 다른 역할의 이름이 없으면 맞음 ("특수 효과"도 맞음)
     }
 
     bool IsPolishSpecialLine(std::size_t lineIndex) noexcept  // 3 · 5번째 줄인지

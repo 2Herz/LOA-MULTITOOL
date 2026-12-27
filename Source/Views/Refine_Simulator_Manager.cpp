@@ -51,7 +51,6 @@ namespace LostArkMultiTool::Views
         constexpr std::wstring_view SAVE_ERROR_TITLE{ L"저장 오류" };
         constexpr std::wstring_view SAVE_ERROR_TEXT{ L"재련 시뮬레이터 설정을 저장하지 못했어요.\n" };
         constexpr std::wstring_view CALCULATE_DONE_FORMAT{ L"재련 계산 완료 · 기대 {}회 · {}" };   // 계산 완료 토스트 (기대 시도 · 골드)
-        constexpr std::wstring_view CALCULATE_NO_COST_TEXT{ L"비용 미입력" };   // 1회 비용을 다 넣지 않았을 때 토스트 골드 자리
         constexpr std::wstring_view CALCULATE_FAILED_TEXT{ L"재련 계산을 할 수 없어요. 요약을 확인해 주세요." };   // 계산 불가 토스트
         constexpr int TOAST_TRIES_DECIMALS{ 1 };   // 토스트 기대 시도 소수 자리
     }
@@ -92,6 +91,8 @@ namespace LostArkMultiTool::Views
         m_view->SetOnMaterialCellClicked([this](std::size_t row, RefineMaterialColumn column) { OnMaterialCellClicked(row, column); });
         m_view->SetOnMaterialCellEdited([this](std::size_t row, RefineMaterialColumn column, const std::wstring& text) { OnMaterialCellEdited(row, column, text); });
         m_view->SetOnCostCellEdited([this](std::size_t row, RefineCostColumn column, const std::wstring& text) { OnCostCellEdited(row, column, text); });   // 1회 비용 연결
+        m_view->SetOnCostKindChanged([this](std::size_t kindIndex) { OnCostKindChanged(kindIndex); });   // 1회 비용 묶음 연결
+        m_view->SetCostKinds(std::vector<std::wstring>{ COST_KIND_NAMES.begin(), COST_KIND_NAMES.end() }, m_costKindIndex);   // 무기 · 완갑 · 방어구
 
         m_view->SetCharacterName(m_service->GetCharacterName());   // 저장된 마지막 조회 이름 복원
         m_resultRequest = m_service->GetRequest();
@@ -327,8 +328,7 @@ namespace LostArkMultiTool::Views
             const bool isSuccess{ !m_calculationError.has_value() && m_result.has_value() && m_result->m_failure == Models::RefineFailure::FAILURE_NONE };   // 성공 여부
             if (isSuccess)
             {
-                const std::wstring goldText{ m_result->m_totalCost.has_value() ? FormatShortGold(*m_result->m_totalCost) : std::wstring{ CALCULATE_NO_COST_TEXT } };   // 골드 또는 미입력
-                m_context->m_notifier.ShowToast(std::format(CALCULATE_DONE_FORMAT, Core::NumberFormat::FormatNumber(m_result->m_expectedTries, TOAST_TRIES_DECIMALS), goldText),
+                m_context->m_notifier.ShowToast(std::format(CALCULATE_DONE_FORMAT, Core::NumberFormat::FormatNumber(m_result->m_expectedTries, TOAST_TRIES_DECIMALS), FormatShortGold(m_result->m_totalCost)),   // "재련 계산 완료 · 기대 N회 · 골드"
                     Core::NoticeKind::NOTICE_SUCCESS);   // 기대 시도 · 골드와 함께 완료 알림
             }
             else
@@ -347,7 +347,7 @@ namespace LostArkMultiTool::Views
         if (isPriceChanged) RefreshMaterials();   // 가격 · 보유 칸
         RefreshSetup();                // 히어로 띠 · 안내
         RefreshSlots();                // 슬롯 표
-        RefreshCosts();                // 1회 비용 표 (쓰이는 구간 강조가 슬롯 입력에 따라 바뀜)
+        RefreshCosts();                // 1회 비용 표 (쓰이는 단계 강조가 슬롯 입력에 따라 바뀜)
         RefreshStatus();               // 상태 줄
     }
 

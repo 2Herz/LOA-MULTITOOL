@@ -34,6 +34,17 @@ export namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페
     // 실행 파일 위쪽 폴더에서 실제 화면 샘플 폴더(Verify/screens) 찾기 (없으면 nullopt)
     [[nodiscard]] std::optional<std::filesystem::path> FindSampleFolder(const std::filesystem::path& start);   // 샘플 폴더 찾기
 
+    // 2부 전투력 모델의 기대 계수 (제품 상수를 가져오지 않고 따로 적음 → 계수가 바뀌면 여기만 고치면 기대값이 따라감)
+    namespace ExpectedRates   // 기대 계수 모음
+    {
+        inline constexpr double AMPLIFY_RATE{ 0.00007 };          // 공격 증폭력 1당 배율
+        inline constexpr double ENGRAVING_STEP_RATE{ 0.0064 };    // 각인서 · 슬롯 레벨 하나의 로그 배율 (두 역할)
+        inline constexpr double SUPPORT_GEM_RATE{ 0.40 };         // 서포터 보석 레벨 합 100당 로그 배율
+        inline constexpr double POLISH_SPECIAL_RATE{ 0.0002 };    // 연마 특수 1점의 로그 배율
+        inline constexpr std::array<double, 13> DEALER_GEM_LOGS{  // 딜러 보석 한 개의 로그 배율 (칸 번호 = 레벨, 0 = 없음)
+            0.0, 0.0, 0.0020, 0.0060, 0.0100, 0.0140, 0.0180, 0.0224, 0.0268, 0.0306, 0.0346, 0.0389, 0.0414 };   // 0 ~ 12레벨
+    }
+
     // 2부 무기고 · 주문서 축소본 파일
     namespace SecondUpdateFixture
     {

@@ -16,15 +16,19 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
         constexpr double NO_CHANGE_RATIO{ 1.0 };       // 변화 없음 배율
 
         // ===== 추정 계수 (장비를 실제로 바꾼 딜러 358명 · 서포터 40명의 바꾸기 전 / 후로 검증, 아이템 레벨 1740 이상) =====
-        constexpr double AMPLIFY_RATE{ 0.000075 };        // 공격 증폭력 1당 배율
+        constexpr double AMPLIFY_RATE{ 0.00007 };         // 공격 증폭력 1당 배율 (재련을 바꾼 딜러 86명 최적 0.000069, 95% 범위 0.000068 ~ 0.000072)
         constexpr double SKILL_POWER_EXPONENT{ 1.3 };     // 딜러 스킬 위력 지수
         constexpr double SKILL_DAMAGE_EXPONENT{ 1.0 };    // 딜러 스킬 피해 지수
-        constexpr double GEM_DAMAGE_EXPONENT{ 1.0 };      // 딜러 보석 피해 지수
-        constexpr double GEM_HASTE_EXPONENT{ 1.3 };       // 딜러 보석 가속 지수
-        constexpr double GEM_SKILL_SLOT_COUNT{ 11.0 };    // 보석을 끼는 스킬 칸 수 (보석 없는 스킬은 1로 곱함)
         constexpr double SUPPORT_EXPONENT{ 3.2 };         // 서포터 지원 합 지수
-        constexpr double SUPPORT_GEM_RATE{ 0.33 };        // 서포터 보석 레벨 합 100당 로그 배율
+        constexpr double SUPPORT_GEM_RATE{ 0.40 };        // 서포터 보석 레벨 합 100당 로그 배율
         constexpr double GEM_LEVEL_SUM_UNIT{ 100.0 };     // 서포터 보석 레벨 합 단위
+        constexpr double POLISH_SPECIAL_RATE{ 0.0002 };   // 연마 특수 효과 1점의 로그 배율 (특수 효과가 바뀐 딜러 195명 · 서포터 25명 전후, 네 종류가 같음)
+        constexpr double ENGRAVING_STEP_RATE{ 0.0064 };   // 각인 한 단계의 로그 배율 (슬롯이 바뀐 224명, 각인서 · 슬롯 · 두 역할이 같음)
+
+        // 딜러 보석 한 개의 로그 배율 (칸 번호 = 레벨, 피해 칸 · 가속 칸이 같음, 보석이 바뀐 162명)
+        constexpr std::array<double, static_cast<std::size_t>(Data::MAX_GEM_LEVEL) + 1> DEALER_GEM_LOGS{   // 0번 칸 = 보석 없음
+            0.0, 0.0, 0.0020, 0.0060, 0.0100, 0.0140,                       // 없음 · 1 ~ 5레벨 (자료가 없어 6레벨에서 0.0040씩 내림, 1레벨은 0 아래라 0)
+            0.0180, 0.0224, 0.0268, 0.0306, 0.0346, 0.0389, 0.0414 };       // 6 ~ 12레벨
 
         // 역할마다 다른 각인 · 아크 그리드 추정 계수 묶음
         struct SetupRates  // 역할별 계수 구조체
@@ -36,8 +40,8 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
             double m_corePointRate{};     // 17P를 넘은 코어 포인트 1당 로그 배율
             std::array<double, Models::ARK_GEM_EFFECT_COUNT> m_gemExponents{};   // 젬 효과 지수 (ARK_GEM_EFFECT_NAMES 순서, 0 = 계산 안 함)
         };
-        constexpr SetupRates DEALER_SETUP_RATES{ 0.0085, 0.0057, 0.0085, 0.008, 0.0018, { 1.0, 1.0, 1.0, 0.0, 0.0, 0.0 } };      // 딜러 계수 (공격력 · 추가 피해 · 보스 피해)
-        constexpr SetupRates SUPPORTER_SETUP_RATES{ 0.0085, 0.0048, 0.0063, 0.0099, 0.0013, { 0.0, 0.0, 0.0, 0.3, 0.7, 0.9 } };  // 서포터 계수 (낙인력 · 아군 공격 강화 · 아군 피해 강화)
+        constexpr SetupRates DEALER_SETUP_RATES{ ENGRAVING_STEP_RATE, ENGRAVING_STEP_RATE, ENGRAVING_STEP_RATE, 0.008, 0.0018, { 1.0, 1.0, 1.0, 0.0, 0.0, 0.0 } };      // 딜러 계수 (공격력 · 추가 피해 · 보스 피해)
+        constexpr SetupRates SUPPORTER_SETUP_RATES{ ENGRAVING_STEP_RATE, ENGRAVING_STEP_RATE, ENGRAVING_STEP_RATE, 0.0099, 0.0013, { 0.0, 0.0, 0.0, 0.3, 0.7, 0.9 } };  // 서포터 계수 (낙인력 · 아군 공격 강화 · 아군 피해 강화)
 
         constexpr int FIRST_SLOT_LEVEL{ 1 };   // 첫 레벨 계수를 쓰는 각인 슬롯 레벨
         constexpr std::size_t ROLE_ARK_GEM_COUNT{ 3 };   // 역할마다 쓰는 젬 효과 수
@@ -80,6 +84,10 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
         {
             if (!item.has_value()) return;  // 안 낀 부위는 건너뜀
             PhasePolishPart part{ item->m_type, Data::GetPolishGroup(item->m_type), item->m_polishStage, {} };  // Type · 묶음 · 단계로 부위 생성
+            part.m_gradeName = item->m_grade;  // 등급 (에스더 잠금용)
+            part.m_baseEffect = part.m_group == Data::PolishGroup::GROUP_WEAPON ? item->m_weaponAttack : item->m_mainStat;  // 기본 효과 (무기 · 완갑 · 인장 · 성물 = 무기 공격력, 나머지 = 힘민지)
+            part.m_basePercent = item->m_baseEffectPercent;  // 추가 효과 "장비 기본 효과 +N%"
+            part.m_grade = Data::FindGearGrade(item->m_grade, item->m_baseEffectPercent);  // 현재 등급 칸 번호 (에스더면 없음)
             for (const Models::GearEffectLine& effect : item->m_polishLines)  // 툴팁 연마 줄마다
             {
                 part.m_lines.push_back(PhasePolishLine{ Data::ParsePolishKind(effect.m_name, effect.m_isPercent), effect.m_value, effect.m_isPercent, effect.m_name });  // 종류 · 수치 · % 여부 · 이름으로 줄 추가
@@ -105,7 +113,25 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
             return NO_CHANGE_RATIO + percent / PERCENT_SCALE;  // 9.5% → 1.095
         }
 
-        // 각인 슬롯 레벨 → 로그 배율 (첫 레벨이 다음 레벨보다 크게 오름, 0레벨은 0)
+        // 목표 단계 · 등급의 기본 효과 증가분 = 목표 기본 효과 × (1 + 목표 %) − 현재 기본 효과 × (1 + 현재 %)
+        [[nodiscard]] double GetEffectIncrease(const PhasePolishPart& target, const PhasePolishPart& current) noexcept
+        {
+            const bool isGradeChanged{ target.m_grade != current.m_grade && target.m_grade.has_value() && current.m_grade.has_value() };  // 등급을 바꿨는지
+            if (!isGradeChanged && target.m_stage == current.m_stage) return current.m_effectIncrease;  // 현재 그대로면 현재 값
+
+            int gradeSteps{};  // 오르내린 등급 단계 수
+            double goalPercent{ current.m_basePercent };  // 목표 장비 기본 효과 % (등급을 안 바꾸면 현재 %)
+            if (isGradeChanged)  // 등급을 바꿨으면
+            {
+                const Data::GearGradeOption& goal{ Data::GEAR_GRADE_OPTIONS[*target.m_grade] };  // 목표 등급 (번호는 ApplyGearGrade가 확인)
+                gradeSteps = goal.m_step - Data::GEAR_GRADE_OPTIONS[*current.m_grade].m_step;  // 목표 − 현재
+                goalPercent = goal.m_basePercent;  // 목표 등급의 %
+            }
+            const double goalEffect{ std::round(current.m_baseEffect * std::pow(Data::POLISH_STAGE_RATIO, target.m_stage - current.m_stage) * std::pow(Data::GEAR_GRADE_RATIO, gradeSteps)) };  // 목표 기본 효과 (툴팁처럼 정수)
+            return goalEffect * ToRate(goalPercent) - current.m_baseEffect * ToRate(current.m_basePercent);  // %까지 곱한 차이
+        }
+
+        // 각인 슬롯 레벨 → 로그 배율 (첫 레벨 계수 + 다음 레벨마다의 계수, 0레벨은 0)
         [[nodiscard]] double GetSlotLog(int level, const SetupRates& rates) noexcept  // 각인 슬롯 몫
         {
             if (level < FIRST_SLOT_LEVEL) return 0.0;  // 슬롯을 올리지 않음
@@ -137,10 +163,13 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
             return std::exp(logSum);  // 로그 → 배율 (코어가 없으면 1)
         }
 
-        // 서포터 보석 레벨 합 → 배율 (피해 칸 · 가속 칸이 같은 식)
-        [[nodiscard]] double ToSupporterGemFactor(int levelSum) noexcept
+        // 보석 한 개 → 로그 배율 (피해 칸 · 가속 칸이 같은 식, 딜러 = 레벨 표 · 서포터 = 레벨에 비례)
+        [[nodiscard]] double GetGemLog(int level, bool isSupporter) noexcept  // 보석 한 개 몫
         {
-            return std::exp(SUPPORT_GEM_RATE * static_cast<double>(levelSum) / GEM_LEVEL_SUM_UNIT);  // exp(0.33 × 레벨 합 ÷ 100)
+            if (level < Data::MIN_GEM_LEVEL) return 0.0;  // 보석 없음 · 잘못된 레벨은 0
+            const int counted{ std::min(level, Data::MAX_GEM_LEVEL) };  // 최고 레벨을 넘으면 최고 레벨로 맞춤 (표 범위 안)
+            if (isSupporter) return SUPPORT_GEM_RATE * static_cast<double>(counted) / GEM_LEVEL_SUM_UNIT;  // 0.40 × 레벨 ÷ 100
+            return DEALER_GEM_LOGS[static_cast<std::size_t>(counted)];  // 레벨 = 칸 번호
         }
     }
 
@@ -179,6 +208,13 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
         AddPolishPart(armory.m_braceletItem, state.m_polishParts);  // 팔찌
         AddPolishPart(armory.m_sigilItem, state.m_polishParts);     // 인장
         AddPolishPart(armory.m_relicItem, state.m_polishParts);     // 성물
+
+        // "장비 기본 효과 +N%": 툴팁 기본 효과 숫자에 안 들어 있으므로 부위마다 숫자 × %를 합에 더함
+        for (const PhasePolishPart& part : state.m_polishParts)  // 부위마다
+        {
+            const double bonus{ part.m_baseEffect * ToRate(part.m_basePercent) - part.m_baseEffect };  // %로 늘어나는 값 (%가 없으면 0)
+            (part.m_group == Data::PolishGroup::GROUP_WEAPON ? state.m_baseWeaponAttack : state.m_baseMainStat) += bonus;  // 묶음에 맞는 합에 더함
+        }
 
         // 슬롯 재련 부위: 무기 · 투구 · 견갑 · 상의 · 하의 · 장갑 · 완갑 · 허리띠 (장착한 것만)
         for (const std::optional<Models::GearItem>& gear : armory.m_gears) AddRefinePart(gear, state.m_refineParts);  // 무기 · 방어구 5부위
@@ -241,12 +277,14 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
             }
         }
 
-        // 연마: 무기 공격력 % · 기본 공격력 · 힘민지 줄
+        // 연마: 목표 단계로 늘어난 기본 효과 + 무기 공격력 % · 기본 공격력 · 힘민지 줄 · 역할에 맞는 특수 효과 줄
+        double baseWeaponAttack{ state.m_baseWeaponAttack };  // 기본 효과 무기 공격력 합 (연마 단계 증가분을 더해 감)
         for (const PhasePolishPart& part : state.m_polishParts)  // 부위마다
         {
+            (part.m_group == Data::PolishGroup::GROUP_WEAPON ? baseWeaponAttack : measure.m_mainStat) += part.m_effectIncrease;  // 증가분은 묶음에 맞는 합에 더함 (현재 단계 · 등급이면 0)
             for (const PhasePolishLine& line : part.m_lines)  // 줄마다
             {
-                if (!IsPolishLineCounted(line)) continue;  // 계산 제외 줄은 건너뜀
+                if (!IsPolishLineCounted(line, state.m_isSupporter)) continue;  // 계산 제외 줄은 건너뜀 (역할에 안 맞는 특수 효과 포함)
                 switch (*line.m_kind)  // 종류별로 더할 곳
                 {
                     case Data::PolishKind::KIND_WEAPON_ATTACK_PERCENT:  // 무기 공격력 %
@@ -258,56 +296,46 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
                     case Data::PolishKind::KIND_MAIN_STAT:  // 힘 · 민첩 · 지능
                         measure.m_mainStat += line.m_value;  // 주스탯 합
                         break;
+                    case Data::PolishKind::KIND_SPECIAL:  // 특수 효과 (역할에 맞는 것만 여기까지 옴)
+                        measure.m_polishSpecial += line.m_value;  // 특수 효과 점수 합
+                        break;  // 다음 줄로
                     default:  // 그 밖의 종류는 IsPolishLineCounted에서 이미 걸러짐
                         break;
                 }
             }
         }
 
+        measure.m_polishSpecialFactor = std::exp(POLISH_SPECIAL_RATE * measure.m_polishSpecial);  // 연마 특수 요소 (특수 효과가 없으면 1)
+
         // 슬롯 재련: 부위별 공격 증폭력 합
         for (const PhaseRefinePart& part : state.m_refineParts) measure.m_amplify += part.m_amplify;  // 부위마다 더함
         measure.m_amplifyFactor = NO_CHANGE_RATIO + AMPLIFY_RATE * measure.m_amplify;  // 공격 증폭력 요소
 
-        // 보석: 모든 칸의 기본 공격력 % + 피해 칸 피해량 % · 가속 칸 재사용 대기시간 감소 % + 칸별 레벨 합
+        // 보석: 모든 칸의 기본 공격력 % + 칸별 로그 배율 합
         double damageSum{};       // 피해 칸 (1 + 피해량 %) 합 (참고용 평균)
         std::size_t damageCount{};   // 피해 칸 보석 수
-        double damageProduct{ NO_CHANGE_RATIO };   // 피해 칸 (1 + 피해량 %) 곱
-        double hasteProduct{ NO_CHANGE_RATIO };    // 가속 칸 1 ÷ (1 − 재사용 대기시간 감소 %) 곱
-        int damageLevelSum{};     // 피해 칸 레벨 합 (서포터용)
-        int hasteLevelSum{};      // 가속 칸 레벨 합 (서포터용)
+        double damageLog{};       // 피해 칸 로그 배율 합
+        double hasteLog{};        // 가속 칸 로그 배율 합
         for (std::size_t index{}; index < state.m_gemLevels.size(); ++index)  // 보석마다
         {
             const int level{ state.m_gemLevels[index] };  // 보석 레벨
-            const int countedLevel{ level < Data::MIN_GEM_LEVEL ? 0 : std::min(level, Data::MAX_GEM_LEVEL) };  // 레벨 합에 넣을 값 (범위 밖은 0 · 최고 레벨로 맞춤)
             measure.m_baseAttackPercent += Data::GetGemBaseAttackPercent(level);  // 슬롯 공용 기본 공격력 %
             const bool isDamage{ index < state.m_gemSlots.size() && state.m_gemSlots[index] == PhaseGemSlot::GEM_DAMAGE };  // 피해 칸인지
-            if (!isDamage)  // 가속 칸이면
-            {
-                hasteProduct /= NO_CHANGE_RATIO - Data::GetGemHastePercent(level) / PERCENT_SCALE;  // 1 ÷ (1 − 감소 %)를 곱함 (표 최대 27%라 0으로 나누지 않음)
-                hasteLevelSum += countedLevel;  // 가속 칸 레벨 합
-                continue;  // 다음 보석
-            }
-            const double damageRate{ ToRate(Data::GetGemDamagePercent(level)) };  // 1 + 피해량 %
-            damageSum += damageRate;  // 참고용 평균에 더함
-            damageProduct *= damageRate;  // 피해 칸 곱
-            damageLevelSum += countedLevel;  // 피해 칸 레벨 합
+            (isDamage ? damageLog : hasteLog) += GetGemLog(level, state.m_isSupporter);  // 칸에 맞는 합에 더함
+            if (!isDamage) continue;  // 가속 칸이면 다음 보석 (아래는 피해 칸 참고용 평균)
+            damageSum += ToRate(Data::GetGemDamagePercent(level));  // 참고용 평균에 더함
             ++damageCount;  // 피해 칸 수 증가
         }
         if (damageCount > 0) measure.m_gemDamageMean = damageSum / static_cast<double>(damageCount);  // 피해 칸 평균 (없으면 1 그대로, 참고용)
+        measure.m_gemDamageFactor = std::exp(damageLog);  // 보석 피해 요소 (피해 칸이 없으면 1)
+        measure.m_gemHasteFactor = std::exp(hasteLog);    // 보석 가속 요소 (가속 칸이 없으면 1)
 
-        // 스킬 · 보석 요소: 역할마다 식이 다름
+        // 스킬 요소: 역할마다 식이 다름
         measure.m_skillPercent = measure.m_skillPowerPercent + measure.m_skillDamagePercent + measure.m_supportPercent;  // 계산에 넣은 스킬 % 합 (역할에 안 맞는 쪽은 0)
-        if (state.m_isSupporter)  // 서포터
-        {
-            measure.m_skillFactor = std::pow(ToRate(measure.m_supportPercent), SUPPORT_EXPONENT);  // (1 + 지원 합)^3.2
-            measure.m_gemDamageFactor = ToSupporterGemFactor(damageLevelSum);  // 피해 칸 레벨 합 몫
-            measure.m_gemHasteFactor = ToSupporterGemFactor(hasteLevelSum);    // 가속 칸 레벨 합 몫
-        }
+        if (state.m_isSupporter) measure.m_skillFactor = std::pow(ToRate(measure.m_supportPercent), SUPPORT_EXPONENT);  // 서포터: (1 + 지원 합)^3.2
         else  // 딜러
         {
             measure.m_skillFactor = std::pow(ToRate(measure.m_skillPowerPercent), SKILL_POWER_EXPONENT) * std::pow(ToRate(measure.m_skillDamagePercent), SKILL_DAMAGE_EXPONENT);  // 스킬 위력^1.3 × 스킬 피해^1.0
-            measure.m_gemDamageFactor = std::pow(damageProduct, GEM_DAMAGE_EXPONENT / GEM_SKILL_SLOT_COUNT);  // 스킬 11칸 기준 피해
-            measure.m_gemHasteFactor = std::pow(hasteProduct, GEM_HASTE_EXPONENT / GEM_SKILL_SLOT_COUNT);     // 스킬 11칸 기준 가속
         }
 
         // 각인 · 아크 그리드 요소: 역할마다 계수가 다름
@@ -321,14 +349,14 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
         }
 
         // 공격력 요소: 주스탯 · 무기 공격력을 모두 알 때만
-        measure.m_weaponAttack = state.m_baseWeaponAttack * (NO_CHANGE_RATIO + measure.m_weaponAttackPercent / PERCENT_SCALE);  // 연마 무기 공격력 % 반영
+        measure.m_weaponAttack = baseWeaponAttack * (NO_CHANGE_RATIO + measure.m_weaponAttackPercent / PERCENT_SCALE);  // 연마 무기 공격력 % 반영
         if (measure.m_mainStat > 0.0 && measure.m_weaponAttack > 0.0)  // 둘 다 있으면
         {
             const double statAttack{ std::sqrt(measure.m_mainStat * measure.m_weaponAttack / BASE_ATTACK_DIVISOR) };  // √(주스탯 × 무기 공격력 ÷ 6)
             measure.m_attack = (statAttack + measure.m_flatBaseAttack) * (NO_CHANGE_RATIO + measure.m_baseAttackPercent / PERCENT_SCALE);  // (… + 기본 공격력) × (1 + 기본 공격력 %)
         }
 
-        measure.m_prowessFactor = NO_CHANGE_RATIO;  // 기량은 계산 제외 (1,200명 전투력 회귀에서 영향 확인 안 됨 · 치명 · 특화 · 신속과 맞바꾸는 구조) → 늘 1
+        measure.m_prowessFactor = NO_CHANGE_RATIO;  // 기량은 계산 제외 (전투 특성은 쓴 포인트 합만 전투력에 들어가서 특성끼리 옮겨도 그대로) → 늘 1
         return measure;  // 잰 값 반환
     }
 
@@ -348,6 +376,7 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
         result.m_ratios[ratioOf(PhaseFactorKind::FACTOR_GEM_HASTE)] = result.m_target.m_gemHasteFactor / result.m_current.m_gemHasteFactor;  // 보석 가속 칸
         result.m_ratios[ratioOf(PhaseFactorKind::FACTOR_ENGRAVING)] = result.m_target.m_engravingFactor / result.m_current.m_engravingFactor;  // 각인 (exp 값이라 0으로 나누지 않음, 현재 = 목표면 정확히 1)
         result.m_ratios[ratioOf(PhaseFactorKind::FACTOR_ARK_GRID)] = result.m_target.m_arkGridFactor / result.m_current.m_arkGridFactor;  // 아크 그리드 (현재 = 목표면 정확히 1)
+        result.m_ratios[ratioOf(PhaseFactorKind::FACTOR_POLISH_SPECIAL)] = result.m_target.m_polishSpecialFactor / result.m_current.m_polishSpecialFactor;  // 연마 특수 (exp 값이라 0으로 나누지 않음)
 
         result.m_totalRatio = std::ranges::fold_left(result.m_ratios, NO_CHANGE_RATIO, std::multiplies<>{});  // 요소 배율을 모두 곱함
         if (actualPower.has_value()) result.m_predictedPower = *actualPower * result.m_totalRatio;  // 실제 전투력이 있으면 예상 전투력
@@ -399,6 +428,31 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
         const bool isCurrentStage{ clamped == current.m_stage };  // 현재 단계로 되돌리는지
         target.m_stage = clamped;  // 새 단계 기록
         target.m_amplify = isCurrentStage ? current.m_amplify : Data::GetAttackAmplify(target.m_group, clamped);  // 현재 단계면 툴팁 값 그대로, 아니면 표 값
+    }
+
+    bool IsPolishStageEditable(const PhasePolishPart& part) noexcept  // 목표 연마 단계를 바꿀 수 있는지
+    {
+        return part.m_baseEffect > 0.0 && part.m_gradeName != Data::ESTHER_GRADE_NAME;  // 기본 효과를 읽었고 에스더가 아니면 가능
+    }
+
+    void ApplyPolishStage(PhasePolishPart& target, const PhasePolishPart& current, int stage)  // 연마 단계 바꾸기
+    {
+        if (!IsPolishStageEditable(current)) return;  // 잠긴 부위는 그대로 둠
+        const int clamped{ std::clamp(stage, Data::MIN_POLISH_STAGE, Data::MAX_POLISH_STAGE) };  // 단계 범위로 맞춤
+        target.m_stage = clamped;  // 새 단계 기록
+        target.m_effectIncrease = GetEffectIncrease(target, current);  // 목표 단계 · 목표 등급으로 증가분 다시 계산
+    }
+
+    bool IsGearGradeEditable(const PhasePolishPart& part) noexcept  // 목표 등급을 바꿀 수 있는지
+    {
+        return IsPolishStageEditable(part) && part.m_grade.has_value();  // 기본 효과를 읽었고 에스더가 아니며 아는 등급이면 가능
+    }
+
+    void ApplyGearGrade(PhasePolishPart& target, const PhasePolishPart& current, std::size_t gradeIndex)  // 목표 등급 바꾸기
+    {
+        if (!IsGearGradeEditable(current) || gradeIndex >= Data::GEAR_GRADE_OPTIONS.size()) return;  // 잠긴 부위 · 범위 밖 번호는 무시
+        target.m_grade = gradeIndex;  // 새 등급 기록
+        target.m_effectIncrease = GetEffectIncrease(target, current);  // 목표 단계 · 목표 등급으로 증가분 다시 계산
     }
 
     bool ApplyEngraving(PhaseEngraving& engraving, int bookLevel, int slotLevel)  // 각인 목표 바꾸기
@@ -454,8 +508,9 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
         return isSupporter ? Data::IsEnchantSupporterKind(*line.m_kind) : Data::IsEnchantDamageKind(*line.m_kind);  // 역할에 맞는 종류일 때
     }
 
-    bool IsPolishLineCounted(const PhasePolishLine& line) noexcept  // 연마 줄을 계산에 넣는지
+    bool IsPolishLineCounted(const PhasePolishLine& line, bool isSupporter) noexcept  // 연마 줄을 계산에 넣는지
     {
-        return line.m_kind.has_value() && Data::IsPolishDamageKind(*line.m_kind);  // 종류를 알고 딜러 피해 종류일 때
+        if (!line.m_kind.has_value() || !Data::IsPolishDamageKind(*line.m_kind)) return false;  // 모르는 효과 · 배율에 안 넣는 종류는 제외
+        return *line.m_kind != Data::PolishKind::KIND_SPECIAL || Data::IsPolishSpecialForRole(line.m_name, isSupporter);  // 특수 효과는 역할에 맞을 때만
     }
 }

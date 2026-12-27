@@ -23,6 +23,7 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         std::optional<std::int64_t> m_oldestPriceAt;  // 순위에 쓰는 보석 시세 중 가장 오래된 시각 (UTC 초, 하나도 없으면 nullopt)
         std::optional<std::wstring> m_priceError;     // 보석 시세 오류
         bool m_isCoreMissing{};                       // 마력핵 시세가 하나라도 없는지
+        bool m_isRefineMissing{};                     // 재련 재료 시세가 하나라도 없는지
     };
 
     // 빈 카드 문구
@@ -37,6 +38,7 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
     [[nodiscard]] int ToGemLevel(std::size_t index) noexcept;           // 보석 목표 선택지 번호 → 레벨 (1번 = 1레벨 ... 12번 = 12레벨)
     [[nodiscard]] std::size_t GetGemIndividualIndex() noexcept;         // "개별 설정" 선택지 번호
     [[nodiscard]] std::array<const std::optional<Models::GearItem>*, REFINE_ROW_COUNT> GetRefineItems(const Models::CharacterArmory& armory);  // 장비 표 위 8행의 무기고 장비
+    [[nodiscard]] std::optional<std::size_t> FindPolishIndex(const Models::CharacterArmory& armory, const Core::PhaseCombatState& state, std::size_t row);  // 장비 표 행 → 연마 부위 번호 (아래 행은 슬롯 순서로 맞춤, 없으면 nullopt)
 
     // ===== 화면 글자 · 표 행 =====
     [[nodiscard]] std::vector<std::wstring> MakeGemTargetItems();                  // 보석 목표 선택지
