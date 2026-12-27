@@ -27,6 +27,7 @@ import LostArkMultiTool.Core.Input;
 import LostArkMultiTool.Core.ToolManager;
 import LostArkMultiTool.Core.ToolContext;  // 헤드리스 검사용 도구 매니저의 초기화 인자
 import LostArkMultiTool.Views.GemFinderManager;  // 탭 매니저 헤드리스 생성 검사
+import LostArkMultiTool.Views.FrontierRewardManager;  // 탭 매니저 헤드리스 생성 검사
 import LostArkMultiTool.Views.AccessoryFinderManager;  // 탭 매니저 헤드리스 생성 검사
 import LostArkMultiTool.Views.ArkGemFinderManager;  // 탭 매니저 헤드리스 생성 검사
 import LostArkMultiTool.Views.EngravingFinderManager;  // 탭 매니저 헤드리스 생성 검사
@@ -417,7 +418,7 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         base.UpdateBackground(INJECTION_DELTA_SECONDS);                              // 기본 구현
         reporter.Check(tool.m_updateCount == 1, "ToolManager::UpdateBackground 기본 구현이 Update를 1번 부름", std::format("{}번", tool.m_updateCount));
 
-        // 탭 매니저 11개
+        // 탭 매니저 11개 (설정 탭은 아래 주입 검사)
         CheckHeadlessTab<Views::GemFinderManager>(reporter, "보석 검색기");
         CheckHeadlessTab<Views::AccessoryFinderManager>(reporter, "장신구 검색기");
         CheckHeadlessTab<Views::ArkGemFinderManager>(reporter, "아크 그리드 젬 검색기");
@@ -428,6 +429,7 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         CheckHeadlessTab<Views::CombatSimulatorManager>(reporter, "전투력 시뮬레이터");
         CheckHeadlessTab<Views::RefineSimulatorManager>(reporter, "재련 시뮬레이터");
         CheckHeadlessTab<Views::InfusionCalculatorManager>(reporter, "마력 주입 계산기");
+        CheckHeadlessTab<Views::FrontierRewardManager>(reporter, "가디언 프론티어 보상");   // 원정대 연결 없이 (저장 파일을 읽지 않음)
 
         // 주입: 계산기 · 트래커 → 화면 인식 → 오버레이 → 오버레이 설정
         try

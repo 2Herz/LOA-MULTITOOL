@@ -19,6 +19,8 @@ import LostArkMultiTool.Views.DX11Renderer;  // 실제 글꼴 너비 재기
 import LostArkMultiTool.Views.OverlayWindow;  // 숨은 창 (렌더러 생성용)
 import LostArkMultiTool.Views.EngravingFinderView;  // 유각 탭
 import LostArkMultiTool.Views.FinderViewBase;  // 그리기 · 입력 공통 바탕
+import LostArkMultiTool.Views.FrontierRewardView;  // 가디언 프론티어 보상 탭
+import LostArkMultiTool.Models.FrontierRewardData;  // 가장 긴 품목 이름
 import LostArkMultiTool.Views.GemFinderView;  // 보석 탭
 import LostArkMultiTool.Views.PageLayout;  // 카드 모서리 · 여백 · 그래프 자리
 import LostArkMultiTool.Views.RefineBookFinderView;  // 강화책 탭
@@ -51,6 +53,7 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
                 std::wstring m_text;      // 글자 (도형이면 빈 글자)
                 bool m_isRounded{};       // 둥근 사각형 채우기인지
                 bool m_isCard{};          // 카드 모서리 · 카드 바탕색인지
+                Core::TextStyle m_style{};   // 글자 모양 (글자일 때)
                 [[nodiscard]] bool IsSame(const Mark& other) const noexcept   // 같은 그리기인지
                 {
                     return m_rect == other.m_rect && m_text == other.m_text && m_isRounded == other.m_isRounded;   // 영역 · 글자 · 종류
@@ -82,13 +85,21 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
             void DrawEllipse(const Core::PointF& center, float radiusX, float radiusY, const Core::Color&, float) override { AddEllipse(center, radiusX, radiusY); }   // 원 테두리
             void DrawCurve(const Core::PointF&, std::span<const Core::BezierSegment>, const Core::Color&, float) override {}   // 사용 안 함
             void FillCurveArea(const Core::PointF&, std::span<const Core::BezierSegment>, float, float, const Core::Color&, const Core::Color&) override {}   // 사용 안 함
-            void DrawString(std::wstring_view text, const Core::RectF& rect, const Core::Color&, const Core::TextStyle&) override { Add(rect, text); }   // 글자
-            [[nodiscard]] Core::SizeF MeasureString(std::wstring_view text, const Core::TextStyle&, float) override   // 글자 크기 (어림)
+            void DrawString(std::wstring_view text, const Core::RectF& rect, const Core::Color&, const Core::TextStyle& style) override   // 글자
             {
+                const std::size_t before{ m_marks.size() };   // 기록 전 수
+                Add(rect, text);                              // 보이는 영역 기록
+                if (m_marks.size() > before) m_marks.back().m_style = style;   // 보였으면 글자 모양도
+            }
+            Core::Renderer* m_realRenderer{};   // 있으면 글자 크기를 실제 글꼴로 잼 (없으면 어림)
+            [[nodiscard]] Core::SizeF MeasureString(std::wstring_view text, const Core::TextStyle& style, float maxWidth) override   // 글자 크기
+            {
+                if (m_realRenderer != nullptr) return m_realRenderer->MeasureString(text, style, maxWidth);   // 실제 글꼴
                 return Core::SizeF{ PROBE_CHARACTER_WIDTH * static_cast<float>(text.size()), PROBE_LINE_HEIGHT };   // 글자 수 × 고정 폭
             }
-            [[nodiscard]] std::vector<float> MeasureCaretPositions(std::wstring_view text, const Core::TextStyle&) override   // 커서 위치 (어림)
+            [[nodiscard]] std::vector<float> MeasureCaretPositions(std::wstring_view text, const Core::TextStyle& style) override   // 커서 위치
             {
+                if (m_realRenderer != nullptr) return m_realRenderer->MeasureCaretPositions(text, style);   // 실제 글꼴 (입력칸 글자 영역이 이 값으로 정해짐)
                 std::vector<float> positions(text.size() + 1);   // 글자 경계 수
                 for (std::size_t index{}; index < positions.size(); ++index) positions[index] = PROBE_CHARACTER_WIDTH * static_cast<float>(index);   // 고정 폭
                 return positions;   // 경계 목록
@@ -389,6 +400,105 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
             return view;   // 화면
         }
 
+        // 가디언 프론티어 화면에 넣는 가장 긴 글자 (원정대 30명 모두 15단계)
+        constexpr std::size_t FRONTIER_ROWS{ 30 };   // 원정대 캐릭터 수
+
+        [[nodiscard]] std::vector<Views::FrontierCharacterRow> MakeFrontierRows()   // 캐릭터 표 행
+        {
+            std::vector<Views::FrontierCharacterRow> rows(FRONTIER_ROWS);   // 30명
+            for (std::size_t index{}; index < rows.size(); ++index)   // 행마다
+            {
+                Views::FrontierCharacterRow& row{ rows[index] };   // 한 행
+                const bool isAccessory{ index % 2 != 0 };          // 재료를 섞음 (안내 글자가 가장 긴 상태)
+                row.m_name = L"가나다라마바사아자차카타";          // 이름 12자
+                row.m_detail = L"디스트로이어\nLv.1,800.00";       // 긴 직업 이름
+                row.m_stage = 15;                                  // 최고 단계
+                row.m_materialIndex = isAccessory ? 1 : 0;         // 택1 재료
+                row.m_gem = L"208";                                // 보석
+                row.m_equipment = L"고대 1800";                    // 장비 · 장신구
+                row.m_materials = isAccessory ? L"보구 마력핵 28 · 장신구 마력핵 84\n보구 조율석 7 · 장신구 조율석 21" : L"파괴석 211 · 수호석 633\n무기 조율석 7 · 방어구 조율석 21";   // 받는 재료
+            }
+            return rows;   // 행 목록
+        }
+
+        [[nodiscard]] Views::FrontierOverview MakeFrontierOverview()   // 히어로 · 총합 (30명 최초 완료까지 든 큰 값)
+        {
+            namespace Frontier = Models::FrontierRewardData;   // 보상표
+            Views::FrontierOverview overview;                  // 결과
+            overview.m_hero.m_label = L"1레벨 광휘의 보석 · 원정대 총합";   // 히어로 이름
+            overview.m_hero.m_value = L"6,240개";                           // 값
+            overview.m_hero.m_sub = L"이번 주 받을 수 있는 수량";           // 설명
+            overview.m_kpis = { { L"입력한 캐릭터", L"30 / 30명", L"0단계는 보상 없음" }, { L"가장 높은 단계", L"15단계", L"30명이 이 단계" },   // 보조 숫자 (이름 · 값 · 설명)
+                { L"장비 · 장신구", L"30개", L"가장 높은 등급 고대 1800" } };   // 보조 숫자
+            for (std::size_t index{}; index < Frontier::REWARD_ITEM_COUNT; ++index)   // 품목마다
+            {
+                const std::string_view name{ Frontier::GetItemName(static_cast<Frontier::RewardItem>(index)) };   // 전체 이름 (UTF-8)
+                const std::u8string utf8{ name.begin(), name.end() };                                             // 글자 변환 준비
+                const std::wstring wide{ std::filesystem::path{ utf8 }.wstring() };                               // 화면 글자
+                overview.m_weeklyRows.push_back({ wide, L"195,000,000" });       // 가장 긴 수량
+                overview.m_firstClearRows.push_back({ wide, L"195,000,000" });   // 가장 긴 수량
+            }
+            overview.m_weeklyRows.push_back({ L"고대 1800 장비 · 장신구", L"30개" });   // 장비 줄
+            return overview;   // 내용
+        }
+
+        [[nodiscard]] std::unique_ptr<Views::FinderViewBase> MakeFrontierTab(Core::Platform& platform)   // 가디언 프론티어 탭
+        {
+            auto view{ std::make_unique<Views::FrontierRewardView>(platform) };   // 화면
+            view->SetCharacterName(L"가나다라마바사아자차카타");   // 이름 칸
+            view->SetRows(MakeFrontierRows());                     // 캐릭터 표
+            view->SetOverview(MakeFrontierOverview());             // 히어로 · 총합
+            return view;   // 화면
+        }
+
+        // 입력 전 (원정대 없음)
+        [[nodiscard]] std::unique_ptr<Views::FinderViewBase> MakeEmptyFrontierTab(Core::Platform& platform)   // 빈 화면
+        {
+            auto view{ std::make_unique<Views::FrontierRewardView>(platform) };   // 화면
+            Views::FrontierOverview overview;                                     // 빈 내용
+            overview.m_hero.m_label = L"1레벨 광휘의 보석 · 원정대 총합";         // 히어로 이름
+            overview.m_hero.m_value = L"아직 입력 전";                            // 값
+            overview.m_hero.m_sub = L"캐릭터마다 최고 단계를 적어 주세요";        // 설명
+            overview.m_kpis = { { L"입력한 캐릭터", L"0 / 0명", L"0단계는 보상 없음" }, { L"가장 높은 단계", L"-", L"" }, { L"장비 · 장신구", L"-", L"" } };   // 보조 숫자
+            view->SetRows({});                 // 원정대 없음
+            view->SetOverview(overview);       // 안내
+            return view;   // 화면
+        }
+
+        // 그려진 모든 글자가 제 칸 안에 들어가고, 다른 글자와 겹치지 않는지 (실제 글꼴) → 어긋난 내용 (정상이면 빈 글자)
+        [[nodiscard]] std::string CheckDrawnText(const TabMarks& marks, Core::Renderer& real)   // 글자 검사
+        {
+            constexpr float MEASURE_WIDTH{ 3000.0f };   // 줄바꿈 없이 재는 너비
+            struct Ink { Core::RectF m_rect; std::size_t m_index; };   // 실제 글자가 차지하는 영역
+            std::vector<Ink> inks;   // 모든 글자
+            for (std::size_t index{}; index < marks.size(); ++index)   // 기록마다
+            {
+                const TabProbeRenderer::Mark& mark{ marks[index] };   // 한 건
+                if (mark.m_text.empty()) continue;                    // 도형
+                if (mark.m_text.contains(L'…')) return std::format("{}번째 글자가 줄임표로 잘림", index);   // 잘린 글자
+                if (mark.m_style.m_wrap == Core::TextWrap::WORD_WRAP) continue;   // 줄바꿈 글자는 높이가 늘어남
+                const float room{ mark.m_rect.m_right - mark.m_rect.m_left };     // 칸 너비
+                float need{};   // 가장 긴 줄 너비
+                for (const auto line : mark.m_text | std::views::split(L'\n')) need = std::max(need, real.MeasureString(std::wstring_view{ line.begin(), line.end() }, mark.m_style, MEASURE_WIDTH).m_width);   // 줄마다
+                if (need > room + TAB_EDGE_TOLERANCE) return std::format("{}번째 글자 ({}자) 필요 {:.1f} · 칸 {:.1f} · 왼쪽 {:.0f} · 위 {:.0f}", index, mark.m_text.size(), need, room, mark.m_rect.m_left, mark.m_rect.m_top);   // 넘침
+                float left{ mark.m_rect.m_left };   // 잉크 왼쪽
+                if (mark.m_style.m_align == Core::TextAlign::TRAILING) left = mark.m_rect.m_right - need;                                  // 오른쪽 정렬
+                else if (mark.m_style.m_align == Core::TextAlign::CENTER) left = (mark.m_rect.m_left + mark.m_rect.m_right - need) / 2.0f;   // 가운데 정렬
+                inks.push_back(Ink{ Core::RectF{ left, mark.m_rect.m_top, left + need, mark.m_rect.m_bottom }, index });   // 기록
+            }
+            for (std::size_t one{}; one < inks.size(); ++one)   // 글자 하나씩
+            {
+                for (std::size_t two{ one + 1 }; two < inks.size(); ++two)   // 나머지와 비교
+                {
+                    const Core::RectF& a{ inks[one].m_rect };   // 앞 글자
+                    const Core::RectF& b{ inks[two].m_rect };   // 뒤 글자
+                    if (a.m_left < b.m_right - TAB_EDGE_TOLERANCE && b.m_left < a.m_right - TAB_EDGE_TOLERANCE && a.m_top < b.m_bottom - TAB_EDGE_TOLERANCE && b.m_top < a.m_bottom - TAB_EDGE_TOLERANCE)   // 겹침
+                        return std::format("{}번째와 {}번째 글자 겹침 · 왼쪽 {:.0f} · 위 {:.0f}", inks[one].m_index, inks[two].m_index, b.m_left, b.m_top);   // 겹친 곳
+                }
+            }
+            return {};   // 정상
+        }
+
         // 전투력 탭 전용: 순위 · 장비 카드 너비, 넓은 창에서 장비 | 마력 주입 효과
         [[nodiscard]] std::string CheckCombatCards(float width, const TabMarks& marks, const std::vector<Core::RectF>& cards)   // 전투력 카드 확인
         {
@@ -471,6 +581,34 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
                 detail.empty() ? std::format("행 {} · 가장 빠듯한 여유 {:.1f}", rows.size(), tightest) : detail);   // 결과
         }
         catch (const std::exception& error) { reporter.Check(false, "각인 · 아크 그리드 카드 글자", error.what()); }   // 렌더러 실패
+    }
+
+    // ===== 가디언 프론티어 보상 탭 (카드 겹침 · 휠 · 글자) =====
+    void CheckFrontierLayout(Reporter& reporter)   // 프론티어 탭 검사 본체
+    {
+        constexpr float TALL_HEIGHT{ 3600.0f };   // 모든 카드가 보이는 본문 높이 (가짜 화면 안)
+        CheckTabLayout(reporter, "가디언 프론티어 보상", 4, MakeFrontierTab);   // 히어로 · 캐릭터 표 · 주간 총합 · 최초 완료 총합
+        try   // 렌더러를 못 만들면 실패 기록
+        {
+            Views::OverlayWindow window;   // 숨은 창
+            Views::DX11Renderer renderer{ window.GetNativeHandle(), window.GetDPI(), Views::SurfaceMode::SURFACE_TRANSPARENT };   // 실제 글자 재기
+            FakeClipboardPlatform platform{ L"" };   // 가짜 운영체제
+            std::string detail;                      // 처음 어긋난 곳
+            for (const float width : TAB_WIDTHS)     // 본문 폭마다
+            {
+                for (const bool isEmpty : { false, true })   // 채운 화면 · 입력 전
+                {
+                    const std::unique_ptr<Views::FinderViewBase> view{ isEmpty ? MakeEmptyFrontierTab(platform) : MakeFrontierTab(platform) };   // 화면
+                    TabProbeRenderer probe;                 // 글자 기록
+                    probe.m_realRenderer = &renderer;       // 글자 줄임 · 칩 크기도 실제 글꼴로
+                    view->Render(probe, Core::RectF{ TAB_CONTENT_LEFT, TAB_CONTENT_TOP, TAB_CONTENT_LEFT + width, TAB_CONTENT_TOP + TALL_HEIGHT });   // 그리기
+                    const std::string problem{ CheckDrawnText(probe.m_marks, renderer) };   // 글자 확인
+                    if (detail.empty() && !problem.empty()) detail = std::format("폭 {:.0f} {} · {}", width, isEmpty ? "입력 전" : "30명", problem);   // 처음 실패
+                }
+            }
+            reporter.Check(detail.empty(), "가디언 프론티어 보상 · 폭 916/1100/1440 · 모든 글자가 칸 안 · 안 겹침 (실제 글꼴, 30명 · 입력 전)", detail);   // 결과
+        }
+        catch (const std::exception& error) { reporter.Check(false, "가디언 프론티어 보상 · 글자", error.what()); }   // 렌더러 실패
     }
 
     // ===== 보석 "다음 레벨까지" 차액 표시 (계산은 매니저의 비공개 함수라 화면에 넘긴 값이 어떻게 그려지는지만 확인) =====

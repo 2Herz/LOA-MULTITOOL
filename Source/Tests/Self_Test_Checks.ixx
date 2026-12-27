@@ -89,8 +89,14 @@ export namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페
     void CheckFormatVersion(Reporter& reporter);   // 저장 파일 형식 번호 (임시 폴더)
     void CheckGoldText(Reporter& reporter);   // 골드 글자
 
+    // ===== 가디언 프론티어 보상 (Self_Test_Frontier.cpp) =====
+    void CheckFrontierTables(Reporter& reporter);   // 보상표 = 가이드 문서
+    void CheckFrontierCalculator(Reporter& reporter);   // 주간 · 최초 완료 합계
+    void CheckFrontierStore(Reporter& reporter);   // 저장 · 읽기 · 백업 복구
+
     // ===== 옮긴 탭 배치 (Self_Test_Layout.cpp) =====
     void CheckMovedTabLayouts(Reporter& reporter);   // 탭 7개 배치 · 휠
     void CheckSetupCardText(Reporter& reporter);   // 각인 · 아크 그리드 카드 글자가 칸에 들어가는지
+    void CheckFrontierLayout(Reporter& reporter);   // 가디언 프론티어 보상 탭 배치 · 글자
     void CheckGemNextLevelText(Reporter& reporter);   // 보석 다음 레벨까지 차액 표시
 }

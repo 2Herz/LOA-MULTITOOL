@@ -452,6 +452,21 @@
     <Filter Include="1. 코어\1. 기반\7. 매니저\2. 객체\10. 마력 주입 계산기 매니저">
       <UniqueIdentifier>{f885c2e2-dcdc-4280-9d8d-79c8cdd6e28d}</UniqueIdentifier>
     </Filter>
+    <Filter Include="2. 모델\1. 데이터\13. 프론티어">
+      <UniqueIdentifier>{8dd457c5-f3d2-49cf-adb0-99f86b7137b5}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="1. 코어\13. 프론티어">
+      <UniqueIdentifier>{cfaad328-d984-487c-bd71-394fb9acc6f7}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="3. 서비스\18. 프론티어">
+      <UniqueIdentifier>{6fc37c92-a2fa-458b-ad3f-224e07ba2ffa}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="4. 뷰\17. 프론티어보상">
+      <UniqueIdentifier>{64708746-87cd-4967-84ed-97d2733e5426}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="1. 코어\1. 기반\7. 매니저\2. 객체\11. 프론티어 보상 매니저">
+      <UniqueIdentifier>{db16ce18-0902-4ebb-9a50-4121023c3958}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Source\Core\APP_Constants.ixx">
@@ -569,6 +584,9 @@
       <Filter>1. 코어\1. 기반\4. 시간\4. 자체검사</Filter>
     </ClCompile>
     <ClCompile Include="Source\Tests\Self_Test_Combat.cpp">
+      <Filter>1. 코어\1. 기반\4. 시간\4. 자체검사</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Tests\Self_Test_Frontier.cpp">
       <Filter>1. 코어\1. 기반\4. 시간\4. 자체검사</Filter>
     </ClCompile>
     <ClCompile Include="Source\Tests\Self_Test_Armory.cpp">
@@ -1641,6 +1659,36 @@
     </ClCompile>
     <ClCompile Include="Source\Views\Material_Price_Provider.cpp">
       <Filter>1. 코어\1. 기반\7. 매니저\1. 최상위\1. 툴</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Models\Frontier_Reward_Data.ixx">
+      <Filter>2. 모델\1. 데이터\13. 프론티어</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Models\Frontier_Reward_Data.cpp">
+      <Filter>2. 모델\1. 데이터\13. 프론티어</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Core\Frontier_Reward_Calculator.ixx">
+      <Filter>1. 코어\13. 프론티어</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Core\Frontier_Reward_Calculator.cpp">
+      <Filter>1. 코어\13. 프론티어</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Services\Frontier_Reward_Store.ixx">
+      <Filter>3. 서비스\18. 프론티어</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Services\Frontier_Reward_Store.cpp">
+      <Filter>3. 서비스\18. 프론티어</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Views\Frontier_Reward_View.ixx">
+      <Filter>4. 뷰\17. 프론티어보상</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Views\Frontier_Reward_View.cpp">
+      <Filter>4. 뷰\17. 프론티어보상</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Views\Frontier_Reward_Manager.ixx">
+      <Filter>1. 코어\1. 기반\7. 매니저\2. 객체\11. 프론티어 보상 매니저</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Views\Frontier_Reward_Manager.cpp">
+      <Filter>1. 코어\1. 기반\7. 매니저\2. 객체\11. 프론티어 보상 매니저</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

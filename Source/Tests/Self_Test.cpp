@@ -85,6 +85,10 @@ namespace LostArkMultiTool::Core::SelfTest
             CheckGoldText(reporter);                             // 골드 글자
             CheckMovedTabLayouts(reporter);                      // 옮긴 탭 배치
             CheckSetupCardText(reporter);                        // 각인 · 아크 그리드 카드 글자 잘림
+            CheckFrontierTables(reporter);                       // 가디언 프론티어 보상표
+            CheckFrontierCalculator(reporter);                   // 가디언 프론티어 합계 계산
+            CheckFrontierStore(reporter);                        // 가디언 프론티어 저장 파일 (임시 폴더)
+            CheckFrontierLayout(reporter);                       // 가디언 프론티어 탭 배치 · 글자
             CheckGemNextLevelText(reporter);                     // 보석 다음 레벨까지 차액
             CheckVisionBenchmark(reporter, reportPath);          // 화면 인식 정답률 · 속도 측정
         }

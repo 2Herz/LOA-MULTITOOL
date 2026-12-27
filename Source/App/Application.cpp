@@ -34,6 +34,7 @@ import LostArkMultiTool.Views.CalculatorManager;
 import LostArkMultiTool.Views.CombatSimulatorManager;
 import LostArkMultiTool.Views.DX11Renderer;
 import LostArkMultiTool.Views.EngravingFinderManager;
+import LostArkMultiTool.Views.FrontierRewardManager;   // 가디언 프론티어 보상 탭
 import LostArkMultiTool.Views.GemFinderManager;
 import LostArkMultiTool.Views.InfusionCalculatorManager;   // 마력 주입 계산기 탭
 import LostArkMultiTool.Views.MainWindow;
@@ -143,10 +144,11 @@ namespace LostArkMultiTool::Views
         , m_combatSimulatorManager{ std::make_unique<CombatSimulatorManager>(*m_calculatorManager) }       // 전투력 시뮬레이터 (마력핵 시세를 귀속재료 계산기에서 빌림)
         , m_refineSimulatorManager{ std::make_unique<RefineSimulatorManager>() }       // 재련 시뮬레이터
         , m_infusionCalculatorManager{ std::make_unique<InfusionCalculatorManager>(*m_calculatorManager) }   // 마력 주입 계산기 ← 계산기 마력핵 시세 (MaterialPriceProvider)
+        , m_frontierRewardManager{ std::make_unique<FrontierRewardManager>(*m_calculatorManager) }   // 가디언 프론티어 보상 ← 계산기 원정대 목록 (RosterProvider)
         , m_visionManager{ std::make_unique<VisionManager>(*m_calculatorManager) }     // 화면 인식 ← 계산기 원정대 목록 (RosterProvider)
         , m_overlayManager{ std::make_unique<OverlayManager>(*m_visionManager, *m_trackerManager) }   // 오버레이 ← 화면 인식 · 트래커 낙원력 요약 (ParadiseSummaryProvider)
         , m_overlaySetupManager{ std::make_unique<OverlaySetupManager>(*m_visionManager, *m_overlayManager) }   // 설정 탭 ← 화면 인식 · 오버레이
-        , m_tools{ *m_calculatorManager, *m_gemFinderManager, *m_trackerManager, *m_engravingFinderManager, *m_accessoryFinderManager, *m_refineBookFinderManager, *m_arkGemFinderManager, *m_combatSimulatorManager, *m_refineSimulatorManager, *m_infusionCalculatorManager, *m_overlaySetupManager }  // 탭 순서대로 매니저 목록 초기화 (오버레이 설정 탭 포함, 매니저는 위 멤버가 소유)
+        , m_tools{ *m_calculatorManager, *m_gemFinderManager, *m_trackerManager, *m_engravingFinderManager, *m_accessoryFinderManager, *m_refineBookFinderManager, *m_arkGemFinderManager, *m_combatSimulatorManager, *m_refineSimulatorManager, *m_infusionCalculatorManager, *m_overlaySetupManager, *m_frontierRewardManager }  // 탭 순서대로 매니저 목록 초기화 (오버레이 설정 탭 포함, 매니저는 위 멤버가 소유)
     {
         // 창을 만드는 도중에도 WM_SIZE가 OnResize로 들어오므로, 모든 unique_ptr가 비어 있는 상태로 만들어진 뒤에 생성
         m_window = std::make_unique<MainWindow>(BuildWindowTitle(), WINDOW_WIDTH, WINDOW_HEIGHT, *this);
@@ -353,7 +355,10 @@ namespace LostArkMultiTool::Views
         OverlayManager& overlay{ *m_overlayManager };   // 소유한 오버레이
         try
         {
-            overlay.Initialize(std::span{ m_tools }.first<OVERLAY_TOOL_COUNT>());   // 투명 창 · 렌더러 · 단축키 · 패널 (미니 탭에는 설정 탭을 빼고 넘김)
+            std::vector<std::reference_wrapper<Core::ToolManager>> miniTools;                // 미니 탭으로 띄울 수 있는 탭 (설정 탭 제외)
+            miniTools.reserve(OVERLAY_TOOL_COUNT);                                           // 한 번에 확보
+            for (const std::size_t toolIndex : OVERLAY_TOOL_ORDER) miniTools.push_back(m_tools.at(toolIndex));   // 미니 탭 번호 순서대로
+            overlay.Initialize(miniTools);   // 투명 창 · 렌더러 · 단축키 · 패널 (목록은 오버레이가 복사해 둠)
             overlay.SetOnRefreshHotkey([this] { m_calculatorManager->RequestRefresh(); });   // Ctrl+Shift+F5 = 시세 갱신 (게임 중에도)
         }
         catch (const std::exception& error)
@@ -491,7 +496,7 @@ namespace LostArkMultiTool::Views
         // 나머지 탭은 UpdateBackground(백그라운드 작업 결과 · 자동 갱신 · 알림만 → 다른 탭을 보거나 트레이에 숨어 있어도 진행)
         if (!m_isMaintenanceLocked)
         {
-            const std::optional<std::size_t> miniToolIndex{ m_overlayManager->GetMiniToolIndex() };   // 오버레이 미니 모드로 보이는 탭 (없으면 nullopt)
+            const std::optional<std::size_t> miniToolIndex{ GetMiniToolIndex() };   // 오버레이 미니 모드로 보이는 탭 (없으면 nullopt)
             for (std::size_t index{}; index < TOOL_COUNT; ++index)                                       // 탭 순서대로
             {
                 Core::ToolManager& tool{ m_tools[index].get() };                                         // 이 탭
@@ -509,10 +514,18 @@ namespace LostArkMultiTool::Views
         return m_tools[m_activeIndex].get();   // m_activeIndex는 SelectTool에서 TOOL_COUNT 미만만 허용
     }
 
+    // 미니 탭 번호를 도구 번호로 바꿈 (설정 탭이 빠져 있어 뒤쪽 번호가 서로 다름)
+    std::optional<std::size_t> Application::GetMiniToolIndex() const noexcept   // 미니 모드로 띄운 도구 번호 (안 띄웠으면 nullopt)
+    {
+        const std::optional<std::size_t> miniIndex{ m_overlayManager->GetMiniToolIndex() };   // 오버레이가 아는 미니 탭 번호
+        if (!miniIndex.has_value() || *miniIndex >= OVERLAY_TOOL_ORDER.size()) return std::nullopt;   // 안 띄움 · 범위 밖
+        return OVERLAY_TOOL_ORDER[*miniIndex];                                                // 도구 번호
+    }
+
     // 메인 창에 그리고 입력을 넘길 탭 (오버레이 미니 모드로 띄운 탭이면 안내 탭 → 같은 탭을 두 창이 동시에 쓰지 않음)
     Core::ToolManager& Application::GetVisibleTool() const noexcept
     {
-        if (m_overlayManager->GetMiniToolIndex() == m_activeIndex) return m_overlayPlaceholder;   // 오버레이에서 사용 중
+        if (GetMiniToolIndex() == m_activeIndex) return m_overlayPlaceholder;   // 오버레이에서 사용 중
         return GetActiveTool();                                                                              // 그대로
     }
 }

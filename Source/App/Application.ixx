@@ -26,6 +26,7 @@ import LostArkMultiTool.Views.ArkGemFinderManager;        // 젬 시세 검색�
 import LostArkMultiTool.Views.CalculatorManager;          // 귀속재료 계산기 탭 (소유, 화면 인식에 원정대 목록 제공)
 import LostArkMultiTool.Views.CombatSimulatorManager;    // 전투력 시뮬레이터 탭 (소유)
 import LostArkMultiTool.Views.EngravingFinderManager;    // 유각 시세 검색기 탭 (소유)
+import LostArkMultiTool.Views.FrontierRewardManager;     // 가디언 프론티어 보상 탭 (소유, 계산기 원정대 목록을 빌려 씀)
 import LostArkMultiTool.Views.GemFinderManager;          // 보석 최저가 검색기 탭 (소유)
 import LostArkMultiTool.Views.InfusionCalculatorManager; // 마력 주입 계산기 탭 (소유, 계산기 마력핵 시세를 빌려 씀)
 import LostArkMultiTool.Views.OverlayManager;            // 인게임 오버레이 (소유)
@@ -60,8 +61,12 @@ export namespace LostArkMultiTool::Views
         void OnHiddenToTray() override;
 
     private:
-        static constexpr std::size_t TOOL_COUNT{ 11 };   // 귀속재료 계산기 · 보석 최저가 검색기 · 낙원력 트래커 · 유각 시세 검색기 · 악세 검색기 · 강화책 검색기 · 젬 시세 검색기 · 전투력 시뮬레이터 · 재련 시뮬레이터 · 마력 주입 계산기 · 오버레이 · 인식 설정
-        static constexpr std::size_t OVERLAY_TOOL_COUNT{ TOOL_COUNT - 1 };   // 오버레이 미니 탭으로 띄울 수 있는 탭 수 (마지막 설정 탭은 빼고)
+        static constexpr std::size_t TOOL_COUNT{ 12 };   // 귀속재료 계산기 · 보석 최저가 검색기 · 낙원력 트래커 · 유각 시세 검색기 · 악세 검색기 · 강화책 검색기 · 젬 시세 검색기 · 전투력 시뮬레이터 · 재련 시뮬레이터 · 마력 주입 계산기 · 오버레이 · 인식 설정 · 가디언 프론티어 보상
+        static constexpr std::size_t OVERLAY_TOOL_COUNT{ TOOL_COUNT - 1 };   // 오버레이 미니 탭으로 띄울 수 있는 탭 수 (설정 탭은 빼고)
+
+        // 미니 탭 번호 → 도구 번호 (설정 탭 10번만 빠짐)
+        // 미니 탭 번호는 OverlaySettings.json에 저장되므로 앞 번호는 바꾸지 않고 새 탭은 끝에 붙임
+        static constexpr std::array<std::size_t, OVERLAY_TOOL_COUNT> OVERLAY_TOOL_ORDER{ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11 };   // 10번(설정)을 뺀 미니 탭 순서
 
         static constexpr std::size_t TOOL_GROUP_COUNT{ 4 };   // 왼쪽 메뉴 묶음 수 (시세 · 계산 · 내 원정대 · 게임 중)
 
@@ -70,7 +75,7 @@ export namespace LostArkMultiTool::Views
         static constexpr std::array<std::size_t, TOOL_COUNT> TOOL_DISPLAY_ORDER{
             1, 3, 4, 5, 6,   // 시세: 보석 · 유각 · 주문서 · 강화책 · 젬
             7, 8, 9,         // 계산: 전투력 · 재련 · 마력 주입
-            0, 2,            // 내 원정대: 귀속재료 · 낙원력
+            0, 2, 11,        // 내 원정대: 귀속재료 · 낙원력 · 프론티어
             10               // 게임 중: 오버레이
         };
 
@@ -143,11 +148,12 @@ export namespace LostArkMultiTool::Views
         [[nodiscard]] std::optional<std::size_t> FindTabAt(float x, float y) const noexcept;
         [[nodiscard]] bool IsInHeader(float x, float y) const noexcept;   // 왼쪽 메뉴 · 페이지 머리말 안인지 (탭 내용 밖)
         [[nodiscard]] Core::ToolManager& GetActiveTool() const noexcept;
+        [[nodiscard]] std::optional<std::size_t> GetMiniToolIndex() const noexcept;   // 오버레이 미니 모드로 띄운 도구 번호 (m_tools 순서, 안 띄웠으면 nullopt)
         [[nodiscard]] Core::ToolManager& GetVisibleTool() const noexcept;   // 메인 창에 그릴 탭 (미니 모드로 띄운 탭이면 안내 탭)
 
         // ===== 소유 매니저 (예전 싱글톤 → Application이 소유하고 필요한 곳에 참조로 넘김) =====
         // 선언 순서 = 생성 순서, 해제는 반대 순서:
-        //   ① 탭 매니저 10종 (마력 주입 계산기는 ①의 계산기 시세를 읽음 → 계산기보다 뒤에 선언) → ② 화면 인식(①의 계산기 원정대를 읽음) → ③ 오버레이(②와 ①의 트래커를 읽음)
+        //   ① 탭 매니저 11종 (마력 주입 계산기는 ①의 계산기 시세를, 프론티어 보상은 계산기 원정대를 읽음 → 계산기보다 뒤에 선언) → ② 화면 인식(①의 계산기 원정대를 읽음) → ③ 오버레이(②와 ①의 트래커를 읽음)
         //   → ④ 오버레이 · 인식 설정 탭(②③을 씀) → ⑤ 탭 목록(①④를 가리킴)
         // 쓰는 쪽이 쓰이는 쪽보다 늦게 생성되고 먼저 해제되므로 참조가 끊기지 않음
         // 창 · 렌더러 · 공용 서비스보다 앞에 선언 → 그것들이 모두 정리된 뒤 마지막에 해제 (Initialize · Shutdown 순서는 Run · ShutdownTools가 정함)
@@ -161,6 +167,7 @@ export namespace LostArkMultiTool::Views
         std::unique_ptr<CombatSimulatorManager> m_combatSimulatorManager;    // 전투력 시뮬레이터
         std::unique_ptr<RefineSimulatorManager> m_refineSimulatorManager;    // 재련 시뮬레이터
         std::unique_ptr<InfusionCalculatorManager> m_infusionCalculatorManager;   // 마력 주입 계산기 (계산기 마력핵 시세를 빌려 씀)
+        std::unique_ptr<FrontierRewardManager> m_frontierRewardManager;      // 가디언 프론티어 보상 (계산기 원정대 목록을 빌려 씀)
         std::unique_ptr<VisionManager> m_visionManager;                      // 화면 인식 (계산기 원정대를 빌려 씀)
         std::unique_ptr<OverlayManager> m_overlayManager;                    // 인게임 오버레이 (화면 인식 · 트래커 요약을 읽음)
         std::unique_ptr<OverlaySetupManager> m_overlaySetupManager;          // 오버레이 · 인식 설정 탭 (화면 인식 · 오버레이를 씀)
