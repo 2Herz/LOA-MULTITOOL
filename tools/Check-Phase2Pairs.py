@@ -36,6 +36,14 @@ FOLD_COUNT, REPEAT_COUNT = 5, 20                                                
 FIXED_KEYS = ('engraving_level_sum', 'engraving_enhance_sum', 'grid_additional_percent', 'grid_boss_percent', 'grid_core_points', 'grid_attack_percent',
               'grid_ally_damage_percent', 'grid_ally_attack_percent', 'grid_brand_percent')   # 그대로여야 하는 값 (앱에서 못 바꾸는 것)
 
+GEAR_COUNT_ENGRAVING, CORE_COUNT = 5, 6                                             # 장착 각인 · 코어 수
+MIN_CORE_POINT, MAX_EXTRA_POINT = 17, 3                                             # 코어 포인트 기준 · 그 위로 세는 최대 포인트
+CORE_GRADES = ('고대', '유물')                                                       # 검증한 코어 등급
+SETUP_NAMES = ('각인 슬롯 첫 레벨', '각인 슬롯 다음 레벨', '각인서 단계 합', '젬 1', '젬 2', '젬 3', '고대 코어 수', '코어 17P 초과 포인트')   # 각인 · 그리드 항
+SETUP_GEMS = {False: ('grid_attack_percent', 'grid_boss_percent', 'grid_additional_percent'),
+              True: ('grid_ally_damage_percent', 'grid_ally_attack_percent', 'grid_brand_percent')}   # 역할마다 세는 젬 효과
+SETUP_RATES = {False: (0.0085, 0.0057, 0.0085, 1.0, 1.0, 1.0, 0.008, 0.0018), True: (0.0085, 0.0048, 0.0063, 0.9, 0.7, 0.3, 0.0099, 0.0013)}   # 앱 계수 (v1.22.0)
+
 
 def load_fit():
     """회귀 도구를 모듈로 불러오기 (특징 추출을 같이 씀)"""
@@ -113,25 +121,58 @@ def check(title: str, pairs: list, exponents: tuple, names: tuple) -> list:
     return lines + ['']
 
 
+def read_setup(document: dict, sample: dict):
+    """무기고 → (각인 이름, 코어 이름, 각인 · 그리드 항). 검증 범위 밖이면 None"""
+    engravings = ((document.get('ArmoryEngraving') or {}).get('Effects')) or []   # 장착 각인
+    cores = ((document.get('ArkGrid') or {}).get('Slots')) or []                   # 코어
+    if len(engravings) != GEAR_COUNT_ENGRAVING or len(cores) != CORE_COUNT: return None   # 덜 낀 캐릭터
+    if any(core['Grade'] not in CORE_GRADES or core['Point'] < MIN_CORE_POINT for core in cores): return None   # 범위 밖 코어
+    slots = [item.get('EnhanceLevel') or 0 for item in engravings]                 # 각인 슬롯 레벨
+    row = [sum(level >= 1 for level in slots), sum(max(level - 1, 0) for level in slots), sum(item.get('Level') or 0 for item in engravings)]   # 각인
+    row += [percent_log(sample, key) for key in SETUP_GEMS[sample['supporter']]]   # 젬
+    row += [sum(core['Grade'] == CORE_GRADES[0] for core in cores), sum(min(core['Point'] - MIN_CORE_POINT, MAX_EXTRA_POINT) for core in cores)]   # 코어
+    return {item['Name'] for item in engravings}, row
+
+
+def app_log(sample: dict) -> float:
+    """각인 · 그리드를 뺀 앱 모델 (로그)"""
+    exponents = (SUPPORT_EXPONENT, SUPPORT_GEM_RATE) if sample['supporter'] else (SKILL_POWER_EXPONENT, SKILL_DAMAGE_EXPONENT, GEM_DAMAGE_EXPONENT, GEM_HASTE_EXPONENT)   # 역할 지수
+    return attack_log(sample, True) + float(np.dot(terms(sample), exponents))      # 합
+
+
+def check_setup(title: str, pairs: list, supporter: bool) -> list:
+    """각인 · 아크 그리드가 바뀐 쌍 검증 → 마크다운 줄"""
+    design = np.array([np.subtract(after_row, before_row) for _, _, before_row, after_row in pairs], float)   # 항 변화
+    target = np.array([np.log(value(after, 'power') / value(before, 'power')) - app_log(after) + app_log(before) for before, after, _, _ in pairs])   # 앱 모델로 못 설명한 변화
+    lines = [f'## {title}: 각인 · 아크 그리드가 바뀐 쌍 {len(target)}개', '', '| 방식 | 오차 중앙값 | 75% 지점 | 90% 지점 |', '|---|---|---|---|',
+             f'| 각인 · 그리드를 계산에서 뺌 | {summarize(target)} |', f'| **앱 추정 계수** | {summarize(target - design @ np.array(SETUP_RATES[supporter]))} |', '', '| 항 | 앱 계수 | 바뀐 쌍 |', '|---|---|---|']
+    return lines + [f'| {name} | {rate} | {int((np.abs(design[:, index]) > MIN_CHANGE).sum())} |' for index, (name, rate) in enumerate(zip(SETUP_NAMES, SETUP_RATES[supporter]))] + ['']
+
+
 def main() -> None:
     """쌍 만들기 → 검증 → 보고서"""
     parser = argparse.ArgumentParser(); parser.add_argument('--recheck', default='2026-12-25')   # 다시 받은 날짜
     folder = os.path.join(DATA_DIR, 'recheck', parser.parse_args().recheck)        # 다시 받은 폴더
     fit = load_fit()                                                               # 특징 추출
-    read = lambda path: fit.extract(json.load(open(path, encoding='utf-8')))       # 파일 → 특징
-    pairs = {False: [], True: []}                                                  # 딜러 · 서포터 쌍
+    load = lambda path: json.load(open(path, encoding='utf-8'))                    # 파일 → 응답
+    pairs, setups = {False: [], True: []}, {False: [], True: []}                   # 딜러 · 서포터 쌍 (장비 · 각인 그리드)
     for path in sorted(glob.glob(os.path.join(folder, '*.json'))):                 # 다시 받은 파일마다
         origin = os.path.join(DATA_DIR, 'armory', os.path.basename(path))          # 먼저 받은 파일
         if path.endswith('names.json') or not os.path.exists(origin): continue     # 짝 없음
-        before, after = read(origin), read(path)                                   # 전 · 후
+        old, new = load(origin), load(path)                                        # 전 · 후 응답
+        before, after = fit.extract(old), fit.extract(new)                         # 전 · 후 특징
         if not before or not after or before['supporter'] != after['supporter'] or before['class'] != after['class']: continue   # 읽기 실패 · 역할 바뀜
         if min(value(before, 'gem_count'), value(after, 'gem_count')) <= 0 or value(before, 'item_level') < MIN_ITEM_LEVEL: continue   # 보석 정보 없음 · 낮은 레벨
+        first, second = read_setup(old, before), read_setup(new, after)            # 전 · 후 각인 · 그리드
+        if first and second and before['title'] == after['title'] and first[0] == second[0] and np.abs(np.subtract(first[1], second[1])).max() > MIN_CHANGE:   # 각인 종류는 그대로, 수치만 바뀜
+            setups[before['supporter']].append((before, after, first[1], second[1]))   # 저장
         if any(abs(value(before, key) - value(after, key)) > MIN_CHANGE for key in FIXED_KEYS): continue   # 각인 · 그리드가 바뀜
         pairs[before['supporter']].append((before, after))                         # 저장
     lines = ['# 2부 전투력 추정 계수 검증 (바꾸기 전 / 후 쌍)', '', f'- 먼저 받은 무기고와 {os.path.basename(folder)}에 다시 받은 무기고 비교',
              f'- 보석 정보 있음 · 아이템 레벨 {MIN_ITEM_LEVEL:.0f} 이상 · 각인과 아크 그리드가 그대로인 캐릭터', f'- 공격 증폭력: 공격력 × (1 + {AMPLIFY_RATE} × 증폭력)', '']
     lines += check('딜러', pairs[False], (SKILL_POWER_EXPONENT, SKILL_DAMAGE_EXPONENT, GEM_DAMAGE_EXPONENT, GEM_HASTE_EXPONENT), ('스킬 위력', '스킬 피해', '보석 피해 (스킬 11칸)', '보석 가속 (스킬 11칸)'))
     lines += check('서포터', pairs[True], (SUPPORT_EXPONENT, SUPPORT_GEM_RATE), ('스킬 위력 · 피해 지원 합', '보석 레벨 합 ÷ 100'))
+    lines += check_setup('딜러', setups[False], False) + check_setup('서포터', setups[True], True)   # 각인 · 그리드
     with open(REPORT_PATH, 'w', encoding='utf-8') as handle: handle.write('\n'.join(lines))   # 보고서
     print('\n'.join(lines))
 

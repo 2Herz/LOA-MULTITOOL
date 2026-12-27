@@ -82,6 +82,17 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
         constexpr std::string_view KEY_POLISH{ "Polish" };     // 연마 부위 목표 배열 키
         constexpr std::string_view KEY_REFINE{ "Refine" };     // 슬롯 재련 목표 배열 키
         constexpr std::string_view KEY_STAGE{ "Stage" };       // 목표 재련 단계 키
+        constexpr std::string_view KEY_ENGRAVINGS{ "Engravings" };   // 각인 목표 배열 키
+        constexpr std::string_view KEY_BOOK{ "Book" };         // 목표 각인서 단계 키
+        constexpr std::string_view KEY_SLOT{ "Slot" };         // 목표 각인 슬롯 레벨 키
+        constexpr std::string_view KEY_ARK_CORES{ "ArkCores" };   // 아크 그리드 코어 목표 배열 키
+        constexpr std::string_view KEY_INDEX{ "Index" };       // 코어 칸 번호 키
+        constexpr std::string_view KEY_ARK_GEMS{ "ArkGems" };  // 젬 효과 목표 배열 키
+        constexpr int PHASE_MAX_BOOK_LEVEL{ Models::CombatPhaseData::MAX_ENGRAVING_BOOK_LEVEL };   // 2부 각인서 최고 단계
+        constexpr int PHASE_MAX_SLOT_LEVEL{ Models::CombatPhaseData::MAX_ENGRAVING_SLOT_LEVEL };   // 2부 각인 슬롯 최고 레벨
+        constexpr int PHASE_MAX_CORE_POINT{ Models::CombatPhaseData::MAX_ARK_CORE_POINT };         // 2부 코어 최고 포인트
+        constexpr int PHASE_MAX_ARK_GEM_LEVEL{ Models::CombatPhaseData::MAX_ARK_GEM_LEVEL };       // 2부 젬 효과 최고 레벨 합
+        constexpr int MAX_CORE_INDEX{ static_cast<int>(Models::ARK_CORE_COUNT) - 1 };              // 마지막 코어 칸 번호
         constexpr int PHASE_MAX_REFINE_STAGE{ Models::CombatPhaseData::MAX_REFINE_STAGE };   // 2부 슬롯 재련 최고 단계
         constexpr int PHASE_MAX_GEM_LEVEL{ Models::CombatPhaseData::MAX_GEM_LEVEL };   // 2부 보석 최대 레벨 (성휘 12)
         constexpr int PHASE_MAX_PHASE{ Models::CombatPhaseData::MAX_PHASE };           // 2부 최고 위상
@@ -257,6 +268,88 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
             return Models::CombatExtra::Clamp(extra);  // 입력 범위에 맞춰 보정하고 반환
         }
 
+        // 각인 · 아크 그리드 목표 읽기 (키가 없는 예전 파일이면 빈 목록 = 현재 유지)
+        void ReadSetupTargets(const JSONValue& root, CombatPhaseSettings& phase)  // 각인 · 아크 그리드 목표 읽기
+        {
+            for (const JSONValue& item : root.FindMember(KEY_ENGRAVINGS).GetItems())  // 각인 목표마다
+            {
+                CombatEngravingTarget target;  // 각인 목표
+                ReadString(item.FindMember(KEY_NAME), target.m_name);  // 각인 이름
+                target.m_bookLevel = ReadInt(item.FindMember(KEY_BOOK), PHASE_MAX_BOOK_LEVEL);  // 각인서 단계 (없으면 현재 유지)
+                target.m_slotLevel = ReadInt(item.FindMember(KEY_SLOT), PHASE_MAX_SLOT_LEVEL);  // 슬롯 레벨 (없으면 현재 유지)
+                if (!target.m_name.empty()) phase.m_engravingTargets.push_back(std::move(target));  // 이름을 읽었을 때만 추가
+            }
+            for (const JSONValue& item : root.FindMember(KEY_ARK_CORES).GetItems())  // 코어 목표마다
+            {
+                const std::optional<int> index{ ReadInt(item.FindMember(KEY_INDEX), MAX_CORE_INDEX) };  // 코어 칸 번호
+                if (!index.has_value()) continue;  // 칸 번호를 못 읽으면 건너뜀
+                CombatArkCoreTarget target;  // 코어 목표
+                target.m_slotIndex = *index;  // 칸 번호 기록
+                ReadString(item.FindMember(KEY_NAME), target.m_name);  // 코어 이름
+                if (const std::optional<int> grade{ ReadInt(item.FindMember(KEY_GRADE), MAX_CORE_GRADE) }; grade.has_value()) target.m_grade = static_cast<Models::ArkCoreGrade>(*grade);  // 등급 (유물 · 고대가 아니면 복원할 때 거름)
+                target.m_points = ReadInt(item.FindMember(KEY_POINTS), PHASE_MAX_CORE_POINT);  // 포인트 (없으면 현재 유지)
+                phase.m_arkCoreTargets.push_back(std::move(target));  // 코어 목표 추가
+            }
+            for (const JSONValue& item : root.FindMember(KEY_ARK_GEMS).GetItems())  // 젬 효과 목표마다
+            {
+                CombatArkGemTarget target;  // 젬 효과 목표
+                ReadString(item.FindMember(KEY_NAME), target.m_name);  // 효과 이름
+                const std::optional<int> level{ ReadInt(item.FindMember(KEY_LEVEL), PHASE_MAX_ARK_GEM_LEVEL) };  // 레벨 합
+                if (target.m_name.empty() || !level.has_value()) continue;  // 이름 · 레벨을 못 읽으면 건너뜀
+                target.m_level = *level;  // 레벨 합 기록
+                phase.m_arkGemTargets.push_back(std::move(target));  // 젬 효과 목표 추가
+            }
+        }
+
+        // 각인 · 아크 그리드 목표 쓰기 (바꾼 것이 있는 묶음만 → 안 바꾼 파일은 예전과 같은 모양)
+        void WriteSetupTargets(const CombatPhaseSettings& phase, std::vector<std::string>& keys, std::vector<JSONValue>& values)  // 각인 · 아크 그리드 목표 쓰기
+        {
+            // 키 · 값 목록 → 객체 하나 (값이 없는 칸은 키도 쓰지 않음)
+            struct ObjectParts  // 객체 칸 모음
+            {
+                std::vector<std::string> m_keys;    // 키 목록
+                std::vector<JSONValue> m_values;    // 값 목록 (키와 같은 순서)
+                void Add(std::string_view key, JSONValue value)  // 칸 하나 추가
+                {
+                    m_keys.emplace_back(key);  // 키
+                    m_values.push_back(std::move(value));  // 값
+                }
+            };
+            const auto addArray{ [&keys, &values](std::string_view key, std::vector<JSONValue> items)  // 비어 있지 않은 배열만 추가하는 람다
+            {
+                if (items.empty()) return;  // 바꾼 것이 없으면 키를 쓰지 않음
+                keys.emplace_back(key);  // 키 추가
+                values.push_back(JSONValue::CreateArray(std::move(items)));  // 값 추가
+            } };
+
+            std::vector<JSONValue> engravings;  // 각인 목표 JSON 목록
+            for (const CombatEngravingTarget& target : phase.m_engravingTargets)  // 각인 목표마다
+            {
+                ObjectParts parts;  // 객체 칸 목록
+                parts.Add(KEY_NAME, MakeString(target.m_name));  // 각인 이름
+                if (target.m_bookLevel.has_value()) parts.Add(KEY_BOOK, MakeNumber(*target.m_bookLevel));  // 바꾼 각인서 단계
+                if (target.m_slotLevel.has_value()) parts.Add(KEY_SLOT, MakeNumber(*target.m_slotLevel));  // 바꾼 슬롯 레벨
+                engravings.push_back(JSONValue::CreateObject(std::move(parts.m_keys), std::move(parts.m_values)));  // 객체 추가
+            }
+            addArray(KEY_ENGRAVINGS, std::move(engravings));  // 각인 목표 묶음
+
+            std::vector<JSONValue> cores;  // 코어 목표 JSON 목록
+            for (const CombatArkCoreTarget& target : phase.m_arkCoreTargets)  // 코어 목표마다
+            {
+                ObjectParts parts;  // 객체 칸 목록
+                parts.Add(KEY_INDEX, MakeNumber(target.m_slotIndex));  // 코어 칸 번호
+                parts.Add(KEY_NAME, MakeString(target.m_name));  // 코어 이름
+                if (target.m_grade.has_value()) parts.Add(KEY_GRADE, MakeNumber(static_cast<int>(*target.m_grade)));  // 바꾼 등급
+                if (target.m_points.has_value()) parts.Add(KEY_POINTS, MakeNumber(*target.m_points));  // 바꾼 포인트
+                cores.push_back(JSONValue::CreateObject(std::move(parts.m_keys), std::move(parts.m_values)));  // 객체 추가
+            }
+            addArray(KEY_ARK_CORES, std::move(cores));  // 코어 목표 묶음
+
+            std::vector<JSONValue> gems;  // 젬 효과 목표 JSON 목록
+            for (const CombatArkGemTarget& target : phase.m_arkGemTargets) gems.push_back(MakeObject({ { KEY_NAME, MakeString(target.m_name) }, { KEY_LEVEL, MakeNumber(target.m_level) } }));  // 효과 이름 · 레벨 합
+            addArray(KEY_ARK_GEMS, std::move(gems));  // 젬 효과 목표 묶음
+        }
+
         // 2부 목표 묶음 읽기 (타입이 다른 칸 · 모르는 키는 건너뜀 → 예외 없음)
         [[nodiscard]] CombatPhaseSettings ReadPhase(const JSONValue& root)
         {
@@ -302,6 +395,7 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
                 target.m_stage = *stage;  // 목표 단계 기록
                 phase.m_refineTargets.push_back(std::move(target));  // 부위 목표 추가
             }
+            ReadSetupTargets(root, phase);  // 각인 · 아크 그리드 목표
             return phase;  // 2부 목표 반환
         }
 
@@ -340,6 +434,7 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
             values.push_back(JSONValue::CreateArray(std::move(polish)));  // 연마 목표 값
             keys.emplace_back(KEY_REFINE);  // 슬롯 재련 목표 키
             values.push_back(JSONValue::CreateArray(std::move(refine)));  // 슬롯 재련 목표 값
+            WriteSetupTargets(phase, keys, values);  // 각인 · 아크 그리드 목표 (바꾼 것만)
             return JSONValue::CreateObject(std::move(keys), std::move(values));  // 2부 목표 객체 반환
         }
     }

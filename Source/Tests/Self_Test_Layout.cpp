@@ -12,6 +12,11 @@ import LostArkMultiTool.Services.EnchantScrollSearchService;  // 주문서 한 �
 import LostArkMultiTool.Views.AccessoryFinderView;  // 주문서 탭
 import LostArkMultiTool.Views.ArkGemFinderView;  // 젬 탭
 import LostArkMultiTool.Views.CombatSimulatorView;  // 전투력 탭
+import LostArkMultiTool.Views.CombatPhaseEditor;  // 각인 · 아크 그리드 카드 행 (실제 글자)
+import LostArkMultiTool.Core.CombatPhaseModel;  // 카드 행을 만드는 시험 상태
+import LostArkMultiTool.Models.CombatExtraState;  // 코어 등급
+import LostArkMultiTool.Views.DX11Renderer;  // 실제 글꼴 너비 재기
+import LostArkMultiTool.Views.OverlayWindow;  // 숨은 창 (렌더러 생성용)
 import LostArkMultiTool.Views.EngravingFinderView;  // 유각 탭
 import LostArkMultiTool.Views.FinderViewBase;  // 그리기 · 입력 공통 바탕
 import LostArkMultiTool.Views.GemFinderView;  // 보석 탭
@@ -337,6 +342,21 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
             return view;   // 화면
         }
 
+        // 각인 · 아크 그리드 카드의 실제 행 (가장 긴 글자가 나오는 상태: 계산 제외 · 긴 코어 이름 · 가장 큰 합계)
+        [[nodiscard]] std::vector<Views::CombatListRow> MakeSetupRows()   // 각인 · 그리드 행
+        {
+            Core::PhaseCombatState current;   // 현재 상태
+            current.m_engravings.push_back(Core::PhaseEngraving{ "마나 효율 증가", 4, 7, true });    // 유물 (바꿈)
+            current.m_engravings.push_back(Core::PhaseEngraving{ "안정된 상태", 4, 7, false });      // 계산 제외
+            current.m_arkCores.push_back(Core::PhaseArkCore{ 0, "여명이 세상을 깨우는 순간", Models::ArkCoreGrade::CORE_ANCIENT, 20 });   // 긴 이름
+            current.m_arkCores.push_back(Core::PhaseArkCore{ 1, "재빠른 공격", Models::ArkCoreGrade::CORE_LEGENDARY, 14 });               // 계산 제외
+            current.m_arkGemLevels.fill(120);   // 가장 큰 레벨 합
+            Core::PhaseCombatState target{ current };   // 목표
+            static_cast<void>(Core::ApplyEngraving(target.m_engravings[0], 3, 6));   // 바뀐 각인 (강조)
+            static_cast<void>(Core::ApplyArkCore(target.m_arkCores[0], Models::ArkCoreGrade::CORE_RELIC, 19));   // 바뀐 코어 (강조)
+            return Views::CombatPhaseEditor{}.BuildSetupRows(current, target);   // 앱과 같은 행
+        }
+
         [[nodiscard]] std::unique_ptr<Views::FinderViewBase> MakeCombatTab(Core::Platform& platform)   // 전투력 탭
         {
             constexpr std::size_t GEAR_ROWS{ 16 };    // 장비 수
@@ -357,6 +377,7 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
             view->ShowCard(Views::CombatCard::CARD_ARK_GRID, makeList(Views::CombatRowKind::ROW_NUMBER));    // 연마 효과
             view->ShowCard(Views::CombatCard::CARD_BRACELET, makeList(Views::CombatRowKind::ROW_INFO));      // 계산 제외
             view->ShowCard(Views::CombatCard::CARD_PASSIVE, makeList(Views::CombatRowKind::ROW_INFO));       // 계산 내역
+            view->ShowCard(Views::CombatCard::CARD_ENGRAVING, MakeSetupRows());                              // 각인 · 아크 그리드
             Views::CombatEfficiencyRow rank;   // 순위 행
             rank.m_rank = L"1";   // 순위
             rank.m_name = L"귀걸이 2 옵션 다시 뽑기 (평균)";   // 가장 긴 이름
@@ -377,6 +398,15 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
             const std::optional<Core::RectF> gear{ FindTabCard(marks, cards, L"장비 · 위상 · 연마 (16부위)") };   // 장비 카드
             const std::optional<Core::RectF> enchant{ FindTabCard(marks, cards, L"마력 주입 효과") };   // 마력 주입 효과 카드
             if (!rank || !gear || !enchant) return std::format("카드 못 찾음 (순위 {} · 장비 {} · 마력 주입 {})", rank.has_value(), gear.has_value(), enchant.has_value());   // 제목 없음
+            const std::optional<Core::RectF> polish{ FindTabCard(marks, cards, L"연마 효과") };                // 연마 효과 카드
+            const std::optional<Core::RectF> setup{ FindTabCard(marks, cards, L"각인 · 아크 그리드") };        // 각인 · 아크 그리드 카드
+            const std::optional<Core::RectF> breakdown{ FindTabCard(marks, cards, L"계산 내역") };             // 계산 내역 카드
+            if (width >= TAB_WIDTHS.back())   // 넓은 창: 연마 | 각인 · 그리드, 그 아래 계산 내역
+            {
+                if (!polish || !setup || !breakdown) return std::format("카드 못 찾음 (연마 {} · 각인 {} · 내역 {})", polish.has_value(), setup.has_value(), breakdown.has_value());   // 제목 없음
+                const bool isPair{ std::abs(polish->m_top - setup->m_top) < TAB_EDGE_TOLERANCE && setup->m_left >= polish->m_right - TAB_EDGE_TOLERANCE };   // 나란한지
+                if (!isPair || breakdown->m_top < setup->m_bottom - TAB_EDGE_TOLERANCE) return std::format("연마 | 각인 나란함 {} · 내역 위 {:.0f} · 각인 아래 {:.0f}", isPair, breakdown->m_top, setup->m_bottom);   // 어긋남
+            }
             const float rankWidth{ rank->m_right - rank->m_left };   // 순위 너비
             const float gearWidth{ gear->m_right - gear->m_left };   // 장비 너비
             const bool isSideBySide{ std::abs(gear->m_top - enchant->m_top) < TAB_EDGE_TOLERANCE && enchant->m_left >= gear->m_right - TAB_EDGE_TOLERANCE };   // 나란한지
@@ -397,7 +427,50 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         CheckTabLayout(reporter, "강화책", 3, MakeBookTab);           // 히어로 · 표 · 요약
         CheckTabLayout(reporter, "주문서", 2, MakeScrollTab);         // 히어로 · 표
         CheckTabLayout(reporter, "젬", 6, MakeArkGemTab);             // 히어로 · 표 · 계산기 · 그래프 둘 · 요약
-        CheckTabLayout(reporter, "전투력", 8, MakeCombatTab, CheckCombatCards);   // 히어로 · 순위 · 보석 · 장비 · 목록 4
+        CheckTabLayout(reporter, "전투력", 9, MakeCombatTab, CheckCombatCards);   // 히어로 · 순위 · 보석 · 장비 · 목록 5 (각인 · 아크 그리드 추가)
+    }
+
+    // ===== 각인 · 아크 그리드 카드 글자 (화면이 준 칸 너비 ≥ 실제 글꼴 너비) =====
+    void CheckSetupCardText(Reporter& reporter)   // 글자 잘림 검사 본체
+    {
+        constexpr float TALL_HEIGHT{ 3600.0f };      // 모든 카드가 보이는 본문 높이 (가짜 화면 안)
+        constexpr float MEASURE_WIDTH{ 2000.0f };    // 줄바꿈 없이 재는 너비
+        const std::vector<Views::CombatListRow> rows{ MakeSetupRows() };   // 카드에 넣는 행
+        std::vector<std::wstring> texts;             // 칸에 나와야 하는 글자
+        for (const Views::CombatListRow& row : rows) texts.insert(texts.end(), { row.m_label, row.m_current, row.m_target });   // 세 칸
+        try   // 렌더러를 못 만들면 실패 기록
+        {
+            Views::OverlayWindow window;             // 숨은 창
+            Views::DX11Renderer renderer{ window.GetNativeHandle(), window.GetDPI(), Views::SurfaceMode::SURFACE_TRANSPARENT };   // 실제 글자 재기
+            const Core::TextStyle style{ Views::Theme::FONT_SIZE_NORMAL, Core::FontWeight::BOLD };   // 표 칸 글자 (강조 행 = 굵게)
+            FakeClipboardPlatform platform{ L"" };   // 가짜 운영체제
+            bool isFit{ true };                      // 모두 들어감
+            std::string detail;                      // 처음 어긋난 곳
+            float tightest{ MEASURE_WIDTH };         // 가장 빠듯한 여유
+            for (const float width : TAB_WIDTHS)     // 본문 폭마다
+            {
+                const std::unique_ptr<Views::FinderViewBase> view{ MakeCombatTab(platform) };   // 화면
+                TabProbeRenderer probe;              // 칸 영역 기록
+                view->Render(probe, Core::RectF{ TAB_CONTENT_LEFT, TAB_CONTENT_TOP, TAB_CONTENT_LEFT + width, TAB_CONTENT_TOP + TALL_HEIGHT });   // 그리기
+                const std::vector<Core::RectF> cards{ GetTabCards(probe.m_marks) };   // 카드
+                const std::optional<Core::RectF> setup{ FindTabCard(probe.m_marks, cards, L"각인 · 아크 그리드") };   // 각인 · 그리드 카드
+                if (!setup) { isFit = false; detail = std::format("{:.0f} 카드 없음", width); break; }   // 카드 없음
+                for (const std::wstring& text : texts)   // 글자마다
+                {
+                    const auto found{ std::ranges::find_if(probe.m_marks, [&](const TabProbeRenderer::Mark& mark) { return mark.m_text == text && mark.m_rect.m_left >= setup->m_left   // 이 카드 안의 같은 글자
+                        && mark.m_rect.m_right <= setup->m_right && mark.m_rect.m_top >= setup->m_top && mark.m_rect.m_bottom <= setup->m_bottom + TAB_EDGE_TOLERANCE; }) };   // 카드 영역
+                    const float need{ renderer.MeasureString(text, style, MEASURE_WIDTH).m_width };   // 실제 너비
+                    const float room{ found == probe.m_marks.end() ? 0.0f : found->m_rect.m_right - found->m_rect.m_left };   // 칸 안 글자 너비
+                    tightest = std::min(tightest, room - need);   // 여유
+                    if (room + TAB_EDGE_TOLERANCE >= need) continue;   // 들어감
+                    if (isFit) detail = std::format("폭 {:.0f} · 글자 {}개 중 {}번째 · 필요 {:.1f} · 칸 {:.1f}", width, texts.size(), &text - texts.data() + 1, need, room);   // 처음 실패
+                    isFit = false;   // 실패
+                }
+            }
+            reporter.Check(isFit, "각인 · 아크 그리드 카드 · 폭 916/1100/1440 · 이름 · 현재 · 목표 글자가 칸 안 (실제 글꼴, 굵게)",   // 결과 판정
+                detail.empty() ? std::format("행 {} · 가장 빠듯한 여유 {:.1f}", rows.size(), tightest) : detail);   // 결과
+        }
+        catch (const std::exception& error) { reporter.Check(false, "각인 · 아크 그리드 카드 글자", error.what()); }   // 렌더러 실패
     }
 
     // ===== 보석 "다음 레벨까지" 차액 표시 (계산은 매니저의 비공개 함수라 화면에 넘긴 값이 어떻게 그려지는지만 확인) =====

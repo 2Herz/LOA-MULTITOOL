@@ -2,6 +2,7 @@ module LostArkMultiTool.Views.CombatSimulatorTargets;  // 전투력 시뮬레이
 
 import std;  // 표준 라이브러리 모듈 가져오기
 import LostArkMultiTool.Core.CombatPhaseModel;  // 2부 전투력 상대 모델 가져오기
+import LostArkMultiTool.Models.CombatExtraState;  // 아크 그리드 젬 효과 이름 · 코어 등급 가져오기
 import LostArkMultiTool.Models.CombatPhaseData;  // 2부 수치 데이터 가져오기 (위상 · 보석 범위)
 import LostArkMultiTool.Services.CombatSimulatorStore;  // 전투력 시뮬레이터 저장소 가져오기
 
@@ -14,6 +15,59 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         // 연마 목표 저장 키 (PolishKind 순서, 저장 파일 "Phase2.Polish[].Lines")
         constexpr std::array<std::string_view, Data::POLISH_KIND_COUNT> POLISH_KIND_KEYS{
             "WEAPON_ATTACK_PERCENT", "BASE_ATTACK", "MAIN_STAT", "MAX_MANA", "MAX_HEALTH", "STAGGER", "SPECIAL" };
+
+        // 각인 · 코어 · 젬 효과 목표 복원 (같은 이름 · 같은 칸일 때만, 계산 제외 항목은 Apply 함수가 거름)
+        void RestoreSetup(const Services::CombatPhaseSettings& phase, Core::PhaseCombatState& target)  // 각인 · 아크 그리드 목표 복원
+        {
+            for (const Services::CombatEngravingTarget& saved : phase.m_engravingTargets)  // 저장된 각인마다
+            {
+                const auto found{ std::ranges::find(target.m_engravings, saved.m_name, &Core::PhaseEngraving::m_name) };  // 같은 이름의 각인 찾기
+                if (found == target.m_engravings.end()) continue;  // 각인을 바꿨으면 건너뜀
+                (void)Core::ApplyEngraving(*found, saved.m_bookLevel.value_or(found->m_bookLevel), saved.m_slotLevel.value_or(found->m_slotLevel));  // 저장된 칸만 목표로 (없는 칸은 현재 유지)
+            }
+            for (const Services::CombatArkCoreTarget& saved : phase.m_arkCoreTargets)  // 저장된 코어마다
+            {
+                const auto found{ std::ranges::find_if(target.m_arkCores, [&saved](const Core::PhaseArkCore& core) { return core.m_slotIndex == static_cast<std::size_t>(saved.m_slotIndex) && core.m_name == saved.m_name; }) };  // 같은 칸 · 같은 이름의 코어 찾기
+                if (found == target.m_arkCores.end()) continue;  // 코어를 바꿨으면 건너뜀
+                (void)Core::ApplyArkCore(*found, saved.m_grade.value_or(found->m_grade), saved.m_points.value_or(found->m_points));  // 저장된 칸만 목표로
+            }
+            if (!Core::HasArkGems(target)) return;  // 젬 정보가 없으면 젬 목표는 복원하지 않음 (아직 현재 값 그대로라 여기서 판단)
+            for (const Services::CombatArkGemTarget& saved : phase.m_arkGemTargets)  // 저장된 젬 효과마다
+            {
+                const auto name{ std::ranges::find(Models::ARK_GEM_EFFECT_NAMES, std::string_view{ saved.m_name }) };  // 효과 이름 찾기
+                if (name == Models::ARK_GEM_EFFECT_NAMES.end()) continue;  // 모르는 효과면 건너뜀
+                (void)Core::ApplyArkGemLevel(target, static_cast<std::size_t>(std::distance(Models::ARK_GEM_EFFECT_NAMES.begin(), name)), saved.m_level);  // 목표 레벨 합으로 (역할에 안 맞는 효과는 그대로)
+            }
+        }
+
+        // 각인 · 코어 · 젬 효과 목표 저장 (현재와 다른 칸만)
+        void StoreSetup(const Core::PhaseCombatState& current, const Core::PhaseCombatState& target, Services::CombatPhaseSettings& phase)  // 각인 · 아크 그리드 목표 저장
+        {
+            const auto changed{ [](const auto& now, const auto& goal) { return goal != now ? std::optional{ goal } : std::nullopt; } };  // 바뀐 값만 남기는 람다
+
+            phase.m_engravingTargets.clear();  // 다시 만듦
+            for (std::size_t index{}; index < target.m_engravings.size() && index < current.m_engravings.size(); ++index)  // 각인마다
+            {
+                const Core::PhaseEngraving& now{ current.m_engravings[index] };   // 현재 각인
+                const Core::PhaseEngraving& goal{ target.m_engravings[index] };   // 목표 각인
+                if (goal != now) phase.m_engravingTargets.push_back(Services::CombatEngravingTarget{ goal.m_name, changed(now.m_bookLevel, goal.m_bookLevel), changed(now.m_slotLevel, goal.m_slotLevel) });  // 바뀐 칸 저장
+            }
+
+            phase.m_arkCoreTargets.clear();  // 다시 만듦
+            for (std::size_t index{}; index < target.m_arkCores.size() && index < current.m_arkCores.size(); ++index)  // 코어마다
+            {
+                const Core::PhaseArkCore& now{ current.m_arkCores[index] };   // 현재 코어
+                const Core::PhaseArkCore& goal{ target.m_arkCores[index] };   // 목표 코어
+                if (goal != now) phase.m_arkCoreTargets.push_back(Services::CombatArkCoreTarget{ static_cast<int>(goal.m_slotIndex), goal.m_name, changed(now.m_grade, goal.m_grade), changed(now.m_points, goal.m_points) });  // 바뀐 칸 저장
+            }
+
+            phase.m_arkGemTargets.clear();  // 다시 만듦
+            for (std::size_t index{}; index < target.m_arkGemLevels.size(); ++index)  // 젬 효과마다
+            {
+                if (target.m_arkGemLevels[index] == current.m_arkGemLevels[index]) continue;  // 안 바꾼 효과는 저장하지 않음
+                phase.m_arkGemTargets.push_back(Services::CombatArkGemTarget{ std::string{ Models::ARK_GEM_EFFECT_NAMES[index] }, target.m_arkGemLevels[index] });  // 효과 이름 · 목표 레벨 합
+            }
+        }
     }
 
     bool IsGemLevelInRange(int level) noexcept  // 보석 레벨이 허용 범위 안인지 검사
@@ -81,6 +135,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             const Core::PhaseRefinePart now{ part };  // 현재 부위 복사
             Core::ApplyRefineStage(part, now, saved.m_stage);  // 목표 단계로
         }
+        RestoreSetup(phase, target);  // 각인 · 아크 그리드 목표
     }
 
     // 목표 → 2부 저장 설정 (현재와 다른 값만 → 게임에서 올린 뒤 다시 조회해도 낮은 옛 목표로 덮지 않음)
@@ -134,5 +189,6 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             const Core::PhaseRefinePart& goal{ target.m_refineParts[index] };  // 목표 부위
             if (goal.m_stage != current.m_refineParts[index].m_stage) phase.m_refineTargets.push_back(Services::CombatRefineTarget{ goal.m_type, goal.m_stage });  // 바뀐 단계 저장
         }
+        StoreSetup(current, target, phase);  // 각인 · 아크 그리드 목표
     }
 }

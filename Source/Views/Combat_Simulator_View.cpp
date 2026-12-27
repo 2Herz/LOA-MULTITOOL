@@ -36,14 +36,16 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::size_t LIST_CURRENT_COLUMN{ 1 };  // 현재 열 번호
         constexpr std::size_t LIST_TARGET_COLUMN{ 2 };  // 목표 열 번호
         constexpr std::array<std::wstring_view, LIST_COLUMN_COUNT> LIST_HEADERS{ L"항목", L"현재", L"목표" };  // 목록형 표 머리글
-        constexpr std::array<float, LIST_COLUMN_COUNT> LIST_WEIGHTS{ 84.0f, 276.0f, 292.0f };  // 고치는 카드 열 너비 ("3줄 (특수)" 63 · "스킬 피해 지원 최하급 +0.37% (계산 제외)" 보통 255 · 굵게 272 + 여백 20)
-        constexpr std::array<std::wstring_view, CARD_COUNT> CARD_TITLES{  // 카드 제목 목록 (2부: 마력 주입 · 연마 · 계산 제외 · 계산 내역)
-            L"마력 주입 효과", L"연마 효과", L"계산 제외", L"계산 내역" };
+        using ListWeights = std::array<float, LIST_COLUMN_COUNT>;  // 목록형 표 열 너비 묶음
+        constexpr ListWeights LIST_WEIGHTS{ 84.0f, 276.0f, 292.0f };  // 마력 주입 · 연마 카드 열 너비 ("3줄 (특수)" 63 · "스킬 피해 지원 최하급 +0.37% (계산 제외)" 보통 255 · 굵게 272 + 여백 20)
+        constexpr ListWeights SETUP_WEIGHTS{ 192.0f, 212.0f, 248.0f };  // 각인 · 아크 그리드 카드 열 너비 (코어 이름 "여명이 세상을 깨우는 순간" 169 · 굵은 합계 "고대 6개 · 17P 초과 18P" · "각인서 4단계 · 슬롯 7레벨" 166 · "계산 제외 (유물 · 고대 17P 이상만)" 222 + 여백 21, 합 652)
+        constexpr std::array<std::wstring_view, CARD_COUNT> CARD_TITLES{  // 카드 제목 목록 (2부: 마력 주입 · 연마 · 계산 제외 · 계산 내역 · 각인과 아크 그리드)
+            L"마력 주입 효과", L"연마 효과", L"계산 제외", L"계산 내역", L"각인 · 아크 그리드" };  // CombatCard 순서
         constexpr std::array<std::wstring_view, CARD_COUNT> CARD_EMPTY_TEXTS{  // 조회 전에 표 대신 보여 줄 안내
-            L"캐릭터를 조회하면 부위마다 마력 주입 3줄이 나와요.", L"캐릭터를 조회하면 부위마다 연마 줄이 나와요.", L"캐릭터를 조회하면 계산에 넣지 않은 효과가 나와요.", L"캐릭터를 조회하면 반영한 효과와 배율이 나와요." };   // 카드 제목과 같은 순서
-        constexpr std::array<std::wstring_view, CARD_COUNT> CARD_HINTS{ L"줄을 고르면 위에서 변경", L"번뜩임 값으로 바꿔 보기", L"전투력 계산에 넣지 않음", L"현재 → 목표" };  // 카드 머리말 오른쪽 안내
+            L"캐릭터를 조회하면 부위마다 마력 주입 3줄이 나와요.", L"캐릭터를 조회하면 부위마다 연마 줄이 나와요.", L"캐릭터를 조회하면 계산에 넣지 않은 효과가 나와요.", L"캐릭터를 조회하면 반영한 효과와 배율이 나와요.", L"캐릭터를 조회하면 각인 · 코어 · 젬 효과가 나와요." };   // 카드 제목과 같은 순서
+        constexpr std::array<std::wstring_view, CARD_COUNT> CARD_HINTS{ L"줄을 고르면 위에서 변경", L"번뜩임 값으로 바꿔 보기", L"전투력 계산에 넣지 않음", L"현재 → 목표", L"추정 계수로 계산" };  // 카드 머리말 오른쪽 안내
 
-        constexpr std::array<bool, CARD_COUNT> IS_READ_ONLY_CARD{ false, false, true, true };  // 고칠 것이 없는 카드인지 (계산 제외 · 계산 내역)
+        constexpr std::array<bool, CARD_COUNT> IS_READ_ONLY_CARD{ false, false, true, true, false };  // 고칠 것이 없는 카드인지 (계산 제외 · 계산 내역)
         constexpr std::wstring_view LIST_EMPTY_FORMAT{ L"{} · {}" };  // 줄이 없다는 안내 행 하나뿐일 때 "연마 효과 줄 없음 · T4 고대 장비부터 줄이 열려요"
 
         // ===== 골드당 전투력 순위 표 =====
@@ -82,7 +84,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view KPI_ITEM_LEVEL_LABEL{ L"아이템 레벨" };  // KPI 아이템 레벨 (2부 화면은 연마 단계를 바꾸지 않아서 현재 값)
         constexpr std::wstring_view KPI_TOP_LABEL{ L"1위 1%당 골드" };  // KPI 순위 1위 항목의 1%당 골드
         constexpr std::wstring_view NO_VALUE_TEXT{ L"-" };  // KPI 값 없음
-        constexpr std::wstring_view NOTE_TEXT{ L"※ 추정치예요. 2부 전투력 공식은 비공개라 실제 전투력(API)에 '바꾼 뒤 배율 ÷ 지금 배율'을 곱해요. 장비를 실제로 바꾼 캐릭터로 맞춰 본 오차는 보통 0.2%, 크면 1% 안팎이에요. 아이템 레벨 1740 미만은 확인하지 못했어요. 넣지 않은 효과는 '계산 제외' 카드에 있어요." };  // 2부 추정치 안내 문구 (오차 = 딜러 358명 · 서포터 40명 검증, 추가 안내까지 두 줄 안에 들어가게 짧게)
+        constexpr std::wstring_view NOTE_TEXT{ L"※ 추정치예요. 2부 전투력 공식은 비공개라 실제 전투력(API)에 '바꾼 뒤 배율 ÷ 지금 배율'을 곱해요. 장비를 실제로 바꾼 캐릭터로 맞춰 본 오차는 보통 0.2%, 크면 1% 안팎이에요. 아이템 레벨 1740 미만은 확인하지 못했어요. 각인 · 아크 그리드는 추정 계수로 계산해요. 넣지 않은 효과는 '계산 제외' 카드에 있어요." };  // 2부 추정치 안내 문구 (오차 = 딜러 358명 · 서포터 40명 검증, 추가 안내까지 두 줄 안에 들어가게 짧게)
         constexpr std::wstring_view NOTE_EXTRA_SEPARATOR{ L" " };  // 안내 문구와 추가 안내 사이 구분 글자
 
         // 안내 문구 전체 글자 (추정치 안내 + 필요할 때 추가 안내)
@@ -109,7 +111,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr float GEM_TARGET_BOX_WIDTH{ 160.0f };  // 보석 전체 목표 선택 상자 너비 ("개별 설정" 61 + 여백 · 화살표 40, 위 이름 118)
         constexpr float STATUS_MIN_WIDTH{ 340.0f };  // 상태 글자 최소 너비 (가장 긴 상태 549가 두 줄에 들어감, 모자라면 다음 줄로)
         constexpr float STATUS_WEIGHT{ 1.0f };  // 남는 너비는 상태 글자가 모두 가져감
-        constexpr float FACTOR_LINE_HEIGHT{ 20.0f };  // 배율 내역 한 줄 높이 (요소 5개 모두 표시 805 → 본문 852에 한 줄)
+        constexpr float FACTOR_LINE_HEIGHT{ 20.0f };  // 배율 내역 한 줄 높이 (요소 7개가 모두 바뀌면 1030 → 본문 852에서는 두 줄로 늘어남)
         constexpr float NOTE_MIN_HEIGHT{ 36.0f };  // 추정 안내 · 순위 안내 최소 높이 (두 줄)
         constexpr float SUMMARY_MIN_HEIGHT{ 20.0f };  // 보석 요약 최소 높이 (한 줄)
         constexpr float HINT_HEIGHT{ 36.0f };  // 선택한 행 안내 높이 (두 줄: 가장 긴 안내 661 → 카드 안쪽 632 두 줄)
@@ -177,13 +179,13 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         }
 
         // 목록형 카드 표 열 (모두 왼쪽 정렬: 문구가 길어서)
-        [[nodiscard]] std::vector<UI::GridColumn> MakeListColumns()  // 목록형 카드 표 열 만들기
+        [[nodiscard]] std::vector<UI::GridColumn> MakeListColumns(const ListWeights& weights)  // 목록형 카드 표 열 만들기
         {
             std::vector<UI::GridColumn> columns;  // 열 목록
             columns.reserve(LIST_COLUMN_COUNT);  // 열 개수만큼 메모리 미리 확보
             for (std::size_t column{}; column < LIST_COLUMN_COUNT; ++column)  // 열마다
             {
-                columns.push_back(UI::GridColumn{ std::wstring{ LIST_HEADERS[column] }, LIST_WEIGHTS[column], Core::TextAlign::LEADING });  // 머리글 · 너비 비율 · 왼쪽 정렬로 열 추가
+                columns.push_back(UI::GridColumn{ std::wstring{ LIST_HEADERS[column] }, weights[column], Core::TextAlign::LEADING });  // 머리글 · 너비 비율 · 왼쪽 정렬로 열 추가
             }
             return columns;  // 열 목록 반환
         }
@@ -342,7 +344,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             card.m_panel = Panel{ Core::RectF{}, std::wstring{ CARD_TITLES[index] }, std::wstring{ CARD_HINTS[index] } };  // 카드 상자 초기화
             card.m_combo = &m_host.Emplace<UI::ComboBox>();  // 선택 상자 생성
             card.m_hint = &m_host.Emplace<UI::Label>(std::wstring{ HINT_DEFAULT_TEXT }, NOTE_TEXT_STYLE, Theme::MUTED_TEXT_COLOR);  // 선택한 행 안내 글자 생성
-            card.m_grid = &m_host.Emplace<UI::Grid>(platform, MakeListColumns(), 0);  // 목록 표 생성
+            card.m_grid = &m_host.Emplace<UI::Grid>(platform, MakeListColumns(index == static_cast<std::size_t>(CombatCard::CARD_ENGRAVING) ? SETUP_WEIGHTS : LIST_WEIGHTS), 0);  // 목록 표 생성
 
             card.m_grid->SetRowHeight(Theme::GRID_ROW_HEIGHT_COMPACT);  // 낮은 행 (읽기 전용 표는 채울 때 줄 수에 맞춤)
             card.m_combo->SetEnabled(false);  // 처음에는 선택 상자 비활성
@@ -712,8 +714,9 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         card.m_combo->SetItems(isChoice ? row->m_choices : std::vector<std::wstring>{});  // 선택 행이면 선택지 설정, 아니면 비움
         card.m_combo->SetSelectedIndex(isChoice ? row->m_selectedChoice : std::nullopt);  // 선택 행이면 현재 목표 선택지 표시
         card.m_combo->SetEnabled(isChoice);  // 선택 행일 때만 선택 상자 활성
-        card.m_hint->SetText(isChoice ? std::format(HINT_CHOICE_FORMAT, row->m_label, row->m_current, row->m_target)  // 안내 글자: 선택 행 / 숫자 행 서식 구분
-            : std::format(HINT_NUMBER_FORMAT, row->m_label, row->m_current, row->m_target));
+        const bool isNumber{ row->m_kind == CombatRowKind::ROW_NUMBER };  // 숫자 입력 행 여부
+        card.m_hint->SetText(isNumber ? std::format(HINT_NUMBER_FORMAT, row->m_label, row->m_current, row->m_target)  // 안내 글자: 숫자 행만 입력 방법을 덧붙임
+            : std::format(HINT_CHOICE_FORMAT, row->m_label, row->m_current, row->m_target));  // 선택 행 · 계산 제외 행
     }
 
     // 선택 상자에서 고름 → 선택한 행의 선택지 글자를 알림
@@ -760,7 +763,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         if (const auto onSearch{ m_onSearch }) onSearch(m_nameBox.GetText());  // 등록된 콜백이 있으면 이름을 알림
     }
 
-    // 입력 줄 → 히어로 띠 → 배율 내역 → 순위 | 보석 → 장비 | 마력 주입 → 연마 | 계산 내역 → 계산 제외 → 추정 안내
+    // 입력 줄 → 히어로 띠 → 배율 내역 → 순위 | 보석 → 장비 | 마력 주입 → 연마 | 각인 · 아크 그리드 → 계산 내역 → 계산 제외 → 추정 안내
     float CombatSimulatorView::PlacePage(Core::RectF area, [[maybe_unused]] float viewHeight)
     {
         const float width{ area.m_right - area.m_left };  // 본문 너비
@@ -792,6 +795,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         ListCard& polishCard{ m_cards[static_cast<std::size_t>(CombatCard::CARD_ARK_GRID)] };  // 연마 효과
         ListCard& excludedCard{ m_cards[static_cast<std::size_t>(CombatCard::CARD_BRACELET)] };  // 계산 제외
         ListCard& breakdownCard{ m_cards[static_cast<std::size_t>(CombatCard::CARD_PASSIVE)] };  // 계산 내역
+        ListCard& setupCard{ m_cards[static_cast<std::size_t>(CombatCard::CARD_ENGRAVING)] };  // 각인 · 아크 그리드
         if (width >= TWO_COLUMN_MIN_WIDTH)  // 넓으면 두 칸씩 (아래를 맞춤)
         {
             const auto takeRow{ [&area](float height) { return PageLayout::SplitColumns(PageLayout::TakeTop(area, height), TWO_COLUMNS, PageLayout::CARD_GAP); } };  // 한 줄을 두 칸으로
@@ -799,15 +803,16 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             const std::vector<Core::RectF> upper{ takeRow(std::max(GetGearHeight(), GetListHeight(enchantCard, columnWidth))) };  // 장비 | 마력 주입 효과
             PlaceGearCard(upper.front());  // 장비 카드
             PlaceListCard(enchantCard, upper.back());  // 마력 주입 효과 카드
-            const std::vector<Core::RectF> lower{ takeRow(std::max(GetListHeight(polishCard, columnWidth), GetListHeight(breakdownCard, columnWidth))) };  // 연마 효과 | 계산 내역
+            const std::vector<Core::RectF> lower{ takeRow(std::max(GetListHeight(polishCard, columnWidth), GetListHeight(setupCard, columnWidth))) };  // 연마 효과 | 각인 · 아크 그리드
             PlaceListCard(polishCard, lower.front());  // 연마 효과 카드
-            PlaceListCard(breakdownCard, lower.back());  // 계산 내역 카드
+            PlaceListCard(setupCard, lower.back());  // 각인 · 아크 그리드 카드
         }
         else  // 좁으면 한 줄에 하나씩
         {
             PlaceGearCard(PageLayout::TakeTop(area, GetGearHeight()));  // 장비 카드
-            for (ListCard* card : { &enchantCard, &polishCard, &breakdownCard }) PlaceListCard(*card, PageLayout::TakeTop(area, GetListHeight(*card, width)));  // 마력 주입 · 연마 · 계산 내역
+            for (ListCard* card : { &enchantCard, &polishCard, &setupCard }) PlaceListCard(*card, PageLayout::TakeTop(area, GetListHeight(*card, width)));  // 마력 주입 · 연마 · 각인과 아크 그리드
         }
+        PlaceListCard(breakdownCard, PageLayout::TakeTop(area, GetListHeight(breakdownCard, width)));  // 계산 내역 (행이 많아 한 줄 전체)
         PlaceListCard(excludedCard, PageLayout::TakeTop(area, GetListHeight(excludedCard, width)));  // 계산 제외 (이유가 길어 늘 한 줄 전체)
 
         const Core::RectF noteBounds{ PageLayout::TakeTop(area, GetTextHeight(m_noteLabel, width, NOTE_MIN_HEIGHT)) };  // 추정 안내

@@ -128,7 +128,7 @@
   <header>
     <div>
       <h1>로스트아크 멀티툴 구조도</h1>
-      <div class="sub">C++23 모듈 · v1.21.0 · Win32 + Direct3D 11 / Direct2D 자체 UI · Lost Ark Open API · 기준 2026-12-27</div>
+      <div class="sub">C++23 모듈 · v1.22.0 · Win32 + Direct3D 11 / Direct2D 자체 UI · Lost Ark Open API · 기준 2026-12-27</div>
     </div>
     <button class="theme-btn" id="themeBtn" type="button">테마 전환</button>
   </header>
@@ -563,7 +563,7 @@ const MODULES = [
    "LostArkMultiTool.Models.CombatSupporterData"
   ],
   "lines": 32,
-  "cppLines": 1023,
+  "cppLines": 1043,
   "hasCpp": true,
   "filter": "3. 서비스\\15. 전투력\\1. 전투정보실",
   "desc": "무기고 응답 글자가 JSON 형식이 아닐 때 (BOM · 문법 오류 · 숫자 넘침, 문구는 ParseJSONText와 같음)",
@@ -1131,7 +1131,7 @@ const MODULES = [
   "cppImports": [
    "LostArkMultiTool.Models.CombatCoefficientData"
   ],
-  "lines": 185,
+  "lines": 187,
   "cppLines": 181,
   "hasCpp": true,
   "filter": "2. 모델\\1. 데이터\\11. 전투력",
@@ -1151,9 +1151,11 @@ const MODULES = [
   "file": "Combat_Phase_Data.ixx",
   "module": "LostArkMultiTool.Models.CombatPhaseData",
   "imports": [],
-  "cppImports": [],
-  "lines": 136,
-  "cppLines": 330,
+  "cppImports": [
+   "LostArkMultiTool.Models.CombatExtraState"
+  ],
+  "lines": 147,
+  "cppLines": 342,
   "hasCpp": true,
   "filter": "2. 모델\\1. 데이터\\11. 전투력",
   "desc": "2부(12/23) 이후 수치가 공개 · 실측된 효과만 모은 표 (전투력 시뮬레이터 2부 상대 모델이 사용)",
@@ -1173,11 +1175,11 @@ const MODULES = [
    "LostArkMultiTool.Models.CombatExtraState",
    "LostArkMultiTool.Models.CombatPhaseData"
   ],
-  "lines": 39,
-  "cppLines": 490,
+  "lines": 46,
+  "cppLines": 749,
   "hasCpp": true,
   "filter": "4. 뷰\\13. 전투력시뮬레이터",
-  "desc": "2부 목록형 카드 4개의 행 만들기 + 사용자가 고른 선택지를 목표에 반영 (화면 부품을 모름 → 행 글자만 만들어 줌)",
+  "desc": "2부 목록형 카드 5개의 행 만들기 + 사용자가 고른 선택지를 목표에 반영 (화면 부품을 모름 → 행 글자만 만들어 줌)",
   "types": [
    "CombatPhaseEditor"
   ]
@@ -1187,13 +1189,12 @@ const MODULES = [
   "module": "LostArkMultiTool.Core.CombatPhaseModel",
   "imports": [
    "LostArkMultiTool.Models.CharacterArmory",
+   "LostArkMultiTool.Models.CombatExtraState",
    "LostArkMultiTool.Models.CombatPhaseData"
   ],
-  "cppImports": [
-   "LostArkMultiTool.Models.CombatExtraState"
-  ],
-  "lines": 181,
-  "cppLines": 339,
+  "cppImports": [],
+  "lines": 235,
+  "cppLines": 462,
   "hasCpp": true,
   "filter": "1. 코어\\12. 전투력\\1. 계산기",
   "desc": "2부 전투력 시뮬레이터의 상대 모델 (2부 전투력 공식이 공개되지 않아서 절대값을 만들지 않음)",
@@ -1203,9 +1204,9 @@ const MODULES = [
    "PhasePolishLine",
    "PhasePolishPart",
    "PhaseRefinePart",
-   "PhaseCombatState",
-   "PhaseMeasure",
-   "PhaseCombatResult"
+   "PhaseEngraving",
+   "PhaseArkCore",
+   "PhaseCombatState"
   ]
  },
  {
@@ -1260,7 +1261,7 @@ const MODULES = [
    "LostArkMultiTool.Views.CombatSimulatorTargets"
   ],
   "lines": 126,
-  "cppLines": 264,
+  "cppLines": 267,
   "hasCpp": true,
   "filter": "1. 코어\\1. 기반\\7. 매니저\\2. 객체\\9. 전투력 시뮬레이터 매니저",
   "desc": "전투력 시뮬레이터 최상위 매니저 (2부: 캐릭터 무기고 조회 → 목표 슬롯 재련 · 위상 · 마력 주입 줄 · 연마 줄 · 보석 → 예상 전투력 추정)",
@@ -1283,8 +1284,8 @@ const MODULES = [
    "LostArkMultiTool.Core.APPConstants",
    "LostArkMultiTool.Models.CombatPhaseData"
   ],
-  "lines": 106,
-  "cppLines": 481,
+  "lines": 137,
+  "cppLines": 576,
   "hasCpp": true,
   "filter": "3. 서비스\\15. 전투력\\2. 저장",
   "desc": "저장된 부위 목표 하나",
@@ -1294,9 +1295,9 @@ const MODULES = [
    "CombatPhaseSlotTarget",
    "CombatPolishPartTarget",
    "CombatRefineTarget",
-   "CombatPhaseSettings",
-   "CombatSimulatorSettings",
-   "CombatSimulatorStore"
+   "CombatEngravingTarget",
+   "CombatArkCoreTarget",
+   "CombatArkGemTarget"
   ]
  },
  {
@@ -1307,10 +1308,11 @@ const MODULES = [
    "LostArkMultiTool.Services.CombatSimulatorStore"
   ],
   "cppImports": [
+   "LostArkMultiTool.Models.CombatExtraState",
    "LostArkMultiTool.Models.CombatPhaseData"
   ],
   "lines": 22,
-  "cppLines": 139,
+  "cppLines": 195,
   "hasCpp": true,
   "filter": "1. 코어\\1. 기반\\7. 매니저\\2. 객체\\9. 전투력 시뮬레이터 매니저",
   "desc": "전투력 시뮬레이터 목표 상태 ↔ 저장 목표 변환 (상태 없음, 파일 · 화면은 모름)",
@@ -1335,8 +1337,8 @@ const MODULES = [
    "LostArkMultiTool.Views.Theme",
    "LostArkMultiTool.Views.UI.ControlHost"
   ],
-  "lines": 282,
-  "cppLines": 962,
+  "lines": 283,
+  "cppLines": 967,
   "hasCpp": true,
   "filter": "4. 뷰\\13. 전투력시뮬레이터",
   "desc": "장비 표 열 (매니저가 고친 칸을 구분할 때 사용)",
@@ -3798,7 +3800,7 @@ const MODULES = [
    "LostArkMultiTool.Core.SelfTest.Support"
   ],
   "lines": 15,
-  "cppLines": 98,
+  "cppLines": 102,
   "hasCpp": true,
   "filter": "1. 코어\\1. 기반\\4. 시간\\4. 자체검사",
   "desc": "데이터 자체 검사 (실행 파일에 --self-test 인자를 주면 화면 없이 실행 → build_all.bat이 빌드 직후 호출)",
@@ -3811,7 +3813,7 @@ const MODULES = [
    "LostArkMultiTool.Core.SelfTest.Support"
   ],
   "cppImports": [],
-  "lines": 93,
+  "lines": 97,
   "cppLines": 0,
   "hasCpp": false,
   "filter": "1. 코어\\1. 기반\\4. 시간\\4. 자체검사",

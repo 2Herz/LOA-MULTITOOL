@@ -35,6 +35,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         // ===== 2부 카드 (CombatCard 이름은 1부 그대로, 쓰임새만 바뀜) =====
         constexpr CombatCard CARD_ENCHANT{ CombatCard::CARD_ACCESSORY };   // 마력 주입 효과 카드
         constexpr CombatCard CARD_POLISH{ CombatCard::CARD_ARK_GRID };     // 연마 효과 카드
+        constexpr CombatCard CARD_SETUP{ CombatCard::CARD_ENGRAVING };     // 각인 · 아크 그리드 카드
         constexpr CombatCard CARD_EXCLUDED{ CombatCard::CARD_BRACELET };   // 계산 제외 카드
         constexpr CombatCard CARD_BREAKDOWN{ CombatCard::CARD_PASSIVE };   // 계산 내역 카드
 
@@ -178,7 +179,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         if (m_view) m_view->ShowGears(BuildGearRows(GetArmory(), m_current, m_target));  // 화면이 있으면 장비 표 갱신
     }
 
-    // 마력 주입 · 연마 · 계산 제외 카드 (계산 내역 카드는 RefreshResult가 결과와 함께 갱신)
+    // 마력 주입 · 연마 · 각인과 아크 그리드 · 계산 제외 카드 (계산 내역 카드는 RefreshResult가 결과와 함께 갱신)
     void CombatSimulatorManager::RefreshCards()
     {
         if (!m_view) return;  // 화면이 없으면 중단
@@ -187,11 +188,13 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         {
             m_view->ShowCard(CARD_ENCHANT, {});   // 마력 주입 카드 비움
             m_view->ShowCard(CARD_POLISH, {});    // 연마 카드 비움
+            m_view->ShowCard(CARD_SETUP, {});     // 각인 · 아크 그리드 카드 비움
             m_view->ShowCard(CARD_EXCLUDED, {});  // 계산 제외 카드 비움
             return;  // 처리 끝
         }
         m_view->ShowCard(CARD_ENCHANT, m_phaseEditor.BuildEnchantRows(m_current, m_target));  // 마력 주입 효과 카드
         m_view->ShowCard(CARD_POLISH, m_phaseEditor.BuildPolishRows(m_current, m_target));    // 연마 효과 카드
+        m_view->ShowCard(CARD_SETUP, m_phaseEditor.BuildSetupRows(m_current, m_target));      // 각인 · 아크 그리드 카드
         m_view->ShowCard(CARD_EXCLUDED, m_phaseEditor.BuildExcludedRows(*m_armory, m_current));   // 계산 제외 카드
     }
 

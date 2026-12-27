@@ -6,6 +6,7 @@ import LostArkMultiTool.Models.CharacterArmory;
 import LostArkMultiTool.Services.ArmoryParser;
 import LostArkMultiTool.Services.JSONValue;
 import LostArkMultiTool.Models.CombatExtraState;  // 스톤 각인 줄
+import LostArkMultiTool.Core.CombatPhaseModel;  // 해석 값 → 2부 계산 입력
 
 namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
 {
@@ -274,5 +275,46 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         constexpr double BRACELET_MAIN_STAT{ 178668.0 };  // 팔찌 주스탯
         reporter.Check(std::abs(armory.m_totalMainStat - TOTAL_MAIN_STAT) < VALUE_TOLERANCE && armory.m_braceletItem.has_value() && std::abs(armory.m_braceletItem->m_mainStat - BRACELET_MAIN_STAT) < VALUE_TOLERANCE,
             "무기고 2부 · 팔찌 주스탯 3배 버그 (합 1,955,971 · 팔찌 178,668)", std::format("{} · {}", armory.m_totalMainStat, armory.m_braceletItem.has_value() ? armory.m_braceletItem->m_mainStat : -1.0));   // 결과
+    }
+
+    // 2부 각인 슬롯 레벨 · 유물 여부 · 아크 그리드 젬 효과 해석
+    void CheckArmorySetup(Reporter& reporter, const std::filesystem::path& reportPath)   // 각인 · 그리드 해석 검사
+    {
+        // 직접 만든 응답: 유물 아닌 각인 · 슬롯 레벨 없음 · ArkGrid.Effects (모르는 효과 · 문자 레벨 포함)
+        const std::string made{ R"({"ArmoryProfile":{"CombatPower":"1"},"ArmoryEquipment":[],"ArmoryEngraving":{"Effects":[{"Name":"원한","Grade":"전설","Level":2},{"Name":"돌격대장","Grade":"유물","Level":1,"EnhanceLevel":4}]},)"   // 시험 응답 (각인)
+            R"("ArkGrid":{"Slots":[{"Index":2,"Name":"질서의 별 코어 : 시험 코어","Point":18,"Grade":"고대","Gems":[]}],"Effects":[{"Name":"공격력","Level":30},{"Name":"보스 피해","Level":52},{"Name":"아군 피해 강화","Level":7},{"Name":"모름","Level":5},{"Name":"추가 피해","Level":"글자"}]}})" };   // 시험 응답
+        const Models::CharacterArmory armory{ Services::ParseArmory(std::string_view{ made }) };   // 실제 앱 해석기
+        const auto& books{ armory.m_extra.m_books };   // 각인 칸
+        const bool isBooks{ books[0].m_name == "원한" && books[0].m_slotLevel == 0 && !books[0].m_isRelic && books[0].m_level == 2   // 두 각인 값 비교
+            && books[1].m_name == "돌격대장" && books[1].m_slotLevel == 4 && books[1].m_isRelic && books[1].m_level == 1 };   // 등급 · 슬롯 레벨
+        reporter.Check(isBooks, "무기고 2부 · 각인 (전설 = 유물 아님 · EnhanceLevel 없으면 슬롯 0 · 있으면 그 값)", std::format("{} {} · {} {}", books[0].m_slotLevel, books[0].m_isRelic, books[1].m_slotLevel, books[1].m_isRelic));   // 결과
+        constexpr std::array<int, Models::ARK_GEM_EFFECT_COUNT> EXPECTED_LEVELS{ 30, 0, 52, 0, 0, 7 };   // 기대 레벨 합
+        std::string levels;   // 실제 값
+        for (const int level : armory.m_extra.m_arkGemLevels) levels += std::format("{} ", level);   // 기록
+        const Core::PhaseCombatState state{ Core::BuildPhaseState(armory) };   // 계산 입력
+        const bool isState{ state.m_engravings.size() == 2 && !Core::IsEngravingCounted(state.m_engravings[0]) && Core::IsEngravingCounted(state.m_engravings[1])   // 각인 · 각인 대상 여부
+            && state.m_arkCores.size() == 1 && state.m_arkCores[0].m_slotIndex == 2 && state.m_arkCores[0].m_name == "시험 코어" && state.m_arkCores[0].m_points == 18   // 코어 칸 · 이름 · 포인트
+            && state.m_arkCores[0].m_grade == Models::ArkCoreGrade::CORE_ANCIENT && state.m_arkGemLevels == EXPECTED_LEVELS };   // 옮겨진 값
+        reporter.Check(armory.m_extra.m_arkGemLevels == EXPECTED_LEVELS && isState, "무기고 2부 · ArkGrid.Effects 젬 레벨 합 30/0/52/0/0/7 (모르는 효과 · 문자 레벨 건너뜀) · 코어 → 계산 입력",   // 결과
+            std::format("{}· 입력 {}", levels, isState));   // 결과
+
+        // 축소본: 각인 5개의 슬롯 레벨 · 유물 여부
+        const std::optional<std::filesystem::path> fixture{ SecondUpdateFixture::FindFixture(reportPath.parent_path(), SecondUpdateFixture::ARMORY_FILE) };   // 축소본
+        if (!fixture.has_value()) { reporter.Check(true, "무기고 2부 · 각인 슬롯 (건너뜀)", "축소본 없음"); return; }   // 데이터 없는 PC
+        const Models::CharacterArmory sample{ Services::ParseArmory(SecondUpdateFixture::ReadText(*fixture)) };   // 실제 앱 해석기
+        struct SlotCase { std::string_view m_name; int m_slot; int m_book; };   // 기대 각인
+        constexpr std::array<SlotCase, Models::BOOK_COUNT> CASES{ { { "원한", 7, 0 }, { "돌격대장", 7, 0 }, { "질량 증가", 0, 0 }, { "기습의 대가", 0, 0 }, { "아드레날린", 0, 3 } } };   // 축소본 값
+        std::size_t matched{};   // 맞은 수
+        for (std::size_t index{}; index < CASES.size(); ++index)   // 각인마다
+        {
+            const Models::BookState& book{ sample.m_extra.m_books[index] };   // 실제
+            if (book.m_name == CASES[index].m_name && book.m_slotLevel == CASES[index].m_slot && book.m_level == CASES[index].m_book && book.m_isRelic) ++matched;   // 일치
+        }
+        constexpr double FIXTURE_ENGRAVING_FACTOR{ 1.117283 };   // exp(2 × (0.0085 + 6 × 0.0057) + 3 × 0.0085)
+        constexpr double FACTOR_TOLERANCE{ 1e-6 };               // 비교 오차
+        const Core::PhaseMeasure measure{ Core::MeasurePhaseState(Core::BuildPhaseState(sample)) };   // 잰 값
+        reporter.Check(matched == CASES.size() && std::abs(measure.m_engravingFactor - FIXTURE_ENGRAVING_FACTOR) < FACTOR_TOLERANCE && measure.m_arkGridFactor == 1.0,   // 일치 수 · 요소 값
+            "무기고 2부 · 축소본 각인 슬롯 7/7/0/0/0 · 모두 유물 · 각인 요소 1.117283 (아크 그리드 없음 = 1)",   // 검사 이름
+            std::format("{}/{} · {:.6f} · {:.6f}", matched, CASES.size(), measure.m_engravingFactor, measure.m_arkGridFactor));   // 결과
     }
 }

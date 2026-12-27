@@ -6,7 +6,7 @@ import std;  // 표준 라이브러리 모듈 가져오기
 // 출처: Verify/patch/2026-12-23/2부_가이드_정리.md 4-2(연마 · 마력 주입) · 4-3(기량) · 4-4(보석),
 //       마력주입_위상별_수치표.csv (1 ~ 11위상 770칸 = 1위상 값 × (100 + 15 × (위상 − 1)) ÷ 100 버림과 전부 일치),
 //       마력주입_위상별_기본효과.csv (위상 기본 효과 기본 공격력 %),
-//       무기고 툴팁 실측 (슬롯 재련 단계별 공격 증폭력 1 ~ 25단계 1,200명 · 가속 칸 보석 재사용 대기시간 감소 % 1 ~ 12레벨)
+//       무기고 툴팁 실측 (슬롯 재련 단계별 공격 증폭력 1 ~ 25단계 1,200명 · 가속 칸 보석 재사용 대기시간 감소 % 1 ~ 12레벨 · 아크 그리드 젬 효과 % 5,663건)
 // 1부 계수(CombatCoefficientData, 자동 생성 파일)는 건드리지 않고 그대로 둠 → 2부 화면은 이 모듈만 씀
 export namespace LostArkMultiTool::Models::CombatPhaseData  // 2부 수치 데이터 네임스페이스 내보내기 시작
 {
@@ -17,6 +17,13 @@ export namespace LostArkMultiTool::Models::CombatPhaseData  // 2부 수치 데�
     inline constexpr int MAX_GEM_LEVEL{ 12 };  // 보석 최고 레벨 (성휘 12)
     inline constexpr int MIN_REFINE_STAGE{ 0 };   // 슬롯 재련 최저 단계 (재련 안 함)
     inline constexpr int MAX_REFINE_STAGE{ 25 };  // 슬롯 재련 최고 단계
+    inline constexpr int MIN_ENGRAVING_LEVEL{ 0 };        // 각인서 단계 · 각인 슬롯 레벨 최저 값
+    inline constexpr int MAX_ENGRAVING_BOOK_LEVEL{ 4 };   // 유물 각인서 최고 단계
+    inline constexpr int MAX_ENGRAVING_SLOT_LEVEL{ 7 };   // 각인 슬롯 최고 레벨
+    inline constexpr int MIN_ARK_CORE_POINT{ 17 };        // 계산하는 코어 최저 포인트 (17P 미만은 자료 부족으로 제외)
+    inline constexpr int MAX_ARK_CORE_POINT{ 20 };        // 코어 최고 포인트
+    inline constexpr int MIN_ARK_GEM_LEVEL{ 0 };          // 젬 효과 레벨 합 최저 값
+    inline constexpr int MAX_ARK_GEM_LEVEL{ 120 };        // 젬 효과 레벨 합 최고 값 (코어 6개 × 젬 4개 × 효과 5레벨)
     inline constexpr int MAX_PROWESS{ 9999 };  // 저장 파일 기량 목표(Phase2.Prowess)를 읽을 때 상한 (값은 보존만 하고 계산에 쓰지 않음)
     inline constexpr double PROWESS_DAMAGE_PERCENT_PER_100{ 2.86 };   // 기량 100당 적에게 주는 피해 +2.86% (공식 안내) — 계산에 쓰지 않음 (1,200명 회귀에서 전투력 영향 확인 안 됨)
     inline constexpr std::string_view PROWESS_STAT_TYPE{ "기량" };     // API Stats Type의 기량 이름
@@ -119,6 +126,10 @@ export namespace LostArkMultiTool::Models::CombatPhaseData  // 2부 수치 데�
     [[nodiscard]] double GetGemDamagePercent(int level) noexcept;       // 피해 칸 효과: 피해량 % (8레벨 36)
     [[nodiscard]] double GetGemHastePercent(int level) noexcept;        // 가속 칸 효과: 재사용 대기시간 감소 % (8레벨 20)
     [[nodiscard]] double GetGemBaseAttackPercent(int level) noexcept;   // 슬롯 공용 효과: 기본 공격력 % (8레벨 0.8)
+
+    // ===== 아크 그리드 =====
+    // 젬 효과 레벨 합 → 툴팁 % (소수 둘째 자리에서 버림, 효과 번호 = ARK_GEM_EFFECT_NAMES 순서, 범위 밖은 0)
+    [[nodiscard]] double GetArkGemPercent(std::size_t effectIndex, int level) noexcept;  // 젬 % 조회 선언
 
     // ===== 연마 효과 =====
     [[nodiscard]] std::optional<PolishKind> ParsePolishKind(std::string_view name, bool isPercent) noexcept;  // 툴팁 효과 이름 → 종류 (모르면 nullopt)

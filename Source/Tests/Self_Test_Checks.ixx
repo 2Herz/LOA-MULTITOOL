@@ -10,12 +10,15 @@ export namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페
     void CheckPhaseTables(Reporter& reporter);   // 2부 수치표
     void CheckPhaseModel(Reporter& reporter, const std::filesystem::path& reportPath);   // 2부 상대 모델
     void CheckPhaseRefine(Reporter& reporter, const std::filesystem::path& reportPath);   // 2부 추정 계수 · 슬롯 재련 · 역할별 식
+    void CheckPhaseSetup(Reporter& reporter);   // 2부 각인 · 아크 그리드 배율 · 잠금
+    void CheckPhaseSetupStore(Reporter& reporter);   // 2부 각인 · 아크 그리드 목표 저장 · 복원
     void CheckCombatEfficiency(Reporter& reporter, const std::filesystem::path& reportPath);   // 골드당 전투력 순위 (보석 · 위상 · 다시 뽑기)
 
     // ===== 무기고 해석 (Self_Test_Armory.cpp) =====
     void CheckArmoryParsePaths(Reporter& reporter, const std::filesystem::path& reportPath);   // 무기고 해석 두 경로 · 오류 경로
     void CheckArmoryV11(Reporter& reporter, const std::filesystem::path& reportPath);   // 2부 무기고 V11 통합 응답 (축소본)
     void CheckArmoryPhaseTwo(Reporter& reporter, const std::filesystem::path& reportPath);   // 2부 무기고 신규 부위 · 마력 주입 줄 · 능력치
+    void CheckArmorySetup(Reporter& reporter, const std::filesystem::path& reportPath);   // 2부 각인 슬롯 레벨 · 아크 그리드 젬 효과 해석
 
     // ===== 마력 주입 (Self_Test_Infusion.cpp) =====
     void CheckInfusionCalculator(Reporter& reporter);   // 마력 주입 계산기
@@ -88,5 +91,6 @@ export namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페
 
     // ===== 옮긴 탭 배치 (Self_Test_Layout.cpp) =====
     void CheckMovedTabLayouts(Reporter& reporter);   // 탭 7개 배치 · 휠
+    void CheckSetupCardText(Reporter& reporter);   // 각인 · 아크 그리드 카드 글자가 칸에 들어가는지
     void CheckGemNextLevelText(Reporter& reporter);   // 보석 다음 레벨까지 차액 표시
 }

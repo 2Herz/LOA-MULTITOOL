@@ -44,6 +44,30 @@ export namespace LostArkMultiTool::Services  // 서비스 네임스페이스 내
         int m_stage{};        // 목표 재련 단계 (0 ~ 25)
     };
 
+    // 2부: 각인 하나의 목표 (바꾼 각인만 저장, 값이 없는 칸 = 현재 유지)
+    struct CombatEngravingTarget  // 각인 목표 구조체
+    {
+        std::string m_name;                // 각인 이름 (복원할 때 같은 각인 찾기)
+        std::optional<int> m_bookLevel;    // 목표 각인서 단계 (0 ~ 4)
+        std::optional<int> m_slotLevel;    // 목표 슬롯 레벨 (0 ~ 7)
+    };
+
+    // 2부: 아크 그리드 코어 하나의 목표 (바꾼 코어만 저장, 값이 없는 칸 = 현재 유지)
+    struct CombatArkCoreTarget  // 코어 목표 구조체
+    {
+        int m_slotIndex{};                                // 코어 칸 번호 (0 ~ 5)
+        std::string m_name;                               // 코어 이름 (복원할 때 같은 코어인지 확인)
+        std::optional<Models::ArkCoreGrade> m_grade;      // 목표 등급 (유물 · 고대)
+        std::optional<int> m_points;                      // 목표 포인트 (17 ~ 20)
+    };
+
+    // 2부: 젬 효과 하나의 목표 (바꾼 효과만 저장)
+    struct CombatArkGemTarget  // 젬 효과 목표 구조체
+    {
+        std::string m_name;   // 효과 이름 ("공격력" …, UTF-8)
+        int m_level{};        // 목표 레벨 합 (0 ~ 120)
+    };
+
     // 2부 전투력 시뮬레이터 목표 (저장 파일 "Phase2" 묶음, 1부 목표와 따로 보관)
     struct CombatPhaseSettings
     {
@@ -53,6 +77,9 @@ export namespace LostArkMultiTool::Services  // 서비스 네임스페이스 내
         std::vector<CombatPhaseSlotTarget> m_slotTargets;   // 마력 주입 슬롯 목표
         std::vector<CombatPolishPartTarget> m_polishTargets;   // 연마 부위 목표
         std::vector<CombatRefineTarget> m_refineTargets;       // 슬롯 재련 목표 (바꾼 부위만, 비어 있으면 현재 유지)
+        std::vector<CombatEngravingTarget> m_engravingTargets;   // 각인 목표 (바꾼 각인만)
+        std::vector<CombatArkCoreTarget> m_arkCoreTargets;       // 아크 그리드 코어 목표 (바꾼 코어만)
+        std::vector<CombatArkGemTarget> m_arkGemTargets;         // 젬 효과 목표 (바꾼 효과만)
     };
 
     // 전투력 시뮬레이터 설정 (마지막으로 조회한 캐릭터 + 그 캐릭터의 목표)
@@ -74,7 +101,11 @@ export namespace LostArkMultiTool::Services  // 서비스 네임스페이스 내
     //         "Phase2": { "CharacterName": "이름", "GemTargets": [ 10, ... ], "Prowess": 120,
     //                     "Slots": [ { "Type": "목걸이", "Phase": 5, "Lines": [ { "Kind": "스킬 위력", "Grade": "최상급" }, ... ] }, ... ],
     //                     "Polish": [ { "Type": "무기", "Lines": [ "WEAPON_ATTACK_PERCENT", "", ... ] }, ... ],
-    //                     "Refine": [ { "Type": "무기", "Stage": 25 }, ... ] } }
+    //                     "Refine": [ { "Type": "무기", "Stage": 25 }, ... ],
+    //                     "Engravings": [ { "Name": "원한", "Book": 4, "Slot": 7 }, ... ],
+    //                     "ArkCores": [ { "Index": 0, "Name": "코어 이름", "Grade": 3, "Points": 20 }, ... ],
+    //                     "ArkGems": [ { "Name": "공격력", "Level": 60 }, ... ] } }
+    //         (Engravings · ArkCores · ArkGems는 바꾼 것이 있을 때만 쓰고, 없는 예전 파일은 현재 유지 · Grade는 2 = 유물, 3 = 고대)
     //         (WeaponQuality · GemTargets · Extra는 없으면 현재 유지, Extra의 빠진 칸은 현재 값 그대로, Phase2.Refine이 없는 예전 파일은 재련 현재 유지)
     //         (모르는 키 · 예전 키(팔찌 스탯 "제압" · "인내" · "숙련" 등)는 예외 없이 무시하고, 저장할 때 읽은 그대로 다시 씀)
     class CombatSimulatorStore

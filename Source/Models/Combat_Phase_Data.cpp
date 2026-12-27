@@ -1,6 +1,7 @@
 module LostArkMultiTool.Models.CombatPhaseData;  // 2부 전투력 수치 데이터 모듈 구현 파일
 
 import std;  // 표준 라이브러리 모듈 가져오기
+import LostArkMultiTool.Models.CombatExtraState;  // 아크 그리드 젬 효과 개수 · 순서 가져오기
 
 namespace LostArkMultiTool::Models::CombatPhaseData  // 2부 수치 데이터 네임스페이스 시작
 {
@@ -61,6 +62,10 @@ namespace LostArkMultiTool::Models::CombatPhaseData  // 2부 수치 데이터 �
         // ===== 보석 (칸 번호 = 레벨, 0번 칸 = 보석 없음) =====
         constexpr std::array<double, GEM_TABLE_SIZE> GEM_DAMAGE_PERCENTS{ 0.0, 8.0, 12.0, 16.0, 20.0, 24.0, 28.0, 32.0, 36.0, 40.0, 44.0, 48.0, 50.0 };   // 피해량 % (레벨당 +4%p, 12레벨만 +2%p)
         constexpr std::array<double, GEM_TABLE_SIZE> GEM_BASE_ATTACK_PERCENTS{ 0.0, 0.0, 0.05, 0.1, 0.2, 0.3, 0.45, 0.6, 0.8, 1.0, 1.2, 1.4, 1.6 };     // 슬롯 공용 기본 공격력 % (1레벨은 줄 없음)
+        // 아크 그리드 젬 효과 12레벨당 % (0.01% 단위 정수: 공격력 0.65% → 65, 툴팁 5,663건과 버림 값이 모두 같음)
+        // 레벨당으로 나누면 공격력 0.05417 · 추가 피해 0.08083 · 보스 피해 0.10833 · 낙인력 0.16667 · 아군 공격 강화 0.13 · 아군 피해 강화 0.0525
+        constexpr std::array<int, ARK_GEM_EFFECT_COUNT> ARK_GEM_UNITS{ 65, 97, 130, 200, 156, 63 };   // ARK_GEM_EFFECT_NAMES 순서
+        constexpr int ARK_GEM_UNIT_LEVELS{ 12 };   // 위 수치가 오르는 레벨 수 (정수 나눗셈이라 소수 오차 없이 버림)
         constexpr std::array<double, GEM_TABLE_SIZE> GEM_HASTE_PERCENTS{ 0.0, 6.0, 8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 24.0, 26.0, 27.0 };     // 재사용 대기시간 감소 % (레벨당 +2%p, 12레벨만 +1%p)
 
         // ===== 슬롯 재련 공격 증폭력 [묶음][단계] (장비 등급과 무관, 1,200명 무기고 툴팁, 0번 칸 = 재련 안 함) =====
@@ -277,6 +282,13 @@ namespace LostArkMultiTool::Models::CombatPhaseData  // 2부 수치 데이터 �
     {
         const std::optional<std::size_t> index{ ToGemIndex(level) };  // 레벨 칸 번호
         return index.has_value() ? GEM_BASE_ATTACK_PERCENTS[*index] : 0.0;  // 범위 안이면 표 값, 아니면 0
+    }
+
+    double GetArkGemPercent(std::size_t effectIndex, int level) noexcept  // 젬 효과 레벨 합 → 툴팁 %
+    {
+        if (effectIndex >= ARK_GEM_UNITS.size() || level <= MIN_ARK_GEM_LEVEL) return 0.0;  // 모르는 효과 · 레벨 없음은 0
+        const int units{ std::min(level, MAX_ARK_GEM_LEVEL) * ARK_GEM_UNITS[effectIndex] / ARK_GEM_UNIT_LEVELS };  // 0.01% 단위 (정수 나눗셈 = 버림)
+        return static_cast<double>(units) / PERCENT_UNIT;  // % 값
     }
 
     std::optional<PolishKind> ParsePolishKind(std::string_view name, bool isPercent) noexcept  // 툴팁 효과 이름 → 연마 종류

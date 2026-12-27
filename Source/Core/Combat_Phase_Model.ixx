@@ -2,11 +2,12 @@ export module LostArkMultiTool.Core.CombatPhaseModel;  // 2부 전투력 상대 
 
 import std;  // 표준 라이브러리 모듈 가져오기
 import LostArkMultiTool.Models.CharacterArmory;  // 캐릭터 무기고 모델 가져오기
+import LostArkMultiTool.Models.CombatExtraState;  // 아크 그리드 코어 등급 · 젬 효과 개수 가져오기
 import LostArkMultiTool.Models.CombatPhaseData;  // 2부 수치 데이터 가져오기
 
 // 2부 전투력 시뮬레이터의 상대 모델 (2부 전투력 공식이 공개되지 않아서 절대값을 만들지 않음)
 //   예상 전투력 = 실제 전투력(API) × (바꾼 뒤 피해 배율 ÷ 지금 피해 배율)
-//   피해 배율 = 공격력 × 공격 증폭력 × 스킬 × 보석 피해 × 보석 가속 요소 (서로 곱함)
+//   피해 배율 = 공격력 × 공격 증폭력 × 스킬 × 보석 피해 × 보석 가속 × 각인 × 아크 그리드 요소 (서로 곱함)
 //     공격력 = (√(주스탯 × 무기 공격력 ÷ 6) + 기본 공격력 합) × (1 + 기본 공격력 % 합)
 //       주스탯 = 장비 기본 효과 힘 · 민첩 · 지능 합 + 마력 주입 · 연마 힘민지 줄
 //       무기 공격력 = 기본 효과 무기 공격력 합(무기 · 완갑 · 인장 · 성물) × (1 + 연마 무기 공격력 % 합)
@@ -17,7 +18,11 @@ import LostArkMultiTool.Models.CombatPhaseData;  // 2부 수치 데이터 가져
 //           보석 가속 = 가속 칸마다 1 ÷ (1 − 재사용 대기시간 감소 %)를 곱한 뒤 1.3/11 제곱
 //     서포터: 스킬 = (1 + (스킬 위력 지원 + 스킬 피해 지원 %) 합)^3.2
 //             보석 = exp(0.33 × 보석 레벨 합 ÷ 100) (피해 칸 몫 = 보석 피해 요소, 가속 칸 몫 = 보석 가속 요소)
-//     각인 · 아크 그리드는 화면에서 바꿀 수 없어 비율에서 지워지므로 넣지 않음
+//     각인 = exp(각인마다 (슬롯 1레벨이면 first + 그다음 레벨마다 next) 합 + b × 각인서 단계 합)
+//       딜러 first 0.0085 · next 0.0057 · b 0.0085 / 서포터 first 0.0085 · next 0.0048 · b 0.0063 (유물 각인만)
+//     아크 그리드 = exp(고대 코어 수 × g + 17P를 넘은 포인트 합 × p) × 젬마다 (1 + 젬 %)^k
+//       딜러 g 0.008 · p 0.0018 · k: 공격력 · 보스 피해 · 추가 피해 1 / 서포터 g 0.0099 · p 0.0013 · k: 아군 피해 강화 0.9 · 아군 공격 강화 0.7 · 낙인력 0.3
+//       고대 · 유물이고 17P 이상인 코어만 (그 밖은 자료가 없어 추정하지 않음)
 //     기량은 넣지 않음 (2부 전투력 회귀 1,200명에서 영향 확인 안 됨, v1.17.2)
 // 계수는 모두 추정: 장비를 실제로 바꾼 딜러 358명 · 서포터 40명의 바꾸기 전 / 후로 검증 (아이템 레벨 1740 이상, tools/Check-Phase2Pairs.py)
 //   오차 중앙값 / 90% 지점: 딜러 0.15% / 0.97% · 서포터 0.14% / 0.74% (1740 미만은 검증하지 않음)
@@ -90,6 +95,28 @@ export namespace LostArkMultiTool::Core  // 코어 네임스페이스 내보내�
         [[nodiscard]] bool operator==(const PhaseRefinePart& other) const = default;  // 모든 멤버가 같으면 같은 부위 (기본 비교 연산)
     };
 
+    // 장착 각인 하나
+    struct PhaseEngraving  // 각인 구조체
+    {
+        std::string m_name;       // 각인 이름 (UTF-8)
+        int m_bookLevel{};        // 각인서 단계 (0 ~ 4)
+        int m_slotLevel{};        // 각인 슬롯 레벨 (0 ~ 7)
+        bool m_isRelic{};         // 유물 각인서인지 (아니면 계산 제외)
+
+        [[nodiscard]] bool operator==(const PhaseEngraving& other) const = default;  // 모든 멤버가 같으면 같은 각인 (기본 비교 연산)
+    };
+
+    // 아크 그리드 코어 하나
+    struct PhaseArkCore  // 코어 구조체
+    {
+        std::size_t m_slotIndex{};                                       // 코어 칸 번호 (질서 해 · 달 · 별, 혼돈 해 · 달 · 별)
+        std::string m_name;                                              // 코어 이름 (UTF-8)
+        Models::ArkCoreGrade m_grade{ Models::ArkCoreGrade::CORE_RELIC };   // 코어 등급 (고대 · 유물이 아니면 계산 제외)
+        int m_points{};                                                  // 코어 포인트 (17P 미만이면 계산 제외)
+
+        [[nodiscard]] bool operator==(const PhaseArkCore& other) const = default;  // 모든 멤버가 같으면 같은 코어 (기본 비교 연산)
+    };
+
     // 2부 계산 입력 한 벌 (현재 · 목표가 같은 모양, 목표는 현재를 복사한 뒤 고침)
     struct PhaseCombatState
     {
@@ -102,6 +129,9 @@ export namespace LostArkMultiTool::Core  // 코어 네임스페이스 내보내�
         double m_prowess{};                       // 기량 (프로필 Stats, 화면 표시용 · 계산에 쓰지 않음)
         bool m_isSupporter{};                     // 서포터인지 (아크 패시브 칭호로 판별, 스킬 · 보석 요소 식이 달라짐)
         std::vector<PhaseRefinePart> m_refineParts;   // 슬롯 재련 부위
+        std::vector<PhaseEngraving> m_engravings;     // 장착 각인
+        std::vector<PhaseArkCore> m_arkCores;         // 장착한 아크 그리드 코어
+        std::array<int, Models::ARK_GEM_EFFECT_COUNT> m_arkGemLevels{};   // 젬 효과 레벨 합 (ARK_GEM_EFFECT_NAMES 순서)
 
         [[nodiscard]] bool operator==(const PhaseCombatState& other) const = default;  // 모든 멤버가 같으면 같은 상태 (기본 비교 연산)
     };
@@ -127,6 +157,9 @@ export namespace LostArkMultiTool::Core  // 코어 네임스페이스 내보내�
         double m_skillFactor{ 1.0 };     // 스킬 요소 값
         double m_gemDamageFactor{ 1.0 }; // 보석 피해 요소 값 (서포터 = 피해 칸 레벨 합 몫)
         double m_gemHasteFactor{ 1.0 };  // 보석 가속 요소 값 (서포터 = 가속 칸 레벨 합 몫)
+        double m_engravingFactor{ 1.0 }; // 각인 요소 값 (계산하는 각인이 없으면 1)
+        double m_arkGridFactor{ 1.0 };   // 아크 그리드 요소 값 (코어 · 젬 정보가 없으면 1)
+        std::array<double, Models::ARK_GEM_EFFECT_COUNT> m_arkGemPercents{};   // 젬 효과 % (툴팁과 같은 값, 역할에 맞는 효과만 · 나머지는 0)
     };
 
     // 피해 배율 요소 (화면 배율 내역 순서)
@@ -137,6 +170,8 @@ export namespace LostArkMultiTool::Core  // 코어 네임스페이스 내보내�
         FACTOR_SKILL,       // 스킬 위력 · 스킬 피해 (서포터는 지원 합)
         FACTOR_GEM_DAMAGE,  // 보석 피해 칸 (기량 요소는 회귀 결과로 뺌)
         FACTOR_GEM_HASTE,   // 보석 가속 칸
+        FACTOR_ENGRAVING,   // 각인 (슬롯 레벨 · 각인서 단계)
+        FACTOR_ARK_GRID,    // 아크 그리드 (코어 등급 · 포인트 · 젬)
         FACTOR_COUNT        // 요소 개수 (끝 표식)
     };
     inline constexpr std::size_t PHASE_FACTOR_COUNT{ static_cast<std::size_t>(PhaseFactorKind::FACTOR_COUNT) };  // 요소 개수
@@ -153,7 +188,7 @@ export namespace LostArkMultiTool::Core  // 코어 네임스페이스 내보내�
         bool m_hasAttackBasis{};                           // 주스탯 · 무기 공격력을 읽어서 공격력 요소를 계산했는지 (못 읽으면 공격력 요소 1)
     };
 
-    // 무기고 → 2부 계산 입력 (장비 기본 효과 · 보석 · 마력 주입 줄 · 연마 줄 · 슬롯 재련 · 역할 · 기량)
+    // 무기고 → 2부 계산 입력 (장비 기본 효과 · 보석 · 마력 주입 줄 · 연마 줄 · 슬롯 재련 · 각인 · 아크 그리드 · 역할 · 기량)
     [[nodiscard]] PhaseCombatState BuildPhaseState(const Models::CharacterArmory& armory);
 
     // 상태 하나를 잼 (주스탯 · 무기 공격력 · 기본 공격력 · 공격 증폭력 · 스킬 % · 보석, 역할에 맞는 식)
@@ -173,6 +208,25 @@ export namespace LostArkMultiTool::Core  // 코어 네임스페이스 내보내�
 
     // 슬롯 재련 단계 바꾸기 (0 ~ 25로 맞춤, 현재 단계와 같으면 현재 부위 그대로 · 다르면 공격 증폭력을 표 값으로)
     void ApplyRefineStage(PhaseRefinePart& target, const PhaseRefinePart& current, int stage);
+
+    // 각인 목표 바꾸기 (각인서 0 ~ 4 · 슬롯 0 ~ 7로 맞춤, 계산 제외 각인이면 그대로 두고 false)
+    bool ApplyEngraving(PhaseEngraving& engraving, int bookLevel, int slotLevel);  // 각인 목표 함수 선언
+
+    // 코어 목표 바꾸기 (17 ~ 20P로 맞춤, 계산 제외 코어 · 고대와 유물이 아닌 등급이면 그대로 두고 false)
+    bool ApplyArkCore(PhaseArkCore& core, Models::ArkCoreGrade grade, int points);  // 코어 목표 함수 선언
+
+    // 젬 효과 레벨 합 바꾸기 (0 ~ 120으로 맞춤, 역할에 안 맞는 효과면 그대로 두고 false)
+    bool ApplyArkGemLevel(PhaseCombatState& state, std::size_t effectIndex, int level);  // 젬 효과 목표 함수 선언
+
+    // 역할이 계산에 쓰는 젬 효과 번호 (딜러 = 공격력 · 보스 피해 · 추가 피해, 서포터 = 아군 피해 강화 · 아군 공격 강화 · 낙인력)
+    [[nodiscard]] std::span<const std::size_t> GetRoleArkGems(bool isSupporter) noexcept;  // 역할별 젬 효과 조회 선언
+
+    // 젬 효과 정보가 있는지 (모두 0이면 API에 정보가 없는 것 → 목표를 못 바꿈)
+    [[nodiscard]] bool HasArkGems(const PhaseCombatState& state) noexcept;  // 젬 정보 확인 선언
+
+    // 계산에 넣는 각인 · 코어인지 (자료 범위 밖이면 거짓 → 목표도 못 바꿈)
+    [[nodiscard]] bool IsEngravingCounted(const PhaseEngraving& engraving) noexcept;  // 유물 · 자료 범위 안의 각인인지
+    [[nodiscard]] bool IsArkCoreCounted(const PhaseArkCore& core) noexcept;  // 고대 · 유물 17P 이상 코어인지
 
     // 계산에 넣는 줄인지 (마력 주입 = 역할에 맞는 종류: 딜러는 '지원' 줄 제외 · 서포터는 '지원'이 아닌 스킬 줄 제외, 연마 = 공격력에 들어가는 종류)
     [[nodiscard]] bool IsEnchantLineCounted(const PhaseEnchantLine& line, bool isSupporter) noexcept;

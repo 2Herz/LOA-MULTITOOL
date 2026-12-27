@@ -9,6 +9,10 @@ import LostArkMultiTool.Core.CombatPhaseModel;  // 2부 상대 모델 검사
 import LostArkMultiTool.Services.CombatEfficiency;  // 골드당 전투력 순위 검사
 import LostArkMultiTool.Services.ArmoryParser;
 import LostArkMultiTool.Models.InfusionData;  // 마력 주입 표 검사
+import LostArkMultiTool.Models.CombatExtraState;  // 아크 그리드 코어 등급 · 젬 효과 이름
+import LostArkMultiTool.Services.CombatSimulatorStore;  // 각인 · 아크 그리드 목표 저장 검사
+import LostArkMultiTool.Services.JSONValue;  // 저장 글자 다시 읽기
+import LostArkMultiTool.Views.CombatSimulatorTargets;  // 목표 ↔ 저장 목표 변환
 
 namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
 {
@@ -325,6 +329,185 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
             && upResult.m_predictedPower.has_value() && isNear(*upResult.m_predictedPower, WEAPON_UP_POWER, POWER_TOLERANCE),
             "2부 상대 모델 · 무기 재련 20 → 25 (배율 1.041119 · 전투력 6460.95)",
             std::format("단계 {} · 배율 {:.6f} · 전투력 {:.2f}", weapon->m_stage, upResult.m_totalRatio, upResult.m_predictedPower.value_or(-1.0)));   // 실제 값
+    }
+
+    namespace  // 이 파일에서만 쓰는 상수 · 도우미
+    {
+        // 각인 1개 · 코어 1개짜리 시험 상태 (주스탯 · 보석이 없어 다른 요소는 1)
+        [[nodiscard]] Core::PhaseCombatState MakeSetupState(bool isSupporter)   // 시험 상태 만들기
+        {
+            constexpr int BASE_GEM_LEVEL{ 60 };         // 시험 젬 레벨 합
+            Core::PhaseCombatState state;               // 빈 상태
+            state.m_isSupporter = isSupporter;          // 역할
+            state.m_engravings.push_back(Core::PhaseEngraving{ "원한", 0, 0, true });   // 유물 각인 (0단계 · 0레벨)
+            state.m_arkCores.push_back(Core::PhaseArkCore{ 0, "시험 코어", Models::ArkCoreGrade::CORE_RELIC, Models::CombatPhaseData::MIN_ARK_CORE_POINT });   // 유물 17P 코어
+            state.m_arkGemLevels.fill(BASE_GEM_LEVEL);  // 여섯 효과 모두 60
+            return state;                               // 상태 반환
+        }
+    }
+
+    // 2부 각인 · 아크 그리드 (역할별 배율 · 젬 % 표 · 계산 제외 잠금)
+    void CheckPhaseSetup(Reporter& reporter)   // 각인 · 아크 그리드 계산 검사
+    {
+        namespace Data = Models::CombatPhaseData;   // 2부 수치 데이터
+        constexpr double RATIO_TOLERANCE{ 1e-6 };   // 배율 비교 오차
+        constexpr double TABLE_TOLERANCE{ 1e-9 };   // 표 값 비교 오차
+        constexpr std::size_t ENGRAVING_FACTOR{ static_cast<std::size_t>(Core::PhaseFactorKind::FACTOR_ENGRAVING) };   // 각인 요소 번호
+        constexpr std::size_t ARK_GRID_FACTOR{ static_cast<std::size_t>(Core::PhaseFactorKind::FACTOR_ARK_GRID) };    // 아크 그리드 요소 번호
+        const auto isNear{ [](double actual, double expected, double tolerance) { return std::abs(actual - expected) < tolerance; } };   // 오차 안인지
+
+        // 한 칸만 바꿨을 때 그 요소 배율 (딜러 | 서포터), 총 배율도 같아야 함
+        using Change = std::function<void(Core::PhaseCombatState&)>;   // 상태를 바꾸는 함수
+        struct SetupCase { std::string_view m_name; std::size_t m_factor; Change m_before; Change m_after; double m_dealer; double m_supporter; };   // 한 경우
+        const auto setSlot{ [](int level) -> Change { return [level](Core::PhaseCombatState& state) { state.m_engravings[0].m_slotLevel = level; }; } };   // 슬롯 레벨 지정
+        const auto setBook{ [](int level) -> Change { return [level](Core::PhaseCombatState& state) { state.m_engravings[0].m_bookLevel = level; }; } };   // 각인서 단계 지정
+        const auto setCore{ [](Models::ArkCoreGrade grade, int points) -> Change { return [grade, points](Core::PhaseCombatState& state) { state.m_arkCores[0].m_grade = grade; state.m_arkCores[0].m_points = points; }; } };   // 코어 지정
+        const auto setGems{ [](int level) -> Change { return [level](Core::PhaseCombatState& state) {   // 젬 효과 지정
+            state.m_arkGemLevels[state.m_isSupporter ? 5 : 0] = level; }; } };   // 서포터 = 아군 피해 강화, 딜러 = 공격력
+        const std::array<SetupCase, 7> cases{ {   // 일곱 경우
+            { "슬롯 0 → 1", ENGRAVING_FACTOR, setSlot(0), setSlot(1), 1.008536, 1.008536 },   // 첫 레벨
+            { "슬롯 1 → 2", ENGRAVING_FACTOR, setSlot(1), setSlot(2), 1.005716, 1.004812 },   // 다음 레벨
+            { "슬롯 0 → 7", ENGRAVING_FACTOR, setSlot(0), setSlot(7), 1.043625, 1.038004 },   // 0레벨에서 최고 레벨
+            { "각인서 +1단계", ENGRAVING_FACTOR, setBook(0), setBook(1), 1.008536, 1.006320 },   // 각인서
+            { "코어 유물 → 고대", ARK_GRID_FACTOR, setCore(Models::ArkCoreGrade::CORE_RELIC, 17), setCore(Models::ArkCoreGrade::CORE_ANCIENT, 17), 1.008032, 1.009949 },   // 코어 등급
+            { "코어 17 → 20P", ARK_GRID_FACTOR, setCore(Models::ArkCoreGrade::CORE_RELIC, 17), setCore(Models::ArkCoreGrade::CORE_RELIC, 20), 1.005415, 1.003908 },   // 코어 포인트
+            { "젬 60 → 72레벨 (딜러 공격력 · 서포터 아군 피해 강화)", ARK_GRID_FACTOR, setGems(60), setGems(72), 1.006295, 1.005495 } } };   // 경우 표
+        for (const SetupCase& testCase : cases)   // 경우마다
+        {
+            std::array<double, 2> ratios{};   // 딜러 · 서포터 요소 배율
+            bool isTotal{ true };             // 총 배율 = 요소 배율
+            for (std::size_t role{}; role < ratios.size(); ++role)   // 역할마다
+            {
+                Core::PhaseCombatState before{ MakeSetupState(role != 0) };   // 바꾸기 전
+                testCase.m_before(before);                                    // 전 값
+                Core::PhaseCombatState after{ before };                       // 바꾼 뒤
+                testCase.m_after(after);                                      // 뒤 값
+                const Core::PhaseCombatResult result{ Core::CalculatePhaseCombat(std::nullopt, before, after) };   // 계산
+                ratios[role] = result.m_ratios[testCase.m_factor];            // 요소 배율
+                isTotal = isTotal && isNear(result.m_totalRatio, ratios[role], TABLE_TOLERANCE);   // 다른 요소는 안 바뀜
+            }
+            reporter.Check(isTotal && isNear(ratios[0], testCase.m_dealer, RATIO_TOLERANCE) && isNear(ratios[1], testCase.m_supporter, RATIO_TOLERANCE),   // 딜러 · 서포터 · 총 배율
+                std::format("2부 각인 · 그리드 · {} (딜러 {:.6f} · 서포터 {:.6f})", testCase.m_name, testCase.m_dealer, testCase.m_supporter),   // 검사 이름
+                std::format("딜러 {:.6f} · 서포터 {:.6f} · 총 배율 일치 {}", ratios[0], ratios[1], isTotal));   // 실제 값
+        }
+
+        // 현재 = 목표 · 데이터 없음이면 정확히 1.0
+        bool isExactOne{ true };   // 네 경우 모두
+        for (const bool isSupporter : { false, true })   // 역할마다
+        {
+            Core::PhaseCombatState filled{ MakeSetupState(isSupporter) };   // 값이 있는 상태
+            filled.m_engravings[0].m_slotLevel = 7;                         // 0이 아닌 값
+            Core::PhaseCombatState empty;                                   // 각인 · 코어 · 젬이 없는 상태
+            empty.m_isSupporter = isSupporter;                              // 역할
+            for (const Core::PhaseCombatState* state : { &filled, &empty })   // 두 상태
+            {
+                const Core::PhaseCombatResult result{ Core::CalculatePhaseCombat(std::nullopt, *state, *state) };   // 현재 = 목표
+                isExactOne = isExactOne && result.m_ratios[ENGRAVING_FACTOR] == 1.0 && result.m_ratios[ARK_GRID_FACTOR] == 1.0 && result.m_totalRatio == 1.0;   // 정확히 1
+            }
+            const Core::PhaseMeasure measure{ Core::MeasurePhaseState(empty) };   // 빈 상태 요소 값
+            isExactOne = isExactOne && measure.m_engravingFactor == 1.0 && measure.m_arkGridFactor == 1.0;   // 요소 값도 1
+        }
+        reporter.Check(isExactOne, "2부 각인 · 그리드 · 현재 = 목표 · 데이터 없음이면 정확히 1.0 (딜러 · 서포터)");   // 결과
+
+        // 젬 효과 레벨 합 → % (효과 번호, 레벨, 기대 %)
+        struct GemCase { std::size_t m_effect; int m_level; double m_percent; };   // 한 경우
+        constexpr std::array<GemCase, 6> GEM_CASES{ { { 0, 60, 3.25 }, { 1, 52, 4.20 }, { 2, 60, 6.50 }, { 3, 60, 10.00 }, { 4, 60, 7.80 }, { 5, 60, 3.15 } } };   // 기대 표
+        std::string gemDetail;   // 실제 값
+        bool isGemTable{ true }; // 모두 일치
+        for (const GemCase& testCase : GEM_CASES)   // 경우마다
+        {
+            const double percent{ Data::GetArkGemPercent(testCase.m_effect, testCase.m_level) };   // 실제 %
+            isGemTable = isGemTable && isNear(percent, testCase.m_percent, TABLE_TOLERANCE);       // 일치
+            gemDetail += std::format("{:.2f} ", percent);                                          // 기록
+        }
+        reporter.Check(isGemTable, "2부 수치표 · 젬 효과 % (0/60=3.25 · 1/52=4.20 · 2/60=6.50 · 3/60=10.00 · 4/60=7.80 · 5/60=3.15)", gemDetail);   // 결과
+
+        // 잠금: 유물 아닌 각인 · 전설 코어 · 14P 코어 · 딜러의 낙인력
+        constexpr int LOW_CORE_POINT{ 14 };          // 계산하지 않는 포인트
+        constexpr std::size_t BRAND_EFFECT{ 3 };     // 낙인력 효과 번호
+        Core::PhaseEngraving legendBook{ "원한", 2, 3, false };   // 유물이 아닌 각인
+        const Core::PhaseEngraving legendBookBefore{ legendBook };   // 바꾸기 전
+        Core::PhaseArkCore legendCore{ 0, "시험 코어", Models::ArkCoreGrade::CORE_LEGENDARY, 20 };   // 전설 코어
+        const Core::PhaseArkCore legendCoreBefore{ legendCore };   // 바꾸기 전
+        Core::PhaseArkCore lowCore{ 1, "시험 코어", Models::ArkCoreGrade::CORE_RELIC, LOW_CORE_POINT };   // 14P 코어
+        const Core::PhaseArkCore lowCoreBefore{ lowCore };   // 바꾸기 전
+        Core::PhaseCombatState dealer{ MakeSetupState(false) };   // 딜러
+        const Core::PhaseCombatState dealerBefore{ dealer };      // 바꾸기 전
+        const bool isLockedBook{ !Core::ApplyEngraving(legendBook, 4, 7) && legendBook == legendBookBefore };   // 각인 잠금
+        const bool isLockedLegend{ !Core::ApplyArkCore(legendCore, Models::ArkCoreGrade::CORE_ANCIENT, 20) && legendCore == legendCoreBefore };   // 전설 코어 잠금
+        const bool isLockedLow{ !Core::ApplyArkCore(lowCore, Models::ArkCoreGrade::CORE_ANCIENT, 20) && lowCore == lowCoreBefore };   // 14P 잠금
+        const bool isLockedGem{ !Core::ApplyArkGemLevel(dealer, BRAND_EFFECT, 120) && dealer == dealerBefore };   // 딜러 낙인력 잠금
+        reporter.Check(isLockedBook && isLockedLegend && isLockedLow && isLockedGem, "2부 각인 · 그리드 · 잠금 (유물 아닌 각인 · 전설 코어 · 14P 코어 · 딜러 낙인력 → false · 값 그대로)",   // 결과 판정
+            std::format("각인 {} · 전설 {} · 14P {} · 낙인력 {}", isLockedBook, isLockedLegend, isLockedLow, isLockedGem));   // 결과
+
+        // 범위를 넘는 목표는 맞추고, 고대 · 유물이 아닌 목표 등급은 거절
+        Core::PhaseCombatState clamped{ MakeSetupState(false) };   // 바꿀 상태
+        const bool isBookClamped{ Core::ApplyEngraving(clamped.m_engravings[0], 9, -1) && clamped.m_engravings[0].m_bookLevel == 4 && clamped.m_engravings[0].m_slotLevel == 0 };   // 각인 범위
+        const bool isCoreClamped{ Core::ApplyArkCore(clamped.m_arkCores[0], Models::ArkCoreGrade::CORE_ANCIENT, 30) && clamped.m_arkCores[0].m_points == 20 };   // 코어 범위
+        const bool isGradeRefused{ !Core::ApplyArkCore(clamped.m_arkCores[0], Models::ArkCoreGrade::CORE_LEGENDARY, 17) && clamped.m_arkCores[0].m_grade == Models::ArkCoreGrade::CORE_ANCIENT };   // 전설 목표 거절
+        const bool isGemClamped{ Core::ApplyArkGemLevel(clamped, 0, 999) && clamped.m_arkGemLevels[0] == Data::MAX_ARK_GEM_LEVEL };   // 젬 범위
+        reporter.Check(isBookClamped && isCoreClamped && isGradeRefused && isGemClamped, "2부 각인 · 그리드 · 목표 범위 (각인서 9 → 4 · 슬롯 −1 → 0 · 30P → 20 · 전설 목표 거절 · 젬 999 → 120)",   // 결과 판정
+            std::format("각인 {} · 코어 {} · 등급 {} · 젬 {}", isBookClamped, isCoreClamped, isGradeRefused, isGemClamped));   // 결과
+    }
+
+    // 각인 · 아크 그리드 목표 저장 → 글자 → 읽기 → 복원 (파일은 만들지 않음)
+    void CheckPhaseSetupStore(Reporter& reporter)   // 각인 · 아크 그리드 저장 검사
+    {
+        const auto keys{ [](const Services::JSONValue& root) {   // 2부 묶음에 새 키가 있는지
+            const Services::JSONValue& phase{ root.FindMember("Phase2") };   // 2부 묶음
+            std::size_t count{};   // 있는 새 키 수
+            for (const std::string_view key : { "Engravings", "ArkCores", "ArkGems" }) count += phase.FindMember(key).GetType() == Services::JSONType::NULL_VALUE ? 0 : 1;   // 키마다
+            return count; } };   // 개수
+        const auto save{ [](const Core::PhaseCombatState& current, const Core::PhaseCombatState& target) {   // 목표 → 저장 글자
+            Services::CombatSimulatorSettings settings;   // 빈 설정
+            settings.m_phase.m_characterName = "테스트";   // 이름이 있어야 2부 묶음을 씀 (앱도 조회한 이름을 넣음)
+            Views::StoreTargets(current, target, settings.m_phase);   // 목표 기록
+            return Services::CombatSimulatorStore::BuildJSONText(settings, Services::JSONValue{}); } };   // 글자
+
+        for (const bool isSupporter : { false, true })   // 역할마다
+        {
+            const Core::PhaseCombatState current{ MakeSetupState(isSupporter) };   // 현재
+            Core::PhaseCombatState target{ current };   // 목표
+            const bool isApplied{ Core::ApplyEngraving(target.m_engravings[0], 3, 5) && Core::ApplyArkCore(target.m_arkCores[0], Models::ArkCoreGrade::CORE_ANCIENT, 19)   // 각인 · 코어 적용
+                && Core::ApplyArkGemLevel(target, isSupporter ? 5 : 0, 88) };   // 세 묶음 모두 바꿈
+            const Services::JSONValue root{ Services::ParseJSONText(save(current, target)) };   // 저장 글자 다시 파싱
+            const Services::CombatSimulatorSettings again{ Services::CombatSimulatorStore::ReadSettings(root) };   // 읽기
+            Core::PhaseCombatState restored{ current };   // 다시 조회한 상태
+            Views::RestoreTargets(again.m_phase, restored);   // 복원
+            reporter.Check(isApplied && keys(root) == 3 && restored == target,   // 바꿈 · 새 키 · 복원 결과
+                std::format("저장 파일 · 2부 각인 · 그리드 목표 왕복 ({})", isSupporter ? "서포터" : "딜러"),   // 검사 이름
+                std::format("바꿈 {} · 새 키 {} · 같음 {}", isApplied, keys(root), restored == target));   // 결과
+
+            const Services::JSONValue unchanged{ Services::ParseJSONText(save(current, current)) };   // 안 바꾼 저장
+            reporter.Check(keys(unchanged) == 0 && unchanged.FindMember("Phase2").GetType() == Services::JSONType::OBJECT_VALUE, std::format("저장 파일 · 2부 각인 · 그리드 · 안 바꾸면 새 키 없음 ({})", isSupporter ? "서포터" : "딜러"), std::format("새 키 {}", keys(unchanged)));   // 결과
+
+            Core::PhaseCombatState swapped{ current };   // 각인 · 코어를 다른 것으로 바꾼 캐릭터
+            swapped.m_engravings[0].m_name = "돌격대장";   // 다른 각인
+            swapped.m_arkCores[0].m_name = "다른 코어";    // 다른 코어
+            const Core::PhaseCombatState swappedBefore{ swapped };   // 복원 전
+            Views::RestoreTargets(again.m_phase, swapped);   // 복원
+            reporter.Check(swapped.m_engravings == swappedBefore.m_engravings && swapped.m_arkCores == swappedBefore.m_arkCores,   // 각인 · 코어가 그대로인지
+                std::format("저장 파일 · 2부 각인 · 그리드 · 이름이 달라지면 목표를 넣지 않음 ({})", isSupporter ? "서포터" : "딜러"));   // 결과
+        }
+
+        // 새 키가 없는 예전 파일
+        const std::string oldInput{ R"({"CharacterName":"테스트","Phase2":{"CharacterName":"테스트","Prowess":120,"GemTargets":[10],"Slots":[],"Polish":[],"Refine":[]}})" };   // 예전 모양
+        const Services::CombatSimulatorSettings old{ Services::CombatSimulatorStore::ReadSettings(Services::ParseJSONText(oldInput)) };   // 읽기
+        Core::PhaseCombatState kept{ MakeSetupState(false) };   // 현재
+        Views::RestoreTargets(old.m_phase, kept);   // 복원
+        reporter.Check(old.m_phase.m_engravingTargets.empty() && old.m_phase.m_arkCoreTargets.empty() && old.m_phase.m_arkGemTargets.empty() && kept == MakeSetupState(false),   // 빈 목록 · 현재 유지
+            "저장 파일 · 2부 각인 · 그리드 · 새 키 없는 예전 파일 (빈 목록 · 현재 유지)");   // 결과
+
+        // 범위 밖 · 문자 · 이름 없음: 예외 없이 맞추거나 건너뜀
+        const std::string badInput{ R"({"Phase2":{"Engravings":[{"Name":"원한","Book":99,"Slot":"일곱"},{"Book":1}],"ArkCores":[{"Name":"시험 코어"},{"Index":0,"Name":"시험 코어","Grade":1,"Points":99}],"ArkGems":[{"Name":"공격력","Level":999},{"Name":"추가 피해"},{"Name":"모름","Level":5}]}})" };   // 이상한 값
+        const Services::CombatSimulatorSettings bad{ Services::CombatSimulatorStore::ReadSettings(Services::ParseJSONText(badInput)) };   // 읽기
+        Core::PhaseCombatState guarded{ MakeSetupState(false) };   // 현재
+        Views::RestoreTargets(bad.m_phase, guarded);   // 복원
+        const bool isBad{ guarded.m_engravings[0].m_bookLevel == 4 && guarded.m_engravings[0].m_slotLevel == 0   // 각인서만 4로 맞춤
+            && guarded.m_arkCores[0] == MakeSetupState(false).m_arkCores[0]   // 전설 목표 등급은 거절
+            && guarded.m_arkGemLevels[0] == Models::CombatPhaseData::MAX_ARK_GEM_LEVEL && guarded.m_arkGemLevels[1] == MakeSetupState(false).m_arkGemLevels[1] };   // 젬 120 · 레벨 없는 효과는 그대로
+        reporter.Check(isBad, "저장 파일 · 2부 각인 · 그리드 · 이상한 값 (99단계 → 4 · 문자 · 이름 없음 · 전설 등급 · 젬 999 → 120 · 모르는 효과)",   // 결과 판정
+            std::format("각인 {}/{} · 코어 {}P · 젬 {}", guarded.m_engravings[0].m_bookLevel, guarded.m_engravings[0].m_slotLevel, guarded.m_arkCores[0].m_points, guarded.m_arkGemLevels[0]));   // 결과
     }
 
     namespace  // 이 파일에서만 쓰는 상수 · 도우미

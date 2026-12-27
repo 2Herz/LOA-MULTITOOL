@@ -57,6 +57,9 @@ namespace LostArkMultiTool::Core::SelfTest
             CheckPhaseTables(reporter);                          // 2부 수치표
             CheckPhaseModel(reporter, reportPath);               // 2부 상대 모델
             CheckPhaseRefine(reporter, reportPath);              // 2부 추정 계수 · 슬롯 재련 · 역할별 식
+            CheckPhaseSetup(reporter);                           // 2부 각인 · 아크 그리드 배율 · 잠금
+            CheckPhaseSetupStore(reporter);                      // 2부 각인 · 아크 그리드 목표 저장
+            CheckArmorySetup(reporter, reportPath);              // 2부 각인 · 아크 그리드 해석
             CheckCombatEfficiency(reporter, reportPath);         // 골드당 전투력 순위 (보석 · 위상 · 다시 뽑기)
             CheckInfusionCharacter(reporter, reportPath);        // 마력 주입 계산기 캐릭터 조회 기반 (축소본)
             CheckBuffRows(reporter, reportPath);                 // 버프 2줄 배치
@@ -81,6 +84,7 @@ namespace LostArkMultiTool::Core::SelfTest
             CheckFormatVersion(reporter);                        // 저장 파일 형식 번호 (임시 폴더)
             CheckGoldText(reporter);                             // 골드 글자
             CheckMovedTabLayouts(reporter);                      // 옮긴 탭 배치
+            CheckSetupCardText(reporter);                        // 각인 · 아크 그리드 카드 글자 잘림
             CheckGemNextLevelText(reporter);                     // 보석 다음 레벨까지 차액
             CheckVisionBenchmark(reporter, reportPath);          // 화면 인식 정답률 · 속도 측정
         }

@@ -1,6 +1,6 @@
 module LostArkMultiTool.Views.CombatSimulatorManager;  // 전투력 시뮬레이터 매니저 모듈 구현 파일
 
-// 전투력 시뮬레이터 매니저 중 사용자 입력: 장비 표(목표 재련 · 위상) · 보석 목표 · 마력 주입 줄 · 연마 줄
+// 전투력 시뮬레이터 매니저 중 사용자 입력: 장비 표(목표 재련 · 위상) · 보석 목표 · 마력 주입 줄 · 연마 줄 · 각인과 아크 그리드
 
 import std;  // 표준 라이브러리 모듈 가져오기
 import LostArkMultiTool.Core.CharacterArmoryStore;  // 캐릭터 무기고 공용 저장소 가져오기
@@ -23,6 +23,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         // ===== 2부 카드 (CombatCard 이름은 1부 그대로, 쓰임새만 바뀜) =====
         constexpr CombatCard CARD_ENCHANT{ CombatCard::CARD_ACCESSORY };   // 마력 주입 효과 카드
         constexpr CombatCard CARD_POLISH{ CombatCard::CARD_ARK_GRID };     // 연마 효과 카드
+        constexpr CombatCard CARD_SETUP{ CombatCard::CARD_ENGRAVING };     // 각인 · 아크 그리드 카드
 
         // ===== 문구 =====
         constexpr std::wstring_view TRIM_CHARACTERS{ L" 　" };   // 일반 공백 · 전각 공백
@@ -150,12 +151,13 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         RefreshResult();  // 결과 갱신
     }
 
-    // 목록형 카드 선택 (마력 주입 줄 · 연마 줄만 고칠 수 있음, 편집기가 목표 상태에 반영 → 저장 · 화면 갱신)
+    // 목록형 카드 선택 (마력 주입 줄 · 연마 줄 · 각인 · 코어 · 젬 효과만 고칠 수 있음, 편집기가 목표 상태에 반영 → 저장 · 화면 갱신)
     void CombatSimulatorManager::OnCardEdited(CombatCard card, std::size_t row, const std::wstring& text)
     {
         bool isChanged{};  // 목표가 바뀌었는지
         if (card == CARD_ENCHANT) isChanged = m_phaseEditor.ApplyEnchant(row, text, m_current, m_target);  // 마력 주입 줄
         else if (card == CARD_POLISH) isChanged = m_phaseEditor.ApplyPolish(row, text, m_current, m_target);  // 연마 줄
+        else if (card == CARD_SETUP) isChanged = m_phaseEditor.ApplySetup(row, text, m_current, m_target);  // 각인 · 코어 · 젬 효과
         if (isChanged)  // 바뀌었으면 저장
         {
             StoreTargets();  // 목표를 저장 설정에 기록

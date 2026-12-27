@@ -13,7 +13,7 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
     // 장비 Type → 재련 부위 번호 (없으면 nullopt)
     [[nodiscard]] std::optional<std::size_t> FindRefineIndex(const Core::PhaseCombatState& state, std::string_view type);
 
-    // 저장된 2부 목표를 목표 상태에 다시 넣음 (보석 개수 · 슬롯 부위가 지금과 같을 때만, 범위 밖 값은 맞추거나 건너뜀)
+    // 저장된 2부 목표를 목표 상태에 다시 넣음 (보석 개수 · 슬롯 부위 · 각인 이름 · 코어가 지금과 같을 때만, 범위 밖 값 · 계산 제외 항목은 맞추거나 건너뜀)
     void RestoreTargets(const Services::CombatPhaseSettings& phase, Core::PhaseCombatState& target);
 
     // 목표 → 저장 목표 (현재와 다른 값만, 캐릭터 이름 · 예전 기량 목표는 건드리지 않음)

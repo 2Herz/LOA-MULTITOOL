@@ -320,6 +320,7 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
         constexpr std::string_view ARK_CORE_ANCIENT{ "고대" };  // 고대 코어 등급 이름
         constexpr std::string_view ARK_CORE_RELIC{ "유물" };  // 유물 코어 등급 이름
         constexpr std::string_view ARK_CORE_LEGENDARY{ "전설" };  // 전설 코어 등급 이름
+        constexpr std::string_view ENGRAVING_RELIC{ "유물" };  // 유물 각인서 등급 이름
         constexpr std::array<std::string_view, Models::PASSIVE_TREE_COUNT> PASSIVE_TREE_NAMES{ "진화", "깨달음", "도약" };  // 아크 패시브 트리 이름 표
         constexpr std::size_t PASSIVE_RANK_INDEX{ 0 };      // "6랭크 27레벨"에서 첫 번째 숫자
         constexpr std::size_t PASSIVE_LEVEL_INDEX{ 1 };     // 두 번째 숫자
@@ -741,7 +742,7 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
 
         // 각인서 5개: 이름 · 등급 · 레벨(각인서 레벨)
         // V10: ArmoryEngraving.ArkPassiveEffects / V11(12/23): ArkPassiveEffects 삭제 → ArmoryEngraving.Effects (Name · Grade · Level 0~3 · EnhanceLevel 0~7)
-        // V11 EnhanceLevel은 담을 칸이 없어서 읽지 않음 (의미도 아직 화면과 맞춰 보지 않음)
+        // V11 EnhanceLevel = 각인 슬롯 레벨 (없으면 0), 등급이 유물인지는 2부 전투력 계산 대상을 고를 때 씀
         void ParseBooks(const OrderedJSON& engraving, Models::ExtraState& extra)
         {
             const OrderedJSON& arkPassiveEffects{ FindMember(engraving, KEY_ARK_PASSIVE_EFFECTS) };  // V10 각인 목록
@@ -752,8 +753,9 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
             {
                 if (index >= Models::BOOK_COUNT) break;  // 칸이 가득 차면 중단
                 if (isV11 && !FindMember(effect, KEY_LEVEL).is_number()) continue;  // 숫자 레벨이 없는 항목(1부 각인 효과 "원한 Lv. 3" 형식)은 건너뜀
-                extra.m_books[index++] = Models::BookState{ GetString(FindMember(effect, KEY_NAME)), GetString(FindMember(effect, KEY_GRADE)) == AVATAR_LEGENDARY,  // 이름 · 전설 여부 · 레벨로 각인서 기록
-                    static_cast<int>(GetNumber(FindMember(effect, KEY_LEVEL))) };
+                const std::string grade{ GetString(FindMember(effect, KEY_GRADE)) };  // 각인서 등급 이름
+                extra.m_books[index++] = Models::BookState{ GetString(FindMember(effect, KEY_NAME)), grade == AVATAR_LEGENDARY,  // 이름 · 전설 여부로 각인서 기록
+                    static_cast<int>(GetNumber(FindMember(effect, KEY_LEVEL))), static_cast<int>(GetNumber(FindMember(effect, KEY_ENHANCE_LEVEL))), grade == ENGRAVING_RELIC };  // 각인서 단계 · 슬롯 레벨 · 유물 여부
             }
         }
 
@@ -780,7 +782,24 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
             extra.m_role = isSupporter ? Models::CombatRole::ROLE_SUPPORTER : Models::CombatRole::ROLE_DEALER;  // 역할 기록
         }
 
-        // 아크 그리드: 코어 6개(등급 · 포인트) + 젬 효과 레벨 합
+        // 아크 그리드 젬 효과 레벨 합 (ArkGrid.Effects[].Level → 효과 번호 순서, 아는 효과가 하나도 없으면 nullopt)
+        [[nodiscard]] std::optional<std::array<int, Models::ARK_GEM_EFFECT_COUNT>> ReadArkGemLevels(const OrderedJSON& effects)  // 젬 효과 레벨 읽기
+        {
+            std::array<int, Models::ARK_GEM_EFFECT_COUNT> levels{};  // 효과별 레벨 합
+            bool isFound{};  // 아는 효과를 하나라도 읽었는지
+            for (const OrderedJSON& effect : GetItems(effects))  // 효과마다
+            {
+                const OrderedJSON& level{ FindMember(effect, KEY_LEVEL) };  // 레벨 칸
+                const std::string name{ GetString(FindMember(effect, KEY_NAME)) };  // 효과 이름
+                const auto kind{ std::ranges::find(Models::ARK_GEM_EFFECT_NAMES, std::string_view{ name }) };  // 효과 종류 찾기
+                if (kind == Models::ARK_GEM_EFFECT_NAMES.end() || !level.is_number()) continue;  // 모르는 효과 · 숫자가 아닌 레벨은 건너뜀
+                levels[static_cast<std::size_t>(std::distance(Models::ARK_GEM_EFFECT_NAMES.begin(), kind))] = static_cast<int>(GetNumber(level));  // 레벨 기록
+                isFound = true;  // 읽음 표시
+            }
+            return isFound ? std::optional{ levels } : std::nullopt;  // 읽은 레벨 반환
+        }
+
+        // 아크 그리드: 코어 6개(등급 · 포인트) + 젬 효과 레벨 합 (Effects 요약, 없으면 젬 툴팁 합)
         void ParseArkGrid(const OrderedJSON& arkGrid, Models::ExtraState& extra)
         {
             for (const OrderedJSON& slot : GetItems(FindMember(arkGrid, KEY_SLOTS)))  // 코어 슬롯을 순회
@@ -802,6 +821,7 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
                     }
                 }
             }
+            extra.m_arkGemLevels = ReadArkGemLevels(FindMember(arkGrid, KEY_EFFECTS)).value_or(extra.m_arkGemLevels);  // API가 요약한 레벨 합을 우선 사용 (없으면 툴팁 합 그대로)
         }
     }
 

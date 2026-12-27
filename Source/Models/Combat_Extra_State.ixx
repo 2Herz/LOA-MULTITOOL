@@ -97,6 +97,8 @@ export namespace LostArkMultiTool::Models  // 모델 네임스페이스 내보�
         std::string m_name;                  // 각인 이름 (비었으면 없음)
         bool m_isLegendary{};                // 전설 등급 각인서 (유물보다 약간 낮음)
         int m_level{};                       // 각인서 레벨 0 ~ 4
+        int m_slotLevel{};                   // 각인 슬롯 레벨 0 ~ 7 (V11 EnhanceLevel, 없으면 0)
+        bool m_isRelic{};                    // 유물 등급 각인서 (2부 전투력 계산은 유물만 다룸)
         [[nodiscard]] bool operator==(const BookState& other) const = default;  // 모든 멤버가 같으면 같은 상태 (기본 비교 연산)
     };
 

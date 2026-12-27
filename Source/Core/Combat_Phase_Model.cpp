@@ -2,7 +2,7 @@ module LostArkMultiTool.Core.CombatPhaseModel;  // 2부 전투력 상대 모델 
 
 import std;  // 표준 라이브러리 모듈 가져오기
 import LostArkMultiTool.Models.CharacterArmory;  // 캐릭터 무기고 모델 가져오기
-import LostArkMultiTool.Models.CombatExtraState;  // 역할(딜러 · 서포터) 가져오기
+import LostArkMultiTool.Models.CombatExtraState;  // 역할(딜러 · 서포터) · 각인 · 아크 그리드 상태 가져오기
 import LostArkMultiTool.Models.CombatPhaseData;  // 2부 수치 데이터 가져오기
 
 namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
@@ -25,6 +25,24 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
         constexpr double SUPPORT_EXPONENT{ 3.2 };         // 서포터 지원 합 지수
         constexpr double SUPPORT_GEM_RATE{ 0.33 };        // 서포터 보석 레벨 합 100당 로그 배율
         constexpr double GEM_LEVEL_SUM_UNIT{ 100.0 };     // 서포터 보석 레벨 합 단위
+
+        // 역할마다 다른 각인 · 아크 그리드 추정 계수 묶음
+        struct SetupRates  // 역할별 계수 구조체
+        {
+            double m_firstSlotRate{};     // 각인 슬롯 첫 레벨의 로그 배율
+            double m_nextSlotRate{};      // 각인 슬롯 다음 레벨마다의 로그 배율
+            double m_bookRate{};          // 각인서 1단계의 로그 배율
+            double m_ancientCoreRate{};   // 고대 코어 1개의 로그 배율 (유물 대비)
+            double m_corePointRate{};     // 17P를 넘은 코어 포인트 1당 로그 배율
+            std::array<double, Models::ARK_GEM_EFFECT_COUNT> m_gemExponents{};   // 젬 효과 지수 (ARK_GEM_EFFECT_NAMES 순서, 0 = 계산 안 함)
+        };
+        constexpr SetupRates DEALER_SETUP_RATES{ 0.0085, 0.0057, 0.0085, 0.008, 0.0018, { 1.0, 1.0, 1.0, 0.0, 0.0, 0.0 } };      // 딜러 계수 (공격력 · 추가 피해 · 보스 피해)
+        constexpr SetupRates SUPPORTER_SETUP_RATES{ 0.0085, 0.0048, 0.0063, 0.0099, 0.0013, { 0.0, 0.0, 0.0, 0.3, 0.7, 0.9 } };  // 서포터 계수 (낙인력 · 아군 공격 강화 · 아군 피해 강화)
+
+        constexpr int FIRST_SLOT_LEVEL{ 1 };   // 첫 레벨 계수를 쓰는 각인 슬롯 레벨
+        constexpr std::size_t ROLE_ARK_GEM_COUNT{ 3 };   // 역할마다 쓰는 젬 효과 수
+        constexpr std::array<std::size_t, ROLE_ARK_GEM_COUNT> DEALER_ARK_GEMS{ 0, 2, 1 };      // 딜러 젬 효과 번호 (공격력 · 보스 피해 · 추가 피해)
+        constexpr std::array<std::size_t, ROLE_ARK_GEM_COUNT> SUPPORTER_ARK_GEMS{ 5, 4, 3 };   // 서포터 젬 효과 번호 (아군 피해 강화 · 아군 공격 강화 · 낙인력)
 
         constexpr std::string_view DAMAGE_GEM_KIND{ "겁화" };     // 무기고 해석기의 피해 칸 보석 종류 이름 (V11 DamageGem · 1부 겁화)
         constexpr std::string_view LEGACY_DAMAGE_GEM_KIND{ "멸화" };   // 1부 T3 피해 보석 이름 (예전 응답도 피해 칸으로 읽음)
@@ -87,6 +105,38 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
             return NO_CHANGE_RATIO + percent / PERCENT_SCALE;  // 9.5% → 1.095
         }
 
+        // 각인 슬롯 레벨 → 로그 배율 (첫 레벨이 다음 레벨보다 크게 오름, 0레벨은 0)
+        [[nodiscard]] double GetSlotLog(int level, const SetupRates& rates) noexcept  // 각인 슬롯 몫
+        {
+            if (level < FIRST_SLOT_LEVEL) return 0.0;  // 슬롯을 올리지 않음
+            return rates.m_firstSlotRate + static_cast<double>(level - FIRST_SLOT_LEVEL) * rates.m_nextSlotRate;  // 첫 레벨 + 나머지 레벨
+        }
+
+        // 각인 요소 = exp(각인마다 슬롯 몫 + 각인서 몫) (계산 제외 각인은 건너뜀)
+        [[nodiscard]] double MeasureEngravings(const PhaseCombatState& state, const SetupRates& rates)  // 각인 요소 재기
+        {
+            double logSum{};  // 로그 배율 합
+            for (const PhaseEngraving& engraving : state.m_engravings)  // 각인마다
+            {
+                if (!IsEngravingCounted(engraving)) continue;  // 자료 범위 밖이면 건너뜀
+                logSum += GetSlotLog(engraving.m_slotLevel, rates) + static_cast<double>(engraving.m_bookLevel) * rates.m_bookRate;  // 슬롯 몫 + 각인서 몫
+            }
+            return std::exp(logSum);  // 로그 → 배율 (각인이 없으면 1)
+        }
+
+        // 아크 그리드 코어 몫 = exp(고대 코어 수 × g + 17P를 넘은 포인트 합 × p) (계산 제외 코어는 건너뜀)
+        [[nodiscard]] double MeasureArkCores(const PhaseCombatState& state, const SetupRates& rates)  // 코어 몫 재기
+        {
+            double logSum{};  // 로그 배율 합
+            for (const PhaseArkCore& core : state.m_arkCores)  // 코어마다
+            {
+                if (!IsArkCoreCounted(core)) continue;  // 자료 범위 밖이면 건너뜀
+                if (core.m_grade == Models::ArkCoreGrade::CORE_ANCIENT) logSum += rates.m_ancientCoreRate;  // 고대 코어 몫
+                logSum += static_cast<double>(std::min(core.m_points, Data::MAX_ARK_CORE_POINT) - Data::MIN_ARK_CORE_POINT) * rates.m_corePointRate;  // 17P를 넘은 포인트 몫 (최대 3)
+            }
+            return std::exp(logSum);  // 로그 → 배율 (코어가 없으면 1)
+        }
+
         // 서포터 보석 레벨 합 → 배율 (피해 칸 · 가속 칸이 같은 식)
         [[nodiscard]] double ToSupporterGemFactor(int levelSum) noexcept
         {
@@ -134,6 +184,20 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
         for (const std::optional<Models::GearItem>& gear : armory.m_gears) AddRefinePart(gear, state.m_refineParts);  // 무기 · 방어구 5부위
         AddRefinePart(armory.m_vambraceItem, state.m_refineParts);  // 완갑
         AddRefinePart(armory.m_beltItem, state.m_refineParts);      // 허리띠
+
+        // 각인: 이름이 있는 것만 (유물이 아니면 계산 제외로 표시만 함)
+        for (const Models::BookState& book : armory.m_extra.m_books)  // 각인마다
+        {
+            if (!book.m_name.empty()) state.m_engravings.push_back(PhaseEngraving{ book.m_name, book.m_level, book.m_slotLevel, book.m_isRelic });  // 이름 · 각인서 단계 · 슬롯 레벨 · 유물 여부
+        }
+
+        // 아크 그리드: 이름이 있는 코어 + 젬 효과 레벨 합
+        for (std::size_t index{}; index < armory.m_extra.m_cores.size(); ++index)  // 코어 칸마다
+        {
+            const Models::ArkCoreState& core{ armory.m_extra.m_cores[index] };  // 이 칸의 코어
+            if (!core.m_name.empty()) state.m_arkCores.push_back(PhaseArkCore{ index, core.m_name, core.m_grade, core.m_points });  // 칸 번호 · 이름 · 등급 · 포인트
+        }
+        state.m_arkGemLevels = armory.m_extra.m_arkGemLevels;  // 젬 효과 레벨 합 복사
 
         state.m_isSupporter = armory.m_extra.m_role == Models::CombatRole::ROLE_SUPPORTER;  // 역할 (아크 패시브 칭호로 판별한 값)
         state.m_prowess = Models::FindCharacterStat(armory, Data::PROWESS_STAT_TYPE).value_or(0.0);  // 기량 (없으면 0, 화면 표시용 · 계산에 쓰지 않음)
@@ -246,6 +310,16 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
             measure.m_gemHasteFactor = std::pow(hasteProduct, GEM_HASTE_EXPONENT / GEM_SKILL_SLOT_COUNT);     // 스킬 11칸 기준 가속
         }
 
+        // 각인 · 아크 그리드 요소: 역할마다 계수가 다름
+        const SetupRates& setupRates{ state.m_isSupporter ? SUPPORTER_SETUP_RATES : DEALER_SETUP_RATES };  // 역할에 맞는 계수
+        measure.m_engravingFactor = MeasureEngravings(state, setupRates);  // 각인 요소
+        measure.m_arkGridFactor = MeasureArkCores(state, setupRates);  // 코어 몫에서 시작
+        for (const std::size_t effect : GetRoleArkGems(state.m_isSupporter))  // 역할이 쓰는 젬 효과마다
+        {
+            measure.m_arkGemPercents[effect] = Data::GetArkGemPercent(effect, state.m_arkGemLevels[effect]);  // 젬 % (툴팁 값)
+            measure.m_arkGridFactor *= std::pow(ToRate(measure.m_arkGemPercents[effect]), setupRates.m_gemExponents[effect]);  // (1 + 젬 %)^k를 곱함
+        }
+
         // 공격력 요소: 주스탯 · 무기 공격력을 모두 알 때만
         measure.m_weaponAttack = state.m_baseWeaponAttack * (NO_CHANGE_RATIO + measure.m_weaponAttackPercent / PERCENT_SCALE);  // 연마 무기 공격력 % 반영
         if (measure.m_mainStat > 0.0 && measure.m_weaponAttack > 0.0)  // 둘 다 있으면
@@ -272,6 +346,8 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
         result.m_ratios[ratioOf(PhaseFactorKind::FACTOR_SKILL)] = result.m_target.m_skillFactor / result.m_current.m_skillFactor;  // 스킬 (서포터는 지원 합)
         result.m_ratios[ratioOf(PhaseFactorKind::FACTOR_GEM_DAMAGE)] = result.m_target.m_gemDamageFactor / result.m_current.m_gemDamageFactor;  // 보석 피해 칸
         result.m_ratios[ratioOf(PhaseFactorKind::FACTOR_GEM_HASTE)] = result.m_target.m_gemHasteFactor / result.m_current.m_gemHasteFactor;  // 보석 가속 칸
+        result.m_ratios[ratioOf(PhaseFactorKind::FACTOR_ENGRAVING)] = result.m_target.m_engravingFactor / result.m_current.m_engravingFactor;  // 각인 (exp 값이라 0으로 나누지 않음, 현재 = 목표면 정확히 1)
+        result.m_ratios[ratioOf(PhaseFactorKind::FACTOR_ARK_GRID)] = result.m_target.m_arkGridFactor / result.m_current.m_arkGridFactor;  // 아크 그리드 (현재 = 목표면 정확히 1)
 
         result.m_totalRatio = std::ranges::fold_left(result.m_ratios, NO_CHANGE_RATIO, std::multiplies<>{});  // 요소 배율을 모두 곱함
         if (actualPower.has_value()) result.m_predictedPower = *actualPower * result.m_totalRatio;  // 실제 전투력이 있으면 예상 전투력
@@ -323,6 +399,53 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
         const bool isCurrentStage{ clamped == current.m_stage };  // 현재 단계로 되돌리는지
         target.m_stage = clamped;  // 새 단계 기록
         target.m_amplify = isCurrentStage ? current.m_amplify : Data::GetAttackAmplify(target.m_group, clamped);  // 현재 단계면 툴팁 값 그대로, 아니면 표 값
+    }
+
+    bool ApplyEngraving(PhaseEngraving& engraving, int bookLevel, int slotLevel)  // 각인 목표 바꾸기
+    {
+        if (!IsEngravingCounted(engraving)) return false;  // 계산 제외 각인은 바꾸지 않음
+        engraving.m_bookLevel = std::clamp(bookLevel, Data::MIN_ENGRAVING_LEVEL, Data::MAX_ENGRAVING_BOOK_LEVEL);  // 각인서 단계 (0 ~ 4)
+        engraving.m_slotLevel = std::clamp(slotLevel, Data::MIN_ENGRAVING_LEVEL, Data::MAX_ENGRAVING_SLOT_LEVEL);  // 슬롯 레벨 (0 ~ 7)
+        return true;  // 바꿈
+    }
+
+    bool ApplyArkCore(PhaseArkCore& core, Models::ArkCoreGrade grade, int points)  // 코어 목표 바꾸기
+    {
+        const bool isKnownGrade{ grade == Models::ArkCoreGrade::CORE_RELIC || grade == Models::ArkCoreGrade::CORE_ANCIENT };  // 자료가 있는 등급인지
+        if (!IsArkCoreCounted(core) || !isKnownGrade) return false;  // 계산 제외 코어 · 모르는 등급은 바꾸지 않음
+        core.m_grade = grade;  // 목표 등급
+        core.m_points = std::clamp(points, Data::MIN_ARK_CORE_POINT, Data::MAX_ARK_CORE_POINT);  // 목표 포인트 (17 ~ 20)
+        return true;  // 바꿈
+    }
+
+    bool ApplyArkGemLevel(PhaseCombatState& state, std::size_t effectIndex, int level)  // 젬 효과 레벨 합 바꾸기
+    {
+        if (!std::ranges::contains(GetRoleArkGems(state.m_isSupporter), effectIndex)) return false;  // 역할이 쓰지 않는 효과면 무시 (범위 밖 번호 포함)
+        state.m_arkGemLevels[effectIndex] = std::clamp(level, Data::MIN_ARK_GEM_LEVEL, Data::MAX_ARK_GEM_LEVEL);  // 레벨 합 (0 ~ 120)
+        return true;  // 바꿈
+    }
+
+    std::span<const std::size_t> GetRoleArkGems(bool isSupporter) noexcept  // 역할이 쓰는 젬 효과 번호
+    {
+        return isSupporter ? std::span<const std::size_t>{ SUPPORTER_ARK_GEMS } : std::span<const std::size_t>{ DEALER_ARK_GEMS };  // 역할에 맞는 목록
+    }
+
+    bool HasArkGems(const PhaseCombatState& state) noexcept  // 젬 효과 정보가 있는지
+    {
+        return std::ranges::any_of(state.m_arkGemLevels, [](int level) { return level > Data::MIN_ARK_GEM_LEVEL; });  // 하나라도 0보다 크면 있음
+    }
+
+    bool IsEngravingCounted(const PhaseEngraving& engraving) noexcept  // 각인을 계산에 넣는지
+    {
+        const bool isBookInRange{ engraving.m_bookLevel >= Data::MIN_ENGRAVING_LEVEL && engraving.m_bookLevel <= Data::MAX_ENGRAVING_BOOK_LEVEL };  // 각인서 단계가 자료 범위 안인지
+        const bool isSlotInRange{ engraving.m_slotLevel >= Data::MIN_ENGRAVING_LEVEL && engraving.m_slotLevel <= Data::MAX_ENGRAVING_SLOT_LEVEL };  // 슬롯 레벨이 자료 범위 안인지
+        return engraving.m_isRelic && isBookInRange && isSlotInRange;  // 유물이고 범위 안일 때
+    }
+
+    bool IsArkCoreCounted(const PhaseArkCore& core) noexcept  // 코어를 계산에 넣는지
+    {
+        const bool isKnownGrade{ core.m_grade == Models::ArkCoreGrade::CORE_RELIC || core.m_grade == Models::ArkCoreGrade::CORE_ANCIENT };  // 자료가 있는 등급인지
+        return isKnownGrade && core.m_points >= Data::MIN_ARK_CORE_POINT;  // 고대 · 유물이고 17P 이상일 때
     }
 
     bool IsEnchantLineCounted(const PhaseEnchantLine& line, bool isSupporter) noexcept  // 마력 주입 줄을 계산에 넣는지
