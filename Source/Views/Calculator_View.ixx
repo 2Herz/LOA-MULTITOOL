@@ -30,9 +30,9 @@ export namespace LostArkMultiTool::Views
         std::optional<double> m_previousTotal;            // 바로 앞 기록의 총자산 (기록이 하나뿐이면 nullopt)
         std::wstring m_previousDate;                      // 바로 앞 기록의 날짜
         bool m_hasPrices{};                               // 시세를 한 번이라도 받았는지 (전이면 계산값은 모두 0)
-        std::wstring m_characterName;                     // 고른 캐릭터 이름 (없으면 빈 글자)
-        double m_characterTotal{};                        // 고른 캐릭터의 재료값 합계
-        std::optional<std::size_t> m_topMaterialIndex;    // 고른 캐릭터에서 값이 가장 큰 재료 번호 (모두 0이면 nullopt)
+        std::wstring m_characterName;                     // 고른 캐릭터 이름 (없거나 원정대 총합이면 빈 글자)
+        double m_characterTotal{};                        // 고른 캐릭터(원정대 총합이면 모든 캐릭터)의 재료값 합계
+        std::optional<std::size_t> m_topMaterialIndex;    // 고른 범위에서 값이 가장 큰 재료 번호 (모두 0이면 nullopt)
         double m_topMaterialValue{};                      // 그 재료의 재료값
         std::wstring m_refreshedText;                     // 이번 실행에서 마지막으로 시세를 갱신한 시각 (아직이면 빈 글자)
         std::vector<CharacterAsset> m_characters;         // 캐릭터별 자산 (큰 순)
@@ -59,6 +59,8 @@ export namespace LostArkMultiTool::Views
         // ===== 캐릭터 목록 =====
         void SetCharacterItems(std::vector<std::wstring> items, std::optional<std::size_t> selectedIndex);   // 캐릭터가 없으면 nullopt
         [[nodiscard]] std::optional<std::size_t> GetSelectedCharacterIndex() const noexcept;
+
+        void SetRosterMode(bool isRosterMode);   // 원정대 총합 보기 (수량 칸 · [입력 초기화] 잠금, 안내 문구 바꿈)
 
         // ===== 표 =====
         void ShowPrice(std::size_t materialIndex, double current, double diff);   // 재료 단가 + 직전 대비 등락
@@ -119,6 +121,7 @@ export namespace LostArkMultiTool::Views
         std::wstring m_syncStatus;                // 동기화 상태 글자
         std::wstring m_chartText;                 // 그래프 설명 (기록이 없으면 안내 문구)
         bool m_hasChartPoints{};                  // 그릴 기록이 있는지
+        bool m_isRosterMode{};                    // 원정대 총합을 보고 있는지 (수량 칸이 보기 전용)
 
         std::function<void(const std::wstring&)> m_onSyncRoster;
         std::function<void()> m_onRefresh;

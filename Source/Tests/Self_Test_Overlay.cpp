@@ -3,6 +3,9 @@
 import std;  // 표준 라이브러리
 import LostArkMultiTool.Core.SelfTest.Support;  // 검사 공통 도구
 import LostArkMultiTool.Core.TextEncoding;
+import LostArkMultiTool.Core.APPConstants;  // 재료 키 (귀속재료 총합 검사)
+import LostArkMultiTool.Models.Character;  // 가짜 캐릭터 (귀속재료 총합 검사)
+import LostArkMultiTool.Models.ItemData;  // 재료 수량
 import LostArkMultiTool.Views.BossPanel;
 import LostArkMultiTool.Views.OverlayPanel;  // 패널 위치 · 사용자 위치 검사
 import LostArkMultiTool.Views.DamagePanel;  // 딜 지분 계산
@@ -442,6 +445,34 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         {
             reporter.Check(false, "주입 · 매니저 연결", error.what());   // 예외
         }
+    }
+
+    // 귀속재료 계산기 캐릭터 선택: 0번 = 원정대 총합, 1번부터 캐릭터 + 총합 수량이 모든 캐릭터의 합인지
+    void CheckCalculatorSelection(Reporter& reporter)
+    {
+        constexpr std::size_t CHARACTER_COUNT{ 3 };                                       // 가짜 캐릭터 수
+        const Views::CalculatorSelection none{};                                          // 선택 없음
+        const Views::CalculatorSelection roster{ true, std::nullopt };                    // 원정대 총합
+        reporter.Check(Views::ResolveCalculatorSelection(0, CHARACTER_COUNT) == roster, "귀속재료 선택 · 맨 위 = 원정대 총합");   // 총합
+        reporter.Check(Views::ResolveCalculatorSelection(1, CHARACTER_COUNT) == Views::CalculatorSelection{ false, 0 }
+            && Views::ResolveCalculatorSelection(CHARACTER_COUNT, CHARACTER_COUNT) == Views::CalculatorSelection{ false, CHARACTER_COUNT - 1 },
+            "귀속재료 선택 · 그 아래 = 첫 캐릭터 ~ 마지막 캐릭터");                          // 한 칸 밀림 확인
+        reporter.Check(Views::ResolveCalculatorSelection(CHARACTER_COUNT + 1, CHARACTER_COUNT) == none
+            && Views::ResolveCalculatorSelection(0, 0) == none && Views::ResolveCalculatorSelection(std::nullopt, CHARACTER_COUNT) == none,
+            "귀속재료 선택 · 범위 밖 · 캐릭터 없음 = 선택 없음");                             // 경계 검사
+
+        constexpr double FIRST_QUANTITY{ 1200.0 };                                        // 첫 캐릭터 수량
+        constexpr double SECOND_QUANTITY{ 300.0 };                                        // 둘째 캐릭터 상위 칸
+        constexpr double SECOND_OLD_QUANTITY{ 45.0 };                                     // 둘째 캐릭터에 남은 옛 하위 칸
+        const std::string_view key{ Core::APPConstants::MAT_KEYS[1] };                    // 첫 재료
+        Models::Character first;                                                          // 첫 캐릭터
+        Models::Character second;                                                         // 둘째 캐릭터
+        first.GetMaterial(key).SetTopQty(FIRST_QUANTITY);                                 // 수량 입력
+        second.GetMaterial(key).SetTopQty(SECOND_QUANTITY);                               // 상위 칸
+        second.GetMaterial(key).SetBottomQty(SECOND_OLD_QUANTITY);                        // 하위 칸도 빠지지 않아야 함
+        const std::array<const Models::Character*, 2> characters{ &first, &second };      // 원정대
+        const double total{ Views::SumMaterialQuantity(characters, key) };                // 합계
+        reporter.Check(total == FIRST_QUANTITY + SECOND_QUANTITY + SECOND_OLD_QUANTITY, "귀속재료 총합 · 모든 캐릭터 수량의 합", std::format("{}", total));   // 1545
     }
 
     // 다른 인식이 길어져 버프 읽기가 늦어도 패널이 꺼지지 않고, 새로 읽은 화면에 없으면 꺼지는지

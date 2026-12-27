@@ -17,6 +17,21 @@ import LostArkMultiTool.Views.MaterialPriceProvider;   // 재료 시세 제공 �
 
 export namespace LostArkMultiTool::Views
 {
+    // 캐릭터 선택 목록에서 고른 항목의 뜻 (목록 맨 위 = 원정대 총합, 그 아래 = 캐릭터)
+    struct CalculatorSelection
+    {
+        bool m_isRosterTotal{};                          // 원정대 총합을 골랐는지
+        std::optional<std::size_t> m_characterIndex;     // 고른 캐릭터의 이름 번호 (원정대 총합 · 선택 없음이면 nullopt)
+
+        [[nodiscard]] bool operator==(const CalculatorSelection& other) const = default;   // 모든 멤버가 같으면 같은 선택
+    };
+
+    // 선택 번호 → 고른 항목 (캐릭터가 없거나 범위 밖이면 아무것도 안 고른 상태)
+    [[nodiscard]] CalculatorSelection ResolveCalculatorSelection(std::optional<std::size_t> selectedIndex, std::size_t characterCount) noexcept;
+
+    // 캐릭터들의 재료 하나 보유수량 합 (원정대 총합 표시용)
+    [[nodiscard]] double SumMaterialQuantity(std::span<const Models::Character* const> characters, std::string_view materialKey);
+
     // 귀속재료 계산기 최상위 매니저 (이 툴의 화면구성 · 렌더링 · 모델을 묶어서 관리)
     // ToolManager(탭으로 동작) + RosterProvider(화면 인식에 원정대 목록 제공) + MaterialPriceProvider(마력 주입 계산기에 시세 제공) 다중 상속, Application이 하나만 만들어 소유
     // 화면구성 · 렌더링 = CalculatorView, 모델 = DataRepository(저장 파일) + AssetCalculator(시세 · 계산)
@@ -75,6 +90,7 @@ export namespace LostArkMultiTool::Views
 
         // ===== 화면 갱신 =====
         void LoadCharacterList();
+        void ShowRosterSelection();   // 원정대 총합을 골랐을 때 표 채우기 (모든 캐릭터의 수량 합계, 보기 전용)
         void RefreshView();   // 계산이 끝날 때마다 호출 (원본 RefreshUI)
         [[nodiscard]] double UpdateChart();
         void UpdateSummary();   // 히어로 · KPI · 캐릭터별 자산 값 모으기 (읽기만 함)
@@ -82,7 +98,8 @@ export namespace LostArkMultiTool::Views
         [[nodiscard]] std::vector<const Models::Character*> GetDisplayedCharacters() const;
         [[nodiscard]] double CalculateRosterTotal() const;   // 모든 캐릭터의 재료값 합계
         void ShowRosterQuantities();                         // 재료마다 모든 캐릭터의 보유수량 합계 → 원정대 보유 열
-        [[nodiscard]] std::optional<std::string> GetSelectedCharacterName() const;
+        [[nodiscard]] CalculatorSelection GetSelection() const noexcept;   // 지금 고른 항목 (원정대 총합 · 캐릭터 · 없음)
+        [[nodiscard]] std::optional<std::string> GetSelectedCharacterName() const;   // 고른 캐릭터 이름 (원정대 총합이면 nullopt)
         void TrySave();
 
         Core::ToolContext* m_context{};   // Application이 소유 (Initialize ~ Shutdown 동안만 유효)
@@ -92,7 +109,7 @@ export namespace LostArkMultiTool::Views
         std::unique_ptr<Core::AssetCalculator> m_calculator;
         std::unique_ptr<CalculatorView> m_view;
 
-        std::vector<std::string> m_characterNames;   // 캐릭터 선택 목록과 같은 순서의 이름 (선택 번호 = 이름 번호)
+        std::vector<std::string> m_characterNames;   // 캐릭터 선택 목록과 같은 순서의 이름 (목록 맨 위 원정대 총합은 빠짐 → 선택 번호 - 1 = 이름 번호)
 
         Core::BackgroundTask<void> m_refreshTask;                                     // 시세 갱신
         Core::BackgroundTask<std::vector<Models::CharacterInfo>> m_rosterTask;        // 원정대 동기화

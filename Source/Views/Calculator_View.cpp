@@ -65,6 +65,8 @@ namespace LostArkMultiTool::Views
         constexpr std::wstring_view NAME_LABEL_TEXT{ L"대표 캐릭터 이름" };            // 입력칸 위 작은 글자
         constexpr std::wstring_view CHARACTER_LABEL_TEXT{ L"캐릭터" };                  // 선택칸 위 작은 글자
         constexpr std::wstring_view INVENTORY_TITLE{ L"재료 수량 입력" };                                  // 표 카드 제목
+        constexpr std::wstring_view ROSTER_INVENTORY_TITLE{ L"원정대 총합" };                              // 원정대 총합을 볼 때 표 카드 제목
+        constexpr std::wstring_view ROSTER_FOOTER_LEFT{ L"보기 전용 · 수량은 캐릭터를 골라 입력해 주세요" };   // 원정대 총합을 볼 때 안내
         constexpr std::wstring_view TABLE_FOOTER_LEFT{ L"보유수량 칸을 눌러 입력 · 자동 저장됨" };          // 입력은 바로 저장 파일에 기록됨
         constexpr std::wstring_view TABLE_FOOTER_RIGHT{ L"원정대 보유 = 모든 캐릭터의 수량 합계" };         // 마지막 열 뜻
         constexpr std::wstring_view HISTORY_TITLE{ L"총자산 변동" };                                       // 그래프 카드 제목
@@ -84,6 +86,8 @@ namespace LostArkMultiTool::Views
         constexpr std::wstring_view HERO_FIRST_SUB{ L"첫 기록이에요" };                     // 비교할 기록이 없음
         constexpr std::wstring_view PLUS_SIGN{ L"+" };                                     // 늘어난 금액 앞 부호
         constexpr std::wstring_view KPI_CHARACTER_LABEL{ L"이 캐릭터 자산" };               // KPI 1
+        constexpr std::wstring_view KPI_ROSTER_LABEL{ L"원정대 재료값" };                   // KPI 1 (원정대 총합을 볼 때)
+        constexpr std::wstring_view ROSTER_COUNT_FORMAT{ L"캐릭터 {}명 합계" };             // KPI 1 설명 (원정대 총합을 볼 때)
         constexpr std::wstring_view KPI_MATERIAL_LABEL{ L"가장 큰 재료" };                  // KPI 2
         constexpr std::wstring_view KPI_TIME_LABEL{ L"마지막 시세 갱신" };                  // KPI 3
         constexpr std::wstring_view NO_CHARACTER_TEXT{ L"고른 캐릭터가 없어요" };           // 원정대를 아직 안 불러옴
@@ -241,6 +245,18 @@ namespace LostArkMultiTool::Views
         return m_characterBox.GetSelectedIndex();
     }
 
+    // 원정대 총합 보기: 합계는 고칠 수 없으므로 수량 칸과 [입력 초기화]를 잠금 (수량은 이어서 매니저가 채움)
+    void CalculatorView::SetRosterMode(bool isRosterMode)
+    {
+        m_isRosterMode = isRosterMode;               // 제목 · 안내 · KPI가 봄
+        m_resetButton.SetEnabled(!isRosterMode);     // 지울 캐릭터가 없음
+        for (std::size_t materialIndex{ FIRST_MATERIAL }; IsMaterialIndex(materialIndex); ++materialIndex)   // 재료마다
+        {
+            m_grid.SetCellEditable(GetMaterialRow(materialIndex), COL_QTY, !isRosterMode);   // 총합이면 편집 막음
+            ApplyQuantityStyle(materialIndex);                                               // 칸 바탕 (입력 · 읽기 전용)
+        }
+    }
+
     // 단가: 상승 빨강 ▲ / 하락 파랑 ▼ / 변동 없음 기본색 (원본 FormatPriceCell)
     void CalculatorView::ShowPrice(std::size_t materialIndex, double current, double diff)
     {
@@ -290,7 +306,8 @@ namespace LostArkMultiTool::Views
 
     void CalculatorView::ShowValueTotals(double total)
     {
-        m_grid.SetCellText(ROW_CHAR_TOTAL, COL_VALUE, Core::NumberFormat::FormatNumber(total, AMOUNT_DECIMALS));   // ★ 캐릭터 자산 ★ = 재료값 열의 합계
+        m_grid.SetCellText(ROW_CHAR_TOTAL, COL_VALUE, m_isRosterMode ? std::wstring{ EMPTY_TEXT }   // 원정대 총합이면 아래 ★ 원정대 자산 ★과 같은 값이라 비움
+            : Core::NumberFormat::FormatNumber(total, AMOUNT_DECIMALS));                            // ★ 캐릭터 자산 ★ = 재료값 열의 합계
     }
 
     // 수량 칸 색: 증가 빨강 · 감소 파랑 · 그대로면 기본 글자색 (단가 등락 색과 같은 규칙, 잠금 없음)
@@ -302,7 +319,8 @@ namespace LostArkMultiTool::Views
         if (change > 0.0) textColor = Theme::UP_TEXT_COLOR;           // 증가
         else if (change < 0.0) textColor = Theme::DOWN_TEXT_COLOR;    // 감소
 
-        m_grid.SetCellStyle(GetMaterialRow(materialIndex), COL_QTY, UI::GridCellStyle{ Theme::INPUT_BACK_COLOR, textColor });   // 고칠 수 있는 칸 바탕 + 증감 색
+        m_grid.SetCellStyle(GetMaterialRow(materialIndex), COL_QTY,   // 바탕 + 증감 색
+            UI::GridCellStyle{ m_isRosterMode ? Theme::READONLY_BACK_COLOR : Theme::INPUT_BACK_COLOR, textColor });   // 원정대 총합이면 읽기 전용 바탕
     }
 
     void CalculatorView::ShowRosterTotal(double rosterTotal)
@@ -372,9 +390,9 @@ namespace LostArkMultiTool::Views
 
         // 재료 표 카드 (제목 줄 오른쪽 = 자동 갱신 · 입력 초기화)
         PageLayout::DrawCard(renderer, m_tableCard.m_bounds);                                 // 카드 바탕
-        static_cast<void>(PageLayout::DrawCardTitle(renderer, m_tableCard.m_bounds, INVENTORY_TITLE, {},   // 오른쪽 부품 자리를 비워 둠
+        static_cast<void>(PageLayout::DrawCardTitle(renderer, m_tableCard.m_bounds, m_isRosterMode ? ROSTER_INVENTORY_TITLE : INVENTORY_TITLE, {},   // 오른쪽 부품 자리를 비워 둠
             AUTO_REFRESH_WIDTH + HEADER_CONTROL_GAP + RESET_BUTTON_WIDTH));                   // 제목
-        PageLayout::DrawTableFooter(renderer, m_tableCard.m_footerBounds, TABLE_FOOTER_LEFT, TABLE_FOOTER_RIGHT);   // 입력 · 저장 안내
+        PageLayout::DrawTableFooter(renderer, m_tableCard.m_footerBounds, m_isRosterMode ? ROSTER_FOOTER_LEFT : TABLE_FOOTER_LEFT, TABLE_FOOTER_RIGHT);   // 입력 · 저장 안내
 
         // 총자산 변동 카드 (기록이 없으면 그래프 대신 안내)
         PageLayout::DrawCard(renderer, m_chartCardBounds);                                    // 카드 바탕
@@ -504,14 +522,15 @@ namespace LostArkMultiTool::Views
     // KPI 3칸: 이 캐릭터 자산 · 가장 큰 재료 · 마지막 시세 갱신 (값이 없으면 "-"와 이유)
     std::vector<PageLayout::KpiItem> CalculatorView::BuildKpis() const
     {
-        const bool hasCharacter{ !m_summary.m_characterName.empty() };           // 고른 캐릭터가 있는지
+        const bool hasCharacter{ m_isRosterMode || !m_summary.m_characterName.empty() };   // 고른 캐릭터(원정대 총합 포함)가 있는지
+        const std::wstring scopeText{ m_isRosterMode ? std::format(ROSTER_COUNT_FORMAT, m_summary.m_characters.size()) : m_summary.m_characterName };   // KPI 1 설명
         const bool hasValues{ hasCharacter && m_summary.m_hasPrices };           // 계산값을 믿을 수 있는지
         const bool hasMaterial{ hasValues && m_summary.m_topMaterialIndex.has_value() };   // 값이 있는 재료가 있는지
         const std::wstring_view missingText{ hasCharacter ? NO_PRICE_TEXT : NO_CHARACTER_TEXT };   // 값이 없는 이유
 
         std::vector<PageLayout::KpiItem> items;   // 결과
-        items.push_back(PageLayout::KpiItem{ std::wstring{ KPI_CHARACTER_LABEL }, hasValues ? FormatGold(m_summary.m_characterTotal) : std::wstring{ EMPTY_TEXT },   // 캐릭터 합계 칸
-            hasValues ? m_summary.m_characterName : std::wstring{ missingText } });                        // 고른 캐릭터의 합계
+        items.push_back(PageLayout::KpiItem{ std::wstring{ m_isRosterMode ? KPI_ROSTER_LABEL : KPI_CHARACTER_LABEL }, hasValues ? FormatGold(m_summary.m_characterTotal) : std::wstring{ EMPTY_TEXT },   // 캐릭터 합계 칸
+            hasValues ? scopeText : std::wstring{ missingText } });                                        // 고른 범위의 합계
         items.push_back(PageLayout::KpiItem{ std::wstring{ KPI_MATERIAL_LABEL },   // 가장 비싼 재료 칸
             hasMaterial ? std::wstring{ ROW_LABELS[GetMaterialRow(*m_summary.m_topMaterialIndex)] } : std::wstring{ EMPTY_TEXT },   // 재료 이름
             hasMaterial ? FormatGold(m_summary.m_topMaterialValue) : std::wstring{ hasValues ? NO_MATERIAL_TEXT : missingText } });   // 값이 가장 큰 재료

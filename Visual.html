@@ -128,7 +128,7 @@
   <header>
     <div>
       <h1>로스트아크 멀티툴 구조도</h1>
-      <div class="sub">C++23 모듈 · v1.20.1 · Win32 + Direct3D 11 / Direct2D 자체 UI · Lost Ark Open API · 기준 2026-12-25</div>
+      <div class="sub">C++23 모듈 · v1.21.0 · Win32 + Direct3D 11 / Direct2D 자체 UI · Lost Ark Open API · 기준 2026-12-27</div>
     </div>
     <button class="theme-btn" id="themeBtn" type="button">테마 전환</button>
   </header>
@@ -883,12 +883,13 @@ const MODULES = [
    "LostArkMultiTool.Views.FinderViewBase",
    "LostArkMultiTool.Views.UI.LineChart"
   ],
-  "lines": 108,
-  "cppLines": 735,
+  "lines": 125,
+  "cppLines": 796,
   "hasCpp": true,
   "filter": "1. 코어\\1. 기반\\7. 매니저\\2. 객체\\1. 귀속재료 계산기 매니저",
-  "desc": "귀속재료 계산기 최상위 매니저 (이 툴의 화면구성 · 렌더링 · 모델을 묶어서 관리)",
+  "desc": "캐릭터 선택 목록에서 고른 항목의 뜻 (목록 맨 위 = 원정대 총합, 그 아래 = 캐릭터)",
   "types": [
+   "CalculatorSelection",
    "CalculatorManager"
   ]
  },
@@ -913,8 +914,8 @@ const MODULES = [
    "LostArkMultiTool.Views.Theme",
    "LostArkMultiTool.Views.UI.ControlHost"
   ],
-  "lines": 131,
-  "cppLines": 555,
+  "lines": 134,
+  "cppLines": 574,
   "hasCpp": true,
   "filter": "4. 뷰\\5. 계산기",
   "desc": "캐릭터 한 명의 자산 (오른쪽 \"캐릭터별 자산\" 카드 한 줄)",
@@ -3797,7 +3798,7 @@ const MODULES = [
    "LostArkMultiTool.Core.SelfTest.Support"
   ],
   "lines": 15,
-  "cppLines": 97,
+  "cppLines": 98,
   "hasCpp": true,
   "filter": "1. 코어\\1. 기반\\4. 시간\\4. 자체검사",
   "desc": "데이터 자체 검사 (실행 파일에 --self-test 인자를 주면 화면 없이 실행 → build_all.bat이 빌드 직후 호출)",
@@ -3810,7 +3811,7 @@ const MODULES = [
    "LostArkMultiTool.Core.SelfTest.Support"
   ],
   "cppImports": [],
-  "lines": 92,
+  "lines": 93,
   "cppLines": 0,
   "hasCpp": false,
   "filter": "1. 코어\\1. 기반\\4. 시간\\4. 자체검사",

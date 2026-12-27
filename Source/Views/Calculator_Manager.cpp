@@ -35,7 +35,8 @@ namespace LostArkMultiTool::Views
     {
         constexpr std::wstring_view TAB_TITLE{ L"귀속재료 계산기" };
 
-        constexpr std::size_t FIRST_CHARACTER_INDEX{ 0 };    // 캐릭터 선택 0번 = 레벨이 가장 높은 캐릭터
+        constexpr std::size_t ROSTER_ITEM_INDEX{ 0 };        // 캐릭터 선택 0번 = 원정대 총합
+        constexpr std::size_t FIRST_CHARACTER_INDEX{ 1 };    // 캐릭터 선택 1번 = 레벨이 가장 높은 캐릭터
         constexpr std::size_t FIRST_MATERIAL_INDEX{ 1 };     // MAT_KEYS 0번은 구분 열
         constexpr int AMOUNT_DECIMALS{ 0 };
 
@@ -65,6 +66,7 @@ namespace LostArkMultiTool::Views
 
         // ===== 문구 =====
         constexpr std::wstring_view CHART_TITLE_TEXT{ L"날짜별 원정대 총 자산 (골드)" };   // 총자산 숫자는 히어로 띠에 따로 표시
+        constexpr std::wstring_view ROSTER_ITEM_FORMAT{ L"원정대 총합 (캐릭터 {}명)" };      // 캐릭터 선택 맨 위 항목
         constexpr std::wstring_view SYNC_RUNNING_TEXT{ L"원정대 불러오는 중..." };          // 동기화 진행 상태
         constexpr std::wstring_view SYNC_DONE_FORMAT{ L"마지막 동기화 {}" };                 // 동기화 성공 시각
         constexpr std::wstring_view SYNC_FAILED_TEXT{ L"동기화 실패" };                      // 동기화 실패 상태
@@ -134,6 +136,28 @@ namespace LostArkMultiTool::Views
             }
             return Core::TextEncoding::UTF8ToWide(historyKey);
         }
+    }
+
+    // 선택 번호 → 고른 항목 (0번 = 원정대 총합, 1번부터 캐릭터)
+    CalculatorSelection ResolveCalculatorSelection(std::optional<std::size_t> selectedIndex, std::size_t characterCount) noexcept
+    {
+        if (!selectedIndex.has_value() || characterCount == 0) return {};                                    // 고른 항목 없음
+        if (*selectedIndex == ROSTER_ITEM_INDEX) return CalculatorSelection{ true, std::nullopt };           // 원정대 총합
+
+        const std::size_t characterIndex{ *selectedIndex - FIRST_CHARACTER_INDEX };                          // 이름 번호
+        if (characterIndex >= characterCount) return {};                                                     // 경계 검사
+        return CalculatorSelection{ false, characterIndex };                                                 // 캐릭터
+    }
+
+    // 캐릭터들의 재료 하나 보유수량 합
+    double SumMaterialQuantity(std::span<const Models::Character* const> characters, std::string_view materialKey)
+    {
+        double quantity{};   // 합계
+        for (const Models::Character* character : characters)   // 캐릭터마다
+        {
+            if (character != nullptr) quantity += GetQuantity(character->GetMaterial(materialKey));   // 보유수량을 더함
+        }
+        return quantity;   // 모든 캐릭터의 합
     }
 
     CalculatorManager::CalculatorManager() = default;
@@ -351,6 +375,14 @@ namespace LostArkMultiTool::Views
     // 고른 캐릭터의 수량 표시 → 계산 (원본 ComboBox1_SelectedIndexChanged, 2부부터 레벨 잠금 없음)
     void CalculatorManager::SelectCharacter()
     {
+        const bool isRosterTotal{ GetSelection().m_isRosterTotal };   // 원정대 총합을 골랐는지
+        m_view->SetRosterMode(isRosterTotal);                         // 총합이면 수량 칸 · [입력 초기화] 잠금
+        if (isRosterTotal)                                            // 캐릭터 하나가 아니라 모두의 합계
+        {
+            ShowRosterSelection();   // 합계로 표 채우기
+            return;
+        }
+
         const std::vector<const Models::Character*> characters{ GetDisplayedCharacters() };
         if (characters.empty()) return;
 
@@ -363,6 +395,17 @@ namespace LostArkMultiTool::Views
         }
 
         if (const std::optional<std::string> name{ GetSelectedCharacterName() }; name.has_value()) m_calculator->CalculateCharacterAssets(*name);
+    }
+
+    // 원정대 총합: 재료마다 모든 캐릭터의 수량 합계 (증감은 캐릭터마다 입력한 때가 달라서 표시하지 않음)
+    void CalculatorManager::ShowRosterSelection()
+    {
+        const std::vector<const Models::Character*> characters{ GetDisplayedCharacters() };   // 모든 캐릭터
+        for (std::size_t index{ FIRST_MATERIAL_INDEX }; index < Core::APPConstants::MAT_KEYS.size(); ++index)   // 재료마다
+        {
+            m_view->ShowQuantity(index, SumMaterialQuantity(characters, Core::APPConstants::MAT_KEYS[index]), EMPTY_QUANTITY);   // 합계 (증감 없음)
+        }
+        RefreshView();   // 재료값 · 합계 · KPI (캐릭터마다 이미 계산된 값을 더하기만 함)
     }
 
     // 보유수량 칸 하나 수정 → 저장 → 다시 계산 (원본 DataGridView1_CellValueChanged)
@@ -504,9 +547,10 @@ namespace LostArkMultiTool::Views
         });
     }
 
-    // 캐릭터 선택 목록: 아이템 레벨 높은 순 (원정대 전체 합계는 표 맨 아래 ★ 원정대 자산 ★ 행이 맡음)
+    // 캐릭터 선택 목록: 맨 위 원정대 총합 + 아이템 레벨 높은 순
     void CalculatorManager::LoadCharacterList()
     {
+        const bool wasRosterTotal{ GetSelection().m_isRosterTotal };   // 목록을 바꾸기 전에 원정대 총합을 보고 있었는지
         std::vector<std::pair<const std::string*, const Models::Character*>> sorted;
         for (const auto& [name, character] : m_repository->GetData().GetCharacters()) sorted.emplace_back(&name, &character);
 
@@ -518,7 +562,8 @@ namespace LostArkMultiTool::Views
         });
 
         std::vector<std::wstring> items;
-        items.reserve(sorted.size());
+        items.reserve(sorted.size() + FIRST_CHARACTER_INDEX);   // 원정대 총합 자리까지
+        if (!sorted.empty()) items.push_back(std::format(ROSTER_ITEM_FORMAT, sorted.size()));   // 맨 위 항목 (캐릭터가 없으면 넣지 않음)
         m_characterNames.clear();
         for (const auto& [name, character] : sorted)
         {
@@ -526,8 +571,9 @@ namespace LostArkMultiTool::Views
             items.push_back(MakeDisplayName(*name, *character));
         }
 
-        // 기본 선택은 첫 번째 캐릭터 (캐릭터가 없으면 선택 없음)
-        const std::optional<std::size_t> selectedIndex{ m_characterNames.empty() ? std::nullopt : std::optional<std::size_t>{ FIRST_CHARACTER_INDEX } };
+        // 기본 선택은 첫 번째 캐릭터 (바로 입력할 수 있게), 원정대 총합을 보고 있었으면 그대로 (캐릭터가 없으면 선택 없음)
+        std::optional<std::size_t> selectedIndex;   // 고를 번호
+        if (!m_characterNames.empty()) selectedIndex = wasRosterTotal ? ROSTER_ITEM_INDEX : FIRST_CHARACTER_INDEX;   // 총합 유지 · 첫 캐릭터
         m_view->SetCharacterItems(std::move(items), selectedIndex);
         SelectCharacter();
         ++m_rosterRevision;   // 목록이 바뀜 (화면 인식이 이름을 다시 받아 감)
@@ -605,27 +651,33 @@ namespace LostArkMultiTool::Views
         summary.m_hasPrices = m_calculator->HasPrices();   // 시세 전이면 계산값이 모두 0
         summary.m_refreshedText = m_refreshedText;         // 마지막 시세 갱신 시각
 
-        // 캐릭터별 자산 (재료값 합계) + 고른 캐릭터의 합계 · 값이 가장 큰 재료
+        // 캐릭터별 자산 (재료값 합계) + 고른 캐릭터(원정대 총합이면 모든 캐릭터)의 합계 · 값이 가장 큰 재료
+        const bool isRosterTotal{ GetSelection().m_isRosterTotal };                     // 원정대 총합을 골랐는지
+        std::array<double, Core::APPConstants::MAT_KEYS.size()> materialTotals{};       // 고른 범위의 재료별 재료값
         const std::optional<std::string> selectedName{ GetSelectedCharacterName() };   // 고른 캐릭터
         for (const auto& [name, character] : data.GetCharacters())                     // 캐릭터마다
         {
-            const bool isSelected{ selectedName == name };                             // 고른 캐릭터인지
+            const bool isSelected{ isRosterTotal || selectedName == name };            // 합계에 넣을 캐릭터인지
             CharacterAsset asset{ Core::TextEncoding::UTF8ToWide(name) };              // 이름
             for (std::size_t index{ FIRST_MATERIAL_INDEX }; index < Core::APPConstants::MAT_KEYS.size(); ++index)   // 재료마다
             {
                 const Models::ItemData& item{ character.GetMaterial(Core::APPConstants::MAT_KEYS[index]) };         // 재료
                 const double value{ item.GetCalculatedTopValue() + item.GetCalculatedBotValue() };                  // 재료값 (표와 같은 계산값)
                 asset.m_total += value;                                                                             // 합계에 더함
-                if (!isSelected || value <= summary.m_topMaterialValue) continue;                                   // 고른 캐릭터의 더 큰 값만
-                summary.m_topMaterialIndex = index;                                                                 // 가장 큰 재료
-                summary.m_topMaterialValue = value;                                                                 // 그 재료값
+                if (isSelected) materialTotals[index] += value;                                                     // 고른 범위의 재료별 합
             }
-            if (isSelected)   // 고른 캐릭터의 KPI
+            if (isSelected)   // 고른 범위의 KPI
             {
-                summary.m_characterName = asset.m_name;     // 이름
-                summary.m_characterTotal = asset.m_total;   // 합계
+                if (!isRosterTotal) summary.m_characterName = asset.m_name;   // 이름 (원정대 총합이면 화면이 인원수로 보여 줌)
+                summary.m_characterTotal += asset.m_total;                    // 합계
             }
             summary.m_characters.push_back(std::move(asset));   // 목록에 추가
+        }
+        for (std::size_t index{ FIRST_MATERIAL_INDEX }; index < materialTotals.size(); ++index)   // 재료마다
+        {
+            if (materialTotals[index] <= summary.m_topMaterialValue) continue;   // 더 큰 값만
+            summary.m_topMaterialIndex = index;                                  // 가장 큰 재료
+            summary.m_topMaterialValue = materialTotals[index];                  // 그 재료값
         }
         std::ranges::sort(summary.m_characters, [](const CharacterAsset& left, const CharacterAsset& right)   // 큰 순 (같으면 이름순 → 실행할 때마다 순서가 바뀌지 않게)
         {
@@ -667,11 +719,17 @@ namespace LostArkMultiTool::Views
         });
     }
 
-    // 화면에 표시할 캐릭터 (고른 캐릭터 하나, 없으면 빈 목록) — 포인터는 저장소 데이터를 가리키기만 함
+    // 화면에 표시할 캐릭터 (고른 캐릭터 하나, 원정대 총합이면 모두, 없으면 빈 목록) — 포인터는 저장소 데이터를 가리키기만 함
     std::vector<const Models::Character*> CalculatorManager::GetDisplayedCharacters() const
     {
         std::vector<const Models::Character*> characters;
         const Models::UserData& data{ m_repository->GetData() };
+
+        if (GetSelection().m_isRosterTotal)   // 원정대 총합
+        {
+            for (const auto& entry : data.GetCharacters()) characters.push_back(&entry.second);   // 모든 캐릭터
+            return characters;
+        }
 
         if (const std::optional<std::string> name{ GetSelectedCharacterName() }; name.has_value())
         {
@@ -709,14 +767,17 @@ namespace LostArkMultiTool::Views
         }
     }
 
+    // 지금 고른 항목 (화면을 만들기 전이면 선택 없음)
+    CalculatorSelection CalculatorManager::GetSelection() const noexcept
+    {
+        return m_view ? ResolveCalculatorSelection(m_view->GetSelectedCharacterIndex(), m_characterNames.size()) : CalculatorSelection{};   // 선택 번호 → 뜻
+    }
+
     std::optional<std::string> CalculatorManager::GetSelectedCharacterName() const
     {
-        if (!m_view) return std::nullopt;
-
-        // 선택 번호 = 이름 번호 (목록 맨 위에 다른 항목이 없음)
-        const std::optional<std::size_t> selectedIndex{ m_view->GetSelectedCharacterIndex() };
-        if (!selectedIndex.has_value() || *selectedIndex >= m_characterNames.size()) return std::nullopt;   // 경계 검사
-        return m_characterNames[*selectedIndex];
+        const CalculatorSelection selection{ GetSelection() };                      // 고른 항목
+        if (!selection.m_characterIndex.has_value()) return std::nullopt;           // 원정대 총합 · 선택 없음
+        return m_characterNames[*selection.m_characterIndex];                       // 범위는 ResolveCalculatorSelection이 확인함
     }
 
     void CalculatorManager::TrySave()
