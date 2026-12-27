@@ -143,6 +143,16 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
             { "고대 무기 조율석", 35 }, { "고대 방어구 조율석", 105 }, { "보구 마력핵", 400 }, { "장신구 마력핵", 1'200 }, { "성장의 비약", 3'600 }, { "영웅 각성의 비약", 40 }, { "전설 각성의 비약", 40 },   // 조율석 · 마력핵 · 비약
             { "각인 비법서", 120 }, { "영웅 젬 선택 상자", 3 }, { "고정형 영웅 젬 선택 상자", 3 } }, {}, detail), "프론티어 계산 · 최초 완료 총합 · 15단계 1명 + 6단계 1명", detail);   // 결과
 
+        // 보석 합성 (10레벨까지 3개씩 · 11레벨부터 2개씩)
+        const auto isFused{ [](std::int64_t count, std::initializer_list<std::pair<int, std::int64_t>> expected) {   // 1레벨 개수 → 기대 결과 비교
+            std::array<std::int64_t, Calculator::MAX_GEM_LEVEL> counts{};                                            // 적지 않은 레벨은 0개
+            for (const auto& [level, amount] : expected) counts[static_cast<std::size_t>(level - 1)] = amount;       // 기대 개수
+            return Calculator::FuseGems(count).m_counts == counts; } };                                              // 모든 레벨 비교
+        reporter.Check(isFused(1'641, { { 7, 2 }, { 5, 2 }, { 3, 2 }, { 2, 1 } }) && isFused(208, { { 5, 2 }, { 4, 1 }, { 3, 2 }, { 1, 1 } }) && isFused(2, { { 1, 2 } })   // 광휘 합성 · 남는 보석
+            && Calculator::FuseGems(1'641).FindTopLevel() == 7, "프론티어 보석 합성 · 1,641개 → 7레벨 2 · 5레벨 2 · 3레벨 2 · 2레벨 1 · 208개 → 5레벨 2 …");   // 결과
+        reporter.Check(isFused(19'683, { { 10, 1 } }) && isFused(59'049, { { 11, 1 } }) && isFused(118'098, { { 12, 1 } }) && isFused(354'294, { { 12, 3 } })   // 10 → 11은 3개, 11 → 12는 2개, 12는 끝
+            && isFused(0, {}) && isFused(-5, {}) && Calculator::FuseGems(0).FindTopLevel() == 0, "프론티어 보석 합성 · 10레벨 3개 → 11 · 11레벨 2개 → 12 · 12는 그대로 · 0개는 없음");   // 결과
+
         reporter.Check(Calculator::ClampStage(99) == 15 && Calculator::ClampStage(-5) == 0 && Calculator::CalculateFirstClear(99) == Calculator::CalculateFirstClear(15)   // 단계 맞춤
             && Calculator::CalculateFirstClear(0) == Calculator::RewardTotal{}, "프론티어 계산 · 단계 맞춤 (99 → 15 · -5 → 0 · 0단계 최초 완료 없음)");   // 결과
     }

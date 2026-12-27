@@ -41,8 +41,11 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view EQUIPMENT_LABEL_FORMAT{ L"{} {} 장비 · 장신구" };  // "고대 1800 장비 · 장신구"
 
         // ===== 히어로 · KPI =====
-        constexpr std::wstring_view HERO_LABEL{ L"1레벨 광휘의 보석 · 원정대 총합" };              // 히어로 이름
-        constexpr std::wstring_view HERO_SUB{ L"이번 주 받을 수 있는 수량" };                      // 히어로 설명
+        constexpr std::wstring_view HERO_LABEL{ L"합성하면 가장 높은 보석 · 원정대 총합" };        // 히어로 이름
+        constexpr std::wstring_view HERO_SUB_FORMAT{ L"이번 주 1레벨 {}개를 합성했을 때" };        // 히어로 설명
+        constexpr std::wstring_view GEM_VALUE_FORMAT{ L"{}레벨 {}개" };                            // "7레벨 2개"
+        constexpr std::wstring_view RADIANT_LABEL_FORMAT{ L"{}레벨 광휘의 보석" };                 // 10레벨까지
+        constexpr std::wstring_view STELLAR_LABEL_FORMAT{ L"{}레벨 성휘의 보석" };                 // 11레벨부터
         constexpr std::wstring_view HERO_EMPTY_VALUE{ L"아직 입력 전" };                           // 입력이 없을 때 값
         constexpr std::wstring_view HERO_NO_ROSTER_SUB{ L"원정대 동기화를 눌러 주세요" };           // 원정대가 없을 때
         constexpr std::wstring_view HERO_NO_STAGE_SUB{ L"캐릭터마다 최고 단계를 적어 주세요" };      // 단계가 없을 때
@@ -120,15 +123,35 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         {
             const std::int64_t amount{ total.GetAmount(item) };  // 수량
             if (amount <= 0) return;                             // 받지 않음
-            const Core::Color& color{ item == Data::RewardItem::ITEM_GEM ? Theme::HIGHLIGHT_TEXT_COLOR : Theme::TEXT_COLOR };  // 보석은 골드색
-            rows.push_back(PageLayout::KeyValueRow{ ToWide(Data::GetItemName(item)), FormatCount(amount), color });            // 품목 … 수량
+            rows.push_back(PageLayout::KeyValueRow{ ToWide(Data::GetItemName(item)), FormatCount(amount), Theme::TEXT_COLOR });  // 품목 … 수량
+        }
+
+        // 1레벨 보석 수 → 합성했을 때 가장 높은 보석 "7레벨 2개" (없으면 "-")
+        [[nodiscard]] std::wstring MakeTopGemText(std::int64_t levelOneCount)  // 1레벨 보석 수 → 가장 높은 보석 글자
+        {
+            const Calc::FusedGems gems{ Calc::FuseGems(levelOneCount) };      // 끝까지 합성
+            const int topLevel{ gems.FindTopLevel() };                        // 가장 높은 레벨
+            return topLevel > 0 ? std::format(GEM_VALUE_FORMAT, topLevel, FormatCount(gems.GetCount(topLevel))) : std::wstring{ NONE_TEXT };  // 레벨 + 개수
+        }
+
+        // 합성한 보석 줄 붙이기 (높은 레벨부터, 짝이 안 맞아 남는 낮은 레벨도 모두)
+        void AppendGemRows(std::vector<PageLayout::KeyValueRow>& rows, std::int64_t levelOneCount)  // 합성한 보석 줄 붙이기
+        {
+            const Calc::FusedGems gems{ Calc::FuseGems(levelOneCount) };      // 끝까지 합성
+            for (int level{ Calc::MAX_GEM_LEVEL }; level > 0; --level)        // 높은 레벨부터
+            {
+                const std::int64_t count{ gems.GetCount(level) };             // 그 레벨 개수
+                if (count <= 0) continue;                                     // 없음
+                rows.push_back(PageLayout::KeyValueRow{ level <= Calc::MAX_RADIANT_GEM_LEVEL ? std::format(RADIANT_LABEL_FORMAT, level) : std::format(STELLAR_LABEL_FORMAT, level),  // 광휘 · 성휘 이름
+                    std::format(COUNT_FORMAT, FormatCount(count)), Theme::HIGHLIGHT_TEXT_COLOR });  // 개수 · 골드색
+            }
         }
 
         // 합계 → 카드 줄 (보석 → 장비 · 장신구 높은 등급부터 → 나머지 품목)
         [[nodiscard]] std::vector<PageLayout::KeyValueRow> MakeTotalRows(const Calc::RewardTotal& total)  // 합계 → 카드 줄 (보석 → 장비 · 장신구 높은 등급부터 → 나머지 품목)
         {
             std::vector<PageLayout::KeyValueRow> rows;                           // 결과
-            AppendItemRow(rows, total, Data::RewardItem::ITEM_GEM);              // 광휘의 보석을 맨 위에
+            AppendGemRows(rows, total.GetAmount(Data::RewardItem::ITEM_GEM));    // 합성한 보석을 맨 위에
             for (std::size_t index{ Data::EQUIPMENT_GRADE_COUNT }; index > 0; --index)  // 높은 등급부터
             {
                 const Data::EquipmentGrade grade{ static_cast<Data::EquipmentGrade>(index - 1) };  // 등급
@@ -158,7 +181,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             row.m_equipmentColor = Theme::MUTED_TEXT_COLOR;                                     // 안 함 기본색
             if (const std::optional<Data::EquipmentGrade> grade{ reward.FindBestGrade() }; grade.has_value())  // 보상이 있으면
             {
-                row.m_gem = FormatCount(reward.GetAmount(Data::RewardItem::ITEM_GEM));          // 보석 수
+                row.m_gem = MakeTopGemText(reward.GetAmount(Data::RewardItem::ITEM_GEM));       // 합성했을 때 가장 높은 보석
                 row.m_equipment = std::format(ITEM_FORMAT, ToWide(Data::GetGradeName(*grade)), Data::GetGradeItemLevel(*grade));  // "고대 1800"
                 row.m_equipmentColor = Theme::GetGradeColor(Data::GetGradeName(*grade));        // 등급 색
             }
@@ -178,8 +201,8 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 
             FrontierOverview overview;                                                          // 결과
             overview.m_hero.m_label = HERO_LABEL;                                               // 히어로 이름
-            overview.m_hero.m_value = hasReward ? std::format(COUNT_FORMAT, FormatCount(weekly.GetAmount(Data::RewardItem::ITEM_GEM))) : std::wstring{ HERO_EMPTY_VALUE };  // 보석 총합
-            overview.m_hero.m_sub = hasReward ? HERO_SUB : inputs.empty() ? HERO_NO_ROSTER_SUB : HERO_NO_STAGE_SUB;  // 설명 · 다음에 할 일
+            overview.m_hero.m_value = hasReward ? MakeTopGemText(weekly.GetAmount(Data::RewardItem::ITEM_GEM)) : std::wstring{ HERO_EMPTY_VALUE };  // 보석 총합
+            overview.m_hero.m_sub = hasReward ? std::format(HERO_SUB_FORMAT, FormatCount(weekly.GetAmount(Data::RewardItem::ITEM_GEM))) : std::wstring{ inputs.empty() ? HERO_NO_ROSTER_SUB : HERO_NO_STAGE_SUB };  // 설명 · 다음에 할 일
             if (!hasReward) overview.m_hero.m_valueColor = Theme::MUTED_TEXT_COLOR;             // 값이 없으면 흐리게
 
             overview.m_kpis.push_back(PageLayout::KpiItem{ std::wstring{ ENTERED_LABEL }, std::format(ENTERED_FORMAT, enteredCount, inputs.size()), std::wstring{ ENTERED_SUB } });  // 입력한 캐릭터

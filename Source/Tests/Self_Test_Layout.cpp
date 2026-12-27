@@ -414,7 +414,7 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
                 row.m_detail = L"디스트로이어\nLv.1,800.00";       // 긴 직업 이름
                 row.m_stage = 15;                                  // 최고 단계
                 row.m_materialIndex = isAccessory ? 1 : 0;         // 택1 재료
-                row.m_gem = L"208";                                // 보석
+                row.m_gem = L"5레벨 2개";                                // 보석
                 row.m_equipment = L"고대 1800";                    // 장비 · 장신구
                 row.m_materials = isAccessory ? L"보구 마력핵 28 · 장신구 마력핵 84\n보구 조율석 7 · 장신구 조율석 21" : L"파괴석 211 · 수호석 633\n무기 조율석 7 · 방어구 조율석 21";   // 받는 재료
             }
@@ -425,9 +425,9 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         {
             namespace Frontier = Models::FrontierRewardData;   // 보상표
             Views::FrontierOverview overview;                  // 결과
-            overview.m_hero.m_label = L"1레벨 광휘의 보석 · 원정대 총합";   // 히어로 이름
-            overview.m_hero.m_value = L"6,240개";                           // 값
-            overview.m_hero.m_sub = L"이번 주 받을 수 있는 수량";           // 설명
+            overview.m_hero.m_label = L"합성하면 가장 높은 보석 · 원정대 총합";   // 히어로 이름
+            overview.m_hero.m_value = L"10레벨 2개";                           // 값
+            overview.m_hero.m_sub = L"이번 주 1레벨 6,240개를 합성했을 때";           // 설명
             overview.m_kpis = { { L"입력한 캐릭터", L"30 / 30명", L"0단계는 보상 없음" }, { L"가장 높은 단계", L"15단계", L"30명이 이 단계" },   // 보조 숫자 (이름 · 값 · 설명)
                 { L"장비 · 장신구", L"30개", L"가장 높은 등급 고대 1800" } };   // 보조 숫자
             for (std::size_t index{}; index < Frontier::REWARD_ITEM_COUNT; ++index)   // 품목마다
@@ -456,7 +456,7 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         {
             auto view{ std::make_unique<Views::FrontierRewardView>(platform) };   // 화면
             Views::FrontierOverview overview;                                     // 빈 내용
-            overview.m_hero.m_label = L"1레벨 광휘의 보석 · 원정대 총합";         // 히어로 이름
+            overview.m_hero.m_label = L"합성하면 가장 높은 보석 · 원정대 총합";         // 히어로 이름
             overview.m_hero.m_value = L"아직 입력 전";                            // 값
             overview.m_hero.m_sub = L"캐릭터마다 최고 단계를 적어 주세요";        // 설명
             overview.m_kpis = { { L"입력한 캐릭터", L"0 / 0명", L"0단계는 보상 없음" }, { L"가장 높은 단계", L"-", L"" }, { L"장비 · 장신구", L"-", L"" } };   // 보조 숫자

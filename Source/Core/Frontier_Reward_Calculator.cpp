@@ -7,6 +7,8 @@ namespace LostArkMultiTool::Core::FrontierRewardCalculator  // 프론티어 보�
 {
     namespace  // 파일 내부 전용 보조 함수 영역 시작
     {
+        constexpr std::int64_t RADIANT_FUSION_COUNT{ 3 };  // 10레벨까지 합성에 드는 개수
+        constexpr std::int64_t STELLAR_FUSION_COUNT{ 2 };  // 11레벨부터 합성에 드는 개수
         constexpr std::int64_t EQUIPMENT_PER_WEEK{ 1 };  // 캐릭터 한 명이 한 주에 받는 장비 · 장신구 수
 
         // 품목 수량 더하기 (경계 검사 포함)
@@ -50,6 +52,34 @@ namespace LostArkMultiTool::Core::FrontierRewardCalculator  // 프론티어 보�
             if (m_equipment[index - 1] > 0) return static_cast<Data::EquipmentGrade>(index - 1);  // 처음 나온 등급
         }
         return std::nullopt;  // 받는 것 없음
+    }
+
+    std::int64_t FusedGems::GetCount(int level) const noexcept  // 그 레벨 개수 (범위 밖 0)
+    {
+        return level >= 1 && level <= MAX_GEM_LEVEL ? m_counts[static_cast<std::size_t>(level - 1)] : 0;  // 1레벨이 0번
+    }
+
+    int FusedGems::FindTopLevel() const noexcept  // 가장 높은 레벨 (없으면 0)
+    {
+        for (int level{ MAX_GEM_LEVEL }; level > 0; --level)  // 높은 레벨부터
+        {
+            if (GetCount(level) > 0) return level;            // 처음 나온 레벨
+        }
+        return 0;                                             // 보석 없음
+    }
+
+    FusedGems FuseGems(std::int64_t levelOneCount) noexcept  // 1레벨 개수 → 끝까지 합성한 결과
+    {
+        FusedGems result;                                                    // 빈 결과
+        std::int64_t remaining{ std::max<std::int64_t>(levelOneCount, 0) };  // 이번 레벨 개수 (1레벨부터)
+        for (int level{ 1 }; level < MAX_GEM_LEVEL; ++level)                 // 마지막 레벨은 더 합성하지 못함
+        {
+            const std::int64_t required{ level <= MAX_RADIANT_GEM_LEVEL ? RADIANT_FUSION_COUNT : STELLAR_FUSION_COUNT };  // 합성에 드는 개수
+            result.m_counts[static_cast<std::size_t>(level - 1)] = remaining % required;  // 짝이 안 맞아 남는 보석
+            remaining /= required;                                                        // 한 단계 위로 올라간 보석
+        }
+        result.m_counts.back() = remaining;                                  // 가장 높은 레벨
+        return result;                                                       // 레벨마다 개수
     }
 
     int ClampStage(int stage) noexcept  // 단계를 0 ~ 15 안으로

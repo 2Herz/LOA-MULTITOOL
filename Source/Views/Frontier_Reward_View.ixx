@@ -19,7 +19,7 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         std::wstring m_detail;           // "직업\nLv.1,740.83"
         int m_stage{};                   // 가장 높은 단계 (0 = 안 함)
         std::size_t m_materialIndex{};   // 택1 재료 번호 (0 = 장비 · 1 = 장신구)
-        std::wstring m_gem;              // 광휘의 보석 수 (안 함이면 "-")
+        std::wstring m_gem;              // 합성했을 때 가장 높은 보석 "5레벨 2개" (안 함이면 "-")
         std::wstring m_equipment;        // 장비 · 장신구 ("고대 1800", 안 함이면 "-")
         Core::Color m_equipmentColor{};  // 등급 색
         std::wstring m_materials;        // 받는 재료 (두 줄, 안 함이면 "-")

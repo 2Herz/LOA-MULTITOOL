@@ -258,15 +258,15 @@
     "semantic_hash": ""
   },
   "Source/App/Application.cpp": {
-    "mtime": 1798358079.9310546,
-    "seen": 1798359321.232726,
-    "ast_hash": "4322e8d7405158be847ffc27b2e21fdb",
+    "mtime": 1798359404.97643,
+    "seen": 1798360394.26226,
+    "ast_hash": "fc2a0d988760f99da105dbb053ae7586",
     "semantic_hash": ""
   },
   "Source/App/Application.ixx": {
-    "mtime": 1798358079.9267406,
-    "seen": 1798359321.2327383,
-    "ast_hash": "808e4fb07303e9e5eb7a7ed48b0b5329",
+    "mtime": 1798359404.9800944,
+    "seen": 1798360394.2622716,
+    "ast_hash": "6858f733724bbe3fab37108a94303b7d",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -444,9 +444,9 @@
     "semantic_hash": ""
   },
   "Source/Core/APP_Constants.ixx": {
-    "mtime": 1798358079.9247415,
-    "seen": 1798359321.2331603,
-    "ast_hash": "95bf6a8a97ad47be878fe79401074f90",
+    "mtime": 1798360369.7239795,
+    "seen": 1798360394.2624876,
+    "ast_hash": "3fef6d9ff2299e171a13d94dc514f7aa",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -1722,9 +1722,9 @@
     "language": "language=.cpp"
   },
   "Source/Tests/Self_Test.cpp": {
-    "mtime": 1798358334.0341456,
-    "seen": 1798359321.2344189,
-    "ast_hash": "4a5f64e1d29d1426cc0faec3e9ef4e1e",
+    "mtime": 1798359405.0344787,
+    "seen": 1798360394.264644,
+    "ast_hash": "b121ab47eaf0e31654c2cd6ae5d433b2",
     "semantic_hash": ""
   },
   "Source/Tests/Self_Test.ixx": {
@@ -1747,9 +1747,9 @@
     "semantic_hash": ""
   },
   "Source/Tests/Self_Test_Checks.ixx": {
-    "mtime": 1798358334.033182,
-    "seen": 1798359321.2344391,
-    "ast_hash": "cbba3ccdabbb221faddbea405199a068",
+    "mtime": 1798359405.0404227,
+    "seen": 1798360394.2647464,
+    "ast_hash": "50c854717f7ba41f8e25bb11ba23c8f1",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -2830,67 +2830,67 @@
     "semantic_hash": ""
   },
   "Source/Core/Frontier_Reward_Calculator.ixx": {
-    "mtime": 1798358079.8900654,
-    "seen": 1798359321.233333,
-    "ast_hash": "df605ad7c22921e170a01970cdf0ee57",
+    "mtime": 1798359404.9851418,
+    "seen": 1798360394.2626393,
+    "ast_hash": "b2ba793266c9bdd1c9cb065bd741d2a9",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
   "Source/Models/Frontier_Reward_Data.cpp": {
-    "mtime": 1798358136.0143743,
-    "seen": 1798359321.2336845,
-    "ast_hash": "71f5a7c1f0ed642180b08a86a003e9e0",
+    "mtime": 1798359404.9869378,
+    "seen": 1798360394.263088,
+    "ast_hash": "dd4eb891e5eacef320b1749c222f22ab",
     "semantic_hash": ""
   },
   "Source/Models/Frontier_Reward_Data.ixx": {
-    "mtime": 1798358079.8865318,
-    "seen": 1798359321.233691,
-    "ast_hash": "37d384c0cf358f3f39368a11350e01b8",
+    "mtime": 1798359404.9894612,
+    "seen": 1798360394.263095,
+    "ast_hash": "bd765685208ba8869e5698b9e352ee19",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
   "Source/Services/Frontier_Reward_Store.cpp": {
-    "mtime": 1798358136.0163815,
-    "seen": 1798359321.2342072,
-    "ast_hash": "76cdcf82bb1cc98d61545e8918df0179",
+    "mtime": 1798359405.0281572,
+    "seen": 1798360394.2643352,
+    "ast_hash": "ac633d39df15dade2ce9ef1f81e0a1cf",
     "semantic_hash": ""
   },
   "Source/Services/Frontier_Reward_Store.ixx": {
-    "mtime": 1798358079.8910635,
-    "seen": 1798359321.2342122,
-    "ast_hash": "d9f04ef1782af8e9a27021453b19fae7",
+    "mtime": 1798359405.0261316,
+    "seen": 1798360394.264343,
+    "ast_hash": "a42bab5004e0b6266cb34f5b393f98f1",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
   "Source/Tests/Self_Test_Frontier.cpp": {
-    "mtime": 1798359090.9117012,
-    "seen": 1798359321.2344482,
-    "ast_hash": "facc2cca79a2fb5d2e96a357bf4706c2",
+    "mtime": 1798359405.0435438,
+    "seen": 1798360394.2647667,
+    "ast_hash": "52ab38f13f35033b236f3fc33df28276",
     "semantic_hash": ""
   },
   "Source/Views/Frontier_Reward_Manager.cpp": {
-    "mtime": 1798358136.0208123,
-    "seen": 1798359321.2348702,
-    "ast_hash": "355bea836b103e56429f7f4545ff0be5",
+    "mtime": 1798359404.9941568,
+    "seen": 1798360394.2655358,
+    "ast_hash": "fead1345562cf2f44e283bc0ab1729c1",
     "semantic_hash": ""
   },
   "Source/Views/Frontier_Reward_Manager.ixx": {
-    "mtime": 1798358079.899144,
-    "seen": 1798359321.2348747,
-    "ast_hash": "0073b2a8655324411168bd2065cc854a",
+    "mtime": 1798359404.9958034,
+    "seen": 1798360394.2655442,
+    "ast_hash": "f773fedb0e229773b11118b358eb7b63",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
   "Source/Views/Frontier_Reward_View.cpp": {
-    "mtime": 1798358136.1800091,
-    "seen": 1798359321.234879,
-    "ast_hash": "a5e4b0bf0630f4f104b2891085f92eb0",
+    "mtime": 1798359405.0023465,
+    "seen": 1798360394.2655513,
+    "ast_hash": "4764f96b150916fe9ccdade6879c41bd",
     "semantic_hash": ""
   },
   "Source/Views/Frontier_Reward_View.ixx": {
-    "mtime": 1798358079.8949077,
-    "seen": 1798359321.234883,
-    "ast_hash": "311710299dd6cc24efbca14ed4192f51",
+    "mtime": 1798359405.0097897,
+    "seen": 1798360394.2655585,
+    "ast_hash": "d732f3d0fd8e2ef717c873c2b444ca02",
     "semantic_hash": "",
     "language": "language=.cpp"
   }
