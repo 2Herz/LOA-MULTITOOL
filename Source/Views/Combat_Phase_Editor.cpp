@@ -50,7 +50,6 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view CORE_HEADER{ L"아크 그리드 코어" };             // 코어 묶음 제목
         constexpr std::wstring_view CORE_SUMMARY_FORMAT{ L"고대 {}개 · 17P 초과 {}P" };   // 코어 묶음 합계 (계산에 들어가는 코어만)
         constexpr std::wstring_view CORE_FORMAT{ L"{} {}P" };                      // 코어 값 · 선택지 "고대 20P"
-        constexpr std::wstring_view CORE_EXCLUDED_TARGET{ L"계산 제외 (유물 · 고대 17P 이상만)" };   // 자료 범위 밖 서포터 코어 목표 칸
         constexpr std::wstring_view ARK_GEM_HEADER{ L"젬 효과" };                  // 젬 묶음 제목
         constexpr std::wstring_view ARK_GEM_SUMMARY{ L"레벨 합" };                 // 젬 묶음 제목 행 현재 · 목표 칸
         constexpr std::wstring_view NO_SETUP_LABEL{ L"각인 · 아크 그리드 정보 없음" };   // 정보가 하나도 없을 때 안내 행 이름
@@ -374,14 +373,13 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             return std::format(ENGRAVING_SUMMARY_FORMAT, bookSum, slotSum);  // 합계 글자
         }
 
-        // 코어 묶음 합계 글자 (계산에 들어가는 코어만)
+        // 코어 묶음 합계 글자
         [[nodiscard]] std::wstring FormatCoreSummary(const Core::PhaseCombatState& state)  // 코어 합계 글자 만들기
         {
             int ancientCount{};  // 고대 코어 수
             int extraPoints{};   // 17P를 넘은 포인트 합
             for (const Core::PhaseArkCore& core : state.m_arkCores)  // 코어마다
             {
-                if (!Core::IsArkCoreCounted(core, state.m_isSupporter)) continue;  // 계산 제외 코어는 건너뜀
                 if (core.m_grade == Models::ArkCoreGrade::CORE_ANCIENT) ++ancientCount;  // 고대 코어를 셈
                 extraPoints += std::clamp(core.m_points, Data::MIN_ARK_CORE_POINT, Data::MAX_ARK_CORE_POINT) - Data::MIN_ARK_CORE_POINT;  // 넘은 포인트 더함 (17P 미만은 0)
             }
@@ -414,14 +412,12 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             return built;  // 선택지 반환
         }
 
-        // 역할에 맞는 코어 선택지 (한 번만 만듦, 딜러는 14P · 10P도 고를 수 있음)
-        [[nodiscard]] const std::vector<CoreChoice>& GetCoreChoices(bool isSupporter)  // 코어 선택지 조회
+        // 코어 선택지 (한 번만 만듦, 효과가 바뀌는 포인트만)
+        [[nodiscard]] const std::vector<CoreChoice>& GetCoreChoices()  // 코어 선택지 조회
         {
             static constexpr std::array<int, 6> CORE_POINTS{ 20, 19, 18, 17, 14, 10 };  // 효과가 바뀌는 포인트
-            static constexpr std::size_t SUPPORTER_POINT_COUNT{ 4 };  // 서포터가 고를 수 있는 앞쪽 개수 (17P 이상)
-            static const std::vector<CoreChoice> dealerChoices{ BuildCoreChoices(CORE_POINTS) };  // 딜러 선택지
-            static const std::vector<CoreChoice> supporterChoices{ BuildCoreChoices(std::span{ CORE_POINTS }.first(SUPPORTER_POINT_COUNT)) };  // 서포터 선택지
-            return isSupporter ? supporterChoices : dealerChoices;  // 역할에 맞는 목록
+            static const std::vector<CoreChoice> choices{ BuildCoreChoices(CORE_POINTS) };  // 선택지
+            return choices;  // 선택지 목록 반환
         }
 
         // 젬 효과 칸에 넣은 숫자 → 레벨 합 (최고 레벨로 맞춤, 비었거나 숫자가 아니면 nullopt)
@@ -591,11 +587,10 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             {
                 const Core::PhaseArkCore& now{ current.m_arkCores[index] };   // 현재 코어
                 const Core::PhaseArkCore& goal{ target.m_arkCores[index] };   // 목표 코어
-                const bool isCounted{ Core::IsArkCoreCounted(now, current.m_isSupporter) };  // 계산에 넣는 코어인지
                 row.m_label = ToWide(now.m_name);  // 코어 이름
                 row.m_current = FormatCore(now.m_grade, now.m_points);  // 현재 등급 · 포인트
-                row.m_target = isCounted ? FormatCore(goal.m_grade, goal.m_points) : std::wstring{ CORE_EXCLUDED_TARGET };  // 목표 등급 · 포인트 (제외면 이유)
-                if (isCounted) FillChoices(row, GetCoreChoices(current.m_isSupporter));  // 고칠 수 있는 코어면 선택지
+                row.m_target = FormatCore(goal.m_grade, goal.m_points);  // 목표 등급 · 포인트
+                FillChoices(row, GetCoreChoices());  // 코어 선택지
                 row.m_hasChange = goal != now;  // 바뀐 코어 강조
             }
             else  // 젬 효과
@@ -749,10 +744,12 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         }
 
         const Core::PhaseArkCore& now{ current.m_arkCores[index] };  // 현재 코어
-        if (text == RESTORE_CHOICE) return Core::ApplyArkCore(target.m_arkCores[index], now.m_grade, now.m_points, current.m_isSupporter);  // 되돌리기
-        const std::vector<CoreChoice>& choices{ GetCoreChoices(current.m_isSupporter) };  // 선택지 목록
+        if (text == RESTORE_CHOICE) { Core::ApplyArkCore(target.m_arkCores[index], now.m_grade, now.m_points); return true; }  // 되돌리기
+        const std::vector<CoreChoice>& choices{ GetCoreChoices() };  // 선택지 목록
         const auto found{ std::ranges::find(choices, text, &CoreChoice::m_text) };  // 고른 글자와 같은 선택지
-        return found != choices.end() && Core::ApplyArkCore(target.m_arkCores[index], found->m_grade, found->m_points, current.m_isSupporter);  // 모르는 글자 · 계산 제외 코어면 거짓
+        if (found == choices.end()) return false;  // 모르는 글자면 거짓
+        Core::ApplyArkCore(target.m_arkCores[index], found->m_grade, found->m_points);  // 고른 등급 · 포인트로
+        return true;  // 바꿈
     }
 
     bool CombatPhaseEditor::ApplyPolish(std::size_t row, const std::wstring& text, const Core::PhaseCombatState& current, Core::PhaseCombatState& target) const  // 연마 선택 반영

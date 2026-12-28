@@ -75,9 +75,21 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
         constexpr ChaosStarRates CHAOS_STAR_ATTACK{ "공격", 900.0, 0.55, 1.10, 1800.0, 1.65, 2700.0, 0.16 };     // 공격력
         constexpr ChaosStarRates CHAOS_STAR_WEAPON{ "무기", 1300.0, 0.75, 1.50, 2600.0, 2.25, 3900.0, 0.23 };    // 무기 공격력
 
-        // 서포터 코어 추정 계수 (유물 · 고대 17P 이상만)
+        // 서포터 코어 추정 계수 (17P 이상은 코어를 바꾼 서포터 26번, 17P 미만은 34명의 실제 전투력으로 확인)
         constexpr double SUPPORT_ANCIENT_CORE_RATE{ 0.0099 };   // 고대 코어 1개의 로그 배율 (유물 대비)
         constexpr double SUPPORT_CORE_POINT_RATE{ 0.0013 };     // 17P를 넘은 코어 포인트 1당 로그 배율
+
+        constexpr std::array<CoreRates, 6> SUPPORT_CORE_RATES{ {   // 코어 칸 번호 순서 (17P 미만일 때 유물 17P보다 얼마나 낮은지 계산)
+            { 0.015, 0.040, 0.075 },        // 질서의 해
+            { 0.015, 0.040, 0.075 },        // 질서의 달
+            { 0.010, 0.025, 0.045 },        // 질서의 별
+            { 0.005, 0.010, 0.025 },        // 혼돈의 해
+            { 0.005, 0.010, 0.025 },        // 혼돈의 달
+            { 0.001, 0.0055, 0.0157 } } };  // 혼돈의 별 ("공격" · "무기"만)
+
+        // 등급마다 효과가 켜지는 최고 포인트 (전설은 14P, 영웅은 10P 효과까지)
+        constexpr int EPIC_CORE_POINT_CAP{ 13 };         // 영웅 코어 최고 포인트
+        constexpr int LEGENDARY_CORE_POINT_CAP{ 16 };    // 전설 코어 최고 포인트
 
         // 젬 효과 지수 (ARK_GEM_EFFECT_NAMES 순서, 0 = 계산 안 함)
         constexpr std::array<double, Models::ARK_GEM_EFFECT_COUNT> DEALER_GEM_EXPONENTS{ 1.0, 1.0, 1.0, 0.0, 0.0, 0.0 };      // 딜러 (공격력 · 추가 피해 · 보스 피해)
@@ -123,8 +135,9 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
         {
             if (!armory.m_orbItem.has_value()) return;  // 안 꼈으면 끝
             const Models::GearItem& orb{ *armory.m_orbItem };  // 낀 보주
-            const double damagePerScore{ orb.m_name.contains(Data::SUN_ORB_NAME) ? Data::SUN_ORB_DAMAGE_PER_SCORE : Data::ORB_DAMAGE_PER_SCORE };  // 1점에 드는 고정 피해
-            state.m_orbScore = orb.m_fixedDamage / damagePerScore;  // 고정 피해 → 점수 (시즌 5 보주는 고정 피해가 없어 0)
+            const auto found{ std::ranges::find_if(Data::ORB_SCORE_WEIGHTS, [&orb](const Data::OrbScoreWeight& item) { return orb.m_name.contains(item.m_name); }) };  // 이름으로 보주 종류 찾기
+            const double weight{ found != Data::ORB_SCORE_WEIGHTS.end() ? found->m_weight : Data::DEFAULT_ORB_WEIGHT };  // 점수로 받는 몫
+            state.m_orbScore = orb.m_fixedDamage / Data::ORB_DAMAGE_PER_SCORE * weight;  // 고정 피해 → 점수 (시즌 5 보주는 고정 피해가 없어 0)
             if (orb.m_paradiseSeason == Data::FLAT_ATTACK_ORB_SEASON) state.m_orbFlatAttack = Data::ORB_BASE_FLAT_ATTACK + Data::ORB_ATTACK_PER_PARADISE * orb.m_paradisePower;  // 시즌 5 보주의 기본 공격력
             const double power{ armory.m_combatPower.value_or(0.0) };  // 실제 전투력 (모르면 0)
             if (power > state.m_orbScore) state.m_orbShare = state.m_orbScore / power;  // 점수가 차지하는 비율 (전투력이 더 클 때만 → 0으로 나누지 않음)
@@ -206,27 +219,49 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
             return factor;  // 배율 (각인이 없으면 1)
         }
 
+        // 등급 상한까지 맞춘 코어 포인트 (0 ~ 20)
+        [[nodiscard]] int GetCorePoints(const PhaseArkCore& core) noexcept  // 효과를 볼 포인트 조회
+        {
+            const int cap{ core.m_grade == Models::ArkCoreGrade::CORE_EPIC ? EPIC_CORE_POINT_CAP
+                : core.m_grade == Models::ArkCoreGrade::CORE_LEGENDARY ? LEGENDARY_CORE_POINT_CAP : Data::MAX_ARK_CORE_POINT };  // 등급 상한
+            return std::clamp(core.m_points, 0, cap);  // 상한을 넘은 포인트는 효과 없음
+        }
+
         // 딜러 코어 하나 → 몫 (혼돈의 별 · 10P 미만은 0)
         [[nodiscard]] double GetDealerCoreRate(const PhaseArkCore& core) noexcept  // 코어 몫 조회
         {
-            if (core.m_slotIndex >= DEALER_CORE_RATES.size() || core.m_points < LOW_CORE_POINT) return 0.0;  // 표에 없는 칸 · 효과가 안 켜진 코어
+            const int points{ GetCorePoints(core) };  // 등급 상한까지 맞춘 포인트
+            if (core.m_slotIndex >= DEALER_CORE_RATES.size() || points < LOW_CORE_POINT) return 0.0;  // 표에 없는 칸 · 효과가 안 켜진 코어
             const CoreRates& rates{ DEALER_CORE_RATES[core.m_slotIndex] };  // 이 칸의 표
-            if (core.m_points < MIDDLE_CORE_POINT) return rates.m_low;  // 10 ~ 13P
-            if (core.m_points < Data::MIN_ARK_CORE_POINT) return rates.m_middle;  // 14 ~ 16P
+            if (points < MIDDLE_CORE_POINT) return rates.m_low;  // 10 ~ 13P
+            if (points < Data::MIN_ARK_CORE_POINT) return rates.m_middle;  // 14 ~ 16P
             const double ancientRate{ core.m_grade == Models::ArkCoreGrade::CORE_ANCIENT ? DEALER_ANCIENT_CORE_RATE : 0.0 };  // 고대 몫
-            return rates.m_high + ancientRate + static_cast<double>(std::min(core.m_points, Data::MAX_ARK_CORE_POINT) - Data::MIN_ARK_CORE_POINT) * DEALER_CORE_POINT_RATE;  // 17 ~ 20P
+            return rates.m_high + ancientRate + static_cast<double>(points - Data::MIN_ARK_CORE_POINT) * DEALER_CORE_POINT_RATE;  // 17 ~ 20P
         }
 
-        // 아크 그리드 코어 몫: 딜러 = 칸마다의 표, 서포터 = exp(고대 코어 수 × g + 17P를 넘은 포인트 합 × p) (계산 제외 코어는 건너뜀)
+        // 서포터 코어 하나 → 배율 (유물 17P = 1, 17P 이상은 고대 · 넘은 포인트의 로그 배율, 17P 미만은 칸마다의 표)
+        [[nodiscard]] double GetSupportCoreFactor(const PhaseArkCore& core)  // 서포터 코어 배율 조회
+        {
+            const int points{ GetCorePoints(core) };  // 등급 상한까지 맞춘 포인트
+            if (points >= Data::MIN_ARK_CORE_POINT)  // 17P 이상
+            {
+                const double ancientRate{ core.m_grade == Models::ArkCoreGrade::CORE_ANCIENT ? SUPPORT_ANCIENT_CORE_RATE : 0.0 };  // 고대 코어 몫
+                return std::exp(ancientRate + static_cast<double>(points - Data::MIN_ARK_CORE_POINT) * SUPPORT_CORE_POINT_RATE);  // 17P를 넘은 포인트 몫 (최대 3)
+            }
+            const bool isUncountedStar{ core.m_slotIndex == CHAOS_STAR_INDEX && core.m_name != CHAOS_STAR_ATTACK.m_name && core.m_name != CHAOS_STAR_WEAPON.m_name };  // 전투력에 안 들어가는 혼돈의 별
+            if (core.m_slotIndex >= SUPPORT_CORE_RATES.size() || isUncountedStar) return NO_CHANGE_RATIO;  // 표에 없는 코어
+            const CoreRates& rates{ SUPPORT_CORE_RATES[core.m_slotIndex] };  // 이 칸의 표
+            const double rate{ points >= MIDDLE_CORE_POINT ? rates.m_middle : points >= LOW_CORE_POINT ? rates.m_low : 0.0 };  // 14P · 10P · 효과 없음
+            return (NO_CHANGE_RATIO + rate) / (NO_CHANGE_RATIO + rates.m_high);  // 유물 17P와의 비율
+        }
+
+        // 아크 그리드 코어 몫: 딜러 = 칸마다의 표, 서포터 = 코어마다의 배율을 곱함
         [[nodiscard]] double MeasureArkCores(const PhaseCombatState& state)  // 코어 몫 재기
         {
             double factor{ NO_CHANGE_RATIO };  // 배율 곱
             for (const PhaseArkCore& core : state.m_arkCores)  // 코어마다
             {
-                if (!IsArkCoreCounted(core, state.m_isSupporter)) continue;  // 자료 범위 밖이면 건너뜀
-                if (!state.m_isSupporter) { factor *= NO_CHANGE_RATIO + GetDealerCoreRate(core); continue; }  // 딜러는 표 값
-                const double ancientRate{ core.m_grade == Models::ArkCoreGrade::CORE_ANCIENT ? SUPPORT_ANCIENT_CORE_RATE : 0.0 };  // 고대 코어 몫
-                factor *= std::exp(ancientRate + static_cast<double>(std::min(core.m_points, Data::MAX_ARK_CORE_POINT) - Data::MIN_ARK_CORE_POINT) * SUPPORT_CORE_POINT_RATE);  // 17P를 넘은 포인트 몫 (최대 3)
+                factor *= state.m_isSupporter ? GetSupportCoreFactor(core) : NO_CHANGE_RATIO + GetDealerCoreRate(core);  // 역할에 맞는 배율
             }
             return factor;  // 배율 (코어가 없으면 1)
         }
@@ -240,17 +275,18 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
         [[nodiscard]] ChaosStarBonus GetChaosStarBonus(const PhaseCombatState& state, const ChaosStarRates& rates) noexcept  // 혼돈의 별 효과 재기
         {
             ChaosStarBonus bonus;  // 효과 합
-            if (state.m_isSupporter) return bonus;  // 서포터는 자료가 없어 계산하지 않음
+            if (state.m_isSupporter) return bonus;  // 서포터는 코어 배율로 따로 계산
             for (const PhaseArkCore& core : state.m_arkCores)  // 코어마다
             {
                 if (core.m_slotIndex != CHAOS_STAR_INDEX || core.m_name != rates.m_name) continue;  // 이 종류의 혼돈의 별이 아니면 건너뜀
-                if (core.m_points >= LOW_CORE_POINT) bonus.m_flat += rates.m_lowFlat;  // 10P 효과
-                if (core.m_points >= MIDDLE_CORE_POINT) bonus.m_percent += rates.m_middlePercent;  // 14P 효과
-                if (core.m_points < Data::MIN_ARK_CORE_POINT) continue;  // 17P 미만이면 여기까지
+                const int points{ GetCorePoints(core) };  // 등급 상한까지 맞춘 포인트
+                if (points >= LOW_CORE_POINT) bonus.m_flat += rates.m_lowFlat;  // 10P 효과
+                if (points >= MIDDLE_CORE_POINT) bonus.m_percent += rates.m_middlePercent;  // 14P 효과
+                if (points < Data::MIN_ARK_CORE_POINT) continue;  // 17P 미만이면 여기까지
                 const bool isAncient{ core.m_grade == Models::ArkCoreGrade::CORE_ANCIENT };  // 고대인지
                 bonus.m_flat += isAncient ? rates.m_ancientFlat : rates.m_relicFlat;  // 17P 고정 수치
                 bonus.m_percent += (isAncient ? rates.m_ancientPercent : rates.m_relicPercent)  // 17P %
-                    + static_cast<double>(std::min(core.m_points, Data::MAX_ARK_CORE_POINT) - Data::MIN_ARK_CORE_POINT) * rates.m_pointPercent;  // 18 ~ 20P %
+                    + static_cast<double>(points - Data::MIN_ARK_CORE_POINT) * rates.m_pointPercent;  // 18 ~ 20P %
             }
             return bonus;  // 효과 합 반환
         }
@@ -586,13 +622,10 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
         return true;  // 바꿈
     }
 
-    bool ApplyArkCore(PhaseArkCore& core, Models::ArkCoreGrade grade, int points, bool isSupporter)  // 코어 목표 바꾸기
+    void ApplyArkCore(PhaseArkCore& core, Models::ArkCoreGrade grade, int points) noexcept  // 코어 목표 바꾸기
     {
-        const bool isKnownGrade{ !isSupporter || grade == Models::ArkCoreGrade::CORE_RELIC || grade == Models::ArkCoreGrade::CORE_ANCIENT };  // 자료가 있는 등급인지 (딜러는 모든 등급)
-        if (!IsArkCoreCounted(core, isSupporter) || !isKnownGrade) return false;  // 계산 제외 코어 · 모르는 등급은 바꾸지 않음
         core.m_grade = grade;  // 목표 등급
-        core.m_points = std::clamp(points, isSupporter ? Data::MIN_ARK_CORE_POINT : 0, Data::MAX_ARK_CORE_POINT);  // 목표 포인트 (딜러 0 ~ 20, 서포터 17 ~ 20)
-        return true;  // 바꿈
+        core.m_points = std::clamp(points, 0, Data::MAX_ARK_CORE_POINT);  // 목표 포인트 (0 ~ 20)
     }
 
     bool ApplyArkGemLevel(PhaseCombatState& state, std::size_t effectIndex, int level)  // 젬 효과 레벨 합 바꾸기
@@ -617,13 +650,6 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
         const bool isBookInRange{ engraving.m_bookLevel >= Data::MIN_ENGRAVING_LEVEL && engraving.m_bookLevel <= Data::MAX_ENGRAVING_BOOK_LEVEL };  // 각인서 단계가 자료 범위 안인지
         const bool isSlotInRange{ engraving.m_slotLevel >= Data::MIN_ENGRAVING_LEVEL && engraving.m_slotLevel <= Data::MAX_ENGRAVING_SLOT_LEVEL };  // 슬롯 레벨이 자료 범위 안인지
         return engraving.m_isRelic && isBookInRange && isSlotInRange;  // 유물이고 범위 안일 때
-    }
-
-    bool IsArkCoreCounted(const PhaseArkCore& core, bool isSupporter) noexcept  // 코어를 계산에 넣는지
-    {
-        if (!isSupporter) return true;  // 딜러는 모든 등급 · 포인트의 표가 있음
-        const bool isKnownGrade{ core.m_grade == Models::ArkCoreGrade::CORE_RELIC || core.m_grade == Models::ArkCoreGrade::CORE_ANCIENT };  // 자료가 있는 등급인지
-        return isKnownGrade && core.m_points >= Data::MIN_ARK_CORE_POINT;  // 서포터는 고대 · 유물이고 17P 이상일 때
     }
 
     bool IsEnchantLineCounted(const PhaseEnchantLine& line, bool isSupporter) noexcept  // 마력 주입 줄을 계산에 넣는지

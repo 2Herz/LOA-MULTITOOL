@@ -1,0 +1,13 @@
+[
+  {"name": "예시 · 장비 전부 고대로", "changes": [{"kind": "grade", "parts": ["전체"], "to": "고대"}]},
+  {"name": "예시 · 연마 전부 5단계", "changes": [{"kind": "polish", "parts": ["전체"], "to": 5}]},
+  {"name": "예시 · 재련 전부 25단계", "changes": [{"kind": "refine", "parts": ["장비"], "to": 25}]},
+  {"name": "예시 · 보석 전부 12레벨", "changes": [{"kind": "gem", "to": 12}]},
+  {"name": "예시 · 위상 전부 11", "changes": [{"kind": "phase", "parts": ["보구", "장신구"], "to": 11}]},
+  {"name": "상방 · 장비 새 등급 (고대 + 1단계)", "changes": [{"kind": "grade", "parts": ["장비"], "to": "고대"}, {"kind": "grade", "parts": ["장비"], "steps": 1}]},
+  {"name": "상방 · 장신구 · 보구 새 등급 (고대 + 1단계)", "changes": [{"kind": "grade", "parts": ["보구", "장신구"], "to": "고대"}, {"kind": "grade", "parts": ["보구", "장신구"], "steps": 1}]},
+  {"name": "상방 · 재련 전부 30단계", "changes": [{"kind": "refine", "parts": ["장비"], "to": 30}]},
+  {"name": "상방 · 위상 전부 16", "estimated": "위상 배율이 지금처럼 15%씩 오른다고 봄", "changes": [{"kind": "phase", "parts": ["보구", "장신구"], "to": 16}]},
+  {"name": "상방 · 보석 전부 13레벨", "tables": {"GemRate": {"13": 0.0791}, "GemBaseAttack": {"13": 1.8}}, "estimated": "13레벨 값은 가정", "changes": [{"kind": "gem", "to": 13}]},
+  {"name": "상방 · 축성 보스 피해 5%", "estimated": "축성 수치는 가정", "changes": [{"kind": "factor", "percent": 5.0}]}
+]

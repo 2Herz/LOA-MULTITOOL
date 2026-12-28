@@ -385,9 +385,17 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         const auto setAwaken{ [](int level) -> Change { return [level](Core::PhaseCombatState& state) { state.m_engravings[0].m_name = "각성"; state.m_engravings[0].m_slotLevel = level; }; } };   // 각성 지정
         const auto setSlotCore{ [](std::size_t index, std::string_view name, Models::ArkCoreGrade grade, int points) -> Change { return [index, name, grade, points](Core::PhaseCombatState& state) {   // 칸 · 이름까지 지정
             if (!state.m_isSupporter) state.m_arkCores[0] = Core::PhaseArkCore{ index, std::string{ name }, grade, points }; }; } };   // 딜러만 바꿈
+        const auto setSupportCore{ [](std::size_t index, std::string_view name, int points) -> Change { return [index, name, points](Core::PhaseCombatState& state) {   // 서포터 칸 · 이름 지정
+            if (state.m_isSupporter) state.m_arkCores[0] = Core::PhaseArkCore{ index, std::string{ name }, Models::ArkCoreGrade::CORE_RELIC, points }; }; } };   // 서포터만 바꿈
         const double oneStep{ std::exp(ExpectedRates::ENGRAVING_STEP_RATE) };          // 서포터 각인 한 단계 (1.006421)
         const double sevenSteps{ std::exp(7.0 * ExpectedRates::ENGRAVING_STEP_RATE) };  // 서포터 슬롯 0 → 7 (1.045819)
-        const std::array<SetupCase, 14> cases{ {   // 열네 경우
+        const std::array<SetupCase, 20> cases{ {   // 스무 경우
+            { "질서 해 유물 14 → 17P", ARK_GRID_FACTOR, setCore(Models::ArkCoreGrade::CORE_RELIC, 14), setCore(Models::ArkCoreGrade::CORE_RELIC, 17), 1.075 / 1.04, 1.075 / 1.04 },   // 서포터도 17P 미만
+            { "질서 해 전설 20P → 유물 17P", ARK_GRID_FACTOR, setCore(Models::ArkCoreGrade::CORE_LEGENDARY, 20), setCore(Models::ArkCoreGrade::CORE_RELIC, 17), 1.075 / 1.04, 1.075 / 1.04 },   // 전설은 14P까지
+            { "질서 해 영웅 20P → 전설 14P", ARK_GRID_FACTOR, setCore(Models::ArkCoreGrade::CORE_EPIC, 20), setCore(Models::ArkCoreGrade::CORE_LEGENDARY, 14), 1.04 / 1.015, 1.04 / 1.015 },   // 영웅은 10P까지
+            { "서포터 혼돈 해 10 → 17P", ARK_GRID_FACTOR, setSupportCore(3, "시험", 10), setSupportCore(3, "시험", 17), 1.0, 1.025 / 1.005 },   // 혼돈의 해 표
+            { "서포터 혼돈 별 무기 10 → 14P", ARK_GRID_FACTOR, setSupportCore(5, "무기", 10), setSupportCore(5, "무기", 14), 1.0, 1.0055 / 1.001 },   // 혼돈의 별 표
+            { "서포터 혼돈 별 속도 10 → 14P", ARK_GRID_FACTOR, setSupportCore(5, "속도", 10), setSupportCore(5, "속도", 14), 1.0, 1.0 },   // 전투력에 안 들어감
             { "원한 → 각성 (7레벨)", ENGRAVING_FACTOR, setSlot(7), setAwaken(7), 1.0 / 1.2025, 1.0 },   // 전투력에 안 들어가는 각인
             { "부러진 뼈 슬롯 0 → 7", ENGRAVING_FACTOR, setHalf(0), setHalf(7), 1.10125 / 1.075, sevenSteps },   // 절반 각인
             { "원한 → 부러진 뼈 (7레벨)", ENGRAVING_FACTOR, setSlot(7), setHalf(7), 1.10125 / 1.2025, 1.0 },   // 종류 교체
@@ -452,33 +460,25 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         }
         reporter.Check(isGemTable, "2부 수치표 · 젬 효과 % (0/60=3.25 · 1/52=4.20 · 2/60=6.50 · 3/60=10.00 · 4/60=7.80 · 5/60=3.15)", gemDetail);   // 결과
 
-        // 잠금: 유물 아닌 각인 · 전설 코어 · 14P 코어 · 딜러의 낙인력
-        constexpr int LOW_CORE_POINT{ 14 };          // 계산하지 않는 포인트
+        // 잠금: 유물 아닌 각인 · 딜러의 낙인력
         constexpr std::size_t BRAND_EFFECT{ 3 };     // 낙인력 효과 번호
         Core::PhaseEngraving legendBook{ "원한", 2, 3, false };   // 유물이 아닌 각인
         const Core::PhaseEngraving legendBookBefore{ legendBook };   // 바꾸기 전
-        Core::PhaseArkCore legendCore{ 0, "시험 코어", Models::ArkCoreGrade::CORE_LEGENDARY, 20 };   // 전설 코어
-        const Core::PhaseArkCore legendCoreBefore{ legendCore };   // 바꾸기 전
-        Core::PhaseArkCore lowCore{ 1, "시험 코어", Models::ArkCoreGrade::CORE_RELIC, LOW_CORE_POINT };   // 14P 코어
-        const Core::PhaseArkCore lowCoreBefore{ lowCore };   // 바꾸기 전
         Core::PhaseCombatState dealer{ MakeSetupState(false) };   // 딜러
         const Core::PhaseCombatState dealerBefore{ dealer };      // 바꾸기 전
         const bool isLockedBook{ !Core::ApplyEngraving(legendBook, 4, 7) && legendBook == legendBookBefore };   // 각인 잠금
-        const bool isLockedLegend{ !Core::ApplyArkCore(legendCore, Models::ArkCoreGrade::CORE_ANCIENT, 20, true) && legendCore == legendCoreBefore };   // 전설 코어 잠금
-        const bool isLockedLow{ !Core::ApplyArkCore(lowCore, Models::ArkCoreGrade::CORE_ANCIENT, 20, true) && lowCore == lowCoreBefore };   // 서포터 14P 잠금
-        const bool isDealerCore{ Core::ApplyArkCore(lowCore, Models::ArkCoreGrade::CORE_ANCIENT, 17, false) && lowCore.m_points == 17 && Core::ApplyArkCore(lowCore, lowCoreBefore.m_grade, lowCoreBefore.m_points, false) && lowCore == lowCoreBefore };   // 딜러 14P는 바꾸고 되돌릴 수 있음
         const bool isLockedGem{ !Core::ApplyArkGemLevel(dealer, BRAND_EFFECT, 120) && dealer == dealerBefore };   // 딜러 낙인력 잠금
-        reporter.Check(isLockedBook && isLockedLegend && isLockedLow && isDealerCore && isLockedGem, "2부 각인 · 그리드 · 잠금 (유물 아닌 각인 · 서포터 전설 코어 · 서포터 14P 코어 · 딜러 낙인력 → false · 값 그대로)",   // 결과 판정
-            std::format("각인 {} · 전설 {} · 14P {} · 낙인력 {}", isLockedBook, isLockedLegend, isLockedLow, isLockedGem));   // 결과
+        reporter.Check(isLockedBook && isLockedGem, "2부 각인 · 그리드 · 잠금 (유물 아닌 각인 · 딜러 낙인력 → false · 값 그대로)",   // 결과 판정
+            std::format("각인 {} · 낙인력 {}", isLockedBook, isLockedGem));   // 결과
 
-        // 범위를 넘는 목표는 맞추고, 고대 · 유물이 아닌 목표 등급은 거절
+        // 범위를 넘는 목표는 맞춤
         Core::PhaseCombatState clamped{ MakeSetupState(false) };   // 바꿀 상태
         const bool isBookClamped{ Core::ApplyEngraving(clamped.m_engravings[0], 9, -1) && clamped.m_engravings[0].m_bookLevel == 4 && clamped.m_engravings[0].m_slotLevel == 0 };   // 각인 범위
-        const bool isCoreClamped{ Core::ApplyArkCore(clamped.m_arkCores[0], Models::ArkCoreGrade::CORE_ANCIENT, 30, false) && clamped.m_arkCores[0].m_points == 20 };   // 코어 범위
-        const bool isGradeRefused{ !Core::ApplyArkCore(clamped.m_arkCores[0], Models::ArkCoreGrade::CORE_LEGENDARY, 17, true) && clamped.m_arkCores[0].m_grade == Models::ArkCoreGrade::CORE_ANCIENT };   // 전설 목표 거절
+        Core::ApplyArkCore(clamped.m_arkCores[0], Models::ArkCoreGrade::CORE_ANCIENT, 30);   // 범위를 넘는 포인트
+        const bool isCoreClamped{ clamped.m_arkCores[0].m_points == 20 && clamped.m_arkCores[0].m_grade == Models::ArkCoreGrade::CORE_ANCIENT };   // 코어 범위
         const bool isGemClamped{ Core::ApplyArkGemLevel(clamped, 0, 999) && clamped.m_arkGemLevels[0] == Data::MAX_ARK_GEM_LEVEL };   // 젬 범위
-        reporter.Check(isBookClamped && isCoreClamped && isGradeRefused && isGemClamped, "2부 각인 · 그리드 · 목표 범위 (각인서 9 → 4 · 슬롯 −1 → 0 · 30P → 20 · 전설 목표 거절 · 젬 999 → 120)",   // 결과 판정
-            std::format("각인 {} · 코어 {} · 등급 {} · 젬 {}", isBookClamped, isCoreClamped, isGradeRefused, isGemClamped));   // 결과
+        reporter.Check(isBookClamped && isCoreClamped && isGemClamped, "2부 각인 · 그리드 · 목표 범위 (각인서 9 → 4 · 슬롯 −1 → 0 · 30P → 20 · 젬 999 → 120)",   // 결과 판정
+            std::format("각인 {} · 코어 {} · 젬 {}", isBookClamped, isCoreClamped, isGemClamped));   // 결과
     }
 
     // 각인 · 아크 그리드 목표 저장 → 글자 → 읽기 → 복원 (파일은 만들지 않음)
@@ -499,7 +499,8 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         {
             const Core::PhaseCombatState current{ MakeSetupState(isSupporter) };   // 현재
             Core::PhaseCombatState target{ current };   // 목표
-            const bool isApplied{ Core::ApplyEngraving(target.m_engravings[0], 3, 5) && Core::ApplyArkCore(target.m_arkCores[0], Models::ArkCoreGrade::CORE_ANCIENT, 19, isSupporter)   // 각인 · 코어 적용
+            Core::ApplyArkCore(target.m_arkCores[0], Models::ArkCoreGrade::CORE_ANCIENT, 19);   // 코어 적용
+            const bool isApplied{ Core::ApplyEngraving(target.m_engravings[0], 3, 5)   // 각인 적용
                 && Core::ApplyArkGemLevel(target, isSupporter ? 5 : 0, 88) };   // 세 묶음 모두 바꿈
             const Services::JSONValue root{ Services::ParseJSONText(save(current, target)) };   // 저장 글자 다시 파싱
             const Services::CombatSimulatorSettings again{ Services::CombatSimulatorStore::ReadSettings(root) };   // 읽기

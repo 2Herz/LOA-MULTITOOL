@@ -34,9 +34,17 @@ export namespace LostArkMultiTool::Models::CombatPhaseData  // 2부 수치 데�
 
     // 보주: 시즌 3 · 4 보주는 고정 피해가 점수로 더해지고, 시즌 5 보주는 기본 공격력을 올림 (보주를 바꾼 104명의 바꾸기 전 / 후로 확인)
     inline constexpr std::string_view ORB_TYPE{ "보주" };                      // API 장비 Type 이름
-    inline constexpr std::string_view SUN_ORB_NAME{ "타오르는 태양의 보주" };   // 점수를 절반만 받는 보주 이름
     inline constexpr double ORB_DAMAGE_PER_SCORE{ 1'000'000.0 };       // 점수 1점에 드는 고정 피해
-    inline constexpr double SUN_ORB_DAMAGE_PER_SCORE{ 2'000'000.0 };   // 타오르는 태양의 보주는 두 배가 듦
+    struct OrbScoreWeight  // 보주 종류마다 점수로 받는 몫 구조체
+    {
+        std::string_view m_name;   // 보주 이름에 들어 있는 글자
+        double m_weight{};         // 고정 피해 점수에 곱하는 몫 (재사용 대기시간이 길수록 작음)
+    };
+    inline constexpr double DEFAULT_ORB_WEIGHT{ 1.0 };                 // 표에 없는 보주의 몫 (확산하는 안개의 보주)
+    inline constexpr std::array<OrbScoreWeight, 3> ORB_SCORE_WEIGHTS{ {   // 공식 API 전투력 전체 값으로 확인
+        { "운율의 파도", 5.0 / 6.0 },      // 운율의 파도 보주
+        { "타오르는 태양", 1.0 / 2.0 },    // 타오르는 태양의 보주
+        { "생명의 대지", 20.0 / 9.0 } } }; // 생명의 대지 보주
     inline constexpr int FLAT_ATTACK_ORB_SEASON{ 5 };                  // 기본 공격력을 올리는 보주의 시즌
     inline constexpr double ORB_BASE_FLAT_ATTACK{ 4250.0 };            // 시즌 5 보주의 기본 공격력 (낙원력 0일 때)
     inline constexpr double ORB_ATTACK_PER_PARADISE{ 0.00037 };        // 시즌 5 최대 낙원력 1당 기본 공격력
@@ -64,7 +72,7 @@ export namespace LostArkMultiTool::Models::CombatPhaseData  // 2부 수치 데�
     inline constexpr int MIN_ENGRAVING_LEVEL{ 0 };        // 각인서 단계 · 각인 슬롯 레벨 최저 값
     inline constexpr int MAX_ENGRAVING_BOOK_LEVEL{ 4 };   // 유물 각인서 최고 단계
     inline constexpr int MAX_ENGRAVING_SLOT_LEVEL{ 7 };   // 각인 슬롯 최고 레벨
-    inline constexpr int MIN_ARK_CORE_POINT{ 17 };        // 코어 셋째 효과가 켜지는 포인트 (서포터는 이 값 미만이면 계산 제외)
+    inline constexpr int MIN_ARK_CORE_POINT{ 17 };        // 코어 셋째 효과가 켜지는 포인트
     inline constexpr int MAX_ARK_CORE_POINT{ 20 };        // 코어 최고 포인트
     inline constexpr int MIN_ARK_GEM_LEVEL{ 0 };          // 젬 효과 레벨 합 최저 값
     inline constexpr int MAX_ARK_GEM_LEVEL{ 120 };        // 젬 효과 레벨 합 최고 값 (코어 6개 × 젬 4개 × 효과 5레벨)

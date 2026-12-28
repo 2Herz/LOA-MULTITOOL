@@ -363,11 +363,11 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
             current.m_engravings.push_back(Core::PhaseEngraving{ "마나 효율 증가", 4, 7, true });    // 유물 (바꿈)
             current.m_engravings.push_back(Core::PhaseEngraving{ "안정된 상태", 4, 7, false });      // 계산 제외
             current.m_arkCores.push_back(Core::PhaseArkCore{ 0, "여명이 세상을 깨우는 순간", Models::ArkCoreGrade::CORE_ANCIENT, 20 });   // 긴 이름
-            current.m_arkCores.push_back(Core::PhaseArkCore{ 1, "재빠른 공격", Models::ArkCoreGrade::CORE_LEGENDARY, 14 });               // 계산 제외
+            current.m_arkCores.push_back(Core::PhaseArkCore{ 1, "재빠른 공격", Models::ArkCoreGrade::CORE_LEGENDARY, 14 });               // 전설 14P
             current.m_arkGemLevels.fill(120);   // 가장 큰 레벨 합
             Core::PhaseCombatState target{ current };   // 목표
             static_cast<void>(Core::ApplyEngraving(target.m_engravings[0], 3, 6));   // 바뀐 각인 (강조)
-            static_cast<void>(Core::ApplyArkCore(target.m_arkCores[0], Models::ArkCoreGrade::CORE_RELIC, 19, target.m_isSupporter));   // 바뀐 코어 (강조)
+            Core::ApplyArkCore(target.m_arkCores[0], Models::ArkCoreGrade::CORE_RELIC, 19);   // 바뀐 코어 (강조)
             return Views::CombatPhaseEditor{}.BuildSetupRows(current, target);   // 앱과 같은 행
         }
 
