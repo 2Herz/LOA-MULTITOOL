@@ -120,13 +120,12 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
             std::format("상한 {} · 하한 {} · 되돌리기 {}", isUpper, isLower, part == weapon.m_polishParts[0]));   // 결과
 
         // 잠긴 부위
-        const std::array<Core::PhasePolishPart, 2> lockedParts{ MakePolishPart("무기", PolishData::MAX_POLISH_STAGE, HIGH_WEAPON_EFFECT, PolishData::ESTHER_GRADE_NAME),   // 잠긴 부위 두 가지
-            MakePolishPart("상의", TOP_STAGE, 0.0) };   // 에스더 · 기본 효과를 못 읽음
+        const std::array<Core::PhasePolishPart, 1> lockedParts{ MakePolishPart("상의", TOP_STAGE, 0.0) };   // 기본 효과를 못 읽음
         const bool isLocked{ std::ranges::all_of(lockedParts, [](const Core::PhasePolishPart& locked) {   // 부위마다
             Core::PhasePolishPart changed{ locked };                              // 목표
             Core::ApplyPolishStage(changed, locked, PolishData::MIN_POLISH_STAGE);   // 바꿔 봄
             return changed == locked && !Core::IsPolishStageEditable(locked); }) };  // 그대로 · 잠김
-        reporter.Check(isLocked, "2부 연마 · 에스더 · 기본 효과 0인 부위는 안 바뀜");   // 결과
+        reporter.Check(isLocked, "2부 연마 · 기본 효과 0인 부위는 안 바뀜");   // 결과
 
         // 연마 무기 공격력 %는 늘어난 무기 공격력에도 곱함
         constexpr double WEAPON_PERCENT{ 3.0 };          // 무기 공격력 % 줄

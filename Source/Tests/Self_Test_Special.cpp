@@ -207,8 +207,8 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         std::set<std::wstring> names;   // 배율 이름 (겹치지 않는지)
         if (header != rows.end() && static_cast<std::size_t>(std::distance(header, rows.end())) > Core::PHASE_FACTOR_COUNT)   // 요소 행이 다 있으면
             for (std::size_t index{ 1 }; index <= Core::PHASE_FACTOR_COUNT; ++index) if (!header[index].m_label.empty()) names.insert(header[index].m_label);   // 이름 모으기
-        constexpr std::size_t FACTOR_NAME_COUNT{ 8 };   // 배율 이름 수
-        reporter.Check(Core::PHASE_FACTOR_COUNT == FACTOR_NAME_COUNT && names.size() == FACTOR_NAME_COUNT, "2부 계산 내역 · 배율 이름 8개가 비어 있지 않고 서로 다름",   // 개수 · 이름
+        constexpr std::size_t FACTOR_NAME_COUNT{ 9 };   // 배율 이름 수
+        reporter.Check(Core::PHASE_FACTOR_COUNT == FACTOR_NAME_COUNT && names.size() == FACTOR_NAME_COUNT, "2부 계산 내역 · 배율 이름 9개가 비어 있지 않고 서로 다름",   // 개수 · 이름
             std::format("{}개", names.size()));   // 결과
     }
 
@@ -280,7 +280,7 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
     void CheckGearGradeParse(Reporter& reporter, const std::filesystem::path& reportPath)   // 해석 검사
     {
         const std::array<std::tuple<std::string_view, double, std::optional<std::size_t>>, 6> cases{ {   // 등급 · % · 기대 칸
-            { "유물", 0.0, 4 }, { "고대", 0.0, 5 }, { "고대", 3.0, 6 }, { "고대", 10.0, 8 }, { "고대", 4.0, 6 }, { "에스더", 10.0, std::nullopt } } };   // 경우 표
+            { "유물", 0.0, 4 }, { "고대", 0.0, 5 }, { "고대", 3.0, 6 }, { "고대", 10.0, 8 }, { "고대", 4.0, 6 }, { "에스더", 10.0, 9 } } };   // 경우 표
         std::string found;        // 실제 칸
         bool isFound{ true };     // 모두 일치
         for (const auto& [grade, percent, expected] : cases)   // 경우마다
@@ -289,7 +289,7 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
             isFound = isFound && actual == expected;                                  // 비교
             found += actual ? std::format("{} ", *actual) : std::string{ "- " };      // 기록
         }
-        reporter.Check(isFound, "2부 장비 등급 · 칸 찾기 (유물 4 · 고대 5 · +3% 6 · +10% 8 · +4%는 6 · 에스더 없음)", found);   // 결과
+        reporter.Check(isFound, "2부 장비 등급 · 칸 찾기 (유물 4 · 고대 5 · +3% 6 · +10% 8 · +4%는 6 · 에스더 9)", found);   // 결과
 
         const std::optional<std::filesystem::path> fixture{ SecondUpdateFixture::FindFixture(reportPath.parent_path(), SecondUpdateFixture::ARMORY_FILE) };   // 축소본
         if (!fixture.has_value()) { reporter.Check(true, "2부 장비 등급 · 해석 (건너뜀)", "축소본 없음"); return; }   // 데이터 없는 PC
@@ -346,6 +346,7 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         constexpr std::size_t GRADE_ANCIENT{ 5 };    // 고대 칸
         constexpr std::size_t GRADE_PLUS3{ 6 };      // 고대 +3% 칸
         constexpr std::size_t GRADE_PLUS10{ 8 };     // 고대 +10% 칸
+        constexpr std::size_t GRADE_ESTHER{ 9 };     // 에스더 칸
 
         // 무기 하나짜리 상태 (칸 번호의 등급, 무기 공격력 합은 %까지 곱한 값)
         [[nodiscard]] Core::PhaseCombatState MakeGradeState(double effect, int stage, std::size_t grade)   // 시험 상태
@@ -380,13 +381,17 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
     void CheckGearGrade(Reporter& reporter)   // 계산 검사
     {
         struct GradeCase { std::string_view m_name; double m_effect; int m_stage; std::size_t m_grade; std::size_t m_toGrade; int m_toStage; double m_increase; double m_ratio; };   // 한 경우
-        constexpr std::array<GradeCase, 6> CASES{ {   // 경우 표
+        constexpr std::array<GradeCase, 10> CASES{ {   // 경우 표
             { "유물 113493 → 고대", 113493.0, 0, GRADE_RELIC, GRADE_ANCIENT, 0, 17024.0, 1.072381 },                        // 1.15배
             { "유물 113493 → 고대 +10%", 113493.0, 0, GRADE_RELIC, GRADE_PLUS10, 0, 30075.7, 1.124722 },                    // 1.15 × 1.10
             { "유물 120018 연마 2 → 고대 +3% · 연마 5", 120018.0, 2, GRADE_RELIC, GRADE_PLUS3, 5, 34578.82, 1.134951 },     // 등급 · 연마 함께
             { "고대 +3% 130516 → 고대 +10%", 130516.0, 0, GRADE_PLUS3, GRADE_PLUS10, 0, 9136.12, 1.033422 },                // %만
             { "고대 +3% 130516 → 유물", 130516.0, 0, GRADE_PLUS3, GRADE_RELIC, 0, -20939.48, 0.918824 },                    // 낮춤
-            { "고대 +3% 130516 연마 0 → 5", 130516.0, 0, GRADE_PLUS3, GRADE_PLUS3, 5, 20164.31, 1.072379 } } };            // 연마만
+            { "고대 +3% 130516 연마 0 → 5", 130516.0, 0, GRADE_PLUS3, GRADE_PLUS3, 5, 20164.31, 1.072379 },                // 연마만
+            { "유물 113493 → 에스더", 113493.0, 0, GRADE_RELIC, GRADE_ESTHER, 0, 66053.40, 1.358400 },                      // 1.15 × 1.2506 × 1.10 · 엘라 1.08
+            { "고대 +3% 130516 → 에스더 · 연마 5", 130516.0, 0, GRADE_PLUS3, GRADE_ESTHER, 5, 72046.22, 1.338474 },         // 에스더 · 연마 함께
+            { "에스더 187707 연마 5 → 고대 +10%", 187707.0, 5, GRADE_ESTHER, GRADE_PLUS10, 5, -41374.30, 0.827976 },         // 낮추면 엘라가 빠짐
+            { "에스더 163223 연마 0 → 5", 163223.0, 0, GRADE_ESTHER, GRADE_ESTHER, 5, 26931.30, 1.072379 } } };             // 툴팁 187,707과 같아야 함
         constexpr double INCREASE_TOLERANCE{ 0.05 };   // 증가분 오차 (기대값 소수 첫째 · 둘째 자리)
         constexpr double RATIO_TOLERANCE{ 1e-6 };      // 배율 오차
         for (const GradeCase& testCase : CASES)   // 경우마다
@@ -408,19 +413,20 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
                 std::format("증가 {:.2f} · 배율 {:.6f} · 순서 같음 {} · 되돌림 {}", increase, ratio, stageFirst == gradeFirst, back == current));   // 실제 값
         }
 
-        // 잠금: 에스더 · 기본 효과 0 · 칸 번호 9
-        Core::PhaseCombatState esther{ MakeGradeState(130516.0, 0, GRADE_ANCIENT) };   // 에스더
-        esther.m_polishParts[0].m_gradeName = SpecialData::ESTHER_GRADE_NAME;          // 에스더 이름
-        esther.m_polishParts[0].m_grade.reset();                                       // 칸 없음
+        // 잠금: 모르는 등급 · 기본 효과 0 · 범위 밖 칸 번호
+        Core::PhaseCombatState unknown{ MakeGradeState(130516.0, 0, GRADE_ANCIENT) };   // 모르는 등급
+        Core::PhaseCombatState armor{ MakeGradeState(113493.0, 0, GRADE_RELIC) };      // 무기가 아닌 부위
+        armor.m_polishParts[0].m_type = "상의";                                        // 방어구 이름
+        unknown.m_polishParts[0].m_grade.reset();                                       // 칸 없음
         const Core::PhaseCombatState empty{ MakeGradeState(0.0, 0, GRADE_RELIC) };     // 기본 효과 0
         const Core::PhaseCombatState normal{ MakeGradeState(113493.0, 0, GRADE_RELIC) };   // 정상
         const auto isKept{ [](const Core::PhaseCombatState& current, std::size_t grade) {   // 바꿔 봐도 그대로인지
             Core::PhaseCombatState target{ current };                                            // 목표
             Core::ApplyGearGrade(target.m_polishParts[0], current.m_polishParts[0], grade);      // 시도
             return target == current; } };                                                       // 그대로
-        reporter.Check(isKept(esther, GRADE_PLUS10) && isKept(empty, GRADE_ANCIENT) && isKept(normal, SpecialData::GEAR_GRADE_OPTIONS.size())   // 잠금 결과
-            && !Core::IsGearGradeEditable(esther.m_polishParts[0]) && !Core::IsGearGradeEditable(empty.m_polishParts[0]) && Core::IsGearGradeEditable(normal.m_polishParts[0]),   // 잠금
-            "2부 장비 등급 · 잠금 (에스더 · 기본 효과 0 · 칸 번호 9는 그대로)");   // 결과
+        reporter.Check(isKept(armor, GRADE_ESTHER) && !isKept(armor, GRADE_ANCIENT) && isKept(unknown, GRADE_PLUS10) && isKept(empty, GRADE_ANCIENT) && isKept(normal, SpecialData::GEAR_GRADE_OPTIONS.size())   // 잠금 결과
+            && !Core::IsGearGradeEditable(unknown.m_polishParts[0]) && !Core::IsGearGradeEditable(empty.m_polishParts[0]) && Core::IsGearGradeEditable(normal.m_polishParts[0]),   // 잠금
+            "2부 장비 등급 · 잠금 (방어구의 에스더 · 모르는 등급 · 기본 효과 0 · 범위 밖 칸은 그대로)");   // 결과
 
         // 저장 · 복원
         const Core::PhaseCombatState relic{ MakeGradeState(113493.0, 0, GRADE_RELIC) };   // 유물

@@ -48,7 +48,8 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view GRADE_CURRENT_SUFFIX{ L" · 현재" };  // 현재 등급 선택지 뒤 표시
         constexpr std::wstring_view GRADE_CHANGE_FORMAT{ L"{} → {}" };  // 목표 등급이 바뀐 아이템 칸 서식 "이름 → 고대 +3%"
         constexpr std::wstring_view GRADE_HINT_FORMAT{ L"{} {} → {} · 재련 · 위상 · 마력 주입 · 연마 줄은 그대로 옮긴다고 봐요. 등급이 올라 새로 생기는 연마 줄은 넣지 않아요." };  // 고른 행 안내 서식
-        constexpr std::wstring_view GRADE_LOCKED_TEXT{ L"이 부위는 목표 등급을 고를 수 없어요. (에스더 장비 · 빈 부위 · 기본 효과를 못 읽은 장비)" };  // 잠긴 행 안내
+        constexpr std::wstring_view GRADE_LOCKED_TEXT{ L"이 부위는 목표 등급을 고를 수 없어요. (빈 부위 · 기본 효과를 못 읽은 장비)" };  // 잠긴 행 안내
+        constexpr std::wstring_view ESTHER_HINT_FORMAT{ L"{} {} → {} · 엘라 4단계(약 +8%, 추정)와 장비 기본 효과 +10%를 넣었어요. 재련 · 연마 단계와 연마 줄은 그대로 옮긴다고 봐요." };  // 목표가 에스더일 때 고른 행 안내 서식
         constexpr std::wstring_view GEM_KEEP_TEXT{ L"현재 유지" };  // 보석 현재 유지 선택지 글자
         constexpr std::wstring_view GEM_INDIVIDUAL_TEXT{ L"개별 설정" };   // 보석 표에서 하나씩 바꾼 상태
         constexpr std::wstring_view GEM_SLOT_FORMAT{ L"{}" };  // 보석 칸 번호 서식
@@ -80,7 +81,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view PLUS_TEXT{ L"+" };  // 양수 부호 글자
         constexpr std::wstring_view NO_SIGN_TEXT{ L"" };  // 부호 없음 글자
         constexpr std::wstring_view NO_FACTOR_CHANGE_TEXT{ L"변화 없음" };  // 배율 변화 없음 글자
-        constexpr std::array<std::wstring_view, Core::PHASE_FACTOR_COUNT> FACTOR_NAMES{ L"공격력", L"공격 증폭력", L"스킬", L"보석 피해", L"보석 가속", L"각인", L"아크 그리드", L"연마 특수" };   // 배율 요소 화면 이름 (PhaseFactorKind 순서)
+        constexpr std::array<std::wstring_view, Core::PHASE_FACTOR_COUNT> FACTOR_NAMES{ L"공격력", L"공격 증폭력", L"스킬", L"보석 피해", L"보석 가속", L"각인", L"아크 그리드", L"연마 특수", L"엘라" };   // 배율 요소 화면 이름 (PhaseFactorKind 순서)
         constexpr std::wstring_view SUPPORTER_NOTE{ L"서포터는 '지원' 줄 합 · 보석 레벨 합 · 연마 가호와 성흔으로 계산해요." };   // 서포터 안내 (딜러와 식이 다른 요소)
         constexpr std::wstring_view NO_ATTACK_BASIS_NOTE{ L"장비 주스탯 · 무기 공격력을 읽지 못해 공격력 요소는 계산에서 뺐어요." };   // 공격력 요소를 못 잰 안내
         constexpr std::wstring_view UNKNOWN_ERROR_TEXT{ L"(알 수 없는 오류)" };  // 알 수 없는 오류 글자
@@ -149,10 +150,11 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         // 장비 표 행의 목표 등급 선택지 · 안내 채우기 (잠긴 부위면 선택지 없이 안내만)
         void FillGradeChoices(CombatGearRow& row, const Core::PhasePolishPart& now, const Core::PhasePolishPart& goal)  // 목표 등급 채우기
         {
-            if (!Core::IsGearGradeEditable(now) || !goal.m_grade.has_value()) return;  // 에스더 · 모르는 등급이면 잠금 안내 그대로
+            if (!Core::IsGearGradeEditable(now) || !goal.m_grade.has_value()) return;  // 모르는 등급이면 잠금 안내 그대로
             row.m_gradeChoices.reserve(Data::GEAR_GRADE_OPTIONS.size());  // 개수만큼 메모리 미리 확보
             for (std::size_t index{}; index < Data::GEAR_GRADE_OPTIONS.size(); ++index)  // 등급마다
             {
+                if (!Data::IsGearGradeAllowed(now.m_type, index)) continue;  // 무기가 아닌 부위의 에스더는 뺌 (맨 뒤 칸이라 앞 번호는 그대로)
                 const Data::GearGradeOption& option{ Data::GEAR_GRADE_OPTIONS[index] };  // 이번 등급
                 std::wstring text{ option.m_basePercent > 0.0 ? ToCombatText(option.m_name) : std::format(GRADE_CHOICE_FORMAT, ToCombatText(option.m_name), option.m_itemLevel) };  // "고대 +3%" 또는 "유물 (1775)"
                 if (index == *now.m_grade) text += GRADE_CURRENT_SUFFIX;  // 현재 등급 표시 (고르면 되돌아감)
@@ -160,7 +162,10 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             }
             row.m_selectedGrade = goal.m_grade;  // 목표 등급 칸 번호
             const std::wstring goalName{ ToCombatText(Data::GEAR_GRADE_OPTIONS[*goal.m_grade].m_name) };  // 목표 등급 이름
-            row.m_gradeHint = std::format(GRADE_HINT_FORMAT, row.m_partName, ToCombatText(Data::GEAR_GRADE_OPTIONS[*now.m_grade].m_name), goalName);  // "견갑 유물 → 고대 · …"
+            const std::wstring nowName{ ToCombatText(Data::GEAR_GRADE_OPTIONS[*now.m_grade].m_name) };  // 현재 등급 이름
+            const bool isEstherGoal{ goal.m_grade == Data::ESTHER_GRADE_INDEX && now.m_grade != goal.m_grade };  // 에스더로 바꾸는 목표인지
+            row.m_gradeHint = isEstherGoal ? std::format(ESTHER_HINT_FORMAT, row.m_partName, nowName, goalName)  // "무기 고대 → 에스더 · 엘라 …"
+                : std::format(GRADE_HINT_FORMAT, row.m_partName, nowName, goalName);  // "견갑 유물 → 고대 · …"
             row.m_hasGradeChange = goal.m_grade != now.m_grade;  // 등급이 바뀌면 아이템 칸 강조
             if (row.m_hasGradeChange) row.m_itemName = std::format(GRADE_CHANGE_FORMAT, row.m_itemName, goalName);  // 이름 뒤에 목표 등급
         }
@@ -175,7 +180,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             const Core::PhasePolishPart& goal{ target.m_polishParts[*index] };  // 목표 부위
             FillGradeChoices(row, now, goal);  // 목표 등급 선택지 · 아이템 칸 글자
             row.m_targetAdvanced = FormatPolishStage(now.m_stage);  // 잠긴 부위의 글자 (현재 단계)
-            row.m_isTargetAdvancedEditable = Core::IsPolishStageEditable(now);  // 에스더 · 기본 효과를 못 읽은 부위는 잠금
+            row.m_isTargetAdvancedEditable = Core::IsPolishStageEditable(now);  // 기본 효과를 못 읽은 부위는 잠금
             if (!row.m_isTargetAdvancedEditable) return;  // 잠긴 부위면 여기까지
 
             row.m_hasAdvancedChange = goal.m_stage != now.m_stage;  // 단계가 바뀌면 연마 칸만 강조

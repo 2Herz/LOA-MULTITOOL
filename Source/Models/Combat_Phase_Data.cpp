@@ -173,7 +173,13 @@ namespace LostArkMultiTool::Models::CombatPhaseData  // 2부 수치 데이터 �
             const GearGradeOption& option{ GEAR_GRADE_OPTIONS[index] };  // 이번 칸
             if (option.m_gradeName == gradeName && option.m_basePercent <= basePercent) found = index;  // 같은 등급에서 %를 넘지 않는 가장 높은 칸
         }
-        return found;  // 칸 번호 (에스더 · 모르는 등급이면 없음)
+        return found;  // 칸 번호 (모르는 등급이면 없음)
+    }
+
+    bool IsGearGradeAllowed(std::string_view type, std::size_t gradeIndex) noexcept  // 부위가 고를 수 있는 등급 칸인지
+    {
+        if (gradeIndex >= GEAR_GRADE_OPTIONS.size()) return false;  // 범위 밖 번호 (경계 검사)
+        return gradeIndex != ESTHER_GRADE_INDEX || type == WEAPON_TYPE;  // 에스더는 무기만, 나머지 등급은 모든 부위
     }
 
     std::optional<RefineGroup> FindRefineGroup(std::string_view type) noexcept  // 장비 Type → 슬롯 재련 묶음

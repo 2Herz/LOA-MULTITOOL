@@ -7,7 +7,7 @@ import LostArkMultiTool.Models.CombatPhaseData;  // 2부 수치 데이터 가져
 
 // 2부 전투력 시뮬레이터의 상대 모델 (2부 전투력 공식이 공개되지 않아서 절대값을 만들지 않음)
 //   예상 전투력 = 실제 전투력(API) × (바꾼 뒤 피해 배율 ÷ 지금 피해 배율)
-//   피해 배율 = 공격력 × 공격 증폭력 × 스킬 × 보석 피해 × 보석 가속 × 각인 × 아크 그리드 × 연마 특수 요소 (서로 곱함)
+//   피해 배율 = 공격력 × 공격 증폭력 × 스킬 × 보석 피해 × 보석 가속 × 각인 × 아크 그리드 × 연마 특수 × 엘라 요소 (서로 곱함)
 //     공격력 = (√(주스탯 × 무기 공격력 ÷ 6) + 기본 공격력 합) × (1 + 기본 공격력 % 합)
 //       주스탯 = 장비 기본 효과 힘 · 민첩 · 지능 합 + 목표 연마 단계로 늘어난 기본 효과 + 마력 주입 · 연마 힘민지 줄
 //       무기 공격력 = (기본 효과 무기 공격력 합(무기 · 완갑 · 인장 · 성물) + 목표 연마 단계로 늘어난 기본 효과) × (1 + 연마 무기 공격력 % 합)
@@ -82,11 +82,11 @@ export namespace LostArkMultiTool::Core  // 코어 네임스페이스 내보내�
         Models::CombatPhaseData::PolishGroup m_group{};    // 무기 묶음 / 방어구 묶음 (번뜩임 값 표)
         int m_stage{};                                     // 연마 단계 (0 ~ 5)
         std::vector<PhasePolishLine> m_lines;              // 연마 효과 줄 (T4 고대부터, 유물은 빈 목록)
-        std::string m_gradeName;                           // 장비 등급 (에스더는 목표 단계 잠금, UTF-8)
+        std::string m_gradeName;                           // 현재 장비 등급 이름 (UTF-8)
         double m_baseEffect{};                             // 현재 기본 효과 (무기 묶음 = 무기 공격력, 방어구 묶음 = 힘민지, 못 읽었으면 0)
         double m_effectIncrease{};                         // 목표 단계 · 등급으로 늘어난 기본 효과 (장비 기본 효과 %까지 곱한 값의 차이, 현재 그대로면 0, 내리면 음수)
         double m_basePercent{};                            // 현재 장비의 "장비 기본 효과 +N%" (m_baseEffect에는 안 들어 있음, 없으면 0)
-        std::optional<std::size_t> m_grade;                // 등급 칸 번호 (GEAR_GRADE_OPTIONS, 현재 부위 = 현재 등급 · 목표 부위 = 목표 등급, 에스더 · 모르는 등급이면 nullopt)
+        std::optional<std::size_t> m_grade;                // 등급 칸 번호 (GEAR_GRADE_OPTIONS, 현재 부위 = 현재 등급 · 목표 부위 = 목표 등급, 모르는 등급이면 nullopt)
 
         [[nodiscard]] bool operator==(const PhasePolishPart& other) const = default;  // 모든 멤버가 같으면 같은 부위 (기본 비교 연산)
     };
@@ -169,6 +169,7 @@ export namespace LostArkMultiTool::Core  // 코어 네임스페이스 내보내�
         std::array<double, Models::ARK_GEM_EFFECT_COUNT> m_arkGemPercents{};   // 젬 효과 % (툴팁과 같은 값, 역할에 맞는 효과만 · 나머지는 0)
         double m_polishSpecial{};              // 연마 특수 효과 점수 합 (역할에 맞는 줄만)
         double m_polishSpecialFactor{ 1.0 };   // 연마 특수 요소 값 (특수 효과가 없으면 1)
+        double m_elaFactor{ 1.0 };             // 엘라 요소 값 (에스더 무기가 아니면 1)
     };
 
     // 피해 배율 요소 (화면 배율 내역 순서)
@@ -182,6 +183,7 @@ export namespace LostArkMultiTool::Core  // 코어 네임스페이스 내보내�
         FACTOR_ENGRAVING,   // 각인 (슬롯 레벨 · 각인서 단계)
         FACTOR_ARK_GRID,    // 아크 그리드 (코어 등급 · 포인트 · 젬)
         FACTOR_POLISH_SPECIAL,   // 연마 특수 효과 (딜러 극대화 · 숙련도, 서포터 가호 · 성흔)
+        FACTOR_ELA,         // 에스더 무기의 엘라 효과
         FACTOR_COUNT        // 요소 개수 (끝 표식)
     };
     inline constexpr std::size_t PHASE_FACTOR_COUNT{ static_cast<std::size_t>(PhaseFactorKind::FACTOR_COUNT) };  // 요소 개수
@@ -219,16 +221,16 @@ export namespace LostArkMultiTool::Core  // 코어 네임스페이스 내보내�
     // 슬롯 재련 단계 바꾸기 (0 ~ 25로 맞춤, 현재 단계와 같으면 현재 부위 그대로 · 다르면 공격 증폭력을 표 값으로)
     void ApplyRefineStage(PhaseRefinePart& target, const PhaseRefinePart& current, int stage);
 
-    // 목표 연마 단계를 바꿀 수 있는 부위인지 (기본 효과를 읽었고 에스더가 아님)
+    // 목표 연마 단계를 바꿀 수 있는 부위인지 (기본 효과를 읽은 부위)
     [[nodiscard]] bool IsPolishStageEditable(const PhasePolishPart& part) noexcept;  // 연마 단계 편집 가능 확인 함수 선언
 
     // 연마 단계 바꾸기 (0 ~ 5로 맞춤, 현재 단계와 같으면 증가분도 현재 그대로 · 다르면 기본 효과 증가분을 계산, 효과 줄은 그대로 · 잠긴 부위면 무시)
     void ApplyPolishStage(PhasePolishPart& target, const PhasePolishPart& current, int stage);  // 연마 목표 함수 선언
 
-    // 목표 등급을 바꿀 수 있는 부위인지 (기본 효과를 읽었고 등급을 앎, 에스더는 잠금)
+    // 목표 등급을 바꿀 수 있는 부위인지 (기본 효과를 읽었고 등급을 앎)
     [[nodiscard]] bool IsGearGradeEditable(const PhasePolishPart& part) noexcept;  // 등급 편집 가능 확인 함수 선언
 
-    // 목표 등급 바꾸기 (gradeIndex = GEAR_GRADE_OPTIONS 칸 번호, 연마 목표 단계 · 효과 줄은 그대로 두고 기본 효과 증가분을 다시 계산 · 잠긴 부위 · 범위 밖이면 무시)
+    // 목표 등급 바꾸기 (gradeIndex = GEAR_GRADE_OPTIONS 칸 번호, 연마 목표 단계 · 효과 줄은 그대로 두고 기본 효과 증가분을 다시 계산 · 잠긴 부위 · 범위 밖 · 무기가 아닌 부위의 에스더면 무시)
     void ApplyGearGrade(PhasePolishPart& target, const PhasePolishPart& current, std::size_t gradeIndex);  // 등급 목표 함수 선언
 
     // 각인 목표 바꾸기 (각인서 0 ~ 4 · 슬롯 0 ~ 7로 맞춤, 계산 제외 각인이면 그대로 두고 false)

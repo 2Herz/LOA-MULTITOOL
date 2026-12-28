@@ -37,7 +37,7 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         std::wstring m_targetEnhancement;  // 2부: 목표 위상 글자
         std::wstring m_targetAdvanced;  // 2부: 연마 단계 글자 ("3단계", 바뀌었으면 "3 → 5")
         bool m_isTargetEditable{};               // 목표 칸 입력 가능 (2부: 위상이 있는 마력 주입 부위만)
-        bool m_isTargetAdvancedEditable{};       // 마지막 칸 입력 가능 (2부: 기본 효과를 읽은 에스더가 아닌 부위)
+        bool m_isTargetAdvancedEditable{};       // 마지막 칸 입력 가능 (2부: 기본 효과를 읽은 부위)
         bool m_hasChange{};                      // 목표가 현재와 다름 (목표 칸 강조)
         std::wstring m_targetAdvancedEdit;       // 2부: 연마 칸 편집을 시작할 때 채울 숫자 (목표 단계)
         bool m_hasAdvancedChange{};              // 2부: 목표 연마가 현재와 다름 (연마 칸만 강조)

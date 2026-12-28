@@ -84,10 +84,10 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
         {
             if (!item.has_value()) return;  // 안 낀 부위는 건너뜀
             PhasePolishPart part{ item->m_type, Data::GetPolishGroup(item->m_type), item->m_polishStage, {} };  // Type · 묶음 · 단계로 부위 생성
-            part.m_gradeName = item->m_grade;  // 등급 (에스더 잠금용)
+            part.m_gradeName = item->m_grade;  // 등급 이름
             part.m_baseEffect = part.m_group == Data::PolishGroup::GROUP_WEAPON ? item->m_weaponAttack : item->m_mainStat;  // 기본 효과 (무기 · 완갑 · 인장 · 성물 = 무기 공격력, 나머지 = 힘민지)
             part.m_basePercent = item->m_baseEffectPercent;  // 추가 효과 "장비 기본 효과 +N%"
-            part.m_grade = Data::FindGearGrade(item->m_grade, item->m_baseEffectPercent);  // 현재 등급 칸 번호 (에스더면 없음)
+            part.m_grade = Data::FindGearGrade(item->m_grade, item->m_baseEffectPercent);  // 현재 등급 칸 번호 (모르는 등급이면 없음)
             for (const Models::GearEffectLine& effect : item->m_polishLines)  // 툴팁 연마 줄마다
             {
                 part.m_lines.push_back(PhasePolishLine{ Data::ParsePolishKind(effect.m_name, effect.m_isPercent), effect.m_value, effect.m_isPercent, effect.m_name });  // 종류 · 수치 · % 여부 · 이름으로 줄 추가
@@ -120,14 +120,17 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
             if (!isGradeChanged && target.m_stage == current.m_stage) return current.m_effectIncrease;  // 현재 그대로면 현재 값
 
             int gradeSteps{};  // 오르내린 등급 단계 수
+            double scaleRatio{ NO_CHANGE_RATIO };  // 등급 단계로 설명되지 않는 배율의 비 (에스더로 바꾸거나 에스더에서 바꿀 때만 1이 아님)
             double goalPercent{ current.m_basePercent };  // 목표 장비 기본 효과 % (등급을 안 바꾸면 현재 %)
             if (isGradeChanged)  // 등급을 바꿨으면
             {
                 const Data::GearGradeOption& goal{ Data::GEAR_GRADE_OPTIONS[*target.m_grade] };  // 목표 등급 (번호는 ApplyGearGrade가 확인)
-                gradeSteps = goal.m_step - Data::GEAR_GRADE_OPTIONS[*current.m_grade].m_step;  // 목표 − 현재
+                const Data::GearGradeOption& now{ Data::GEAR_GRADE_OPTIONS[*current.m_grade] };  // 현재 등급
+                gradeSteps = goal.m_step - now.m_step;  // 목표 − 현재
+                scaleRatio = goal.m_effectScale / now.m_effectScale;  // 목표 ÷ 현재 (배율은 모두 1 이상)
                 goalPercent = goal.m_basePercent;  // 목표 등급의 %
             }
-            const double goalEffect{ std::round(current.m_baseEffect * std::pow(Data::POLISH_STAGE_RATIO, target.m_stage - current.m_stage) * std::pow(Data::GEAR_GRADE_RATIO, gradeSteps)) };  // 목표 기본 효과 (툴팁처럼 정수)
+            const double goalEffect{ std::round(current.m_baseEffect * std::pow(Data::POLISH_STAGE_RATIO, target.m_stage - current.m_stage) * std::pow(Data::GEAR_GRADE_RATIO, gradeSteps) * scaleRatio) };  // 목표 기본 효과 (툴팁처럼 정수)
             return goalEffect * ToRate(goalPercent) - current.m_baseEffect * ToRate(current.m_basePercent);  // %까지 곱한 차이
         }
 
@@ -307,6 +310,10 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
 
         measure.m_polishSpecialFactor = std::exp(POLISH_SPECIAL_RATE * measure.m_polishSpecial);  // 연마 특수 요소 (특수 효과가 없으면 1)
 
+        // 엘라: 에스더 등급 부위가 있으면 배율을 한 번 곱함 (에스더는 무기 하나뿐)
+        const bool hasEsther{ std::ranges::any_of(state.m_polishParts, [](const PhasePolishPart& part) { return part.m_grade == Data::ESTHER_GRADE_INDEX; }) };  // 에스더 무기인지
+        if (hasEsther) measure.m_elaFactor = Data::ELA_FACTOR;  // 엘라 4단계 몫
+
         // 슬롯 재련: 부위별 공격 증폭력 합
         for (const PhaseRefinePart& part : state.m_refineParts) measure.m_amplify += part.m_amplify;  // 부위마다 더함
         measure.m_amplifyFactor = NO_CHANGE_RATIO + AMPLIFY_RATE * measure.m_amplify;  // 공격 증폭력 요소
@@ -377,6 +384,7 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
         result.m_ratios[ratioOf(PhaseFactorKind::FACTOR_ENGRAVING)] = result.m_target.m_engravingFactor / result.m_current.m_engravingFactor;  // 각인 (exp 값이라 0으로 나누지 않음, 현재 = 목표면 정확히 1)
         result.m_ratios[ratioOf(PhaseFactorKind::FACTOR_ARK_GRID)] = result.m_target.m_arkGridFactor / result.m_current.m_arkGridFactor;  // 아크 그리드 (현재 = 목표면 정확히 1)
         result.m_ratios[ratioOf(PhaseFactorKind::FACTOR_POLISH_SPECIAL)] = result.m_target.m_polishSpecialFactor / result.m_current.m_polishSpecialFactor;  // 연마 특수 (exp 값이라 0으로 나누지 않음)
+        result.m_ratios[ratioOf(PhaseFactorKind::FACTOR_ELA)] = result.m_target.m_elaFactor / result.m_current.m_elaFactor;  // 엘라 (늘 1 이상이라 0으로 나누지 않음)
 
         result.m_totalRatio = std::ranges::fold_left(result.m_ratios, NO_CHANGE_RATIO, std::multiplies<>{});  // 요소 배율을 모두 곱함
         if (actualPower.has_value()) result.m_predictedPower = *actualPower * result.m_totalRatio;  // 실제 전투력이 있으면 예상 전투력
@@ -432,7 +440,7 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
 
     bool IsPolishStageEditable(const PhasePolishPart& part) noexcept  // 목표 연마 단계를 바꿀 수 있는지
     {
-        return part.m_baseEffect > 0.0 && part.m_gradeName != Data::ESTHER_GRADE_NAME;  // 기본 효과를 읽었고 에스더가 아니면 가능
+        return part.m_baseEffect > 0.0;  // 기본 효과를 읽었으면 가능
     }
 
     void ApplyPolishStage(PhasePolishPart& target, const PhasePolishPart& current, int stage)  // 연마 단계 바꾸기
@@ -445,12 +453,12 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
 
     bool IsGearGradeEditable(const PhasePolishPart& part) noexcept  // 목표 등급을 바꿀 수 있는지
     {
-        return IsPolishStageEditable(part) && part.m_grade.has_value();  // 기본 효과를 읽었고 에스더가 아니며 아는 등급이면 가능
+        return IsPolishStageEditable(part) && part.m_grade.has_value();  // 기본 효과를 읽었고 아는 등급이면 가능
     }
 
     void ApplyGearGrade(PhasePolishPart& target, const PhasePolishPart& current, std::size_t gradeIndex)  // 목표 등급 바꾸기
     {
-        if (!IsGearGradeEditable(current) || gradeIndex >= Data::GEAR_GRADE_OPTIONS.size()) return;  // 잠긴 부위 · 범위 밖 번호는 무시
+        if (!IsGearGradeEditable(current) || !Data::IsGearGradeAllowed(current.m_type, gradeIndex)) return;  // 잠긴 부위 · 범위 밖 번호 · 무기가 아닌 부위의 에스더는 무시
         target.m_grade = gradeIndex;  // 새 등급 기록
         target.m_effectIncrease = GetEffectIncrease(target, current);  // 목표 단계 · 목표 등급으로 증가분 다시 계산
     }
