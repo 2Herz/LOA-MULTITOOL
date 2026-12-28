@@ -377,6 +377,41 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         }
     }
 
+    // 보주: 툴팁 → 점수 · 기본 공격력, 점수는 배율을 받지 않음 (툴팁 글자는 게임 형식 그대로, 값은 시험용)
+    void CheckOrb(Reporter& reporter)   // 보주 검사
+    {
+        struct OrbCase { std::string_view m_name; std::string_view m_effect; double m_score; double m_flatAttack; };   // 한 보주
+        constexpr std::array<OrbCase, 5> CASES{ {   // 보주 표
+            { "확산하는 안개의 보주", "대상에게 구체를 불러냅니다. 잠시 후 3회 폭발하며, 각각 <FONT COLOR='#99ff99'>172,600,560</FONT>의 고정 피해를 줍니다. (재사용 대기시간 25초)<BR>시즌4 달성 최대 낙원력 : 37453832", 172.60056, 0.0 },   // 100만당 1점
+            { "타오르는 태양의 보주", "마법진을 만들어 폭발합니다. 257,267,296의 고정 피해를 주고, 생명력을 10,000만큼 회복시킵니다.<BR>시즌4 달성 최대 낙원력 : 27276306", 128.633648, 0.0 },   // 200만당 1점
+            { "운율의 파도 보주", "각각 130,491,000의 고정 피해를 줍니다. (재사용 대기시간 30초)<BR>시즌3 달성 최대 낙원력 : 27206248", 130.491, 0.0 },   // 시즌 3
+            { "뇌운의 보주", "시즌5에 달성한 최대 낙원력에 따라 특수 효과 수치가 변동됩니다.<BR>시즌5 달성 최대 낙원력 : 1000000", 0.0, 4620.0 },   // 4250 + 370
+            { "모르는 보주", "아무 효과가 없습니다.", 0.0, 0.0 } } };   // 읽을 값 없음
+        constexpr double ORB_TOLERANCE{ 1e-6 };      // 값 오차
+        constexpr double POWER{ 6000.0 };            // 시험 전투력
+        constexpr int GEM_FROM{ 8 };                 // 바꾸기 전 보석 레벨
+        constexpr int GEM_TO{ 9 };                   // 바꾼 보석 레벨
+        for (const OrbCase& testCase : CASES)   // 보주마다
+        {
+            const std::string tooltip{ std::format(R"({{\"Element_004\":{{\"type\":\"ItemPartBox\",\"value\":{{\"Element_000\":\"보주 효과\",\"Element_001\":\"{}\"}}}}}})", testCase.m_effect) };   // 툴팁 (JSON 문자열 안의 JSON)
+            const std::string text{ std::format(R"({{"ArmoryProfile":{{"CombatPower":"6,000.00"}},"ArmoryEquipment":[{{"Type":"보주","Name":"{}","Grade":"고대","Tooltip":"{}"}}]}})", testCase.m_name, tooltip) };   // 무기고 응답
+            Core::PhaseCombatState current{ Core::BuildPhaseState(Services::ParseArmory(std::string_view{ text })) };   // 실제 앱 해석기 → 현재 상태
+            const double flatAttack{ Core::MeasurePhaseState(current).m_flatBaseAttack };   // 기본 공격력 합
+            current.m_gemLevels = { GEM_FROM };                             // 보석 하나
+            current.m_gemSlots = { Core::PhaseGemSlot::GEM_HASTE };         // 가속 칸
+            Core::PhaseCombatState target{ current };                       // 목표
+            target.m_gemLevels = { GEM_TO };                                // 보석만 올림
+            const Core::PhaseCombatResult result{ Core::CalculatePhaseCombat(POWER, current, target) };   // 계산
+            const double ratio{ std::exp(ExpectedRates::DEALER_GEM_LOGS[GEM_TO] - ExpectedRates::DEALER_GEM_LOGS[GEM_FROM]) };   // 보석 배율 (공격력 요소는 재료가 없어 1)
+            const double expected{ (POWER - testCase.m_score) * ratio + testCase.m_score };   // 점수에는 배율을 곱하지 않음
+            const double same{ Core::CalculatePhaseCombat(POWER, current, current).m_totalRatio };   // 안 바꾸면 1
+            reporter.Check(std::abs(current.m_orbScore - testCase.m_score) < ORB_TOLERANCE && std::abs(flatAttack - testCase.m_flatAttack) < ORB_TOLERANCE   // 점수 · 기본 공격력
+                && std::abs(result.m_predictedPower.value_or(0.0) - expected) < ORB_TOLERANCE && same == 1.0,   // 예상 전투력 · 그대로면 1
+                std::format("2부 보주 · {} (점수 {:.3f} · 기본 공격력 {:.0f})", testCase.m_name, testCase.m_score, testCase.m_flatAttack),   // 검사 이름
+                std::format("점수 {:.6f} · 기본 공격력 {:.2f} · 예상 {:.4f} / 기대 {:.4f}", current.m_orbScore, flatAttack, result.m_predictedPower.value_or(0.0), expected));   // 실제 값
+        }
+    }
+
     // 등급 계산 · 잠금 · 저장 (무기 하나, 기대값 = 1.15 · 1.0283467 · %로 따로 계산)
     void CheckGearGrade(Reporter& reporter)   // 계산 검사
     {

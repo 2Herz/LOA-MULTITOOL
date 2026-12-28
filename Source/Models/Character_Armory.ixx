@@ -56,6 +56,9 @@ export namespace LostArkMultiTool::Models  // 모델 네임스페이스 내보�
         std::vector<GearEffectLine> m_polishLines;    // 2부 연마 효과 줄 (툴팁 "[연마] N단계" 상자 본문, T4 고대부터 열림, 없으면 빈 목록)
         double m_phaseBaseAttackPercent{};            // 2부 위상 기본 효과 "기본 공격력 +0.70%" → 0.70 (위상 1 · 없으면 0)
         double m_attackAmplify{};                     // 2부 슬롯 재련 효과 "공격 증폭력 +1830" → 1830 (없으면 0)
+        double m_fixedDamage{};                       // 보주 효과 "각각 130,491,000의 고정 피해" → 130491000 (보주만, 없으면 0)
+        int m_paradiseSeason{};                       // 보주 효과 "시즌5 달성 최대 낙원력" → 5 (보주만, 없으면 0)
+        double m_paradisePower{};                     // 보주 효과 "시즌5 달성 최대 낙원력 : 218159" → 218159 (보주만, 없으면 0)
         double m_baseEffectPercent{};                 // 2부 추가 효과 "장비 기본 효과 +3.00%" → 3.00 (m_mainStat · m_weaponAttack은 이 %를 뺀 툴팁 숫자, 없으면 0)
     };
 
@@ -79,6 +82,7 @@ export namespace LostArkMultiTool::Models  // 모델 네임스페이스 내보�
         std::optional<GearItem> m_vambraceItem;                      // 완갑 장비 정보 (2부: 슬롯 재련 · 연마 · 무기 공격력, 없으면 nullopt)
         std::optional<GearItem> m_beltItem;                          // 허리띠 장비 정보 (2부 V11 신규 부위, 없으면 nullopt)
         std::optional<GearItem> m_sigilItem;                         // 인장 장비 정보 (2부 V11 신규 부위 · 보구, 없으면 nullopt)
+        std::optional<GearItem> m_orbItem;                           // 보주 장비 정보 (고정 피해 · 시즌 최대 낙원력, 없으면 nullopt)
         std::optional<GearItem> m_relicItem;                         // 성물 장비 정보 (2부 V11 신규 부위 · 보구 "Holy Relic", 없으면 nullopt)
         std::vector<CharacterStat> m_stats;                          // 프로필 능력치 (응답 순서 그대로, 없으면 빈 목록)
     };

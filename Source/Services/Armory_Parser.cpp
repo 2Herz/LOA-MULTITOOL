@@ -6,6 +6,7 @@ module LostArkMultiTool.Services.ArmoryParser;  // 무기고 해석기 모듈 �
 
 import std;  // 표준 라이브러리 모듈 가져오기
 import LostArkMultiTool.Core.APIFormatMonitor;  // API 형식 변경 신고 가져오기
+import LostArkMultiTool.Models.CombatPhaseData;  // 2부 수치 데이터 (보주 Type)
 import LostArkMultiTool.Models.CharacterArmory;  // 캐릭터 무기고 모델 가져오기
 import LostArkMultiTool.Models.CombatCoefficientData;  // 계수 데이터 모듈 가져오기
 import LostArkMultiTool.Models.CombatExtraState;  // 추가 장착 상태 모델 가져오기
@@ -66,6 +67,9 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
         constexpr char DECIMAL_POINT{ '.' };                                       // 수치의 소수점 글자
         constexpr std::string_view KEY_STATS{ "Stats" };                           // 프로필 능력치 목록 키 (V11: 치명 · 특화 · 신속 · 기량 · 최대 생명력 · 공격력)
         constexpr std::string_view KEY_STAT_VALUE{ "Value" };                      // 능력치 값 키 (V11은 문자열 "1475")
+        constexpr std::string_view FIXED_DAMAGE_MARKER{ "의 고정 피해" };          // 보주 효과의 고정 피해 표시 글자 (숫자가 바로 앞에 있음)
+        constexpr std::string_view PARADISE_POWER_MARKER{ "달성 최대 낙원력" };   // 보주 효과의 낙원력 표시 글자 (앞 = 시즌, 콜론 뒤 = 값)
+        constexpr char VALUE_COLON{ ':' };                                         // 낙원력 값 앞의 글자
         constexpr std::string_view BELT_TYPE{ "허리띠" };                          // V11 허리띠 장비 Type (Belt)
         constexpr std::string_view SIGIL_TYPE{ "인장" };                           // V11 인장 장비 Type (Sigil)
         constexpr std::string_view RELIC_TYPE{ "성물" };                           // V11 성물 장비 Type (Holy Relic, 보구 아님)
@@ -243,6 +247,31 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
             }
             if (!hasDigit) return std::nullopt;  // 숫자가 없으면 값 없음
             return value;  // 읽은 값 반환
+        }
+
+        // 위치 바로 앞에 붙은 정수 (공백은 건너뜀, 쉼표는 무시, 숫자가 없으면 nullopt)
+        [[nodiscard]] std::optional<long long> ReadNumberBefore(std::string_view text, std::size_t end)
+        {
+            end = std::min(end, text.size());  // 글자 끝을 넘지 않게 맞춤 (경계 검사)
+            while (end > 0 && text[end - 1] == ' ') --end;  // 숫자 뒤의 공백 건너뜀 (태그 자리)
+            std::size_t begin{ end };  // 숫자 시작 위치
+            while (begin > 0 && ((text[begin - 1] >= '0' && text[begin - 1] <= '9') || text[begin - 1] == DIGIT_SEPARATOR)) --begin;  // 숫자 · 쉼표가 이어지는 만큼 앞으로
+            while (begin < end && text[begin] == DIGIT_SEPARATOR) ++begin;  // 문장의 쉼표가 숫자 앞에 붙었으면 뺌
+            return ReadNumberAt(text.substr(0, end), begin);  // 그 자리의 정수 읽기
+        }
+
+        // 보주 효과: 고정 피해 · 시즌 최대 낙원력 (없는 값은 0 그대로)
+        void ReadOrbEffect(std::string_view text, Models::GearItem& item)
+        {
+            if (const std::size_t damage{ text.find(FIXED_DAMAGE_MARKER) }; damage != std::string_view::npos)  // "…의 고정 피해"가 있으면 (시즌 3 · 4 보주)
+            {
+                item.m_fixedDamage = static_cast<double>(ReadNumberBefore(text, damage).value_or(0));  // 앞의 숫자 = 고정 피해
+            }
+            const std::size_t power{ text.find(PARADISE_POWER_MARKER) };  // "달성 최대 낙원력" 위치
+            if (power == std::string_view::npos) return;  // 없으면 끝
+            item.m_paradiseSeason = static_cast<int>(ReadNumberBefore(text, power).value_or(0));  // "시즌5 달성…" → 5
+            const std::size_t colon{ text.find(VALUE_COLON, power) };  // 값 앞의 콜론
+            if (colon != std::string_view::npos) item.m_paradisePower = static_cast<double>(ReadNumberAt(text, colon + 1).value_or(0));  // 콜론 뒤의 낙원력
         }
 
         // 표시 글자 뒤의 숫자 (표시가 없으면 nullopt)
@@ -627,6 +656,8 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
             }
             item.m_attackAmplify = static_cast<double>(ReadNumberAfter(text, ATTACK_AMPLIFY_MARKER, 0, text.size()).value_or(0));  // V11 슬롯 재련 효과 "공격 증폭력 +1830" (없으면 0)
 
+            if (item.m_type == Models::CombatPhaseData::ORB_TYPE) ReadOrbEffect(text, item);  // 보주면 고정 피해 · 낙원력 읽기
+
             // V11 효과 상자: 마력 주입 효과 줄 · 연마 효과 줄 · 위상 기본 효과 (트리로 읽은 툴팁만, 상자가 없으면 빈 목록 · 0)
             if (tree.has_value())  // 툴팁을 JSON 트리로 읽었으면
             {
@@ -976,6 +1007,7 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
                 else if (item.m_type == VAMBRACE_TYPE && !armory.m_vambraceItem.has_value()) armory.m_vambraceItem = item;  // 완갑 (2부 무기 공격력 · 연마)
                 else if (item.m_type == BELT_TYPE && !armory.m_beltItem.has_value()) armory.m_beltItem = item;  // 허리띠 (V11 신규)
                 else if (item.m_type == SIGIL_TYPE && !armory.m_sigilItem.has_value()) armory.m_sigilItem = item;  // 인장 (V11 신규)
+                else if (item.m_type == Models::CombatPhaseData::ORB_TYPE && !armory.m_orbItem.has_value()) armory.m_orbItem = item;  // 보주 (전투력 점수 · 기본 공격력)
                 else if (item.m_type == RELIC_TYPE && !armory.m_relicItem.has_value()) armory.m_relicItem = item;  // 성물 (V11 신규)
 
                 if (!part.has_value()) continue;  // 대상 부위가 아니면 다음으로

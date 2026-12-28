@@ -18,6 +18,7 @@ export namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페
     void CheckExcludedText(Reporter& reporter);   // "(계산 제외)" 표시 · 배율 이름
     void CheckExcludedLayout(Reporter& reporter);   // 폭 1140 계산 제외 카드 · 아래 안내
     void CheckGearGradeParse(Reporter& reporter, const std::filesystem::path& reportPath);   // 장비 기본 효과 % · 등급 칸 해석
+    void CheckOrb(Reporter& reporter);         // 보주 점수 · 시즌 5 기본 공격력
     void CheckGearGrade(Reporter& reporter);   // 목표 등급 계산 · 잠금 · 저장
     void CheckGearGradeTable(Reporter& reporter, const std::filesystem::path& reportPath);   // 장비 표 등급 강조 · 선택지 · 안내 자리
     void CheckCombatEfficiency(Reporter& reporter, const std::filesystem::path& reportPath);   // 골드당 전투력 순위 (보석 · 위상 · 다시 뽑기)

@@ -82,7 +82,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view NO_SIGN_TEXT{ L"" };  // 부호 없음 글자
         constexpr std::wstring_view NO_FACTOR_CHANGE_TEXT{ L"변화 없음" };  // 배율 변화 없음 글자
         constexpr std::array<std::wstring_view, Core::PHASE_FACTOR_COUNT> FACTOR_NAMES{ L"공격력", L"공격 증폭력", L"스킬", L"보석 피해", L"보석 가속", L"각인", L"아크 그리드", L"연마 특수", L"엘라" };   // 배율 요소 화면 이름 (PhaseFactorKind 순서)
-        constexpr std::wstring_view SUPPORTER_NOTE{ L"서포터는 '지원' 줄 합 · 보석 레벨 합 · 연마 가호와 성흔으로 계산해요." };   // 서포터 안내 (딜러와 식이 다른 요소)
+        constexpr std::wstring_view SUPPORTER_NOTE{ L"서포터는 스킬 위력 · 피해 지원 · 보석 레벨 합 · 연마 가호와 성흔으로 계산해요." };   // 서포터 안내 (딜러와 식이 다른 요소)
         constexpr std::wstring_view NO_ATTACK_BASIS_NOTE{ L"장비 주스탯 · 무기 공격력을 읽지 못해 공격력 요소는 계산에서 뺐어요." };   // 공격력 요소를 못 잰 안내
         constexpr std::wstring_view UNKNOWN_ERROR_TEXT{ L"(알 수 없는 오류)" };  // 알 수 없는 오류 글자
 

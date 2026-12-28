@@ -128,7 +128,7 @@
   <header>
     <div>
       <h1>로스트아크 멀티툴 구조도</h1>
-      <div class="sub">C++23 모듈 · v1.24.1 · Win32 + Direct3D 11 / Direct2D 자체 UI · Lost Ark Open API · 기준 2026-12-28</div>
+      <div class="sub">C++23 모듈 · v1.24.2 · Win32 + Direct3D 11 / Direct2D 자체 UI · Lost Ark Open API · 기준 2026-12-28</div>
     </div>
     <button class="theme-btn" id="themeBtn" type="button">테마 전환</button>
   </header>
@@ -561,10 +561,11 @@ const MODULES = [
    "LostArkMultiTool.Core.APIFormatMonitor",
    "LostArkMultiTool.Models.CombatCoefficientData",
    "LostArkMultiTool.Models.CombatExtraState",
+   "LostArkMultiTool.Models.CombatPhaseData",
    "LostArkMultiTool.Models.CombatSupporterData"
   ],
   "lines": 32,
-  "cppLines": 1043,
+  "cppLines": 1075,
   "hasCpp": true,
   "filter": "3. 서비스\\15. 전투력\\1. 전투정보실",
   "desc": "무기고 응답 글자가 JSON 형식이 아닐 때 (BOM · 문법 오류 · 숫자 넘침, 문구는 ParseJSONText와 같음)",
@@ -951,7 +952,7 @@ const MODULES = [
    "LostArkMultiTool.Models.CombatExtraState"
   ],
   "cppImports": [],
-  "lines": 102,
+  "lines": 106,
   "cppLines": 55,
   "hasCpp": true,
   "filter": "2. 모델\\1. 데이터\\11. 전투력",
@@ -1158,7 +1159,7 @@ const MODULES = [
   "cppImports": [
    "LostArkMultiTool.Models.CombatExtraState"
   ],
-  "lines": 182,
+  "lines": 191,
   "cppLines": 366,
   "hasCpp": true,
   "filter": "2. 모델\\1. 데이터\\11. 전투력",
@@ -1182,7 +1183,7 @@ const MODULES = [
    "LostArkMultiTool.Models.CombatPhaseData"
   ],
   "lines": 46,
-  "cppLines": 760,
+  "cppLines": 769,
   "hasCpp": true,
   "filter": "4. 뷰\\13. 전투력시뮬레이터",
   "desc": "2부 목록형 카드 5개의 행 만들기 + 사용자가 고른 선택지를 목표에 반영 (화면 부품을 모름 → 행 글자만 만들어 줌)",
@@ -1199,8 +1200,8 @@ const MODULES = [
    "LostArkMultiTool.Models.CombatPhaseData"
   ],
   "cppImports": [],
-  "lines": 259,
-  "cppLines": 525,
+  "lines": 265,
+  "cppLines": 546,
   "hasCpp": true,
   "filter": "1. 코어\\12. 전투력\\1. 계산기",
   "desc": "2부 전투력 시뮬레이터의 상대 모델 (2부 전투력 공식이 공개되지 않아서 절대값을 만들지 않음)",
@@ -3925,7 +3926,7 @@ const MODULES = [
    "LostArkMultiTool.Core.SelfTest.Support"
   ],
   "lines": 15,
-  "cppLines": 122,
+  "cppLines": 123,
   "hasCpp": true,
   "filter": "1. 코어\\1. 기반\\4. 시간\\4. 자체검사",
   "desc": "데이터 자체 검사 (실행 파일에 --self-test 인자를 주면 화면 없이 실행 → build_all.bat이 빌드 직후 호출)",
@@ -3938,7 +3939,7 @@ const MODULES = [
    "LostArkMultiTool.Core.SelfTest.Support"
   ],
   "cppImports": [],
-  "lines": 123,
+  "lines": 124,
   "cppLines": 0,
   "hasCpp": false,
   "filter": "1. 코어\\1. 기반\\4. 시간\\4. 자체검사",
@@ -3962,7 +3963,7 @@ const MODULES = [
   "cppImports": [
    "LostArkMultiTool.Core.APPExceptions"
   ],
-  "lines": 111,
+  "lines": 118,
   "cppLines": 109,
   "hasCpp": true,
   "filter": "1. 코어\\1. 기반\\4. 시간\\4. 자체검사",

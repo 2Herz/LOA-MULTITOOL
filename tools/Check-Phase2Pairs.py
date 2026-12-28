@@ -27,7 +27,8 @@ GEM_LOGS = (0, 0, 0.0020, 0.0060, 0.0100, 0.0140, 0.0180, 0.0224, 0.0268, 0.0306
 POLISH_SPECIAL_RATE = 0.0002                                                        # 연마 특수 효과 1점의 로그 배율
 POLISH_SPECIALS = {False: ('극대화', '숙련도'), True: ('가호', '성흔')}                 # 역할마다 세는 연마 특수 효과
 WEAPON_TYPES = ('무기', '완갑', '인장', '성물')                                        # 기본 효과가 무기 공격력인 부위
-SUPPORT_EXPONENT = 3.2                                                              # 지원 줄 합 지수 (서포터)
+SUPPORT_EXPONENT = 1.0                                                              # 지원 요소 지수 (서포터, 가중치는 아래에 따로)
+SUPPORT_DAMAGE_WEIGHT, SUPPORT_POWER_WEIGHT = 3.0, 4.2                              # 1 + 3.0 × 스킬 피해 지원 + 4.2 × 스킬 위력 지원 (v1.24.2)
 SUPPORT_GEM_RATE = 0.40                                                             # 보석 레벨 합 100당 로그 배율 (서포터)
 MIN_ITEM_LEVEL = 1740.0                                                             # 검증 대상 최소 아이템 레벨
 PERCENT = 100.0                                                                     # % 환산
@@ -102,7 +103,7 @@ def previous_log(sample: dict) -> float:
 def terms(sample: dict) -> list:
     """지수를 곱할 항 (공격력 · 증폭력 제외)"""
     if sample['supporter']:                                                        # 서포터: 지원 합 · 보석 레벨 합 · 연마 특수
-        return [percent_log(sample, 'support_skill_power', 'support_skill_damage'), (value(sample, 'damage_gem_level_sum') + value(sample, 'haste_gem_level_sum')) / PERCENT, value(sample, 'polish_special_role')]
+        return [float(np.log1p((SUPPORT_DAMAGE_WEIGHT * value(sample, 'support_skill_damage') + SUPPORT_POWER_WEIGHT * value(sample, 'support_skill_power')) / PERCENT)), (value(sample, 'damage_gem_level_sum') + value(sample, 'haste_gem_level_sum')) / PERCENT, value(sample, 'polish_special_role')]
     return [percent_log(sample, 'skill_power'), percent_log(sample, 'skill_damage'), value(sample, 'gem_log'), value(sample, 'polish_special_role')]   # 딜러
 
 
@@ -198,7 +199,7 @@ def main() -> None:
     lines = ['# 2부 전투력 추정 계수 검증 (바꾸기 전 / 후 쌍)', '', f'- 먼저 받은 무기고와 {os.path.basename(folder)}에 다시 받은 무기고 비교',
              f'- 보석 정보 있음 · 아이템 레벨 {MIN_ITEM_LEVEL:.0f} 이상 · 각인과 아크 그리드가 그대로인 캐릭터', f'- 공격 증폭력: 공격력 × (1 + {AMPLIFY_RATE} × 증폭력)', '']
     lines += check('딜러', pairs[False], (SKILL_POWER_EXPONENT, SKILL_DAMAGE_EXPONENT, 1.0, POLISH_SPECIAL_RATE), ('스킬 위력', '스킬 피해', '보석 표 합', '연마 특수 1점'))
-    lines += check('서포터', pairs[True], (SUPPORT_EXPONENT, SUPPORT_GEM_RATE, POLISH_SPECIAL_RATE), ('스킬 위력 · 피해 지원 합', '보석 레벨 합 ÷ 100', '연마 특수 1점'))
+    lines += check('서포터', pairs[True], (SUPPORT_EXPONENT, SUPPORT_GEM_RATE, POLISH_SPECIAL_RATE), ('스킬 위력 · 피해 지원 (가중치 반영)', '보석 레벨 합 ÷ 100', '연마 특수 1점'))
     lines += check_setup('딜러', setups[False], False) + check_setup('서포터', setups[True], True)   # 각인 · 그리드
     with open(REPORT_PATH, 'w', encoding='utf-8') as handle: handle.write('\n'.join(lines))   # 보고서
     print('\n'.join(lines))

@@ -70,6 +70,7 @@ namespace LostArkMultiTool::Core::SelfTest
             CheckExcludedText(reporter);                         // 계산 제외 표시 · 배율 이름
             CheckExcludedLayout(reporter);                       // 폭 1140 계산 제외 카드
             CheckGearGradeParse(reporter, reportPath);           // 장비 기본 효과 % · 등급 칸
+            CheckOrb(reporter);                                  // 보주 점수 · 시즌 5 기본 공격력
             CheckGearGrade(reporter);                            // 목표 등급 계산 · 잠금 · 저장
             CheckGearGradeTable(reporter, reportPath);           // 장비 표 등급 선택
             CheckArmorySetup(reporter, reportPath);              // 2부 각인 · 아크 그리드 해석

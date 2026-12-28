@@ -19,7 +19,8 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
         constexpr double AMPLIFY_RATE{ 0.00007 };         // 공격 증폭력 1당 배율 (재련을 바꾼 딜러 86명 최적 0.000069, 95% 범위 0.000068 ~ 0.000072)
         constexpr double SKILL_POWER_EXPONENT{ 1.3 };     // 딜러 스킬 위력 지수
         constexpr double SKILL_DAMAGE_EXPONENT{ 1.0 };    // 딜러 스킬 피해 지수
-        constexpr double SUPPORT_EXPONENT{ 3.2 };         // 서포터 지원 합 지수
+        constexpr double SUPPORT_DAMAGE_WEIGHT{ 3.0 };    // 서포터 스킬 피해 지원의 가중치 (마력 주입이 바뀐 서포터 69번 최적 3.0, 95% 범위 2.8 ~ 3.2)
+        constexpr double SUPPORT_POWER_WEIGHT{ 4.2 };     // 서포터 스킬 위력 지원의 가중치 (최적 4.2, 95% 범위 4.1 ~ 4.5)
         constexpr double SUPPORT_GEM_RATE{ 0.40 };        // 서포터 보석 레벨 합 100당 로그 배율
         constexpr double GEM_LEVEL_SUM_UNIT{ 100.0 };     // 서포터 보석 레벨 합 단위
         constexpr double POLISH_SPECIAL_RATE{ 0.0002 };   // 연마 특수 효과 1점의 로그 배율 (특수 효과가 바뀐 딜러 195명 · 서포터 25명 전후, 네 종류가 같음)
@@ -77,6 +78,18 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
                 slot.m_lines.push_back(std::move(line));  // 슬롯에 줄 추가
             }
             slots.push_back(std::move(slot));  // 슬롯 목록에 추가
+        }
+
+        // 보주 → 전투력 점수(더하는 값) · 기본 공격력 (안 꼈으면 그대로)
+        void ReadOrb(const Models::CharacterArmory& armory, PhaseCombatState& state)
+        {
+            if (!armory.m_orbItem.has_value()) return;  // 안 꼈으면 끝
+            const Models::GearItem& orb{ *armory.m_orbItem };  // 낀 보주
+            const double damagePerScore{ orb.m_name.contains(Data::SUN_ORB_NAME) ? Data::SUN_ORB_DAMAGE_PER_SCORE : Data::ORB_DAMAGE_PER_SCORE };  // 1점에 드는 고정 피해
+            state.m_orbScore = orb.m_fixedDamage / damagePerScore;  // 고정 피해 → 점수 (시즌 5 보주는 고정 피해가 없어 0)
+            if (orb.m_paradiseSeason == Data::FLAT_ATTACK_ORB_SEASON) state.m_orbFlatAttack = Data::ORB_BASE_FLAT_ATTACK + Data::ORB_ATTACK_PER_PARADISE * orb.m_paradisePower;  // 시즌 5 보주의 기본 공격력
+            const double power{ armory.m_combatPower.value_or(0.0) };  // 실제 전투력 (모르면 0)
+            if (power > state.m_orbScore) state.m_orbShare = state.m_orbScore / power;  // 점수가 차지하는 비율 (전투력이 더 클 때만 → 0으로 나누지 않음)
         }
 
         // 장비 하나 → 연마 부위 (안 낀 부위는 건너뜀)
@@ -236,6 +249,7 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
             const Models::ArkCoreState& core{ armory.m_extra.m_cores[index] };  // 이 칸의 코어
             if (!core.m_name.empty()) state.m_arkCores.push_back(PhaseArkCore{ index, core.m_name, core.m_grade, core.m_points });  // 칸 번호 · 이름 · 등급 · 포인트
         }
+        ReadOrb(armory, state);  // 보주 점수 · 기본 공격력
         state.m_arkGemLevels = armory.m_extra.m_arkGemLevels;  // 젬 효과 레벨 합 복사
 
         state.m_isSupporter = armory.m_extra.m_role == Models::CombatRole::ROLE_SUPPORTER;  // 역할 (아크 패시브 칭호로 판별한 값)
@@ -247,6 +261,8 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
     {
         PhaseMeasure measure;  // 잰 값
         measure.m_isSupporter = state.m_isSupporter;  // 역할 기록 (화면 이름표용)
+        measure.m_orbScore = state.m_orbScore;  // 보주 점수 (화면 표시용)
+        measure.m_flatBaseAttack = state.m_orbFlatAttack;  // 기본 공격력은 시즌 5 보주 값에서 시작
         measure.m_mainStat = state.m_baseMainStat;  // 주스탯은 기본 효과 합에서 시작
 
         // 마력 주입: 위상 기본 효과 % + 계산하는 줄(역할에 맞는 스킬 줄 · 기본 공격력 · 힘민지)
@@ -265,8 +281,10 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
                         measure.m_skillDamagePercent += line.m_value;  // 스킬 피해 % 합
                         break;  // 다음 줄로
                     case Data::EnchantKind::KIND_SKILL_POWER_SUPPORT:   // 스킬 위력 지원 (서포터만 여기까지 옴)
+                        measure.m_supportPowerPercent += line.m_value;  // 스킬 위력 지원 % 합
+                        break;  // 다음 줄로
                     case Data::EnchantKind::KIND_SKILL_DAMAGE_SUPPORT:  // 스킬 피해 지원 (서포터만 여기까지 옴)
-                        measure.m_supportPercent += line.m_value;  // 지원 % 합
+                        measure.m_supportDamagePercent += line.m_value;  // 스킬 피해 지원 % 합
                         break;
                     case Data::EnchantKind::KIND_BASE_ATTACK:   // 기본 공격력
                         measure.m_flatBaseAttack += line.m_value;  // 기본 공격력 합
@@ -338,8 +356,9 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
         measure.m_gemHasteFactor = std::exp(hasteLog);    // 보석 가속 요소 (가속 칸이 없으면 1)
 
         // 스킬 요소: 역할마다 식이 다름
+        measure.m_supportPercent = measure.m_supportPowerPercent + measure.m_supportDamagePercent;  // 지원 % 합 (참고용)
         measure.m_skillPercent = measure.m_skillPowerPercent + measure.m_skillDamagePercent + measure.m_supportPercent;  // 계산에 넣은 스킬 % 합 (역할에 안 맞는 쪽은 0)
-        if (state.m_isSupporter) measure.m_skillFactor = std::pow(ToRate(measure.m_supportPercent), SUPPORT_EXPONENT);  // 서포터: (1 + 지원 합)^3.2
+        if (state.m_isSupporter) measure.m_skillFactor = NO_CHANGE_RATIO + (SUPPORT_DAMAGE_WEIGHT * measure.m_supportDamagePercent + SUPPORT_POWER_WEIGHT * measure.m_supportPowerPercent) / PERCENT_SCALE;  // 서포터: 1 + 3.0 × 피해 지원 + 4.2 × 위력 지원
         else  // 딜러
         {
             measure.m_skillFactor = std::pow(ToRate(measure.m_skillPowerPercent), SKILL_POWER_EXPONENT) * std::pow(ToRate(measure.m_skillDamagePercent), SKILL_DAMAGE_EXPONENT);  // 스킬 위력^1.3 × 스킬 피해^1.0
@@ -386,7 +405,9 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
         result.m_ratios[ratioOf(PhaseFactorKind::FACTOR_POLISH_SPECIAL)] = result.m_target.m_polishSpecialFactor / result.m_current.m_polishSpecialFactor;  // 연마 특수 (exp 값이라 0으로 나누지 않음)
         result.m_ratios[ratioOf(PhaseFactorKind::FACTOR_ELA)] = result.m_target.m_elaFactor / result.m_current.m_elaFactor;  // 엘라 (늘 1 이상이라 0으로 나누지 않음)
 
-        result.m_totalRatio = std::ranges::fold_left(result.m_ratios, NO_CHANGE_RATIO, std::multiplies<>{});  // 요소 배율을 모두 곱함
+        const double factorRatio{ std::ranges::fold_left(result.m_ratios, NO_CHANGE_RATIO, std::multiplies<>{}) };  // 요소 배율을 모두 곱함
+        // 예상 = (실제 − 보주 점수) × 요소 배율 + 보주 점수 → 실제로 나누면 1 + (1 − 보주 비율) × (요소 배율 − 1) (보주는 화면에서 못 바꿔서 현재 = 목표)
+        result.m_totalRatio = NO_CHANGE_RATIO + (NO_CHANGE_RATIO - current.m_orbShare) * (factorRatio - NO_CHANGE_RATIO);  // 전체 배율 (보주 점수가 없으면 요소 배율 그대로)
         if (actualPower.has_value()) result.m_predictedPower = *actualPower * result.m_totalRatio;  // 실제 전투력이 있으면 예상 전투력
         return result;  // 결과 반환
     }

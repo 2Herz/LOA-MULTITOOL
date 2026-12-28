@@ -28,6 +28,15 @@ export namespace LostArkMultiTool::Models::CombatPhaseData  // 2부 수치 데�
     inline constexpr std::string_view WEAPON_TYPE{ "무기" };   // 에스더 등급을 고를 수 있는 장비 Type
     inline constexpr double ELA_FACTOR{ 1.08 };   // 에스더 무기 "엘라 부여 4단계" 전투력 배율 (에스더 무기 44명을 같은 직업과 비교한 추정치 약 7.4 ~ 8%, 연마 단계와 무관, 1 ~ 3단계는 자료 없음)
 
+    // 보주: 시즌 3 · 4 보주는 고정 피해가 점수로 더해지고, 시즌 5 보주는 기본 공격력을 올림 (보주를 바꾼 104명의 바꾸기 전 / 후로 확인)
+    inline constexpr std::string_view ORB_TYPE{ "보주" };                      // API 장비 Type 이름
+    inline constexpr std::string_view SUN_ORB_NAME{ "타오르는 태양의 보주" };   // 점수를 절반만 받는 보주 이름
+    inline constexpr double ORB_DAMAGE_PER_SCORE{ 1'000'000.0 };       // 점수 1점에 드는 고정 피해
+    inline constexpr double SUN_ORB_DAMAGE_PER_SCORE{ 2'000'000.0 };   // 타오르는 태양의 보주는 두 배가 듦
+    inline constexpr int FLAT_ATTACK_ORB_SEASON{ 5 };                  // 기본 공격력을 올리는 보주의 시즌
+    inline constexpr double ORB_BASE_FLAT_ATTACK{ 4250.0 };            // 시즌 5 보주의 기본 공격력 (낙원력 0일 때)
+    inline constexpr double ORB_ATTACK_PER_PARADISE{ 0.00037 };        // 시즌 5 최대 낙원력 1당 기본 공격력
+
     // 장비 표에서 고르는 목표 등급 하나
     struct GearGradeOption
     {

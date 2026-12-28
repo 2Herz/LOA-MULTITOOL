@@ -39,6 +39,8 @@ export namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페
     {
         inline constexpr double AMPLIFY_RATE{ 0.00007 };          // 공격 증폭력 1당 배율
         inline constexpr double ENGRAVING_STEP_RATE{ 0.0064 };    // 각인서 · 슬롯 레벨 하나의 로그 배율 (두 역할)
+        inline constexpr double SUPPORT_POWER_WEIGHT{ 4.2 };      // 서포터 스킬 위력 지원 가중치
+        inline constexpr double SUPPORT_DAMAGE_WEIGHT{ 3.0 };     // 서포터 스킬 피해 지원 가중치
         inline constexpr double SUPPORT_GEM_RATE{ 0.40 };         // 서포터 보석 레벨 합 100당 로그 배율
         inline constexpr double POLISH_SPECIAL_RATE{ 0.0002 };    // 연마 특수 1점의 로그 배율
         inline constexpr std::array<double, 13> DEALER_GEM_LOGS{  // 딜러 보석 한 개의 로그 배율 (칸 번호 = 레벨, 0 = 없음)
@@ -50,6 +52,11 @@ export namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페
     {
         inline constexpr std::wstring_view ARMORY_FILE{ L"armory_v11_mini.json" };          // V11 통합 무기고 축소본
         inline constexpr std::wstring_view SCROLL_FILE{ L"scroll_names_cat250000.json" };   // 주문서 50건 이름 · 거래 횟수
+
+        inline constexpr double ORB_SHARE{ 162.2368 / 6205.77 };   // 축소본 보주 점수(고정 피해 162,236,800 ÷ 100만) ÷ 실제 전투력
+
+        // 요소 배율 → 축소본의 전체 배율 (보주 점수 몫은 배율을 받지 않음)
+        [[nodiscard]] constexpr double WithOrb(double ratio) noexcept { return 1.0 + (1.0 - ORB_SHARE) * (ratio - 1.0); }   // 1이면 그대로 1
 
         // 실행 파일 위쪽 폴더에서 축소본 파일 찾기 (없으면 nullopt)
         [[nodiscard]] std::optional<std::filesystem::path> FindFixture(const std::filesystem::path& start, std::wstring_view fileName);   // 시험 자료 찾기

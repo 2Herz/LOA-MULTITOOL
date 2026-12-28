@@ -133,6 +133,9 @@ export namespace LostArkMultiTool::Core  // 코어 네임스페이스 내보내�
         std::vector<PhaseGemSlot> m_gemSlots;     // 보석 칸 (m_gemLevels와 같은 순서)
         std::vector<PhaseSlot> m_slots;           // 마력 주입 슬롯
         std::vector<PhasePolishPart> m_polishParts;   // 연마 부위
+        double m_orbScore{};                      // 보주 전투력 점수 (배율을 곱하지 않고 더하는 값, 시즌 5 보주 · 보주 없음은 0)
+        double m_orbShare{};                      // 실제 전투력에서 보주 점수가 차지하는 비율 (0 ~ 1, 실제 전투력을 모르면 0)
+        double m_orbFlatAttack{};                 // 시즌 5 보주의 기본 공격력 (그 밖의 보주는 0)
         double m_prowess{};                       // 기량 (프로필 Stats, 화면 표시용 · 계산에 쓰지 않음)
         bool m_isSupporter{};                     // 서포터인지 (아크 패시브 칭호로 판별, 스킬 · 보석 요소 식이 달라짐)
         std::vector<PhaseRefinePart> m_refineParts;   // 슬롯 재련 부위
@@ -150,7 +153,7 @@ export namespace LostArkMultiTool::Core  // 코어 네임스페이스 내보내�
         double m_weaponAttack{};         // 무기 공격력 (연마 무기 공격력 % 반영 뒤)
         double m_weaponAttackPercent{};  // 연마 무기 공격력 % 합
         double m_baseAttackPercent{};    // 기본 공격력 % 합 (보석 + 위상 기본 효과)
-        double m_flatBaseAttack{};       // 기본 공격력 합 (마력 주입 + 연마)
+        double m_flatBaseAttack{};       // 기본 공격력 합 (마력 주입 + 연마 + 시즌 5 보주)
         double m_attack{};               // 공격력 요소 값 (주스탯 · 무기 공격력이 없으면 0)
         double m_skillPercent{};         // 계산에 넣은 스킬 % 합 (딜러 = 스킬 위력 + 스킬 피해, 서포터 = 지원 합, 참고용)
         double m_gemDamageMean{ 1.0 };   // 피해 칸 보석 (1 + 피해량 %) 평균 (피해 칸 보석이 없으면 1, 참고용 · 배율은 m_gemDamageFactor를 씀)
@@ -160,6 +163,9 @@ export namespace LostArkMultiTool::Core  // 코어 네임스페이스 내보내�
         double m_skillPowerPercent{};    // 스킬 위력 % 합 (딜러만)
         double m_skillDamagePercent{};   // 스킬 피해 % 합 (딜러만)
         double m_supportPercent{};       // 스킬 위력 지원 + 스킬 피해 지원 % 합 (서포터만)
+        double m_supportPowerPercent{};    // 스킬 위력 지원 % 합 (서포터만)
+        double m_supportDamagePercent{};   // 스킬 피해 지원 % 합 (서포터만)
+        double m_orbScore{};             // 보주 전투력 점수 (배율을 곱하지 않는 값)
         double m_amplifyFactor{ 1.0 };   // 공격 증폭력 요소 값
         double m_skillFactor{ 1.0 };     // 스킬 요소 값
         double m_gemDamageFactor{ 1.0 }; // 보석 피해 요소 값 (서포터 = 피해 칸 레벨 합 몫)
@@ -192,8 +198,8 @@ export namespace LostArkMultiTool::Core  // 코어 네임스페이스 내보내�
     struct PhaseCombatResult
     {
         std::optional<double> m_actualPower;               // 실제 전투력 (API, 없으면 nullopt)
-        std::optional<double> m_predictedPower;            // 예상 전투력 = 실제 × 배율 (실제 전투력이 없으면 nullopt)
-        double m_totalRatio{ 1.0 };                        // 요소 배율의 곱
+        std::optional<double> m_predictedPower;            // 예상 전투력 = (실제 − 보주 점수) × 요소 배율 + 보주 점수 (실제 전투력이 없으면 nullopt)
+        double m_totalRatio{ 1.0 };                        // 예상 ÷ 실제 (요소 배율의 곱, 보주 점수 몫은 배율을 받지 않음)
         std::array<double, PHASE_FACTOR_COUNT> m_ratios{}; // 요소별 배율 (목표 ÷ 현재, PhaseFactorKind 순서)
         PhaseMeasure m_current;                            // 현재 상태를 잰 값
         PhaseMeasure m_target;                             // 목표 상태를 잰 값

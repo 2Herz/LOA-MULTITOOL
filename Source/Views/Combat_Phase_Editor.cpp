@@ -71,7 +71,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view POLISH_RAISE_LABEL{ L"고대 · 에스더 연마 단계를 올릴 때 새 효과 줄" };   // 고대 연마 단계 올리기 행 이름
         constexpr std::wstring_view REPLACE_LABEL{ L"각인 · 코어 종류 교체" };      // 다른 각인 · 코어로 바꾸기 행 이름
         constexpr std::wstring_view REPLACE_EXCLUDED_TARGET{ L"계산 제외 (종류를 바꾼 자료 부족)" };   // 종류 교체 행 목표 칸
-        constexpr std::wstring_view ARK_LABEL{ L"아크 패시브 · 보주" };             // 아크 행 이름
+        constexpr std::wstring_view ARK_LABEL{ L"아크 패시브" };             // 아크 행 이름
         constexpr std::wstring_view LEGACY_LABEL{ L"1부 요소 (품질 · 스톤 · 카드 · 진화/도약)" };   // 1부 요소 행 이름
         constexpr std::wstring_view LEGACY_CURRENT{ L"2부에서 없어짐" };             // 1부 요소 행 현재 칸
         constexpr std::wstring_view LINE_COUNT_FORMAT{ L"{}줄" };                   // 줄 수 서식
@@ -85,11 +85,13 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view MAIN_STAT_LABEL{ L"주스탯 (힘 · 민첩 · 지능)" };   // 주스탯 행
         constexpr std::wstring_view WEAPON_ATTACK_LABEL{ L"무기 공격력 (연마 % 반영)" };   // 무기 공격력 행
         constexpr std::wstring_view BASE_PERCENT_LABEL{ L"기본 공격력 % (보석 · 위상)" };   // 기본 공격력 % 행
-        constexpr std::wstring_view BASE_FLAT_LABEL{ L"기본 공격력 + (마력 주입 · 연마)" };   // 기본 공격력 합 행
+        constexpr std::wstring_view BASE_FLAT_LABEL{ L"기본 공격력 + (주입 · 연마 · 보주)" };   // 기본 공격력 합 행
         constexpr std::wstring_view AMPLIFY_LABEL{ L"공격 증폭력 (슬롯 재련 합)" };   // 공격 증폭력 행
         constexpr std::wstring_view SKILL_POWER_LABEL{ L"스킬 위력" };              // 스킬 위력 % 행 (딜러)
         constexpr std::wstring_view SKILL_DAMAGE_LABEL{ L"스킬 피해" };             // 스킬 피해 % 행 (딜러)
-        constexpr std::wstring_view SUPPORT_LABEL{ L"스킬 위력 · 피해 지원 합" };    // 지원 % 합 행 (서포터)
+        constexpr std::wstring_view SUPPORT_POWER_LABEL{ L"스킬 위력 지원" };        // 스킬 위력 지원 % 행 (서포터)
+        constexpr std::wstring_view SUPPORT_DAMAGE_LABEL{ L"스킬 피해 지원" };       // 스킬 피해 지원 % 행 (서포터)
+        constexpr std::wstring_view ORB_SCORE_LABEL{ L"보주 점수 (배율 없이 더함)" };   // 보주 점수 행 (점수가 있는 보주만)
         constexpr std::wstring_view GEM_DAMAGE_LABEL{ L"보석 피해 칸 (레벨 표 기준)" };   // 보석 피해 행 (딜러)
         constexpr std::wstring_view GEM_HASTE_LABEL{ L"보석 가속 칸 (레벨 표 기준)" };    // 보석 가속 행 (딜러)
         constexpr std::wstring_view SUPPORTER_GEM_DAMAGE_LABEL{ L"보석 피해 칸 (레벨 합 기준)" };   // 보석 피해 행 (서포터)
@@ -101,6 +103,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view SUPPORTER_POLISH_SPECIAL_LABEL{ L"연마 특수 합 (가호 · 성흔)" };    // 연마 특수 효과 점수 행 (서포터)
         constexpr std::wstring_view PROWESS_EXCLUDED_TARGET{ L"계산 제외 (특성끼리 옮겨도 그대로 · 1포인트를 비우면 약 -1.4%)" };   // 기량 행 목표 칸
         constexpr std::wstring_view TOTAL_LABEL{ L"합계 (예상 ÷ 실제)" };           // 배율 합계 행
+        constexpr int ORB_SCORE_DECIMALS{ 1 };                                      // 보주 점수 소수 자리
         constexpr std::wstring_view SIGNED_PERCENT_FORMAT{ L"+{}%" };              // "+9.50%"
         constexpr std::wstring_view SIGNED_NUMBER_FORMAT{ L"+{}" };                // "+1,600"
         constexpr std::wstring_view RATIO_FORMAT{ L"×{:.4f}" };                    // "×1.0123"
@@ -649,7 +652,13 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         rows.push_back(MakeValueRow(BASE_FLAT_LABEL, std::format(SIGNED_NUMBER_FORMAT, Core::NumberFormat::FormatNumber(now.m_flatBaseAttack, INTEGER_DECIMALS)),  // 기본 공격력 합
             std::format(SIGNED_NUMBER_FORMAT, Core::NumberFormat::FormatNumber(goal.m_flatBaseAttack, INTEGER_DECIMALS))));
         rows.push_back(MakeValueRow(AMPLIFY_LABEL, Core::NumberFormat::FormatNumber(now.m_amplify, INTEGER_DECIMALS), Core::NumberFormat::FormatNumber(goal.m_amplify, INTEGER_DECIMALS)));  // 공격 증폭력 합
-        if (now.m_isSupporter) rows.push_back(MakeValueRow(SUPPORT_LABEL, FormatSignedPercent(now.m_supportPercent), FormatSignedPercent(goal.m_supportPercent)));  // 지원 합 (서포터)
+        if (now.m_orbScore > 0.0) rows.push_back(MakeValueRow(ORB_SCORE_LABEL, std::format(SIGNED_NUMBER_FORMAT, Core::NumberFormat::FormatNumber(now.m_orbScore, ORB_SCORE_DECIMALS)),  // 보주 점수 (시즌 3 · 4 보주)
+            std::format(SIGNED_NUMBER_FORMAT, Core::NumberFormat::FormatNumber(goal.m_orbScore, ORB_SCORE_DECIMALS))));
+        if (now.m_isSupporter)  // 서포터는 스킬 위력 지원 · 스킬 피해 지원을 따로 보여 줌 (가중치가 다름)
+        {
+            rows.push_back(MakeValueRow(SUPPORT_POWER_LABEL, FormatSignedPercent(now.m_supportPowerPercent), FormatSignedPercent(goal.m_supportPowerPercent)));      // 스킬 위력 지원
+            rows.push_back(MakeValueRow(SUPPORT_DAMAGE_LABEL, FormatSignedPercent(now.m_supportDamagePercent), FormatSignedPercent(goal.m_supportDamagePercent)));   // 스킬 피해 지원
+        }
         else  // 딜러는 스킬 위력 · 스킬 피해를 따로 보여 줌 (지수가 다름)
         {
             rows.push_back(MakeValueRow(SKILL_POWER_LABEL, FormatSignedPercent(now.m_skillPowerPercent), FormatSignedPercent(goal.m_skillPowerPercent)));     // 스킬 위력
