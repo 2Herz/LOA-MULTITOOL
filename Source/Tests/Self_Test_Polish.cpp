@@ -3,6 +3,7 @@
 import std;  // 표준 라이브러리
 import LostArkMultiTool.Core.SelfTest.Support;  // 검사 공통 도구
 import LostArkMultiTool.Core.CombatPhaseModel;  // 2부 상대 모델
+import LostArkMultiTool.Core.TextEncoding;  // 부위 이름 글자 변환
 import LostArkMultiTool.Models.CombatPhaseData;  // 연마 단계 상수 · 등급 이름
 import LostArkMultiTool.Models.CharacterArmory;  // 축소본 해석 결과
 import LostArkMultiTool.Services.ArmoryParser;  // 실제 앱 해석기
@@ -26,10 +27,11 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         constexpr double MAIN_STAT_SUM{ 1000000.0 };         // 시험 주스탯 합
         constexpr int WEAPON_STAGE{ 2 };                     // 시험 무기 단계
         constexpr int TOP_STAGE{ 3 };                        // 시험 상의 단계
+        constexpr std::string_view RELIC_GRADE{ "유물" };     // 연마 효과 줄이 없는 등급 이름
         constexpr std::size_t PAIR_COUNT{ 2 };               // 귀걸이 · 반지 개수
 
         // 연마 부위 하나 만들기 (효과 줄 없음)
-        [[nodiscard]] Core::PhasePolishPart MakePolishPart(std::string_view type, int stage, double baseEffect, std::string_view grade = PolishData::ANCIENT_GRADE_NAME)   // 시험 부위
+        [[nodiscard]] Core::PhasePolishPart MakePolishPart(std::string_view type, int stage, double baseEffect, std::string_view grade = RELIC_GRADE)   // 시험 부위
         {
             Core::PhasePolishPart part;                               // 빈 부위
             part.m_type = type;                                       // 장비 Type
@@ -132,6 +134,7 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         constexpr double PERCENT_SCALE{ 100.0 };         // % → 비율
         constexpr double ATTACK_TOLERANCE{ 1e-6 };       // 공격력 비교 오차
         Core::PhasePolishPart lined{ weapon.m_polishParts[0] };   // 줄 있는 무기
+        lined.m_gradeName = PolishData::ANCIENT_GRADE_NAME;       // 줄이 있는 등급
         lined.m_lines.push_back(Core::PhasePolishLine{ PolishData::PolishKind::KIND_WEAPON_ATTACK_PERCENT, WEAPON_PERCENT, true, "무기 공격력" });   // 3% 줄
         const Core::PhaseCombatState percent{ MakePolishState(lined, MAIN_STAT_SUM, WEAPON_EFFECT) };   // 상태
         const Core::PhaseMeasure percentUp{ Core::MeasurePhaseState(RaisePolish(percent, PolishData::MAX_POLISH_STAGE)) };   // 5단계 측정
@@ -218,13 +221,52 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         reporter.Check(changed != polishRows.end() && changed->m_targetAdvanced == changedText && changed->m_targetAdvancedEdit == std::to_wstring(polishStage) && changed->m_isTargetAdvancedEditable,   // 칸 글자 · 편집 글자 · 입력 가능
             "2부 연마 · 바뀐 연마 칸 = \"현재 → 목표\" · 편집 글자 = 목표 숫자");   // 결과
 
-        // 계산 제외 카드: 고대 장비의 단계를 올렸을 때만 안내 행이 하나 늘어남
-        Core::PhasePolishPart raisedPart{ MakePolishPart("무기", WEAPON_STAGE, WEAPON_EFFECT) };   // 고대 무기
-        const Core::PhaseCombatState ancient{ MakePolishState(raisedPart, MAIN_STAT_SUM, WEAPON_EFFECT) };   // 상태
-        const Views::CombatPhaseEditor editor;   // 카드 편집기
-        const std::size_t plain{ editor.BuildExcludedRows(armory, ancient, ancient).size() };   // 안 바꿈
-        const std::size_t raised{ editor.BuildExcludedRows(armory, ancient, RaisePolish(ancient, PolishData::MAX_POLISH_STAGE)).size() };   // 올림
-        const std::size_t lowered{ editor.BuildExcludedRows(armory, ancient, RaisePolish(ancient, PolishData::MIN_POLISH_STAGE)).size() };   // 내림
-        reporter.Check(raised == plain + 1 && lowered == plain, "2부 연마 · 고대 단계를 올릴 때만 계산 제외 안내 행", std::format("{} · {} · {}", plain, raised, lowered));   // 결과
+        // 연마 효과 카드: 고른 장비의 제목 · 기본 효과 행이 나오고, 고대 장비의 단계를 올리면 줄이 단계 수만큼 열림
+        const Views::CombatPhaseEditor editor;                                       // 카드 편집기
+        constexpr std::size_t ROWS_PER_PART{ 2 };                                    // 제목 행 + 기본 효과 행
+        std::size_t matchedCount{};                                                  // 맞게 나온 부위 수
+        for (std::size_t index{}; index < current.m_polishParts.size(); ++index)     // 부위마다 고른 것처럼
+        {
+            const Core::PhasePolishPart& item{ current.m_polishParts[index] };       // 고른 부위
+            const std::vector<Views::CombatListRow> cardRows{ editor.BuildPolishRows(current, current, index) };   // 카드 행
+            const std::size_t lineRows{ std::max<std::size_t>(item.m_lines.size(), 1) };   // 줄이 없으면 안내 행 하나
+            if (cardRows.size() == ROWS_PER_PART + lineRows && cardRows.front().m_label == std::wstring{ Core::TextEncoding::UTF8ToWide(item.m_type) }) ++matchedCount;   // 그 부위만 나옴
+        }
+        const std::vector<Views::CombatListRow> emptyRows{ editor.BuildPolishRows(current, current, std::nullopt) };   // 고르기 전
+        reporter.Check(!current.m_polishParts.empty() && matchedCount == current.m_polishParts.size() && emptyRows.size() == 1,   // 부위마다 · 안내
+            "2부 연마 카드 · 고른 장비 하나만 나옴 (유물이면 줄이 없는 이유, 안 고르면 안내 한 줄)", std::format("부위 {} · 맞음 {} · 안내 {}", current.m_polishParts.size(), matchedCount, emptyRows.size()));   // 결과
+
+        struct OpenCase { std::string_view m_type; double m_effect; double m_openValue; };   // 부위 · 기본 효과 · 처음 열릴 때 기본 공격력
+        for (const OpenCase& testCase : { OpenCase{ "무기", WEAPON_EFFECT, 600.0 }, OpenCase{ "상의", TOP_EFFECT, 200.0 } })   // 두 묶음
+        {
+            const Core::PhaseCombatState relic{ MakePolishState(MakePolishPart(testCase.m_type, WEAPON_STAGE, testCase.m_effect), MAIN_STAT_SUM, WEAPON_EFFECT) };   // 유물 2단계
+            Core::PhaseCombatState now{ relic };                                             // 등급을 아는 현재
+            now.m_polishParts[0].m_grade = PolishData::FindGearGrade(RELIC_GRADE, 0.0, 0);   // 유물 칸
+            Core::PhaseCombatState goal{ now };                                              // 목표
+            const std::optional<std::size_t> ancientGrade{ PolishData::FindGearGrade(PolishData::ANCIENT_GRADE_NAME, 0.0, 0) };   // 고대 칸
+            Core::ApplyGearGrade(goal.m_polishParts[0], now.m_polishParts[0], ancientGrade.value_or(0));   // 고대로
+            const std::size_t gradeLines{ goal.m_polishParts[0].m_lines.size() };            // 2단계 = 2줄
+            Core::ApplyPolishStage(goal.m_polishParts[0], now.m_polishParts[0], TOP_STAGE);  // 3단계 = 3줄
+            const std::vector<Core::PhasePolishLine>& opened{ goal.m_polishParts[0].m_lines };   // 열린 줄
+            const bool isOpened{ gradeLines == static_cast<std::size_t>(WEAPON_STAGE) && opened.size() == static_cast<std::size_t>(TOP_STAGE)   // 단계 수 = 줄 수
+                && std::ranges::all_of(opened, [&testCase](const Core::PhasePolishLine& line) { return line.m_kind == PolishData::PolishKind::KIND_BASE_ATTACK && line.m_value == testCase.m_openValue; }) };   // 기본 공격력
+            const double flatDifference{ Core::MeasurePhaseState(goal).m_flatBaseAttack - Core::MeasurePhaseState(now).m_flatBaseAttack };   // 늘어난 기본 공격력
+            reporter.Check(isOpened && std::abs(flatDifference - testCase.m_openValue * TOP_STAGE) < POLISH_RATIO_TOLERANCE, std::format("2부 연마 줄 · {} 유물 2단계 → 고대 3단계 = 기본 공격력 +{} 3줄", testCase.m_type, testCase.m_openValue),   // 줄 · 합
+                std::format("줄 {} → {} · 기본 공격력 +{}", gradeLines, opened.size(), flatDifference));   // 결과
+
+            constexpr std::size_t SPECIAL_ROW{ 4 };      // 제목 · 기본 효과 · 1줄 · 2줄 다음 = 3줄
+            constexpr std::size_t SPECIAL_LINE{ 2 };     // 3번째 줄 번호
+            const std::vector<Views::CombatListRow> goalRows{ editor.BuildPolishRows(now, goal, 0) };   // 목표까지의 카드
+            const bool isRows{ goalRows.size() == SPECIAL_ROW + 1 && goalRows[SPECIAL_ROW].m_current == L"-" && goalRows[SPECIAL_ROW].m_hasChange && goalRows[SPECIAL_ROW].m_choices.size() > 1 && goalRows[SPECIAL_ROW].m_selectedChoice == std::size_t{} };   // 새 줄 행
+            Core::PhaseCombatState chosen{ goal };       // 특수 효과를 고른 목표
+            const bool isChosen{ isRows && editor.ApplyPolish(SPECIAL_ROW, goalRows[SPECIAL_ROW].m_choices[1], now, chosen, 0) && chosen.m_polishParts[0].m_lines[SPECIAL_LINE].m_kind != PolishData::PolishKind::KIND_BASE_ATTACK };   // 첫 번뜩임 선택지
+            const bool isSaved{ isChosen && RestorePolish(SavePolishText(now, chosen), now) == chosen };   // 저장 왕복
+            Core::PhaseCombatState undone{ chosen };     // 되돌린 목표
+            const bool isUndone{ isChosen && editor.ApplyPolish(SPECIAL_ROW, goalRows[SPECIAL_ROW].m_choices[0], now, undone, 0) && undone == goal };   // 처음 열릴 때 값으로
+            Core::ApplyPolishStage(chosen.m_polishParts[0], now.m_polishParts[0], WEAPON_STAGE);   // 단계를 되돌리고
+            Core::ApplyGearGrade(chosen.m_polishParts[0], now.m_polishParts[0], now.m_polishParts[0].m_grade.value_or(0));   // 등급도 되돌림
+            reporter.Check(isSaved && isUndone && chosen == now, std::format("2부 연마 줄 · {} 새 줄 고르기 · 저장 왕복 · 되돌리기 · 유물로 돌리면 줄이 닫힘", testCase.m_type),   // 편집 결과
+                std::format("행 {} · 고름 {} · 저장 {} · 되돌림 {} · 닫힘 {}", isRows, isChosen, isSaved, isUndone, chosen == now));   // 결과
+        }
     }
 }

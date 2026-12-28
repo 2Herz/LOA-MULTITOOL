@@ -40,6 +40,7 @@ namespace LostArkMultiTool::Core::SelfTest
             CheckBossHealth(reporter, reportPath);               // 보스 체력바
             CheckSaveFilePreservation(reporter);                 // 저장 파일 보존 (귀속재료 · 전투력 · 보석)
             CheckInfusionCalculator(reporter);                   // 마력 주입 계산기
+            CheckInfusionCombination(reporter);                  // 마력 주입 조합별 기댓값
             CheckInfusionLayout(reporter);                       // 마력 주입 계산기 배치 · 휠 스크롤
             CheckInfusionCostHeader(reporter);                   // 마력 주입 비용 표 첫 행
             CheckGridWheel(reporter);                            // 표 휠

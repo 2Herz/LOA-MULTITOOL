@@ -117,10 +117,55 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         bool m_isBase{};           // 위상 기본 효과 행 (다른 색)
     };
 
+    inline constexpr std::size_t INFUSION_LINE_COUNT{ 3 };                 // 줄별 기댓값에서 고르는 줄 수 (주입 1회 = 3줄)
+    inline constexpr std::size_t INFUSION_COMBINATION_VALUE_COUNT{ 5 };   // 등급 조합 표 값 열 수 (확률 · 평균 · 골드 2 · 제어기)
+
+    // 줄별 기댓값에서 고른 한 줄
+    struct InfusionLineInput
+    {
+        std::optional<std::size_t> m_kindIndex;   // 옵션 종류 (확률표 순서, nullopt = 상관없음)
+        std::size_t m_gradeIndex{};               // 최소 등급 (0 = 최하급 ~ 4 = 최상급)
+    };
+    using InfusionLineInputs = std::array<InfusionLineInput, INFUSION_LINE_COUNT>;   // 세 줄
+
+    // 줄별 기댓값 결과 (화면에 놓는 순서)
+    enum class InfusionLineStat : std::size_t
+    {
+        LINE_CHANCE,           // 1회 확률
+        LINE_MEAN,             // 평균 주입
+        LINE_MEDIAN,           // 50% 지점
+        LINE_UNLUCKY,          // 90% 지점
+        LINE_ACCESSORY_GOLD,   // 장신구 골드
+        LINE_RELIC_GOLD,       // 보구 골드
+        LINE_CONTROLLER,       // 제어기
+        LINE_STAT_COUNT        // 결과 개수 (끝 표식)
+    };
+    inline constexpr std::size_t INFUSION_LINE_STAT_COUNT{ static_cast<std::size_t>(InfusionLineStat::LINE_STAT_COUNT) };   // 결과 개수
+
+    // 줄별 기댓값 카드의 글자
+    struct InfusionLineResult
+    {
+        std::array<std::wstring, INFUSION_LINE_STAT_COUNT> m_values{};   // 값 (칸 번호 = InfusionLineStat)
+        std::array<bool, INFUSION_LINE_STAT_COUNT> m_isCaution{};        // 마력핵 시세 없이 계산한 골드 (주의 색)
+        std::wstring m_guide;    // 제목 오른쪽 안내 (계산 기준)
+        std::wstring m_notice;   // 아래 오른쪽 안내 (시세 없음, 비면 없음)
+        bool m_hasGoal{};        // 옵션을 하나라도 골랐는지 (아니면 고르라는 안내)
+    };
+
+    // 등급 조합 표 한 행
+    struct InfusionCombinationRow
+    {
+        std::wstring m_name;   // 줄별 최소 등급
+        std::array<std::wstring, INFUSION_COMBINATION_VALUE_COUNT> m_values{};   // 값
+        std::array<bool, INFUSION_COMBINATION_VALUE_COUNT> m_isCaution{};        // 마력핵 시세 없이 계산한 골드 (주의 색)
+    };
+
     // 마력 주입 계산기 화면 구성 (상황판)
-    // 위에서부터: 입력 줄 (캐릭터 · 조회 상태 / 부위 · 위상 목표 / 노릴 옵션 / 등급 · 줄 수 · 변성 · 보유 제어기) → 히어로 띠 (총 골드) → 입력 요약 · 안내 줄
+    // 위에서부터: 입력 줄 (캐릭터 · 조회 상태 / 부위 · 위상 목표 / 노릴 옵션 / 등급 · 줄 수 · 변성 · 보유 제어기) → 히어로 띠 (총 골드)
+    //   → 줄별 기댓값 (Infusion_Calculator_View_Lines.cpp, 줄마다 옵션 | 수치) → 입력 요약 · 안내 줄
     //   → 넓은 창 = 왼쪽 비용 · 기간 | 오른쪽 (수동 위상 구간 · 캐릭터 부위 표) + 그 아래 달성 시 수치
     //     중간 창 = 비용 · 기간 | 달성 시 수치, 그 아래 첫 표 / 좁은 창 = 비용 → 첫 표 → 수치 순서로 쌓기 (창보다 길면 휠로 화면 전체를 스크롤)
+    //   → 맨 아래 = 고른 옵션들의 등급 조합 전부 (Infusion_Calculator_View_Combination.cpp, 늘 전체 너비)
     // 부품 배치 · 표시 형식만 알고, 계산 · 저장 · 시세는 InfusionCalculatorManager가 맡음
     // 프레임 갱신 · 입력 · 포커스 · 스크롤은 FinderViewBase가 맡음
     class InfusionCalculatorView : public FinderViewBase
@@ -162,6 +207,14 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         void ShowPartRows(const std::vector<InfusionPartRow>& rows, std::wstring title, std::wstring footer);   // 캐릭터 부위 표 (카드 제목에 캐릭터) + 아래 안내
         void ShowValueRows(const std::vector<InfusionValueRow>& rows, std::wstring title, std::wstring linesHeader, std::wstring footer);   // 달성 시 수치 표 (카드 제목에 위상) + 아래 안내
 
+        // ===== 줄별 기댓값 =====
+        void SetOnLineInputChanged(std::function<void()> onLineInputChanged);           // 줄의 옵션 · 수치를 바꿈
+        void SetOnGradeRowSelected(std::function<void(std::size_t row)> onGradeRowSelected);   // 등급 조합 표에서 행을 고름
+        [[nodiscard]] InfusionLineInputs GetLineInputs() const;                         // 지금 고른 세 줄
+        void SetLineInputs(const InfusionLineInputs& lines);                            // 코드에서 세 줄 채우기 (알림 없음)
+        void ShowLineResult(InfusionLineResult result);                                 // 고른 세 줄의 기댓값
+        void ShowGradeRows(const std::vector<InfusionCombinationRow>& rows, std::wstring title, std::wstring footer, std::optional<std::size_t> selectedRow, bool isMoved);   // 등급 조합 표 (selectedRow = 지금 고른 조합, isMoved = 그 행이 보이게 스크롤)
+
         // ===== 프레임 =====
         void Render(Core::Renderer& renderer, const Core::RectF& contentArea) override;  // 화면 그리기
 
@@ -186,10 +239,20 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         void FillPartGrid(bool isWrapped);         // 부위 표 채우기 (isWrapped = 지금 3줄을 한 칸에 세 줄로, 내용 · 모양이 바뀌었을 때만)
         [[nodiscard]] float GetTextHeight(const UI::Label& label, float width) const;   // 여러 줄 글자가 다 들어가는 높이
 
+        [[nodiscard]] static std::vector<UI::GridColumn> MakeGradeColumns();         // 등급 조합 표 열
+        void SetupCombination();                                                     // 등급 조합 표 준비 (생성자에서 한 번)
+        [[nodiscard]] float PlaceCombination(const Core::RectF& area);               // 등급 조합 카드 → 아래 끝
+        void SetupLines();                       // 줄별 목록 준비 (생성자에서 한 번)
+        void SyncLineKinds();                    // 역할에 맞춰 줄별 옵션 이름 바꾸기 (고른 칸은 유지)
+        void PlaceLines(Core::RectF& area);      // 줄별 기댓값 카드 (area는 쓴 만큼 줄어듦)
+
         // ===== 그리기 =====
         void RenderFieldLabels(Core::Renderer& renderer) const;   // 입력칸 위 이름
         void RenderHero(Core::Renderer& renderer) const;          // 히어로 띠
         void RenderPanels(Core::Renderer& renderer) const;        // 카드 · 제목 · 안내 줄
+        void RenderCombination(Core::Renderer& renderer) const;   // 등급 조합 카드
+        void RenderLines(Core::Renderer& renderer) const;         // 줄별 기댓값 카드
+        void RenderLineResult(Core::Renderer& renderer, const Core::RectF& bounds) const;   // 줄별 기댓값 카드의 결과 칸
         void NotifyInputChanged();                           // 입력 변경 알림 (코드에서 채우는 중이면 무시)
         void SyncSupporterBoxes();                           // 서포터 체크에 맞춰 스킬 위력 · 스킬 피해 상자 바꿔 보이기
         void RequestLookup();                                // 이름 칸 글자를 확정해서 조회 알림
@@ -216,6 +279,13 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         UI::CheckBox& m_transmuteBox;     // 변성 사용
         UI::TextBox& m_ownedBox;          // 보유 보구 제어기 칸
         UI::TextBox& m_ownedAccessoryBox; // 보유 장신구 제어기 칸
+        struct LineBox   // 줄 하나의 목록 두 개 (m_host 소유)
+        {
+            UI::ComboBox* m_kind;    // 옵션
+            UI::ComboBox* m_grade;   // 수치 (최소 등급)
+        };
+        [[nodiscard]] std::array<LineBox, INFUSION_LINE_COUNT> EmplaceLineBoxes();   // 줄별 목록 만들기 (옵션 → 수치 순서로 Tab 이동)
+        std::array<LineBox, INFUSION_LINE_COUNT> m_lineBoxes;                         // 줄별 목록
         UI::Button& m_refreshButton;      // [시세 갱신]
         UI::Label& m_priceLabel;          // 마력핵 시세 글자
         UI::Label& m_summaryLabel;        // 히어로 아래 입력 요약 줄
@@ -224,11 +294,19 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         UI::Grid& m_costGrid;             // 비용 · 기간 표
         UI::Grid& m_valueGrid;            // 달성 시 수치 표
         UI::Grid& m_partGrid;             // 캐릭터 부위 표 (캐릭터 기준일 때 위상 표 자리에)
+        UI::Grid& m_gradeGrid;            // 등급 조합 표
 
         Panel m_phasePanel;               // 위상 구간 카드
         Panel m_costPanel;                // 비용 · 기간 카드
         Panel m_valuePanel;               // 달성 시 수치 카드
         Panel m_partPanel;                // 캐릭터 부위 카드
+        Panel m_gradePanel;               // 등급 조합 카드
+        bool m_isGradeScrollPending{};    // 다음 배치에서 등급 조합 표의 고른 행이 보이게 스크롤
+        Core::RectF m_lineBounds;         // 줄별 기댓값 카드 영역
+        InfusionLineResult m_lineResult;  // 줄별 기댓값 글자
+        std::array<std::wstring, INFUSION_KIND_BOX_COUNT> m_kindNames;         // 옵션 이름 (딜러)
+        std::array<std::wstring, INFUSION_SUPPORT_BOX_COUNT> m_supportNames;   // 서포터일 때 바꿔 보여 줄 앞 두 이름
+        std::optional<bool> m_isLineSupporter;   // 줄별 옵션 이름을 채운 역할 (nullopt = 아직 안 채움)
         Core::RectF m_heroBounds;         // 히어로 띠 영역
         std::array<InfusionStatText, INFUSION_STAT_COUNT> m_stats{};           // 히어로 · KPI 글자
         std::vector<InfusionPartRow> m_partRows;   // 부위 표 행 (너비에 따라 다시 채움)
@@ -243,5 +321,7 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         std::function<void()> m_onRefreshPrice;   // 시세 갱신 알림
         std::function<void(const std::wstring&)> m_onLookup;   // 조회 알림
         std::function<void(std::size_t)> m_onPartClicked;      // 부위 선택 칸 알림
+        std::function<void()> m_onLineInputChanged;            // 줄별 옵션 · 수치 변경 알림
+        std::function<void(std::size_t)> m_onGradeRowSelected; // 등급 조합 행 선택 알림
     };
 }

@@ -43,7 +43,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             L"마력 주입 효과", L"연마 효과", L"계산 제외", L"계산 내역", L"각인 · 아크 그리드" };  // CombatCard 순서
         constexpr std::array<std::wstring_view, CARD_COUNT> CARD_EMPTY_TEXTS{  // 조회 전에 표 대신 보여 줄 안내
             L"캐릭터를 조회하면 부위마다 마력 주입 3줄이 나와요.", L"캐릭터를 조회하면 부위마다 연마 줄이 나와요.", L"캐릭터를 조회하면 계산에 넣지 않은 효과가 나와요.", L"캐릭터를 조회하면 반영한 효과와 배율이 나와요.", L"캐릭터를 조회하면 각인 · 코어 · 젬 효과가 나와요." };   // 카드 제목과 같은 순서
-        constexpr std::array<std::wstring_view, CARD_COUNT> CARD_HINTS{ L"줄을 고르면 위에서 변경", L"번뜩임 값으로 바꿔 보기", L"전투력 계산에 넣지 않음", L"현재 → 목표", L"추정 계수로 계산" };  // 카드 머리말 오른쪽 안내
+        constexpr std::array<std::wstring_view, CARD_COUNT> CARD_HINTS{ L"줄을 고르면 위에서 변경", L"위 표에서 장비를 누르면 그 장비만", L"전투력 계산에 넣지 않음", L"현재 → 목표", L"추정 계수로 계산" };  // 카드 머리말 오른쪽 안내
 
         constexpr std::array<bool, CARD_COUNT> IS_READ_ONLY_CARD{ false, false, true, true, false };  // 고칠 것이 없는 카드인지 (계산 제외 · 계산 내역)
         constexpr std::wstring_view LIST_EMPTY_FORMAT{ L"{} · {}" };  // 줄이 없다는 안내 행 하나뿐일 때 "연마 효과 줄 없음 · T4 고대 장비부터 줄이 열려요"
@@ -307,7 +307,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         });
 
         // 장비 목표 등급: 표에서 행을 고르면 선택 상자에 그 부위의 등급이 나옴 (Combat_Simulator_View_Gear.cpp)
-        m_gearGrid.SetOnSelectionChanged([this] { SyncGearGrade(); });  // 행을 고르면 선택 상자 · 안내 갱신
+        m_gearGrid.SetOnSelectionChanged([this] { OnGearRowChanged(); });  // 행을 고르면 선택 상자 · 안내 · 연마 카드 갱신
         m_gearGradeBox.SetOnSelectionChanged([this] { OnGearGradeChoice(); });  // 등급을 고르면 알림
         SyncGearGrade();  // 처음에는 잠금 · 기본 안내
 
@@ -740,7 +740,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         if (const auto onSearch{ m_onSearch }) onSearch(m_nameBox.GetText());  // 등록된 콜백이 있으면 이름을 알림
     }
 
-    // 입력 줄 → 히어로 띠 → 배율 내역 → 순위 | 보석 → 장비 | 마력 주입 → 연마 | 각인 · 아크 그리드 → 계산 내역 → 계산 제외 → 추정 안내
+    // 입력 줄 → 히어로 띠 → 배율 내역 → 순위 | 보석 → 장비 | 연마 → 마력 주입 | 각인 · 아크 그리드 → 계산 내역 → 계산 제외 → 추정 안내
     float CombatSimulatorView::PlacePage(Core::RectF area, [[maybe_unused]] float viewHeight)
     {
         const float width{ area.m_right - area.m_left };  // 본문 너비
@@ -777,17 +777,17 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         {
             const auto takeRow{ [&area](float height) { return PageLayout::SplitColumns(PageLayout::TakeTop(area, height), TWO_COLUMNS, PageLayout::CARD_GAP); } };  // 한 줄을 두 칸으로
             const float columnWidth{ (width - PageLayout::CARD_GAP) * HALF };  // 한 칸 너비
-            const std::vector<Core::RectF> upper{ takeRow(std::max(GetGearHeight(), GetListHeight(enchantCard, columnWidth))) };  // 장비 | 마력 주입 효과
+            const std::vector<Core::RectF> upper{ takeRow(std::max(GetGearHeight(), GetListHeight(polishCard, columnWidth))) };  // 장비 | 연마 효과 (누른 장비의 연마가 바로 옆에 보이게)
             PlaceGearCard(upper.front());  // 장비 카드
-            PlaceListCard(enchantCard, upper.back());  // 마력 주입 효과 카드
-            const std::vector<Core::RectF> lower{ takeRow(std::max(GetListHeight(polishCard, columnWidth), GetListHeight(setupCard, columnWidth))) };  // 연마 효과 | 각인 · 아크 그리드
-            PlaceListCard(polishCard, lower.front());  // 연마 효과 카드
+            PlaceListCard(polishCard, upper.back());  // 연마 효과 카드
+            const std::vector<Core::RectF> lower{ takeRow(std::max(GetListHeight(enchantCard, columnWidth), GetListHeight(setupCard, columnWidth))) };  // 마력 주입 효과 | 각인 · 아크 그리드
+            PlaceListCard(enchantCard, lower.front());  // 마력 주입 효과 카드
             PlaceListCard(setupCard, lower.back());  // 각인 · 아크 그리드 카드
         }
         else  // 좁으면 한 줄에 하나씩
         {
             PlaceGearCard(PageLayout::TakeTop(area, GetGearHeight()));  // 장비 카드
-            for (ListCard* card : { &enchantCard, &polishCard, &setupCard }) PlaceListCard(*card, PageLayout::TakeTop(area, GetListHeight(*card, width)));  // 마력 주입 · 연마 · 각인과 아크 그리드
+            for (ListCard* card : { &polishCard, &enchantCard, &setupCard }) PlaceListCard(*card, PageLayout::TakeTop(area, GetListHeight(*card, width)));  // 연마 · 마력 주입 · 각인과 아크 그리드
         }
         PlaceListCard(breakdownCard, PageLayout::TakeTop(area, GetListHeight(breakdownCard, width)));  // 계산 내역 (행이 많아 한 줄 전체)
         PlaceListCard(excludedCard, PageLayout::TakeTop(area, GetListHeight(excludedCard, width)));  // 계산 제외 (이유가 길어 늘 한 줄 전체)

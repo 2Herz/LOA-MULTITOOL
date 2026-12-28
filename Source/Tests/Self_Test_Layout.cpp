@@ -260,7 +260,7 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
             reporter.Check(isInside, std::format("{} 배치 · 폭 916/1100/1440 · 좌우 안 넘침 · 안 뒤집힘", tabName), insideDetail);   // 좌우
             reporter.Check(isScroll && scrolledCases > 0, std::format("{} 배치 · 휠 (끝에서 마지막 카드가 본문 안 · 더 내려도 멈춤 · 올리면 처음)", tabName),   // 검사 기록
                 scrollDetail.empty() ? std::format("스크롤 생긴 경우 {}", scrolledCases) : scrollDetail);   // 휠
-            if (checkExtra) reporter.Check(isExtra, std::format("{} 배치 · 순위 카드 524 이상 · 장비 카드 648 이상 · 1440에서 장비 | 마력 주입 효과 나란함", tabName), extraDetail);   // 전용
+            if (checkExtra) reporter.Check(isExtra, std::format("{} 배치 · 순위 카드 524 이상 · 장비 카드 648 이상 · 1440에서 장비 | 연마 효과 나란함", tabName), extraDetail);   // 전용
         }
 
         // ===== 화면 채우기 (시험 값) =====
@@ -502,27 +502,27 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
             return {};   // 정상
         }
 
-        // 전투력 탭 전용: 순위 · 장비 카드 너비, 넓은 창에서 장비 | 마력 주입 효과
+        // 전투력 탭 전용: 순위 · 장비 카드 너비, 넓은 창에서 장비 | 연마 효과
         [[nodiscard]] std::string CheckCombatCards(float width, const TabMarks& marks, const std::vector<Core::RectF>& cards)   // 전투력 카드 확인
         {
             constexpr float RANK_MIN_WIDTH{ 524.0f };   // 순위 카드 최소 너비
             constexpr float GEAR_MIN_WIDTH{ 648.0f };   // 장비 카드 최소 너비
             const std::optional<Core::RectF> rank{ FindTabCard(marks, cards, L"골드당 전투력 순위") };   // 순위 카드
             const std::optional<Core::RectF> gear{ FindTabCard(marks, cards, L"장비 · 위상 · 연마 (16부위)") };   // 장비 카드
-            const std::optional<Core::RectF> enchant{ FindTabCard(marks, cards, L"마력 주입 효과") };   // 마력 주입 효과 카드
-            if (!rank || !gear || !enchant) return std::format("카드 못 찾음 (순위 {} · 장비 {} · 마력 주입 {})", rank.has_value(), gear.has_value(), enchant.has_value());   // 제목 없음
-            const std::optional<Core::RectF> polish{ FindTabCard(marks, cards, L"연마 효과") };                // 연마 효과 카드
+            const std::optional<Core::RectF> polish{ FindTabCard(marks, cards, L"연마 효과") };   // 연마 효과 카드
+            if (!rank || !gear || !polish) return std::format("카드 못 찾음 (순위 {} · 장비 {} · 연마 {})", rank.has_value(), gear.has_value(), polish.has_value());   // 제목 없음
+            const std::optional<Core::RectF> enchant{ FindTabCard(marks, cards, L"마력 주입 효과") };                // 마력 주입 효과 카드
             const std::optional<Core::RectF> setup{ FindTabCard(marks, cards, L"각인 · 아크 그리드") };        // 각인 · 아크 그리드 카드
             const std::optional<Core::RectF> breakdown{ FindTabCard(marks, cards, L"계산 내역") };             // 계산 내역 카드
-            if (width >= TAB_WIDTHS.back())   // 넓은 창: 연마 | 각인 · 그리드, 그 아래 계산 내역
+            if (width >= TAB_WIDTHS.back())   // 넓은 창: 마력 주입 | 각인 · 그리드, 그 아래 계산 내역
             {
-                if (!polish || !setup || !breakdown) return std::format("카드 못 찾음 (연마 {} · 각인 {} · 내역 {})", polish.has_value(), setup.has_value(), breakdown.has_value());   // 제목 없음
-                const bool isPair{ std::abs(polish->m_top - setup->m_top) < TAB_EDGE_TOLERANCE && setup->m_left >= polish->m_right - TAB_EDGE_TOLERANCE };   // 나란한지
-                if (!isPair || breakdown->m_top < setup->m_bottom - TAB_EDGE_TOLERANCE) return std::format("연마 | 각인 나란함 {} · 내역 위 {:.0f} · 각인 아래 {:.0f}", isPair, breakdown->m_top, setup->m_bottom);   // 어긋남
+                if (!enchant || !setup || !breakdown) return std::format("카드 못 찾음 (마력 주입 {} · 각인 {} · 내역 {})", enchant.has_value(), setup.has_value(), breakdown.has_value());   // 제목 없음
+                const bool isPair{ std::abs(enchant->m_top - setup->m_top) < TAB_EDGE_TOLERANCE && setup->m_left >= enchant->m_right - TAB_EDGE_TOLERANCE };   // 나란한지
+                if (!isPair || breakdown->m_top < setup->m_bottom - TAB_EDGE_TOLERANCE) return std::format("마력 주입 | 각인 나란함 {} · 내역 위 {:.0f} · 각인 아래 {:.0f}", isPair, breakdown->m_top, setup->m_bottom);   // 어긋남
             }
             const float rankWidth{ rank->m_right - rank->m_left };   // 순위 너비
             const float gearWidth{ gear->m_right - gear->m_left };   // 장비 너비
-            const bool isSideBySide{ std::abs(gear->m_top - enchant->m_top) < TAB_EDGE_TOLERANCE && enchant->m_left >= gear->m_right - TAB_EDGE_TOLERANCE };   // 나란한지
+            const bool isSideBySide{ std::abs(gear->m_top - polish->m_top) < TAB_EDGE_TOLERANCE && polish->m_left >= gear->m_right - TAB_EDGE_TOLERANCE };   // 나란한지
             if (rankWidth < RANK_MIN_WIDTH - TAB_EDGE_TOLERANCE || gearWidth < GEAR_MIN_WIDTH - TAB_EDGE_TOLERANCE || (width >= TAB_WIDTHS.back() && !isSideBySide))   // 어긋남
             {
                 return std::format("순위 {:.0f} · 장비 {:.0f} · 나란함 {}", rankWidth, gearWidth, isSideBySide);   // 실제 값

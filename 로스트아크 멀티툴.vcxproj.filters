@@ -589,6 +589,9 @@
     <ClCompile Include="Source\Tests\Self_Test_Frontier.cpp">
       <Filter>1. 코어\1. 기반\4. 시간\4. 자체검사</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Tests\Self_Test_Infusion_Combination.cpp">
+      <Filter>1. 코어\1. 기반\4. 시간\4. 자체검사</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Tests\Self_Test_Polish.cpp">
       <Filter>1. 코어\1. 기반\4. 시간\4. 자체검사</Filter>
     </ClCompile>
@@ -1633,6 +1636,12 @@
     <ClCompile Include="Source\Services\Infusion_Calculator.cpp">
       <Filter>3. 서비스\16. 마력주입\1. 계산</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Services\Infusion_Combination.ixx">
+      <Filter>3. 서비스\16. 마력주입\1. 계산</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Services\Infusion_Combination.cpp">
+      <Filter>3. 서비스\16. 마력주입\1. 계산</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Services\Infusion_Calculator_Store.ixx">
       <Filter>3. 서비스\16. 마력주입\2. 저장</Filter>
     </ClCompile>
@@ -1645,6 +1654,12 @@
     <ClCompile Include="Source\Views\Infusion_Calculator_View.cpp">
       <Filter>4. 뷰\14. 마력주입계산기</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Views\Infusion_Calculator_View_Combination.cpp">
+      <Filter>4. 뷰\14. 마력주입계산기</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Views\Infusion_Calculator_View_Lines.cpp">
+      <Filter>4. 뷰\14. 마력주입계산기</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Views\Infusion_Calculator_Manager.ixx">
       <Filter>1. 코어\1. 기반\7. 매니저\2. 객체\10. 마력 주입 계산기 매니저</Filter>
     </ClCompile>
@@ -1652,6 +1667,12 @@
       <Filter>1. 코어\1. 기반\7. 매니저\2. 객체\10. 마력 주입 계산기 매니저</Filter>
     </ClCompile>
     <ClCompile Include="Source\Views\Infusion_Calculator_Manager_Lookup.cpp">
+      <Filter>1. 코어\1. 기반\7. 매니저\2. 객체\10. 마력 주입 계산기 매니저</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Views\Infusion_Calculator_Manager_Combination.cpp">
+      <Filter>1. 코어\1. 기반\7. 매니저\2. 객체\10. 마력 주입 계산기 매니저</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Views\Infusion_Calculator_Display_Combination.cpp">
       <Filter>1. 코어\1. 기반\7. 매니저\2. 객체\10. 마력 주입 계산기 매니저</Filter>
     </ClCompile>
     <ClCompile Include="Source\Views\Infusion_Calculator_Format.ixx">

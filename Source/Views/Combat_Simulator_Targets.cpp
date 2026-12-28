@@ -218,10 +218,11 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
                 saved.m_grade = static_cast<int>(*goal.m_grade);  // 목표 등급 칸 번호
                 saved.m_startGrade = static_cast<int>(*now.m_grade);  // 시작 등급 칸 번호
             }
-            for (std::size_t line{}; line < goal.m_lines.size() && line < now.m_lines.size(); ++line)  // 줄마다
+            for (std::size_t line{}; line < goal.m_lines.size(); ++line)  // 줄마다 (목표에서 새로 열린 줄까지)
             {
+                const Core::PhasePolishLine nowLine{ line < now.m_lines.size() ? now.m_lines[line] : Core::MakeOpenedPolishLine(now.m_group) };  // 현재 줄 (새 줄이면 처음 열릴 때 값)
                 const Core::PhasePolishLine& goalLine{ goal.m_lines[line] };  // 목표 줄
-                const bool isChanged{ goalLine != now.m_lines[line] && goalLine.m_kind.has_value() };  // 바뀐 줄인지
+                const bool isChanged{ goalLine != nowLine && goalLine.m_kind.has_value() };  // 바뀐 줄인지
                 const std::size_t kindIndex{ isChanged ? static_cast<std::size_t>(*goalLine.m_kind) : POLISH_KIND_KEYS.size() };  // 종류 번호 (안 바뀌면 범위 밖)
                 saved.m_lines.emplace_back(kindIndex < POLISH_KIND_KEYS.size() ? POLISH_KIND_KEYS[kindIndex] : std::string_view{});  // 종류 키 또는 빈 글자
             }

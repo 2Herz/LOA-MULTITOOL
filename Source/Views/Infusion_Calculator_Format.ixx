@@ -75,6 +75,9 @@ export namespace LostArkMultiTool::Views::InfusionCalculatorFormat  // 글자 �
     // 옵션 종류 → 화면 이름 (서포터면 지원 이름)
     [[nodiscard]] std::wstring GetKindName(Models::CombatPhaseData::EnchantKind kind, bool isSupporter);
 
+    // 옵션 종류 → 짧은 이름 ("스위" · 서포터면 "스위 지원")
+    [[nodiscard]] std::wstring GetShortKindName(Models::CombatPhaseData::EnchantKind kind, bool isSupporter);
+
     // 옵션 수치 → "+2.17%" · "+4,712"
     [[nodiscard]] std::wstring FormatEnchantValue(Models::CombatPhaseData::EnchantKind kind, double value);
 

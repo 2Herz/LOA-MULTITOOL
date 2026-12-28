@@ -228,13 +228,16 @@ export namespace LostArkMultiTool::Core  // 코어 네임스페이스 내보내�
     // 목표 연마 단계를 바꿀 수 있는 부위인지 (기본 효과를 읽은 부위)
     [[nodiscard]] bool IsPolishStageEditable(const PhasePolishPart& part) noexcept;  // 연마 단계 편집 가능 확인 함수 선언
 
-    // 연마 단계 바꾸기 (0 ~ 5로 맞춤, 현재 단계와 같으면 증가분도 현재 그대로 · 다르면 기본 효과 증가분을 계산, 효과 줄은 그대로 · 잠긴 부위면 무시)
+    // 연마 줄이 처음 열렸을 때의 줄 (효과 변환 전: 기본 공격력 +600 / +200)
+    [[nodiscard]] PhasePolishLine MakeOpenedPolishLine(Models::CombatPhaseData::PolishGroup group);  // 처음 열린 줄 만들기 함수 선언
+
+    // 연마 단계 바꾸기 (0 ~ 5로 맞춤, 현재 단계와 같으면 증가분도 현재 그대로 · 다르면 기본 효과 증가분을 계산, 고대 · 에스더면 단계 수만큼 효과 줄을 맞춤 · 잠긴 부위면 무시)
     void ApplyPolishStage(PhasePolishPart& target, const PhasePolishPart& current, int stage);  // 연마 목표 함수 선언
 
     // 목표 등급을 바꿀 수 있는 부위인지 (기본 효과를 읽었고 등급을 앎)
     [[nodiscard]] bool IsGearGradeEditable(const PhasePolishPart& part) noexcept;  // 등급 편집 가능 확인 함수 선언
 
-    // 목표 등급 바꾸기 (gradeIndex = GEAR_GRADE_OPTIONS 칸 번호, 연마 목표 단계 · 효과 줄은 그대로 두고 기본 효과 증가분을 다시 계산 · 잠긴 부위 · 범위 밖 · 무기가 아닌 부위의 에스더면 무시)
+    // 목표 등급 바꾸기 (gradeIndex = GEAR_GRADE_OPTIONS 칸 번호, 연마 목표 단계는 그대로 두고 기본 효과 증가분과 효과 줄 수를 다시 맞춤 · 잠긴 부위 · 범위 밖 · 무기가 아닌 부위의 에스더면 무시)
     void ApplyGearGrade(PhasePolishPart& target, const PhasePolishPart& current, std::size_t gradeIndex);  // 등급 목표 함수 선언
 
     // 각인 목표 바꾸기 (각인서 0 ~ 4 · 슬롯 0 ~ 7로 맞춤, 계산 제외 각인이면 그대로 두고 false)

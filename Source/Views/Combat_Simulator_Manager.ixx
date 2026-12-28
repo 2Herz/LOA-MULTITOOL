@@ -80,6 +80,8 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         // ===== 사용자 입력 =====
         void OnGearCellEdited(std::size_t row, CombatGearColumn column, const std::wstring& text);  // 장비 칸 편집 처리 (2부: 위 8행 = 목표 재련, 그 아래 = 목표 위상, 마지막 열 = 목표 연마)
         void OnPolishCellEdited(std::size_t row, const std::wstring& text);  // 목표 연마 단계 처리 (0 ~ 5, 빈 값 · 문자면 현재 단계)
+        void OnGearRowSelected(std::size_t row);  // 장비 표에서 고른 행 → 연마 효과 카드에 그 장비
+        [[nodiscard]] std::optional<std::size_t> GetPolishPart() const;  // 연마 효과 카드에 보여 줄 부위 (고른 행, 고르기 전이면 고대 · 에스더 장비)
         void OnGearGradeSelected(std::size_t row, std::size_t gradeIndex);  // 장비 표에서 고른 행의 목표 등급 처리
         void OnRefineCellEdited(std::size_t row, const std::wstring& text);  // 슬롯 재련 행의 목표 단계 처리 (0 ~ 25, 빈 값 · 문자면 현재 단계)
         void OnQualityChanged(const std::wstring& text);  // 2부: 기량 칸 (계산 제외 · 입력 잠금, 알림이 오면 현재 값으로 되돌림)
@@ -105,6 +107,7 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         std::unique_ptr<Services::CombatSimulatorStore> m_store;  // 무기고 저장소 (마지막 캐릭터 이름 · 목표)
         std::unique_ptr<CombatSimulatorView> m_view;  // 전투력 시뮬레이터 화면
         CombatPhaseEditor m_phaseEditor;  // 2부 카드 행 만들기 · 선택 반영 (상태 없음)
+        std::optional<std::size_t> m_gearRow;  // 장비 표에서 고른 행 (고르기 전이면 비어 있음)
 
         Core::ArmoryLookup m_armoryTask;                              // 무기고 조회 (결과는 공용 저장소를 거쳐 다른 탭도 씀)
         Core::SharedArmory m_armory;                                  // 마지막으로 반영한 무기고 (조회 전 = 빈 포인터)

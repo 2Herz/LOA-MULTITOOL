@@ -74,6 +74,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         m_view->SetOnSearch([this](const std::wstring& name) { RequestSearch(name); });  // 조회 알림 연결
         m_view->SetOnGearCellEdited([this](std::size_t row, CombatGearColumn column, const std::wstring& text) { OnGearCellEdited(row, column, text); });  // 장비 칸 편집 알림 연결
         m_view->SetOnGearGradeSelected([this](std::size_t row, std::size_t gradeIndex) { OnGearGradeSelected(row, gradeIndex); });  // 장비 목표 등급 알림 연결
+        m_view->SetOnGearRowSelected([this](std::size_t row) { OnGearRowSelected(row); });  // 장비 행 선택 알림 연결
         m_view->SetOnQualityChanged([this](const std::wstring& text) { OnQualityChanged(text); });  // 기량 입력 알림 연결 (1부 무기 품질 칸 자리)
         m_view->SetOnGemTargetSelected([this](std::size_t index) { OnGemTargetSelected(index); });  // 보석 목표 선택 알림 연결
         m_view->SetOnGemCellEdited([this](std::size_t row, const std::wstring& text) { OnGemCellEdited(row, text); });  // 보석 칸 편집 알림 연결
@@ -194,7 +195,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             return;  // 처리 끝
         }
         m_view->ShowCard(CARD_ENCHANT, m_phaseEditor.BuildEnchantRows(m_current, m_target));  // 마력 주입 효과 카드
-        m_view->ShowCard(CARD_POLISH, m_phaseEditor.BuildPolishRows(m_current, m_target));    // 연마 효과 카드
+        m_view->ShowCard(CARD_POLISH, m_phaseEditor.BuildPolishRows(m_current, m_target, GetPolishPart()));    // 연마 효과 카드
         m_view->ShowCard(CARD_SETUP, m_phaseEditor.BuildSetupRows(m_current, m_target));      // 각인 · 아크 그리드 카드
         m_view->ShowCard(CARD_EXCLUDED, m_phaseEditor.BuildExcludedRows(*m_armory, m_current, m_target));   // 계산 제외 카드
     }

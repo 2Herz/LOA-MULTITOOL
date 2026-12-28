@@ -255,6 +255,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         , m_transmuteBox{ m_host.Emplace<UI::CheckBox>(std::wstring{ TRANSMUTE_TEXT }, [this](bool) { NotifyInputChanged(); }) }     // 변성 사용
         , m_ownedBox{ m_host.Emplace<UI::TextBox>(platform, std::wstring{ OWNED_PLACEHOLDER }) }                                      // 보유 보구 제어기 칸
         , m_ownedAccessoryBox{ m_host.Emplace<UI::TextBox>(platform, std::wstring{ OWNED_PLACEHOLDER }) }                             // 보유 장신구 제어기 칸
+        , m_lineBoxes{ EmplaceLineBoxes() }                                                                                          // 줄별 옵션 · 수치 목록
         , m_refreshButton{ m_host.Emplace<UI::Button>(std::wstring{ REFRESH_TEXT }, UI::ButtonStyle::BUTTON_SECONDARY, nullptr) }    // 시세 갱신
         , m_priceLabel{ m_host.Emplace<UI::Label>(std::wstring{}, MESSAGE_STYLE, Theme::MUTED_TEXT_COLOR) }                       // 마력핵 시세
         , m_summaryLabel{ m_host.Emplace<UI::Label>(std::wstring{}, MESSAGE_STYLE, Theme::MUTED_TEXT_COLOR) }                        // 입력 요약
@@ -263,10 +264,13 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         , m_costGrid{ m_host.Emplace<UI::Grid>(platform, MakeColumns(COST_HEADERS, COST_WEIGHTS, 0), 0) }                           // 비용 표 (항목 열 왼쪽 정렬)
         , m_valueGrid{ m_host.Emplace<UI::Grid>(platform, MakeColumns(VALUE_HEADERS, VALUE_WEIGHTS, 0), 0) }                        // 수치 표 (옵션 열 왼쪽 정렬)
         , m_partGrid{ m_host.Emplace<UI::Grid>(platform, MakeColumns(PART_HEADERS, PART_WEIGHTS, PART_GOAL_COLUMN), 0) }           // 부위 표 (선택 ~ 목표 열 왼쪽 정렬)
+        , m_gradeGrid{ m_host.Emplace<UI::Grid>(platform, MakeGradeColumns(), 0) }                                                   // 등급 조합 표
         , m_phasePanel{ Core::RectF{}, std::wstring{ PHASE_TITLE }, std::wstring{} }                 // 위상 구간 카드
         , m_costPanel{ Core::RectF{}, std::wstring{ COST_TITLE }, std::wstring{} }                    // 비용 카드
         , m_valuePanel{ Core::RectF{}, std::wstring{ VALUE_TITLE }, std::wstring{} }                 // 수치 카드
         , m_partPanel{ Core::RectF{}, std::wstring{ PART_TITLE }, std::wstring{} }                    // 부위 카드
+        , m_kindNames{ kindNames }         // 줄별 옵션 이름 (딜러)
+        , m_supportNames{ supportNames }   // 줄별 옵션 이름 (서포터)
     {
         // 카드 밖 입력칸은 카드색 바탕
         for (UI::TextBox* box : { &m_nameBox, &m_partBox, &m_currentBox, &m_expBox, &m_targetBox, &m_ownedBox, &m_ownedAccessoryBox }) box->SetOnCard(false);   // 입력칸은 배경 위
@@ -326,6 +330,8 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             grid->SetSelectionMode(UI::GridSelectionMode::SELECT_ROW);       // 행 단위 선택
         }
 
+        SetupLines();           // 줄별 기댓값 목록
+        SetupCombination();     // 등급 조합 표
         SyncSupporterBoxes();   // 처음엔 딜러 이름 상자만 보임
     }
 
@@ -622,17 +628,21 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         RenderFieldLabels(renderer);     // 입력칸 위 이름
         RenderHero(renderer);            // 히어로 띠
         RenderPanels(renderer);          // 카드 · 제목 · 안내 줄
+        RenderLines(renderer);           // 줄별 기댓값 카드
+        RenderCombination(renderer);     // 등급 조합 카드
         m_host.Render(renderer);         // 부품 (펼친 목록은 맨 위)
         RenderScrollThumb(renderer);     // 화면 스크롤 막대 (내용이 창보다 길 때만)
     }
 
-    // 입력 줄 → 히어로 띠 → 입력 요약 · 안내 줄 → 표 카드
+    // 입력 줄 → 히어로 띠 → 줄별 기댓값 → 입력 요약 · 안내 줄 → 표 카드 → 등급 조합
     float InfusionCalculatorView::PlacePage(Core::RectF area, [[maybe_unused]] float viewHeight)
     {
         PlaceInputs(area);   // 입력 줄
         m_heroBounds = PageLayout::TakeTop(area, PageLayout::HERO_BAND_HEIGHT);   // 히어로 띠
+        PlaceLines(area);         // 줄별 기댓값
         PlaceMessages(area);      // 입력 요약 · 안내
-        return PlaceBody(area);   // 표 카드
+        const float bodyBottom{ PlaceBody(area) };   // 표 카드
+        return PlaceCombination(Core::RectF{ area.m_left, bodyBottom + PageLayout::CARD_GAP, area.m_right, area.m_bottom });   // 그 아래 등급 조합
     }
 
     // 캐릭터 줄 · 조회 상태 → 목표 입력
@@ -856,6 +866,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             m_supportBoxes[index]->SetVisible(isSupporter);                        // 서포터면 지원 이름
             m_kindBoxes[index]->SetVisible(!isSupporter);                          // 아니면 딜러 이름
         }
+        SyncLineKinds();      // 줄별 기댓값의 옵션 이름도 같은 역할로
         InvalidateLayout();   // 지원 이름이 길어 상자 너비가 달라짐
     }
 

@@ -2,6 +2,7 @@ module LostArkMultiTool.Views.InfusionCalculatorManager;  // 마력 주입 계�
 
 // 마력 주입 계산기 매니저 중 생명주기 · 사용자 입력 · 계산 · 화면 전달 · 저장
 //   Infusion_Calculator_Manager_Lookup.cpp : 캐릭터 조회 · 부위 목록 · 선택 저장 (같은 모듈의 구현 파일)
+//   Infusion_Calculator_Manager_Combination.cpp : 줄별 기댓값 · 등급 조합 (같은 모듈의 구현 파일)
 //   Infusion_Calculator_Display (모듈)     : 계산 결과 → 카드 · 표 행 · 안내 문구
 //   Infusion_Calculator_Format (모듈)      : 숫자 · 옵션 글자, 화면 입력 ↔ 계산 입력
 
@@ -80,6 +81,8 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         m_view->SetOnRefreshPrice([this] { OnRefreshPrice(); });   // 시세 갱신
         m_view->SetOnLookup([this](const std::wstring& name) { RequestLookup(name); });   // 캐릭터 조회
         m_view->SetOnPartClicked([this](std::size_t row) { OnPartClicked(row); });       // 부위 포함 ↔ 제외
+        m_view->SetOnLineInputChanged([this] { ShowCombinations(); });                       // 줄별 옵션 · 수치
+        m_view->SetOnGradeRowSelected([this](std::size_t row) { OnGradeRowSelected(row); });   // 등급 조합 고르기
         m_view->SetInput(ToInputState(m_request, m_store->GetCharacter().m_useCharacter));   // 저장된 입력 채우기
         m_view->SetCharacterName(Core::TextEncoding::UTF8ToWide(m_store->GetCharacter().m_characterName));   // 마지막으로 조회한 이름 (조회는 버튼을 눌러야 함)
         m_view->SetCharacterMode(false, m_store->GetCharacter().m_useCharacter);   // 조회 전에는 수동 입력
@@ -302,6 +305,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         m_view->ShowCostRows(costs.m_rows, costs.m_headers, std::move(costs.m_footer));   // 반영
         InfusionValueTable values{ BuildValueTable(source) };   // 수치 표
         m_view->ShowValueRows(values.m_rows, std::move(values.m_title), std::move(values.m_linesHeader), std::move(values.m_footer));   // 반영
+        ShowCombinations();   // 줄별 기댓값 · 등급 조합
     }
 
     void InfusionCalculatorManager::SaveData()

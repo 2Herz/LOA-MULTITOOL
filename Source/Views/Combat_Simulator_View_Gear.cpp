@@ -26,6 +26,20 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         m_onGearGradeSelected = std::move(onGearGradeSelected);  // 콜백 보관
     }
 
+    void CombatSimulatorView::SetOnGearRowSelected(std::function<void(std::size_t row)> onGearRowSelected)  // 장비 표 행 선택 알림 연결
+    {
+        m_onGearRowSelected = std::move(onGearRowSelected);  // 콜백 보관
+    }
+
+    // 장비 표에서 다른 행을 고름 → 등급 선택 상자를 맞추고 알림
+    void CombatSimulatorView::OnGearRowChanged()
+    {
+        SyncGearGrade();  // 등급 선택 상자 · 안내 갱신
+        const std::optional<std::size_t> row{ m_gearGrid.GetSelectedRow() };  // 고른 행 번호
+        if (!row.has_value()) return;  // 고른 행이 없으면 끝
+        if (const auto onGearRowSelected{ m_onGearRowSelected }) onGearRowSelected(*row);  // 등록된 콜백이 있으면 알림
+    }
+
     // 장비 표 다시 채우기 (목표 칸 = 편집 가능하면 어두운 입력 바탕, 바뀐 칸은 강조색 · 굵게, 아이템 = 등급 색)
     void CombatSimulatorView::ShowGears(const std::vector<CombatGearRow>& rows)  // 장비 표 다시 채우기
     {

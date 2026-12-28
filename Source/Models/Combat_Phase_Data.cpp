@@ -93,6 +93,8 @@ namespace LostArkMultiTool::Models::CombatPhaseData  // 2부 수치 데이터 �
             } },
         } };
 
+        constexpr std::array<double, POLISH_GROUP_COUNT> POLISH_OPEN_VALUES{ 600.0, 200.0 };   // 줄이 처음 열릴 때의 기본 공격력 (무기 묶음 · 방어구 묶음, 공식 API 고대 장비로 확인)
+
         // ===== 이름 =====
         constexpr std::array<std::string_view, ENCHANT_KIND_COUNT> ENCHANT_KIND_NAMES{   // 마력 주입 종류 화면 이름 (EnchantKind 순서)
             "스킬 위력", "스킬 피해", "기본 공격력", "힘 / 민첩 / 지능", "최대 마나", "물리 방어력", "마법 방어력", "스킬 위력 지원", "스킬 피해 지원" };
@@ -348,6 +350,17 @@ namespace LostArkMultiTool::Models::CombatPhaseData  // 2부 수치 데이터 �
     bool IsPolishSecondSpecial(std::string_view name) noexcept  // 숙련도 · 성흔인지
     {
         return ContainsAny(name, SECOND_SPECIAL_TEXTS);  // 따로 곱하는 특수 효과 이름
+    }
+
+    bool HasPolishLines(std::string_view gradeName) noexcept  // 연마 효과 줄이 열리는 등급인지
+    {
+        return gradeName == ANCIENT_GRADE_NAME || gradeName == ESTHER_GRADE_NAME;  // 고대 · 에스더만
+    }
+
+    double GetPolishOpenValue(PolishGroup group) noexcept  // 처음 열린 줄의 기본 공격력
+    {
+        const std::size_t index{ static_cast<std::size_t>(group) };  // 묶음 번호
+        return index < POLISH_OPEN_VALUES.size() ? POLISH_OPEN_VALUES[index] : 0.0;  // 범위 밖이면 0 (경계 검사)
     }
 
     bool IsPolishSpecialLine(std::size_t lineIndex) noexcept  // 3 · 5번째 줄인지

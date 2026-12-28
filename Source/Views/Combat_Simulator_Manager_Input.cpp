@@ -115,6 +115,25 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         RefreshResult();  // 결과 갱신
     }
 
+    // 장비 표에서 고른 행 → 연마 효과 카드를 그 장비로
+    void CombatSimulatorManager::OnGearRowSelected(std::size_t row)  // 행 선택 처리
+    {
+        if (m_gearRow == row) return;  // 같은 행이면 그대로
+        m_gearRow = row;  // 고른 행 기억
+        if (m_view && m_armory != nullptr) m_view->ShowCard(CARD_POLISH, m_phaseEditor.BuildPolishRows(m_current, m_target, GetPolishPart()));  // 연마 카드만 갱신
+    }
+
+    // 연마 효과 카드에 보여 줄 부위: 고른 행의 장비, 고르기 전이면 지금 낀 첫 고대 · 에스더 장비 (없으면 목표에서 줄이 열리는 첫 장비)
+    std::optional<std::size_t> CombatSimulatorManager::GetPolishPart() const  // 보여 줄 부위 번호
+    {
+        if (m_armory == nullptr) return std::nullopt;  // 조회 전이면 없음
+        if (m_gearRow.has_value()) return FindPolishIndex(*m_armory, m_current, *m_gearRow);  // 고른 행의 부위 (안 낀 부위면 없음)
+        const std::vector<Core::PhasePolishPart>& parts{ m_target.m_polishParts };  // 목표 부위들
+        const auto toIndex{ [&parts](auto found) { return found == parts.end() ? std::optional<std::size_t>{} : std::optional<std::size_t>{ static_cast<std::size_t>(std::distance(parts.begin(), found)) }; } };  // 찾은 자리 → 번호
+        const std::optional<std::size_t> ancient{ toIndex(std::ranges::find_if(parts, [](const Core::PhasePolishPart& part) { return Data::HasPolishLines(part.m_gradeName); })) };  // 지금 낀 첫 고대 · 에스더 장비
+        return ancient.has_value() ? ancient : toIndex(std::ranges::find_if(parts, [](const Core::PhasePolishPart& part) { return !part.m_lines.empty(); }));  // 없으면 목표에서 줄이 열리는 첫 장비
+    }
+
     // 장비 표에서 고른 행의 목표 등급 (연마 목표 단계는 그대로, 잠긴 부위 · 안 낀 부위는 무시)
     void CombatSimulatorManager::OnGearGradeSelected(std::size_t row, std::size_t gradeIndex)  // 목표 등급 처리
     {
@@ -127,6 +146,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             SaveData();  // 파일에 저장
         }
         RefreshGears();  // 장비 표 갱신 (못 바꿨으면 선택 표시를 되돌림)
+        RefreshCards();  // 연마 효과 카드(열리는 줄 · 기본 효과) 갱신
         RefreshResult();  // 결과 갱신
     }
 
@@ -196,7 +216,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
     {
         bool isChanged{};  // 목표가 바뀌었는지
         if (card == CARD_ENCHANT) isChanged = m_phaseEditor.ApplyEnchant(row, text, m_current, m_target);  // 마력 주입 줄
-        else if (card == CARD_POLISH) isChanged = m_phaseEditor.ApplyPolish(row, text, m_current, m_target);  // 연마 줄
+        else if (card == CARD_POLISH) isChanged = m_phaseEditor.ApplyPolish(row, text, m_current, m_target, GetPolishPart());  // 연마 줄
         else if (card == CARD_SETUP) isChanged = m_phaseEditor.ApplySetup(row, text, m_current, m_target);  // 각인 · 코어 · 젬 효과
         if (isChanged)  // 바뀌었으면 저장
         {

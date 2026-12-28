@@ -226,7 +226,13 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         constexpr std::size_t COST_ROWS{ 22 };                         // 비용 표 행 수
         constexpr std::size_t VALUE_ROWS{ 9 };                         // 수치 표 행 수
         constexpr std::size_t PART_ROWS{ 11 };                         // 부위 표 행 수 (부위 8 + 합계 3)
-        constexpr std::size_t CARD_COUNT{ 4 };                         // 히어로 띠 1 + 비용 · 첫 표 · 수치
+        constexpr std::size_t CARD_COUNT{ 6 };                         // 히어로 띠 1 + 비용 · 첫 표 · 수치 + 줄별 기댓값 · 등급 조합
+        constexpr float LINE_CARD_NEEDED{ 884.0f };                    // 줄별 기댓값 카드 최소 너비 (최소 창 본문 전체)
+        constexpr float LINE_VALUE_NEEDED{ 108.0f };                   // 결과 칸 최소 너비 ("0.00000152%" 17 DIP 굵게)
+        constexpr std::wstring_view LINE_CARD_TITLE{ L"줄별 기댓값" };    // 줄별 기댓값 카드 제목
+        constexpr std::wstring_view LINE_GUIDE{ L"시험 줄별 안내" };       // 카드 제목 오른쪽 안내
+        constexpr std::wstring_view CUT_TEXT{ L"…" };                  // 말줄임
+        constexpr std::size_t GRADE_ROWS{ 125 };                       // 등급 표 가장 많은 행
         constexpr float PHASE_CARD_NEEDED{ 670.0f };                   // 위상 카드에 필요한 너비
         constexpr float PART_CARD_NEEDED{ 846.0f };                    // 부위 카드에 필요한 너비 (줄 바꿈 표)
         constexpr float COST_CARD_NEEDED{ 508.0f };                    // 비용 카드에 필요한 너비 (수동)
@@ -252,6 +258,8 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         bool isColumns{ true };     // 쌓기 · 중간 · 넓음
         bool isScroll{ true };      // 휠 스크롤
         bool isRows{ true };        // 표 마지막 행까지 보임
+        bool isLines{ true };       // 줄별 기댓값 카드 (전체 너비 · 첫 카드 · 안 잘림)
+        std::string lineDetail;     // 줄별 기댓값에서 처음 어긋난 곳
         std::string insideDetail, cardDetail, columnDetail, scrollDetail, rowDetail;   // 처음 어긋난 곳
         int scrolledCases{};        // 스크롤이 생긴 경우 수
         const auto fail{ [](bool& isPassed, std::string& detail, std::string text) { if (isPassed) detail = std::move(text); isPassed = false; } };   // 처음 실패만 기록
@@ -282,6 +290,9 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
                     view.ShowCostRows(costRows, isCharacter ? std::vector<std::wstring>{ L"보구", L"장신구", L"합계" } : std::vector<std::wstring>{ L"부위당", L"합계" }, L"비용 안내");   // 비용 표
                     view.ShowValueRows(valueRows, std::wstring{ VALUE_CARD_TITLE }, L"1줄 합", L"수치 안내");   // 수치 표
                     view.SetPriceText(std::wstring{ PRICE_SAMPLE }, false);   // 시세 줄
+                    const std::array<std::wstring, Views::INFUSION_LINE_STAT_COUNT> lineValues{ L"0.00000152%", L"6,595.9만회", L"4,571.9만회", L"1.5억회", L"659.6억 G", L"1,978.8억 G", L"9,999,999개" };   // 가장 긴 값
+                    view.ShowLineResult(Views::InfusionLineResult{ .m_values = lineValues, .m_guide = std::wstring{ LINE_GUIDE }, .m_notice = L"시험 시세 안내", .m_hasGoal = true });   // 줄별 기댓값
+                    view.ShowGradeRows(std::vector<Views::InfusionCombinationRow>(GRADE_ROWS), L"시험 등급", L"등급 아래 안내", GRADE_ROWS - 1, true);   // 등급 표
 
                     const Core::RectF area{ CONTENT_LEFT, CONTENT_TOP, CONTENT_LEFT + width, CONTENT_TOP + height };   // 본문
                     const auto draw{ [&view, &area] { LayoutProbeRenderer renderer; view.Render(renderer, area); return std::move(renderer.m_marks); } };   // 한 번 그리기
@@ -313,7 +324,7 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
                     const std::vector<Mark> first{ draw() };   // 처음 화면
                     checkInside(first, "처음");   // 처음 화면 좌우 검사
 
-                    // 카드 4장 · 서로 겹치지 않음 · 표 카드는 필요한 너비 이상
+                    // 카드 6장 · 서로 겹치지 않음 · 표 카드는 필요한 너비 이상
                     const std::vector<Core::RectF> cards{ getCards(first) };   // 카드
                     bool isApart{ cards.size() == CARD_COUNT };   // 카드 수
                     for (std::size_t one{}; one < cards.size(); ++one)   // 카드 하나씩
@@ -342,6 +353,17 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
                         fail(isCards, cardDetail, std::format("{} 카드 {}장 · 겹침 없음 {} · 너비 {:.0f}/{:.0f}/{:.0f}", where, cards.size(), isApart,   // 처음 실패 기록
                             mainCard->m_right - mainCard->m_left, costCard->m_right - costCard->m_left, valueCard->m_right - valueCard->m_left));   // 세 카드 너비
                     }
+
+                    // 줄별 기댓값: 비용 카드 위 · 전체 너비 · 값마다 필요한 너비 · 카드 안
+                    const std::optional<Core::RectF> lineCard{ findCard(LINE_CARD_TITLE) };   // 줄별 기댓값 카드
+                    bool isLineOk{ lineCard.has_value() && lineCard->m_right - lineCard->m_left >= std::min(LINE_CARD_NEEDED, width - PAGE_EDGE - PAGE_EDGE) - EDGE_TOLERANCE && lineCard->m_bottom <= costCard->m_top + EDGE_TOLERANCE };   // 너비 · 순서
+                    for (const std::wstring& value : lineValues)   // 결과마다
+                    {
+                        const Mark* mark{ findText(first, value) };   // 그려진 값
+                        isLineOk = isLineOk && mark != nullptr && mark->m_rect.m_right - mark->m_rect.m_left >= LINE_VALUE_NEEDED && mark->m_rect.m_right <= lineCard->m_right + EDGE_TOLERANCE && mark->m_rect.m_bottom <= lineCard->m_bottom + EDGE_TOLERANCE;   // 줄이지 않고 카드 안
+                    }
+                    isLineOk = isLineOk && std::ranges::none_of(first, [&](const Mark& mark) { return mark.m_text.ends_with(CUT_TEXT) && mark.m_rect.m_top >= lineCard->m_top && mark.m_rect.m_bottom <= lineCard->m_bottom; });   // 카드 안 말줄임 없음
+                    if (!isLineOk) fail(isLines, lineDetail, std::format("{} 카드 있음 {}", where, lineCard.has_value()));   // 처음 실패 기록
 
                     // 쌓기: 비용 → 첫 표 → 수치 전체 너비 / 중간: 비용 | 수치, 아래 첫 표 / 넓음: 비용 | 첫 표, 첫 표 아래 수치
                     const auto isNear{ [](float left, float right) { return std::abs(left - right) < EDGE_TOLERANCE; } };   // 같은 좌표인지
@@ -409,8 +431,52 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
                 }
             }
         }
+        // 줄별 옵션 목록: 화면을 한 칸 내린 뒤에도 누른 상자 바로 아래에 열림
+        {
+            constexpr float POPUP_VIEW_WIDTH{ 916.0f };    // 최소 창
+            constexpr float POPUP_VIEW_HEIGHT{ 900.0f };   // 카드가 보이는 높이
+            constexpr float BOX_INSET{ 30.0f };            // 줄 이름 오른쪽에서 옵션 상자 안까지
+            constexpr float POPUP_NEAR{ 60.0f };           // 상자 가운데에서 첫 항목까지 최대 거리
+            constexpr std::wstring_view FIRST_LINE{ L"1줄" };     // 첫 줄 이름
+            constexpr std::wstring_view FIRST_ITEM{ L"상관없음" };   // 옵션 목록 첫 항목
+            Views::InfusionCalculatorView view{ platform, kindNames, supportNames };   // 화면
+            const Core::RectF area{ CONTENT_LEFT, CONTENT_TOP, CONTENT_LEFT + POPUP_VIEW_WIDTH, CONTENT_TOP + POPUP_VIEW_HEIGHT };   // 본문
+            const auto draw{ [&view, &area] { LayoutProbeRenderer renderer; view.Render(renderer, area); return std::move(renderer.m_marks); } };   // 한 번 그리기
+            const auto find{ [](const std::vector<Mark>& marks, std::wstring_view text) -> std::optional<Core::RectF> {   // 글자 자리
+                const auto found{ std::ranges::find(marks, text, &Mark::m_text) };   // 검색
+                return found == marks.end() ? std::nullopt : std::optional<Core::RectF>{ found->m_rect }; } };   // 없으면 nullopt
+            const std::optional<Core::RectF> before{ find(draw(), FIRST_LINE) };   // 내리기 전
+            (void)view.HandleInput(Core::InputEvent{ Core::MouseWheelEvent{ area.m_left + PROBE_INSET, area.m_top + PROBE_INSET, -1.0f } });   // 한 칸 내리기
+            const std::vector<Mark> scrolled{ draw() };   // 내린 화면
+            const std::optional<Core::RectF> line{ find(scrolled, FIRST_LINE) };   // 첫 줄 자리
+            bool isPopupOk{ before.has_value() && line.has_value() && line->m_top < before->m_top && !find(scrolled, FIRST_ITEM).has_value() };   // 움직였고 아직 닫혀 있음
+            if (line.has_value())   // 첫 줄이 있으면
+            {
+                const float x{ line->m_right + BOX_INSET };                       // 옵션 상자 안
+                const float y{ (line->m_top + line->m_bottom) * 0.5f };          // 상자 가운데
+                (void)view.HandleInput(Core::InputEvent{ Core::MouseButtonEvent{ x, y, Core::MouseButton::MOUSE_BUTTON_LEFT, true, 1 } });    // 누르기
+                (void)view.HandleInput(Core::InputEvent{ Core::MouseButtonEvent{ x, y, Core::MouseButton::MOUSE_BUTTON_LEFT, false, 1 } });   // 떼기
+                const std::optional<Core::RectF> item{ find(draw(), FIRST_ITEM) };   // 펼친 목록의 첫 항목
+                isPopupOk = isPopupOk && item.has_value() && item->m_top > y && item->m_top - y < POPUP_NEAR && item->m_left >= line->m_right && item->m_left < x;   // 상자 바로 아래
+            }
+            reporter.Check(isPopupOk, "마력 주입 배치 · 스크롤한 뒤에도 줄별 옵션 목록이 상자 바로 아래에 열림");   // 결과 기록
+
+            // 역할을 바꿔도 고른 칸 유지 · 처음 값 = 세 줄 모두 스킬 위력 최상급
+            constexpr std::size_t TOP_GRADE{ 4 };   // 최상급 번호
+            const auto isSame{ [](const Views::InfusionLineInput& input, std::optional<std::size_t> kind, std::size_t grade) { return input.m_kindIndex == kind && input.m_gradeIndex == grade; } };   // 한 줄 비교
+            const bool isDefault{ std::ranges::all_of(view.GetLineInputs(), [&](const Views::InfusionLineInput& input) { return isSame(input, 0, TOP_GRADE); }) };   // 처음 값
+            view.SetLineInputs(Views::InfusionLineInputs{ { { 1, 2 }, { std::nullopt, 3 }, { 6, 0 } } });   // 스킬 피해 중급 · 상관없음 · 마법 방어력 최하급
+            Views::InfusionInputState supporter{ view.GetInput() };   // 지금 입력
+            supporter.m_isSupporter = true;                            // 서포터로
+            view.SetInput(supporter);                                  // 이름 바꾸기
+            const Views::InfusionLineInputs kept{ view.GetLineInputs() };   // 바뀐 뒤 고른 칸
+            const std::vector<Mark> supporterMarks{ draw() };               // 서포터 화면
+            reporter.Check(isDefault && isSame(kept[0], 1, 2) && isSame(kept[1], std::nullopt, 3) && isSame(kept[2], 6, 0) && std::ranges::count(supporterMarks, supportNames[1], &Mark::m_text) == 2,   // 체크 상자 1 + 줄 1
+                "마력 주입 줄별 기댓값 · 처음 값 스킬 위력 최상급 · 역할을 바꿔도 고른 칸 유지");   // 결과 기록
+        }
+        reporter.Check(isLines, "마력 주입 배치 · 줄별 기댓값 카드가 비용 위 전체 너비 · 가장 긴 값도 안 잘림 (폭 5가지)", lineDetail);   // 결과 기록
         reporter.Check(isInside, "마력 주입 배치 · 폭 916/976/1100/1324/1440 × 높이 500/900/1300 · 수동 · 캐릭터 (좌우 안 넘침 · 안 뒤집힘)", insideDetail);   // 결과 기록
-        reporter.Check(isCards, "마력 주입 배치 · 카드 4장 안 겹침 · 표 카드는 필요한 너비 이상", cardDetail);   // 결과 기록
+        reporter.Check(isCards, "마력 주입 배치 · 카드 6장 안 겹침 · 표 카드는 필요한 너비 이상", cardDetail);   // 결과 기록
         reporter.Check(isColumns, "마력 주입 배치 · 쌓기(916 · 976) / 중간(1100, 캐릭터는 1324까지) / 넓음(1440, 수동은 1324부터)", columnDetail);   // 결과 기록
         reporter.Check(isScroll && scrolledCases > 0, "마력 주입 배치 · 휠 (끝에서 마지막 카드가 본문 안 · 더 내려도 멈춤 · 올리면 처음 · 표 위에서도 동작)",   // 결과 기록
             scrollDetail.empty() ? std::format("스크롤 생긴 경우 {}", scrolledCases) : scrollDetail);   // 실패 내용 또는 경우 수

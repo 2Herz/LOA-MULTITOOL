@@ -32,14 +32,22 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view SPECIAL_LINE_LABEL_FORMAT{ L"{}줄 (특수)" };   // 연마 3 · 5번째 줄 행 이름
         constexpr std::wstring_view ENCHANT_LINE_FORMAT{ L"{} {} +{}" };      // 등급을 아는 줄 "스킬 피해 상급 +0.37%"
         constexpr std::wstring_view PLAIN_LINE_FORMAT{ L"{} +{}" };           // 등급을 모르는 줄 · 연마 줄 "이름 +수치"
+        constexpr std::wstring_view PLAIN_VALUE_FORMAT{ L"+{}" };             // 이름 없이 수치만 "+92,000"
         constexpr std::wstring_view EXCLUDED_SUFFIX{ L" (계산 제외)" };       // 계산에 넣지 않는 줄 뒤에 붙임
         constexpr std::wstring_view PERCENT_SUFFIX{ L"%" };                   // % 기호
         constexpr std::wstring_view SLOT_HEADER_FORMAT{ L"위상 {} · 기본 공격력 +{}%" };   // 마력 주입 슬롯 제목 행
         constexpr std::wstring_view SLOT_NO_PHASE_TEXT{ L"위상 정보 없음" };   // 위상이 없는 슬롯 (1부 응답)
         constexpr std::wstring_view POLISH_HEADER_FORMAT{ L"연마 {}단계 · {}줄" };   // 연마 부위 제목 행
         constexpr std::wstring_view POLISH_FLASH_FORMAT{ L"{} · 번뜩임 +{}" };     // 연마 선택지 "무기 공격력 · 번뜩임 +0.90%"
-        constexpr std::wstring_view NO_POLISH_LABEL{ L"연마 효과 줄 없음" };      // 연마 줄이 하나도 없을 때 안내 행 이름
-        constexpr std::wstring_view NO_POLISH_CURRENT{ L"T4 고대 장비부터 줄이 열려요" };   // 안내 행 현재 칸
+        constexpr std::wstring_view NO_POLISH_LABEL{ L"고른 장비 없음" };        // 장비를 고르지 않았을 때 안내 행 이름
+        constexpr std::wstring_view NO_POLISH_CURRENT{ L"위 장비 표에서 장비를 누르면 나와요" };   // 안내 행 현재 칸
+        constexpr std::wstring_view NO_LINE_LABEL{ L"효과 줄" };                  // 효과 줄이 없는 부위의 안내 행 이름
+        constexpr std::wstring_view NO_LINE_GRADE_TEXT{ L"고대 장비부터 열려요" };   // 고대 · 에스더가 아닌 장비
+        constexpr std::wstring_view NO_LINE_STAGE_TEXT{ L"연마 1단계부터 열려요" };   // 연마하지 않은 고대 · 에스더 장비
+        constexpr std::wstring_view POLISH_STAGE_ONLY_FORMAT{ L"연마 {}단계" };   // 효과 줄이 없는 부위의 제목 행
+        constexpr std::wstring_view WEAPON_EFFECT_LABEL{ L"무기 공격력" };        // 무기 묶음 기본 효과 행 이름
+        constexpr std::wstring_view ARMOR_EFFECT_LABEL{ L"힘 · 민첩 · 지능" };    // 방어구 묶음 기본 효과 행 이름
+        constexpr std::wstring_view OPENED_LINE_FORMAT{ L"처음 열릴 때 · {}" };   // 새로 열리는 줄의 되돌리기 선택지
         constexpr std::wstring_view EMPTY_TEXT{ L"-" };                       // 빈 칸 글자
 
         // ===== 각인 · 아크 그리드 카드 =====
@@ -61,13 +69,11 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view EXCLUDED_TARGET{ L"계산 제외 (전투력 영향 미확인)" };      // 계산 제외 행 목표 칸
         constexpr std::wstring_view FIXED_EXCLUDED_TARGET{ L"계산 제외 (여기서 못 바꿔서 배율에 영향 없음)" };   // 아크 행 목표 칸 (현재 = 목표라 비율에서 지워짐)
         constexpr std::wstring_view STAT_EXCLUDED_TARGET{ L"계산 제외 (특성끼리 옮겨도 그대로 · 1포인트를 비우면 약 -1.4%)" };   // 치명 · 특화 · 신속 행 목표 칸
-        constexpr std::wstring_view POLISH_RAISE_EXCLUDED_TARGET{ L"계산 제외 (새로 생기는 줄은 모름)" };   // 고대 연마 단계 올리기 행 목표 칸
         constexpr std::wstring_view HIDDEN_TARGET{ L"화면에서 숨김" };                  // 1부 요소 행 목표 칸
         constexpr std::wstring_view ENCHANT_OTHER_LABEL{ L"마력 주입 그 밖의 줄 (마나 · 방어력 · 지원)" };   // 계산 제외 마력 주입 줄 행 이름 (딜러)
         constexpr std::wstring_view ENCHANT_OTHER_SUPPORTER_LABEL{ L"마력 주입 그 밖의 줄 (마나 · 방어력 · 지원이 아닌 스킬)" };   // 계산 제외 마력 주입 줄 행 이름 (서포터)
         constexpr std::wstring_view POLISH_OTHER_LABEL{ L"연마 그 밖의 줄 (마나 · 생명력 · 무력화 · 가호 · 성흔)" };   // 계산 제외 연마 줄 행 이름 (딜러)
         constexpr std::wstring_view POLISH_OTHER_SUPPORTER_LABEL{ L"연마 그 밖의 줄 (마나 · 생명력 · 무력화 · 극대화 · 숙련도)" };   // 계산 제외 연마 줄 행 이름 (서포터)
-        constexpr std::wstring_view POLISH_RAISE_LABEL{ L"고대 · 에스더 연마 단계를 올릴 때 새 효과 줄" };   // 고대 연마 단계 올리기 행 이름
         constexpr std::wstring_view ENGRAVING_REPLACE_LABEL{ L"각인 종류 교체" };   // 다른 각인으로 바꾸기 행 이름
         constexpr std::wstring_view ENGRAVING_REPLACE_TARGET{ L"전투력 그대로 (각인서 단계 · 슬롯 레벨만 영향)" };   // 서포터 각인 교체 행 목표 칸
         constexpr std::wstring_view DEALER_ENGRAVING_REPLACE_TARGET{ L"유효 각인끼리 그대로 (부러진 뼈 · 시선 집중 절반, 각성 0)" };   // 딜러 각인 교체 행 목표 칸
@@ -77,7 +83,6 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view LEGACY_LABEL{ L"1부 요소 (품질 · 스톤 · 카드 · 진화/도약)" };   // 1부 요소 행 이름
         constexpr std::wstring_view LEGACY_CURRENT{ L"2부에서 없어짐" };             // 1부 요소 행 현재 칸
         constexpr std::wstring_view LINE_COUNT_FORMAT{ L"{}줄" };                   // 줄 수 서식
-        constexpr std::wstring_view PART_COUNT_FORMAT{ L"{}부위" };                 // 부위 수 서식
 
         // ===== 계산 내역 카드 =====
         constexpr std::wstring_view BREAKDOWN_HEADER{ L"반영한 효과" };            // 값 묶음 제목
@@ -144,6 +149,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         {
             std::size_t m_owner{};                // 슬롯 또는 연마 부위 번호
             std::optional<std::size_t> m_line;    // 줄 번호 (제목 행이면 nullopt)
+            bool m_isBaseEffect{};                // 연마 카드의 기본 효과 행인지
         };
 
         // 각인 선택지 하나
@@ -289,15 +295,10 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             return true;  // 모양이 같음
         }
 
-        // 두 상태의 연마 부위 · 줄 수가 같은지
+        // 두 상태의 연마 부위가 같은지 (목표 등급 · 단계를 바꾸면 줄 수는 다를 수 있음)
         [[nodiscard]] bool HasSamePolishShape(const Core::PhaseCombatState& current, const Core::PhaseCombatState& target) noexcept
         {
-            if (current.m_polishParts.size() != target.m_polishParts.size()) return false;  // 부위 수가 다름
-            for (std::size_t index{}; index < current.m_polishParts.size(); ++index)  // 부위마다
-            {
-                if (current.m_polishParts[index].m_lines.size() != target.m_polishParts[index].m_lines.size()) return false;  // 줄 수가 다름
-            }
-            return true;  // 모양이 같음
+            return std::ranges::equal(current.m_polishParts, target.m_polishParts, {}, &Core::PhasePolishPart::m_type, &Core::PhasePolishPart::m_type);  // 부위 수 · 순서가 같으면 같은 모양
         }
 
         // 마력 주입 카드 행 배치 (슬롯마다 제목 행 + 줄 행)
@@ -312,18 +313,40 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             return rows;  // 행 배치 반환
         }
 
-        // 연마 카드 행 배치 (줄이 있는 부위만, 부위마다 제목 행 + 줄 행)
-        [[nodiscard]] std::vector<RowRef> MapPolishRows(const Core::PhaseCombatState& state)
+        // 연마 카드 행 배치 (장비 표에서 고른 부위 하나의 제목 행 + 기본 효과 행 + 줄 행, 목표 상태 기준)
+        [[nodiscard]] std::vector<RowRef> MapPolishRows(const Core::PhaseCombatState& state, std::optional<std::size_t> partIndex)
         {
-            std::vector<RowRef> rows;  // 행 배치
-            for (std::size_t part{}; part < state.m_polishParts.size(); ++part)  // 부위마다
-            {
-                const std::size_t lineCount{ state.m_polishParts[part].m_lines.size() };  // 줄 수
-                if (lineCount == 0) continue;  // 줄이 없는 부위는 건너뜀
-                rows.push_back(RowRef{ part, std::nullopt });  // 제목 행
-                for (std::size_t line{}; line < lineCount; ++line) rows.push_back(RowRef{ part, line });  // 줄 행
-            }
+            if (!partIndex.has_value() || *partIndex >= state.m_polishParts.size()) return {};  // 고른 부위가 없으면 빈 배치
+            const std::size_t part{ *partIndex };  // 부위 번호
+            std::vector<RowRef> rows{ RowRef{ part, std::nullopt }, RowRef{ part, std::nullopt, true } };  // 제목 행 · 기본 효과 행
+            for (std::size_t line{}; line < state.m_polishParts[part].m_lines.size(); ++line) rows.push_back(RowRef{ part, line });  // 줄 행
             return rows;  // 행 배치 반환
+        }
+
+        // 연마 부위 제목 글자 "연마 3단계 · 3줄" (효과 줄이 없으면 단계만)
+        [[nodiscard]] std::wstring FormatPolishHeader(const Core::PhasePolishPart& part)
+        {
+            return part.m_lines.empty() ? std::format(POLISH_STAGE_ONLY_FORMAT, part.m_stage) : std::format(POLISH_HEADER_FORMAT, part.m_stage, part.m_lines.size());  // 줄이 있으면 줄 수까지
+        }
+
+        // 장비 기본 효과 글자 "+92,000" ("장비 기본 효과 +N%"와 목표 단계 · 등급 증가분까지, 못 읽었으면 빈 칸 글자)
+        [[nodiscard]] std::wstring FormatBaseEffect(const Core::PhasePolishPart& part, const Core::PhasePolishPart& now)
+        {
+            if (now.m_baseEffect <= 0.0) return std::wstring{ EMPTY_TEXT };  // 기본 효과를 못 읽음
+            const double effect{ now.m_baseEffect * (NO_CHANGE_RATIO + now.m_basePercent / PERCENT_SCALE) + part.m_effectIncrease };  // 현재 기본 효과 + 증가분
+            return std::format(PLAIN_VALUE_FORMAT, Core::NumberFormat::FormatNumber(effect, INTEGER_DECIMALS));  // 정수로
+        }
+
+        // 연마 줄의 기준 줄 (지금 있는 줄이면 현재 줄, 새로 열리는 줄이면 처음 열릴 때 값)
+        [[nodiscard]] Core::PhasePolishLine GetPolishBaseLine(const Core::PhasePolishPart& now, std::size_t lineIndex)
+        {
+            return lineIndex < now.m_lines.size() ? now.m_lines[lineIndex] : Core::MakeOpenedPolishLine(now.m_group);  // 범위 안이면 현재 줄
+        }
+
+        // 기준 줄로 되돌리는 선택지 글자
+        [[nodiscard]] std::wstring FormatPolishRestore(const Core::PhasePolishPart& now, std::size_t lineIndex, bool isSupporter)
+        {
+            return lineIndex < now.m_lines.size() ? std::wstring{ RESTORE_CHOICE } : std::format(OPENED_LINE_FORMAT, FormatPolishLine(GetPolishBaseLine(now, lineIndex), isSupporter));  // 새 줄이면 처음 값
         }
 
         // 각인 · 아크 그리드 카드 행 배치 (정보가 있는 묶음만, 묶음마다 제목 행 + 항목 행)
@@ -501,13 +524,13 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         return rows;  // 화면 행 반환
     }
 
-    std::vector<CombatListRow> CombatPhaseEditor::BuildPolishRows(const Core::PhaseCombatState& current, const Core::PhaseCombatState& target) const  // 연마 효과 카드 행
+    std::vector<CombatListRow> CombatPhaseEditor::BuildPolishRows(const Core::PhaseCombatState& current, const Core::PhaseCombatState& target, std::optional<std::size_t> partIndex) const  // 연마 효과 카드 행
     {
         std::vector<CombatListRow> rows;  // 화면 행
         if (!HasSamePolishShape(current, target)) return rows;  // 모양이 다르면 빈 목록 (있을 수 없는 상태)
 
-        const std::vector<RowRef> refs{ MapPolishRows(current) };  // 행 배치
-        if (refs.empty())  // 연마 줄이 하나도 없으면
+        const std::vector<RowRef> refs{ MapPolishRows(target, partIndex) };  // 행 배치 (목표에서 새로 열리는 줄까지)
+        if (refs.empty())  // 고른 장비가 없으면
         {
             rows.push_back(MakeInfoRow(std::wstring{ NO_POLISH_LABEL }, std::wstring{ NO_POLISH_CURRENT }, std::wstring{ EMPTY_TEXT }, false));  // 안내 행 하나
             return rows;  // 안내만 반환
@@ -517,24 +540,32 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         {
             const Core::PhasePolishPart& now{ current.m_polishParts[ref.m_owner] };   // 현재 부위
             const Core::PhasePolishPart& goal{ target.m_polishParts[ref.m_owner] };   // 목표 부위
+            if (ref.m_isBaseEffect)  // 기본 효과 행
+            {
+                rows.push_back(MakeValueRow(now.m_group == Data::PolishGroup::GROUP_WEAPON ? WEAPON_EFFECT_LABEL : ARMOR_EFFECT_LABEL, FormatBaseEffect(now, now), FormatBaseEffect(goal, now)));  // 묶음에 맞는 이름 · 현재 → 목표
+                if (goal.m_lines.empty()) rows.push_back(MakeInfoRow(std::wstring{ NO_LINE_LABEL }, std::wstring{ Data::HasPolishLines(goal.m_grade.has_value() ? Data::GEAR_GRADE_OPTIONS[*goal.m_grade].m_gradeName : std::string_view{ goal.m_gradeName }) ? NO_LINE_STAGE_TEXT : NO_LINE_GRADE_TEXT }, std::wstring{ EMPTY_TEXT }, false));  // 줄이 없는 이유
+                continue;  // 다음 행
+            }
             if (!ref.m_line.has_value())  // 제목 행
             {
-                rows.push_back(MakeHeaderRow(ToWide(now.m_type), std::format(POLISH_HEADER_FORMAT, now.m_stage, now.m_lines.size()), std::format(POLISH_HEADER_FORMAT, goal.m_stage, goal.m_lines.size())));  // 부위 · 단계 · 줄 수
+                rows.push_back(MakeHeaderRow(ToWide(now.m_type), FormatPolishHeader(now), FormatPolishHeader(goal)));  // 부위 · 단계 · 줄 수
                 continue;  // 다음 행
             }
 
             const std::size_t lineIndex{ *ref.m_line };  // 줄 번호
             const bool isSpecialLine{ Data::IsPolishSpecialLine(lineIndex) };  // 3 · 5번째 줄인지
-            const Core::PhasePolishLine& nowLine{ now.m_lines[lineIndex] };    // 현재 줄
+            const bool isOpened{ lineIndex >= now.m_lines.size() };  // 목표에서 새로 열리는 줄인지
+            const Core::PhasePolishLine nowLine{ GetPolishBaseLine(now, lineIndex) };   // 현재 줄 (새 줄이면 처음 열릴 때 값)
             const Core::PhasePolishLine& goalLine{ goal.m_lines[lineIndex] };  // 목표 줄
             const std::vector<PolishChoice> choices{ BuildPolishChoices(goal.m_group, isSpecialLine) };  // 이 줄의 번뜩임 선택지
 
             CombatListRow& row{ rows.emplace_back() };  // 줄 행 추가
             row.m_label = isSpecialLine ? std::format(SPECIAL_LINE_LABEL_FORMAT, lineIndex + LINE_NUMBER_BASE) : std::format(LINE_LABEL_FORMAT, lineIndex + LINE_NUMBER_BASE);  // "3줄 (특수)" · "1줄" (서식 글자는 컴파일 시간 상수여야 해서 서식마다 따로 부름)
-            row.m_current = FormatPolishLine(nowLine, current.m_isSupporter);  // 현재 줄 글자
+            row.m_current = isOpened ? std::wstring{ EMPTY_TEXT } : FormatPolishLine(nowLine, current.m_isSupporter);  // 현재 줄 글자 (아직 안 열린 줄이면 빈 칸)
             row.m_target = FormatPolishLine(goalLine, current.m_isSupporter);  // 목표 줄 글자
             row.m_kind = CombatRowKind::ROW_CHOICE;  // 선택 상자로 고름
             row.m_choices.emplace_back(RESTORE_CHOICE);  // 되돌리기 먼저
+            row.m_choices.front() = FormatPolishRestore(now, lineIndex, current.m_isSupporter);  // 새 줄이면 "처음 열릴 때 · 기본 공격력 +600"
             for (const PolishChoice& choice : choices) row.m_choices.push_back(choice.m_text);  // 번뜩임 선택지
             if (goalLine == nowLine) row.m_selectedChoice = RESTORE_CHOICE_INDEX;  // 현재와 같으면 되돌리기 칸
             else  // 바뀐 줄이면 같은 종류의 번뜩임 선택지
@@ -542,7 +573,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
                 const auto found{ std::ranges::find_if(choices, [&goalLine](const PolishChoice& choice) { return goalLine.m_kind.has_value() && choice.m_kind == *goalLine.m_kind; }) };  // 같은 종류 검색
                 if (found != choices.end()) row.m_selectedChoice = FIRST_CHOICE_INDEX + static_cast<std::size_t>(std::distance(choices.begin(), found));  // 되돌리기 칸 다음부터
             }
-            row.m_hasChange = goalLine != nowLine;  // 바뀐 줄 강조
+            row.m_hasChange = isOpened || goalLine != nowLine;  // 새 줄 · 바뀐 줄 강조
         }
         return rows;  // 화면 행 반환
     }
@@ -624,16 +655,6 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         std::size_t polishOther{};  // 계산 제외 연마 줄 수
         for (const Core::PhasePolishPart& part : current.m_polishParts) polishOther += static_cast<std::size_t>(std::ranges::count_if(part.m_lines, [&current](const Core::PhasePolishLine& line) { return !Core::IsPolishLineCounted(line, current.m_isSupporter); }));  // 부위마다 셈 (역할에 안 맞는 특수 효과 포함)
         rows.push_back(MakeInfoRow(std::wstring{ current.m_isSupporter ? POLISH_OTHER_SUPPORTER_LABEL : POLISH_OTHER_LABEL }, std::format(LINE_COUNT_FORMAT, polishOther), std::wstring{ EXCLUDED_TARGET }, false));  // 연마 줄 행
-
-        // 고대 장비의 연마 단계를 올렸으면 새로 생길 효과 줄은 넣지 않았다는 안내 (어떤 줄이 나올지 모름, 기본 효과 증가분은 계산함)
-        std::size_t raisedCount{};  // 단계를 올린 고대 부위 수
-        for (std::size_t index{}; index < current.m_polishParts.size() && index < target.m_polishParts.size(); ++index)  // 부위마다
-        {
-            const Core::PhasePolishPart& now{ current.m_polishParts[index] };  // 현재 부위
-            const bool hasPolishLines{ now.m_gradeName == Data::ANCIENT_GRADE_NAME || now.m_gradeName == Data::ESTHER_GRADE_NAME };  // 연마 효과 줄이 생기는 등급인지
-            if (hasPolishLines && target.m_polishParts[index].m_stage > now.m_stage) ++raisedCount;  // 고대 · 에스더이고 단계를 올렸으면 셈
-        }
-        if (raisedCount > 0) rows.push_back(MakeInfoRow(std::wstring{ POLISH_RAISE_LABEL }, std::format(PART_COUNT_FORMAT, raisedCount), std::wstring{ POLISH_RAISE_EXCLUDED_TARGET }, false));  // 올린 부위가 있을 때만 안내 행
 
         // 각인 종류 교체(영향 없음) · 코어 종류 교체(고르는 칸 없음) · 아크 패시브(화면에서 못 바꿔서 현재 = 목표 → 비율에서 지워짐) · 1부 요소
         rows.push_back(MakeInfoRow(std::wstring{ ENGRAVING_REPLACE_LABEL }, std::wstring{ EMPTY_TEXT }, std::wstring{ target.m_isSupporter ? ENGRAVING_REPLACE_TARGET : DEALER_ENGRAVING_REPLACE_TARGET }, false));  // 각인 교체 행
@@ -752,18 +773,19 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         return true;  // 바꿈
     }
 
-    bool CombatPhaseEditor::ApplyPolish(std::size_t row, const std::wstring& text, const Core::PhaseCombatState& current, Core::PhaseCombatState& target) const  // 연마 선택 반영
+    bool CombatPhaseEditor::ApplyPolish(std::size_t row, const std::wstring& text, const Core::PhaseCombatState& current, Core::PhaseCombatState& target, std::optional<std::size_t> polishPart) const  // 연마 선택 반영
     {
         if (!HasSamePolishShape(current, target)) return false;  // 모양이 다르면 반영하지 않음
-        const std::vector<RowRef> refs{ MapPolishRows(current) };  // 행 배치 (BuildPolishRows와 같음)
+        const std::vector<RowRef> refs{ MapPolishRows(target, polishPart) };  // 행 배치 (BuildPolishRows와 같음)
         if (row >= refs.size() || !refs[row].m_line.has_value()) return false;  // 범위 밖 · 제목 행 · 안내 행이면 무시
 
         const std::size_t partIndex{ refs[row].m_owner };  // 부위 번호
         const std::size_t lineIndex{ *refs[row].m_line };  // 줄 번호
         Core::PhasePolishPart& part{ target.m_polishParts[partIndex] };  // 목표 부위
-        if (text == RESTORE_CHOICE)  // 되돌리기
+        const Core::PhasePolishPart& now{ current.m_polishParts[partIndex] };  // 현재 부위
+        if (text == FormatPolishRestore(now, lineIndex, current.m_isSupporter))  // 되돌리기
         {
-            part.m_lines[lineIndex] = current.m_polishParts[partIndex].m_lines[lineIndex];  // 현재 줄로
+            part.m_lines[lineIndex] = GetPolishBaseLine(now, lineIndex);  // 현재 줄 또는 처음 열릴 때 값으로
             return true;  // 반영함
         }
 

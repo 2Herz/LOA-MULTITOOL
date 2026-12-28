@@ -9,7 +9,7 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
 {
     // 2부 목록형 카드 5개의 행 만들기 + 사용자가 고른 선택지를 목표에 반영 (화면 부품을 모름 → 행 글자만 만들어 줌)
     //   마력 주입 효과 카드: 슬롯마다 제목 행(위상 · 위상 기본 효과) + 줄 행(종류 · 등급 선택)
-    //   연마 효과 카드: 줄이 있는 부위마다 제목 행 + 줄 행(번뜩임 값으로 바꿔 보기)
+    //   연마 효과 카드: 장비 표에서 고른 부위의 제목 행 + 기본 효과 행 + 줄 행(번뜩임 값으로 바꿔 보기, 목표에서 새로 열리는 줄 포함)
     //   각인 · 아크 그리드 카드: 각인(각인서 단계 · 슬롯 레벨 선택) + 코어(등급 · 포인트 선택) + 역할에 맞는 젬 효과 3개(레벨 합 입력), 자료 범위 밖이면 계산 제외로 잠금
     //   계산 제외 카드: 전투력 영향을 확인하지 못했거나 화면에서 바꿀 수 없어 계산에 넣지 않은 효과 목록 (읽기 전용)
     //   계산 내역 카드: 주스탯 · 무기 공격력 · 기본 공격력 · 공격 증폭력 · 스킬 % (서포터는 지원 합) · 보석 · 각인 · 아크 그리드 · 연마 특수와 요소별 배율 (읽기 전용)
@@ -22,7 +22,7 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         [[nodiscard]] std::vector<CombatListRow> BuildEnchantRows(const Core::PhaseCombatState& current, const Core::PhaseCombatState& target) const;
 
         // 연마 효과 카드 행 (줄이 있는 부위가 없으면 안내 행 하나)
-        [[nodiscard]] std::vector<CombatListRow> BuildPolishRows(const Core::PhaseCombatState& current, const Core::PhaseCombatState& target) const;
+        [[nodiscard]] std::vector<CombatListRow> BuildPolishRows(const Core::PhaseCombatState& current, const Core::PhaseCombatState& target, std::optional<std::size_t> partIndex) const;  // partIndex = 고른 연마 부위 (없으면 안내 한 줄)
 
         // 각인 · 아크 그리드 카드 행 (정보가 하나도 없으면 안내 행 하나)
         [[nodiscard]] std::vector<CombatListRow> BuildSetupRows(const Core::PhaseCombatState& current, const Core::PhaseCombatState& target) const;  // 각인 · 아크 그리드 행 만들기 선언
@@ -40,6 +40,6 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         [[nodiscard]] bool ApplySetup(std::size_t row, const std::wstring& text, const Core::PhaseCombatState& current, Core::PhaseCombatState& target) const;  // 각인 · 아크 그리드 입력 반영 선언
 
         // 연마 줄 행에서 고른 선택지 글자 → 목표 반영 (바꿨으면 true)
-        [[nodiscard]] bool ApplyPolish(std::size_t row, const std::wstring& text, const Core::PhaseCombatState& current, Core::PhaseCombatState& target) const;
+        [[nodiscard]] bool ApplyPolish(std::size_t row, const std::wstring& text, const Core::PhaseCombatState& current, Core::PhaseCombatState& target, std::optional<std::size_t> partIndex) const;  // partIndex = 고른 연마 부위
     };
 }

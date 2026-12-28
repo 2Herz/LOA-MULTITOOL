@@ -246,6 +246,13 @@ namespace LostArkMultiTool::Views::InfusionCalculatorFormat  // 글자 형식 �
         return Core::TextEncoding::UTF8ToWide(PhaseData::GetEnchantKindName(shown));           // UTF-8 이름 → 화면 글자
     }
 
+    // 옵션 종류 → 짧은 이름 ("스위" · 서포터면 "스위 지원")
+    std::wstring GetShortKindName(PhaseData::EnchantKind kind, bool isSupporter)
+    {
+        const std::size_t index{ static_cast<std::size_t>(isSupporter ? Data::ToSupportKind(kind) : kind) };   // 보여 줄 종류 번호
+        return std::wstring{ index < SHORT_KIND_NAMES.size() ? SHORT_KIND_NAMES[index] : UNKNOWN_TEXT };        // 범위 밖이면 "?" (경계 검사)
+    }
+
     // 옵션 수치 → "+2.17%" · "+4,712"
     std::wstring FormatEnchantValue(PhaseData::EnchantKind kind, double value)
     {

@@ -198,6 +198,8 @@ export namespace LostArkMultiTool::Models::CombatPhaseData  // 2부 수치 데�
 
     // 극대화 · 가호와 따로 곱하는 특수 효과(숙련도 · 성흔)인지
     [[nodiscard]] bool IsPolishSecondSpecial(std::string_view name) noexcept;
+    [[nodiscard]] bool HasPolishLines(std::string_view gradeName) noexcept;                                    // 연마 효과 줄이 열리는 장비 등급인지 (고대 · 에스더, 연마 1단계마다 1줄)
+    [[nodiscard]] double GetPolishOpenValue(PolishGroup group) noexcept;                                      // 연마 줄이 처음 열릴 때의 기본 공격력 (무기 묶음 600 · 방어구 묶음 200, 효과 변환 전)
     [[nodiscard]] bool IsPolishSpecialLine(std::size_t lineIndex) noexcept;                                   // 0부터 센 줄 번호가 3 · 5번째(특수 효과) 줄인지
     // 번뜩임(최고 수치) 값 (그 줄 위치에 나올 수 없는 종류면 nullopt)
     [[nodiscard]] std::optional<double> GetPolishFlashValue(PolishGroup group, bool isSpecialLine, PolishKind kind) noexcept;

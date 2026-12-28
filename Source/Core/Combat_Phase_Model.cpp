@@ -233,6 +233,21 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
             return goalEffect * ToRate(goalPercent) - current.m_baseEffect * ToRate(current.m_basePercent);  // %까지 곱한 차이
         }
 
+        // 목표 등급 · 단계에 맞게 효과 줄 수를 맞춤 (고대 · 에스더는 1단계마다 1줄, 그 밖의 등급은 줄 없음)
+        void SyncPolishLines(PhasePolishPart& target, const PhasePolishPart& current)
+        {
+            const bool isUnchanged{ target.m_grade == current.m_grade && target.m_stage == current.m_stage };  // 등급 · 단계가 현재 그대로인지
+            const std::string_view gradeName{ target.m_grade.has_value() ? Data::GEAR_GRADE_OPTIONS[*target.m_grade].m_gradeName : std::string_view{ target.m_gradeName } };  // 목표 등급 이름
+            const std::size_t openedCount{ Data::HasPolishLines(gradeName) ? static_cast<std::size_t>(target.m_stage) : 0 };  // 열리는 줄 수
+            const std::size_t lineCount{ isUnchanged ? current.m_lines.size() : openedCount };  // 현재 그대로면 읽은 줄 수
+            if (target.m_lines.size() > lineCount) target.m_lines.erase(target.m_lines.begin() + static_cast<std::ptrdiff_t>(lineCount), target.m_lines.end());  // 닫히는 줄은 뺌
+            while (target.m_lines.size() < lineCount)  // 모자라면 채움
+            {
+                const std::size_t index{ target.m_lines.size() };  // 채울 줄 번호
+                target.m_lines.push_back(index < current.m_lines.size() ? current.m_lines[index] : MakeOpenedPolishLine(target.m_group));  // 지금 있는 줄이면 그 줄, 새로 열리면 처음 값
+            }
+        }
+
         // 딜러 각인 이름 → 비중
         [[nodiscard]] double GetEngravingWeight(std::string_view name) noexcept  // 각인 비중 조회
         {
@@ -618,12 +633,19 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
         return part.m_baseEffect > 0.0;  // 기본 효과를 읽었으면 가능
     }
 
+    PhasePolishLine MakeOpenedPolishLine(Data::PolishGroup group)  // 처음 열린 줄 만들기
+    {
+        constexpr Data::PolishKind OPEN_KIND{ Data::PolishKind::KIND_BASE_ATTACK };  // 처음엔 언제나 기본 공격력
+        return PhasePolishLine{ OPEN_KIND, Data::GetPolishOpenValue(group), Data::IsPolishPercentKind(OPEN_KIND), std::string{ Data::GetPolishKindName(OPEN_KIND) } };  // 종류 · 수치 · % 여부 · 이름
+    }
+
     void ApplyPolishStage(PhasePolishPart& target, const PhasePolishPart& current, int stage)  // 연마 단계 바꾸기
     {
         if (!IsPolishStageEditable(current)) return;  // 잠긴 부위는 그대로 둠
         const int clamped{ std::clamp(stage, Data::MIN_POLISH_STAGE, Data::MAX_POLISH_STAGE) };  // 단계 범위로 맞춤
         target.m_stage = clamped;  // 새 단계 기록
         target.m_effectIncrease = GetEffectIncrease(target, current);  // 목표 단계 · 목표 등급으로 증가분 다시 계산
+        SyncPolishLines(target, current);  // 효과 줄 수도 단계에 맞춤
     }
 
     bool IsGearGradeEditable(const PhasePolishPart& part) noexcept  // 목표 등급을 바꿀 수 있는지
@@ -636,6 +658,7 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
         if (!IsGearGradeEditable(current) || !Data::IsGearGradeAllowed(current.m_type, gradeIndex)) return;  // 잠긴 부위 · 범위 밖 번호 · 무기가 아닌 부위의 에스더는 무시
         target.m_grade = gradeIndex;  // 새 등급 기록
         target.m_effectIncrease = GetEffectIncrease(target, current);  // 목표 단계 · 목표 등급으로 증가분 다시 계산
+        SyncPolishLines(target, current);  // 효과 줄 수도 등급에 맞춤
     }
 
     bool ApplyEngraving(PhaseEngraving& engraving, int bookLevel, int slotLevel)  // 각인 목표 바꾸기

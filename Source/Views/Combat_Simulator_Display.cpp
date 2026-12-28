@@ -47,7 +47,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view GRADE_CHOICE_FORMAT{ L"{} ({})" };  // 목표 등급 선택지 서식 "유물 (1775)"
         constexpr std::wstring_view GRADE_CURRENT_SUFFIX{ L" · 현재" };  // 현재 등급 선택지 뒤 표시
         constexpr std::wstring_view GRADE_CHANGE_FORMAT{ L"{} → {}" };  // 목표 등급이 바뀐 아이템 칸 서식 "이름 → 고대 +3%"
-        constexpr std::wstring_view GRADE_HINT_FORMAT{ L"{} {} → {} · 재련 · 위상 · 마력 주입 · 연마 줄은 그대로 옮긴다고 봐요. 등급이 올라 새로 생기는 연마 줄은 넣지 않아요." };  // 고른 행 안내 서식
+        constexpr std::wstring_view GRADE_HINT_FORMAT{ L"{} {} → {} · 재련 · 위상 · 마력 주입 · 연마 줄은 그대로 옮긴다고 봐요. 고대부터는 연마 단계마다 효과 줄이 열려요." };  // 고른 행 안내 서식
         constexpr std::wstring_view GRADE_LOCKED_TEXT{ L"이 부위는 목표 등급을 고를 수 없어요. (빈 부위 · 기본 효과를 못 읽은 장비)" };  // 잠긴 행 안내
         constexpr std::wstring_view ESTHER_HINT_FORMAT{ L"{} {} → {} · 엘라 효과(+{:.0f}%)와 그 무기의 기본 무기 공격력으로 계산했어요. 재련 · 연마 단계와 연마 줄은 그대로 옮긴다고 봐요." };  // 목표가 에스더일 때 고른 행 안내 서식
         constexpr std::wstring_view GEM_KEEP_TEXT{ L"현재 유지" };  // 보석 현재 유지 선택지 글자

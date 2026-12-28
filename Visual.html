@@ -128,7 +128,7 @@
   <header>
     <div>
       <h1>로스트아크 멀티툴 구조도</h1>
-      <div class="sub">C++23 모듈 · v1.25.0 · Win32 + Direct3D 11 / Direct2D 자체 UI · Lost Ark Open API · 기준 2026-12-29</div>
+      <div class="sub">C++23 모듈 · v1.26.0 · Win32 + Direct3D 11 / Direct2D 자체 UI · Lost Ark Open API · 기준 2026-12-29</div>
     </div>
     <button class="theme-btn" id="themeBtn" type="button">테마 전환</button>
   </header>
@@ -1159,8 +1159,8 @@ const MODULES = [
   "cppImports": [
    "LostArkMultiTool.Models.CombatExtraState"
   ],
-  "lines": 209,
-  "cppLines": 373,
+  "lines": 211,
+  "cppLines": 386,
   "hasCpp": true,
   "filter": "2. 모델\\1. 데이터\\11. 전투력",
   "desc": "2부(12/23) 이후 수치가 공개 · 실측된 효과만 모은 표 (전투력 시뮬레이터 2부 상대 모델이 사용)",
@@ -1184,7 +1184,7 @@ const MODULES = [
    "LostArkMultiTool.Models.CombatPhaseData"
   ],
   "lines": 46,
-  "cppLines": 776,
+  "cppLines": 798,
   "hasCpp": true,
   "filter": "4. 뷰\\13. 전투력시뮬레이터",
   "desc": "2부 목록형 카드 5개의 행 만들기 + 사용자가 고른 선택지를 목표에 반영 (화면 부품을 모름 → 행 글자만 만들어 줌)",
@@ -1201,8 +1201,8 @@ const MODULES = [
    "LostArkMultiTool.Models.CombatPhaseData"
   ],
   "cppImports": [],
-  "lines": 262,
-  "cppLines": 691,
+  "lines": 265,
+  "cppLines": 714,
   "hasCpp": true,
   "filter": "1. 코어\\12. 전투력\\1. 계산기",
   "desc": "2부 전투력 시뮬레이터의 상대 모델 (2부 전투력 공식이 공개되지 않아서 절대값을 만들지 않음)",
@@ -1270,8 +1270,8 @@ const MODULES = [
    "LostArkMultiTool.Views.CombatSimulatorDisplay",
    "LostArkMultiTool.Views.CombatSimulatorTargets"
   ],
-  "lines": 128,
-  "cppLines": 268,
+  "lines": 131,
+  "cppLines": 269,
   "hasCpp": true,
   "filter": "1. 코어\\1. 기반\\7. 매니저\\2. 객체\\9. 전투력 시뮬레이터 매니저",
   "desc": "전투력 시뮬레이터 최상위 매니저 (2부: 캐릭터 무기고 조회 → 목표 슬롯 재련 · 위상 · 마력 주입 줄 · 연마 줄 · 보석 → 예상 전투력 추정)",
@@ -1322,7 +1322,7 @@ const MODULES = [
    "LostArkMultiTool.Models.CombatPhaseData"
   ],
   "lines": 23,
-  "cppLines": 242,
+  "cppLines": 243,
   "hasCpp": true,
   "filter": "1. 코어\\1. 기반\\7. 매니저\\2. 객체\\9. 전투력 시뮬레이터 매니저",
   "desc": "전투력 시뮬레이터 목표 상태 ↔ 저장 목표 변환 (상태 없음, 파일 · 화면은 모름)",
@@ -1347,7 +1347,7 @@ const MODULES = [
    "LostArkMultiTool.Views.Theme",
    "LostArkMultiTool.Views.UI.ControlHost"
   ],
-  "lines": 296,
+  "lines": 299,
   "cppLines": 950,
   "hasCpp": true,
   "filter": "4. 뷰\\13. 전투력시뮬레이터",
@@ -2259,6 +2259,7 @@ const MODULES = [
   "imports": [
    "LostArkMultiTool.Models.CombatPhaseData",
    "LostArkMultiTool.Services.InfusionCalculator",
+   "LostArkMultiTool.Services.InfusionCombination",
    "LostArkMultiTool.Views.InfusionCalculatorView"
   ],
   "cppImports": [
@@ -2267,7 +2268,7 @@ const MODULES = [
    "LostArkMultiTool.Models.InfusionData",
    "LostArkMultiTool.Views.InfusionCalculatorFormat"
   ],
-  "lines": 107,
+  "lines": 128,
   "cppLines": 300,
   "hasCpp": true,
   "filter": "1. 코어\\1. 기반\\7. 매니저\\2. 객체\\10. 마력 주입 계산기 매니저",
@@ -2296,8 +2297,8 @@ const MODULES = [
    "LostArkMultiTool.Core.TextEncoding",
    "LostArkMultiTool.Models.InfusionData"
   ],
-  "lines": 102,
-  "cppLines": 344,
+  "lines": 105,
+  "cppLines": 351,
   "hasCpp": true,
   "filter": "1. 코어\\1. 기반\\7. 매니저\\2. 객체\\10. 마력 주입 계산기 매니저",
   "desc": "마력 주입 계산기의 글자 만들기: 숫자(횟수 · 개수 · 골드 · 확률 · 기간) 형식, 옵션 이름, 화면 입력 ↔ 계산 입력 변환",
@@ -2316,6 +2317,7 @@ const MODULES = [
    "LostArkMultiTool.Models.CombatPhaseData",
    "LostArkMultiTool.Services.InfusionCalculator",
    "LostArkMultiTool.Services.InfusionCalculatorStore",
+   "LostArkMultiTool.Services.InfusionCombination",
    "LostArkMultiTool.Views.InfusionCalculatorDisplay",
    "LostArkMultiTool.Views.InfusionCalculatorView",
    "LostArkMultiTool.Views.MaterialPriceProvider"
@@ -2328,14 +2330,15 @@ const MODULES = [
    "LostArkMultiTool.Models.InfusionData",
    "LostArkMultiTool.Views.InfusionCalculatorFormat"
   ],
-  "lines": 110,
-  "cppLines": 323,
+  "lines": 124,
+  "cppLines": 327,
   "hasCpp": true,
   "filter": "1. 코어\\1. 기반\\7. 매니저\\2. 객체\\10. 마력 주입 계산기 매니저",
   "desc": "마력 주입 계산기 최상위 매니저 (위상 · 옵션 목표까지 주입 횟수 · 골드 · 마력핵 · 마력 제어기)",
   "types": [
    "InfusionCalculatorManager",
-   "KeptCharacter"
+   "KeptCharacter",
+   "CombinationState"
   ]
  },
  {
@@ -2381,8 +2384,8 @@ const MODULES = [
    "LostArkMultiTool.Views.UI.Control",
    "LostArkMultiTool.Views.UI.ControlHost"
   ],
-  "lines": 248,
-  "cppLines": 868,
+  "lines": 328,
+  "cppLines": 879,
   "hasCpp": true,
   "filter": "4. 뷰\\14. 마력주입계산기",
   "desc": "결과 숫자 (골드 = 히어로, 나머지 넷 = 히어로 띠 오른쪽 KPI)",
@@ -2393,8 +2396,29 @@ const MODULES = [
    "InfusionCostRow",
    "InfusionPartRow",
    "InfusionValueRow",
-   "InfusionCalculatorView",
-   "Panel"
+   "InfusionLineInput",
+   "InfusionLineResult"
+  ]
+ },
+ {
+  "file": "Infusion_Combination.ixx",
+  "module": "LostArkMultiTool.Services.InfusionCombination",
+  "imports": [
+   "LostArkMultiTool.Models.CombatPhaseData"
+  ],
+  "cppImports": [
+   "LostArkMultiTool.Models.InfusionData",
+   "LostArkMultiTool.Services.InfusionCalculator"
+  ],
+  "lines": 54,
+  "cppLines": 295,
+  "hasCpp": true,
+  "filter": "3. 서비스\\16. 마력주입\\1. 계산",
+  "desc": "마력 주입 조합별 기댓값 (상태 없는 함수 모음, 화면 · 저장과 무관 → 자체 검사에서 바로 부를 수 있음)",
+  "types": [
+   "LineGoal",
+   "CombinationChance",
+   "CombinationCost"
   ]
  },
  {
@@ -3927,7 +3951,7 @@ const MODULES = [
    "LostArkMultiTool.Core.SelfTest.Support"
   ],
   "lines": 15,
-  "cppLines": 123,
+  "cppLines": 124,
   "hasCpp": true,
   "filter": "1. 코어\\1. 기반\\4. 시간\\4. 자체검사",
   "desc": "데이터 자체 검사 (실행 파일에 --self-test 인자를 주면 화면 없이 실행 → build_all.bat이 빌드 직후 호출)",
@@ -3940,7 +3964,7 @@ const MODULES = [
    "LostArkMultiTool.Core.SelfTest.Support"
   ],
   "cppImports": [],
-  "lines": 124,
+  "lines": 125,
   "cppLines": 0,
   "hasCpp": false,
   "filter": "1. 코어\\1. 기반\\4. 시간\\4. 자체검사",

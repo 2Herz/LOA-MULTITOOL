@@ -192,13 +192,14 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
             const Core::PhaseCombatState state{ MakeLineState(isSupporter, { Core::PhasePolishLine{ SpecialData::PolishKind::KIND_MAIN_STAT, 100.0, false, "힘" },   // 늘 계산
                 Core::PhasePolishLine{ SpecialData::PolishKind::KIND_MAX_MANA, 1.0, false, "최대 마나" },   // 늘 제외
                 MakeSpecialLine("가호", SPECIAL_POINTS), MakeSpecialLine("극대화", SPECIAL_POINTS) }) };      // 서포터용 · 딜러용
-            const std::vector<Views::CombatListRow> rows{ editor.BuildPolishRows(state, state) };   // 연마 카드 행
+            const std::vector<Views::CombatListRow> rows{ editor.BuildPolishRows(state, state, 0) };   // 연마 카드 행
             const std::array<bool, 4> expected{ false, true, !isSupporter, isSupporter };   // 줄마다 제외 여부
-            bool isMatched{ rows.size() == expected.size() + 1 };   // 제목 행 + 줄
+            constexpr std::size_t FIRST_LINE_ROW{ 2 };   // 제목 행 · 기본 효과 행 다음이 첫 줄
+            bool isMatched{ rows.size() == expected.size() + FIRST_LINE_ROW };   // 제목 · 기본 효과 행 + 줄
             std::string detail;   // 실제
             for (std::size_t line{}; isMatched && line < expected.size(); ++line)   // 줄마다
             {
-                const bool isExcluded{ rows[line + 1].m_current.contains(EXCLUDED_MARK) };   // 표시 여부
+                const bool isExcluded{ rows[line + FIRST_LINE_ROW].m_current.contains(EXCLUDED_MARK) };   // 표시 여부
                 detail += std::format("{} ", isExcluded);   // 기록
                 isMatched = isExcluded == expected[line];   // 비교
             }
@@ -452,7 +453,9 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
             Core::ApplyPolishStage(stageFirst.m_polishParts[0], current.m_polishParts[0], testCase.m_toStage);   // 연마
             Core::ApplyGearGrade(stageFirst.m_polishParts[0], current.m_polishParts[0], testCase.m_toGrade);   // 등급
             const double increase{ gradeFirst.m_polishParts[0].m_effectIncrease };   // 증가분
-            const double ratio{ Core::CalculatePhaseCombat(std::nullopt, current, gradeFirst).m_totalRatio };   // 배율
+            Core::PhaseCombatState effectOnly{ gradeFirst };   // 기본 효과만 비교할 목표
+            effectOnly.m_polishParts[0].m_lines.clear();       // 새로 열리는 연마 줄은 따로 검사하므로 뺌
+            const double ratio{ Core::CalculatePhaseCombat(std::nullopt, current, effectOnly).m_totalRatio };   // 배율
             Core::PhaseCombatState back{ gradeFirst };   // 되돌리기
             Core::ApplyGearGrade(back.m_polishParts[0], current.m_polishParts[0], testCase.m_grade);   // 현재 등급
             Core::ApplyPolishStage(back.m_polishParts[0], current.m_polishParts[0], testCase.m_stage);   // 현재 단계

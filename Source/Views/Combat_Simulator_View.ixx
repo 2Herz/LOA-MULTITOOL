@@ -144,7 +144,7 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
 
     // 전투력 시뮬레이터 화면 구성 (상황판)
     // 위에서부터: 입력 줄 (캐릭터 · 조회 · 모든 보석 목표 · 상태) → 히어로 띠 → 배율 내역 한 줄
-    //   → 골드당 전투력 순위(가장 크게) | 보석 · 기량 → 장비 | 마력 주입 효과 → 연마 효과 | 각인 · 아크 그리드 → 계산 내역 → 계산 제외 → 추정 안내
+    //   → 골드당 전투력 순위(가장 크게) | 보석 · 기량 → 장비 | 연마 효과 → 마력 주입 효과 | 각인 · 아크 그리드 → 계산 내역 → 계산 제외 → 추정 안내
     //   두 칸이 안 들어가는 창이면 카드를 한 줄에 하나씩 쌓음, 창보다 길면 휠로 화면 전체를 스크롤
     // 부품 배치 · 표시 형식만 알고, 조회 · 계산 · 저장은 CombatSimulatorManager가 맡음
     // 프레임 갱신 · 입력 · 포커스 · 스크롤은 FinderViewBase가 맡음
@@ -158,6 +158,7 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         void SetOnSearch(std::function<void(const std::wstring& characterName)> onSearch);  // 조회 요청 알림 연결
         void SetOnGearCellEdited(std::function<void(std::size_t row, CombatGearColumn column, const std::wstring& text)> onGearCellEdited);  // 장비 칸 편집 알림 연결
         void SetOnGearGradeSelected(std::function<void(std::size_t row, std::size_t gradeIndex)> onGearGradeSelected);  // 장비 목표 등급 선택 알림 연결
+        void SetOnGearRowSelected(std::function<void(std::size_t row)> onGearRowSelected);  // 장비 표 행 선택 알림 연결
         void SetOnQualityChanged(std::function<void(const std::wstring& text)> onQualityChanged);  // 무기 품질 변경 알림 연결
         void SetOnGemTargetSelected(std::function<void(std::size_t index)> onGemTargetSelected);  // 보석 목표 선택 알림 연결
         void SetOnGemCellEdited(std::function<void(std::size_t row, const std::wstring& text)> onGemCellEdited);   // 목표 레벨 칸만
@@ -237,6 +238,7 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         void FillReadOnlyGrid(ListCard& card, float gridWidth);  // 읽기 전용 표: 열 너비 맞춤 + 긴 글자 줄바꿈 (내용 · 너비가 바뀌었을 때만)
         void SyncGearGrade();                         // 장비 표에서 고른 행에 맞춰 등급 선택 상자 · 안내 갱신
         void OnGearGradeChoice();                     // 등급 선택 상자에서 고름
+        void OnGearRowChanged();  // 장비 표에서 다른 행을 고름 → 등급 선택 상자 갱신 · 알림
         void SyncCardEditor(std::size_t cardIndex);   // 선택한 행에 맞춰 선택 상자 · 안내 갱신
         void OnCardChoice(std::size_t cardIndex);     // 선택 상자에서 고름
 
@@ -286,6 +288,7 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         std::function<void(const std::wstring&)> m_onSearch;  // 조회 알림 콜백
         std::function<void(std::size_t, CombatGearColumn, const std::wstring&)> m_onGearCellEdited;  // 장비 칸 편집 알림 콜백
         std::function<void(std::size_t, std::size_t)> m_onGearGradeSelected;  // 장비 목표 등급 선택 알림 콜백 (행 · 등급 칸 번호)
+        std::function<void(std::size_t)> m_onGearRowSelected;  // 장비 표 행 선택 알림 콜백
         std::function<void(const std::wstring&)> m_onQualityChanged;  // 무기 품질 변경 알림 콜백
         std::function<void(std::size_t)> m_onGemTargetSelected;  // 보석 목표 선택 알림 콜백
         std::function<void(std::size_t, const std::wstring&)> m_onGemCellEdited;  // 보석 칸 편집 알림 콜백

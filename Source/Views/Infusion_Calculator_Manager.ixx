@@ -9,6 +9,7 @@ import LostArkMultiTool.Core.ToolManager;  // 탭 매니저 인터페이스 가�
 import LostArkMultiTool.Models.CharacterArmory;   // 캐릭터 무기고 (조회 결과)
 import LostArkMultiTool.Models.CombatPhaseData;   // 슬롯 묶음 (보구 · 장신구)
 import LostArkMultiTool.Services.InfusionCalculator;       // 계산 입력 · 결과
+import LostArkMultiTool.Services.InfusionCombination;      // 줄별 기댓값 결과
 import LostArkMultiTool.Services.InfusionCalculatorStore;  // 입력 저장소 (InfusionCalculatorData.json)
 import LostArkMultiTool.Views.InfusionCalculatorDisplay;   // 부위 하나의 모양 (InfusionArmoryPart) · 화면 글자 만들기
 import LostArkMultiTool.Views.InfusionCalculatorView;      // 화면
@@ -66,6 +67,8 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         void Recalculate();       // 계산 → 모든 화면 갱신
         void RefreshPriceState(); // 시세 갱신 중 · 시세 번호 확인 (바뀌면 다시 계산)
         void ShowResults(const std::array<std::optional<double>, Services::InfusionCalculator::GROUP_COUNT>& prices);   // 계산 결과 → 글자(InfusionCalculatorDisplay) → 화면
+        void ShowCombinations();  // 줄별 기댓값 · 등급 조합 표 (고른 옵션 · 변성이 그대로면 보관한 결과로 글자만 다시)
+        void OnGradeRowSelected(std::size_t row);   // 등급 조합 표에서 행을 고름 → 위 수치 목록도 그 등급으로
         void SaveData();          // 저장 (실패하면 안내)
         [[nodiscard]] std::optional<double> FindCorePrice(Models::CombatPhaseData::EnchantGroup group) const;   // 그 묶음 마력핵 시세 (없으면 nullopt)
 
@@ -100,6 +103,17 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         Services::InfusionCalculator::InfusionRequest m_request;      // 지금 공통 입력 (범위 안으로 맞춘 값)
         Services::InfusionCalculator::InfusionPlan m_plan;            // 수동 입력 결과 (부위당, 캐릭터 기준이면 옵션 확률 카드에도 씀)
         Services::InfusionCalculator::InfusionCost m_cost;            // 수동 입력 비용 (부위 수 · 시세 반영)
+
+        // 고른 옵션들의 등급 조합 보관 (수치 · 시세 · 서포터가 바뀔 때는 다시 계산하지 않음)
+        struct CombinationState
+        {
+            std::vector<std::size_t> m_kinds;   // 고른 옵션 종류 (정렬, 상관없음은 뺌)
+            int m_transmuteCount{};             // 계산한 변성 최대 횟수
+            std::vector<std::vector<Services::InfusionCombination::LineGoal>> m_gradeGoals;    // 줄별 등급 조합
+            std::vector<Services::InfusionCombination::CombinationChance> m_gradeChances;      // 조합마다 결과 (m_gradeGoals와 같은 순서)
+            std::optional<std::size_t> m_selectedRow;   // 지금 고른 등급 조합 행 (고른 옵션이 없으면 nullopt)
+        };
+        CombinationState m_combinations;                              // 등급 조합 결과
         std::optional<double> m_corePrice;                            // 수동 부위 종류의 마력핵 시세
         std::uint64_t m_priceRevision{};                              // 마지막으로 읽은 시세 번호
         bool m_isPriceRefreshing{};                                   // 마지막으로 본 시세 갱신 중 여부
