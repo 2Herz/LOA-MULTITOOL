@@ -140,7 +140,7 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
             const Core::PhaseCombatState current{ MakeLineState(isSupporter, { Core::PhasePolishLine{ SpecialData::PolishKind::KIND_MAX_MANA, 0.0, false, "최대 마나" },   // 첫 줄
                 Core::PhasePolishLine{ SpecialData::PolishKind::KIND_MAX_MANA, 0.0, false, "최대 마나" }, Core::PhasePolishLine{ SpecialData::PolishKind::KIND_MAX_MANA, 0.0, false, "최대 마나" } }) };   // 둘째 · 셋째 줄
             Core::PhaseCombatState target{ current };   // 목표
-            const bool isApplied{ Core::ApplyPolishFlash(target.m_polishParts[0], SPECIAL_LINE, SpecialData::PolishKind::KIND_SPECIAL) };   // 3번째 줄 → 특수
+            const bool isApplied{ Core::ApplyPolishFlash(target.m_polishParts[0], SPECIAL_LINE, SpecialData::PolishKind::KIND_SPECIAL, isSupporter) };   // 3번째 줄 → 특수
             Services::CombatSimulatorSettings settings;            // 빈 설정
             settings.m_phase.m_characterName = "테스트";           // 가짜 이름
             Views::StoreTargets(current, target, settings.m_phase);   // 목표 기록

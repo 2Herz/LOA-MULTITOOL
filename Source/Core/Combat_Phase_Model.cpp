@@ -244,7 +244,7 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
             while (target.m_lines.size() < lineCount)  // 모자라면 채움
             {
                 const std::size_t index{ target.m_lines.size() };  // 채울 줄 번호
-                target.m_lines.push_back(index < current.m_lines.size() ? current.m_lines[index] : MakeOpenedPolishLine(target.m_group));  // 지금 있는 줄이면 그 줄, 새로 열리면 처음 값
+                target.m_lines.push_back(index < current.m_lines.size() ? current.m_lines[index] : MakeOpenedPolishLine());  // 지금 있는 줄이면 그 줄, 새로 열리면 확률 평균 줄
             }
         }
 
@@ -471,8 +471,19 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
         for (const PhasePolishPart& part : state.m_polishParts)  // 부위마다
         {
             (part.m_group == Data::PolishGroup::GROUP_WEAPON ? baseWeaponAttack : measure.m_mainStat) += part.m_effectIncrease;  // 증가분은 묶음에 맞는 합에 더함 (현재 단계 · 등급이면 0)
-            for (const PhasePolishLine& line : part.m_lines)  // 줄마다
+            for (std::size_t lineIndex{}; lineIndex < part.m_lines.size(); ++lineIndex)  // 줄마다
             {
+                const PhasePolishLine& line{ part.m_lines[lineIndex] };  // 연마 줄
+                if (line.m_isAverage)  // 아직 안 연 줄이면 공식 확률 평균을 더함
+                {
+                    const Data::PolishAverage average{ Data::GetPolishAverage(part.m_group, Data::IsPolishSpecialLine(lineIndex)) };  // 줄 위치에 맞는 평균
+                    measure.m_weaponAttackPercent += average.m_weaponPercent;  // 무기 공격력 % 합
+                    measure.m_flatBaseAttack += average.m_baseAttack;  // 기본 공격력 합
+                    measure.m_mainStat += average.m_mainStat;  // 주스탯 합
+                    measure.m_polishSpecial += average.m_special;  // 특수 효과 점수 합
+                    (Data::IsPolishSecondSpecial(Data::GetPolishSpecialName(part.m_type, state.m_isSupporter)) ? secondSpecial : firstSpecial) += average.m_special;  // 부위에 맞는 특수 효과
+                    continue;  // 다음 줄로
+                }
                 if (!IsPolishLineCounted(line, state.m_isSupporter)) continue;  // 계산 제외 줄은 건너뜀 (역할에 안 맞는 특수 효과 포함)
                 switch (*line.m_kind)  // 종류별로 더할 곳
                 {
@@ -606,7 +617,7 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
         line.m_name = std::string{ Data::GetEnchantKindName(kind) };  // 화면 이름
     }
 
-    bool ApplyPolishFlash(PhasePolishPart& part, std::size_t lineIndex, Data::PolishKind kind)  // 연마 줄을 번뜩임 값으로 바꾸기
+    bool ApplyPolishFlash(PhasePolishPart& part, std::size_t lineIndex, Data::PolishKind kind, bool isSupporter)  // 연마 줄을 번뜩임 값으로 바꾸기
     {
         if (lineIndex >= part.m_lines.size()) return false;  // 범위 밖 줄은 무시 (경계 검사)
         const std::optional<double> flash{ Data::GetPolishFlashValue(part.m_group, Data::IsPolishSpecialLine(lineIndex), kind) };  // 그 줄 위치의 번뜩임 값
@@ -616,7 +627,8 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
         line.m_kind = kind;  // 종류
         line.m_value = *flash;  // 번뜩임 값
         line.m_isPercent = Data::IsPolishPercentKind(kind);  // % 여부
-        line.m_name = std::string{ Data::GetPolishKindName(kind) };  // 화면 이름
+        line.m_name = std::string{ kind == Data::PolishKind::KIND_SPECIAL ? Data::GetPolishSpecialName(part.m_type, isSupporter) : Data::GetPolishKindName(kind) };  // 화면 이름 (특수 효과는 부위 · 역할에 맞게)
+        line.m_isAverage = false;  // 고른 값으로 계산
         return true;  // 바꿈
     }
 
@@ -633,10 +645,11 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
         return part.m_baseEffect > 0.0;  // 기본 효과를 읽었으면 가능
     }
 
-    PhasePolishLine MakeOpenedPolishLine(Data::PolishGroup group)  // 처음 열린 줄 만들기
+    PhasePolishLine MakeOpenedPolishLine()  // 새로 열린 줄 만들기
     {
-        constexpr Data::PolishKind OPEN_KIND{ Data::PolishKind::KIND_BASE_ATTACK };  // 처음엔 언제나 기본 공격력
-        return PhasePolishLine{ OPEN_KIND, Data::GetPolishOpenValue(group), Data::IsPolishPercentKind(OPEN_KIND), std::string{ Data::GetPolishKindName(OPEN_KIND) } };  // 종류 · 수치 · % 여부 · 이름
+        PhasePolishLine line;  // 종류 · 수치가 없는 줄
+        line.m_isAverage = true;  // 공식 확률 평균으로 계산
+        return line;  // 줄 반환
     }
 
     void ApplyPolishStage(PhasePolishPart& target, const PhasePolishPart& current, int stage)  // 연마 단계 바꾸기
@@ -707,6 +720,7 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
 
     bool IsPolishLineCounted(const PhasePolishLine& line, bool isSupporter) noexcept  // 연마 줄을 계산에 넣는지
     {
+        if (line.m_isAverage) return true;  // 확률 평균 줄은 늘 계산
         if (!line.m_kind.has_value() || !Data::IsPolishDamageKind(*line.m_kind)) return false;  // 모르는 효과 · 배율에 안 넣는 종류는 제외
         return *line.m_kind != Data::PolishKind::KIND_SPECIAL || Data::IsPolishSpecialForRole(line.m_name, isSupporter);  // 특수 효과는 역할에 맞을 때만
     }

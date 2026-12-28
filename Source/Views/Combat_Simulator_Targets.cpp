@@ -155,7 +155,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             {
                 const auto found{ std::ranges::find(POLISH_KIND_KEYS, std::string_view{ saved.m_lines[line] }) };  // 종류 키 찾기
                 if (found == POLISH_KIND_KEYS.end()) continue;  // 빈 키 · 모르는 키 = 현재 유지
-                (void)Core::ApplyPolishFlash(part, line, static_cast<Data::PolishKind>(std::distance(POLISH_KIND_KEYS.begin(), found)));  // 번뜩임 값으로 (그 줄에 나올 수 없으면 그대로)
+                (void)Core::ApplyPolishFlash(part, line, static_cast<Data::PolishKind>(std::distance(POLISH_KIND_KEYS.begin(), found)), target.m_isSupporter);  // 번뜩임 값으로 (그 줄에 나올 수 없으면 그대로)
             }
         }
 
@@ -220,7 +220,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             }
             for (std::size_t line{}; line < goal.m_lines.size(); ++line)  // 줄마다 (목표에서 새로 열린 줄까지)
             {
-                const Core::PhasePolishLine nowLine{ line < now.m_lines.size() ? now.m_lines[line] : Core::MakeOpenedPolishLine(now.m_group) };  // 현재 줄 (새 줄이면 처음 열릴 때 값)
+                const Core::PhasePolishLine nowLine{ line < now.m_lines.size() ? now.m_lines[line] : Core::MakeOpenedPolishLine() };  // 현재 줄 (새 줄이면 공식 확률 평균)
                 const Core::PhasePolishLine& goalLine{ goal.m_lines[line] };  // 목표 줄
                 const bool isChanged{ goalLine != nowLine && goalLine.m_kind.has_value() };  // 바뀐 줄인지
                 const std::size_t kindIndex{ isChanged ? static_cast<std::size_t>(*goalLine.m_kind) : POLISH_KIND_KEYS.size() };  // 종류 번호 (안 바뀌면 범위 밖)

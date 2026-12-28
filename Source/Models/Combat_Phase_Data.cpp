@@ -93,7 +93,38 @@ namespace LostArkMultiTool::Models::CombatPhaseData  // 2부 수치 데이터 �
             } },
         } };
 
-        constexpr std::array<double, POLISH_GROUP_COUNT> POLISH_OPEN_VALUES{ 600.0, 200.0 };   // 줄이 처음 열릴 때의 기본 공격력 (무기 묶음 · 방어구 묶음, 공식 API 고대 장비로 확인)
+        // ===== 연마 줄 공식 확률 (2026-12-23 확률 정보, 계산에 들어가는 종류만) =====
+        constexpr double FLASH_CHANCE{ 0.05 };        // 번뜩임(최고 수치)이 될 확률
+        constexpr int POLISH_VALUE_STEPS{ 5 };        // 하급 ~ 상급 구간을 나누는 수 (경계값 6개가 같은 확률)
+        constexpr double PERCENT_VALUE_UNIT{ 100.0 };   // % 수치는 소수 셋째 자리에서 버림 (0.01 단위)
+        constexpr double PLAIN_VALUE_UNIT{ 1.0 };     // 그 밖의 수치는 소수 첫째 자리에서 버림 (1 단위)
+        constexpr double TRUNCATE_MARGIN{ 1e-6 };     // 버릴 때 실수 오차를 막는 여유
+
+        struct PolishRoll   // 연마 종류 하나의 등장 확률과 수치 범위
+        {
+            double m_chance{};   // 등장 확률 (0이면 그 줄에 안 나옴)
+            double m_low{};      // 하급 수치
+            double m_high{};     // 상급 수치
+        };
+
+        struct PolishRollLine   // 줄 위치 하나의 계산되는 종류들
+        {
+            PolishRoll m_weaponPercent;   // 무기 공격력 %
+            PolishRoll m_baseAttack;      // 기본 공격력
+            PolishRoll m_mainStat;        // 힘 · 민첩 · 지능
+            PolishRoll m_special;         // 특수 효과
+        };
+
+        constexpr std::array<std::array<PolishRollLine, POLISH_LINE_KIND_COUNT>, POLISH_GROUP_COUNT> POLISH_ROLLS{ {   // [묶음][줄 위치]
+            { {   // 무기 · 완갑 · 성물 · 인장
+                { { 0.05, 0.30, 0.60 }, { 0.08, 600.0, 1200.0 }, { 0.12, 3900.0, 7800.0 }, {} },   // 1 · 2 · 4번째 줄
+                { { 0.08, 0.40, 0.80 }, { 0.12, 600.0, 1200.0 }, {}, { 0.05, 15.0, 30.0 } },       // 3 · 5번째 줄
+            } },
+            { {   // 방어구 · 장신구 · 팔찌
+                { { 0.05, 0.10, 0.20 }, { 0.08, 200.0, 400.0 }, { 0.12, 1300.0, 2600.0 }, {} },    // 1 · 2 · 4번째 줄
+                { { 0.08, 0.13, 0.26 }, { 0.12, 200.0, 400.0 }, {}, { 0.05, 5.0, 10.0 } },         // 3 · 5번째 줄
+            } },
+        } };
 
         // ===== 이름 =====
         constexpr std::array<std::string_view, ENCHANT_KIND_COUNT> ENCHANT_KIND_NAMES{   // 마력 주입 종류 화면 이름 (EnchantKind 순서)
@@ -357,10 +388,32 @@ namespace LostArkMultiTool::Models::CombatPhaseData  // 2부 수치 데이터 �
         return gradeName == ANCIENT_GRADE_NAME || gradeName == ESTHER_GRADE_NAME;  // 고대 · 에스더만
     }
 
-    double GetPolishOpenValue(PolishGroup group) noexcept  // 처음 열린 줄의 기본 공격력
+    PolishAverage GetPolishAverage(PolishGroup group, bool isSpecialLine) noexcept  // 새 줄의 공식 확률 평균
     {
-        const std::size_t index{ static_cast<std::size_t>(group) };  // 묶음 번호
-        return index < POLISH_OPEN_VALUES.size() ? POLISH_OPEN_VALUES[index] : 0.0;  // 범위 밖이면 0 (경계 검사)
+        const std::size_t groupIndex{ static_cast<std::size_t>(group) };  // 묶음 번호
+        if (groupIndex >= POLISH_GROUP_COUNT) return {};  // 범위 밖이면 0 (경계 검사)
+        const std::size_t lineIndex{ isSpecialLine ? POLISH_SPECIAL_LINE : POLISH_NORMAL_LINE };  // 줄 위치 번호
+        const PolishRollLine& rolls{ POLISH_ROLLS[groupIndex][lineIndex] };  // 등장 확률 · 수치 범위
+        const auto average{ [groupIndex, lineIndex](const PolishRoll& roll, PolishKind kind) noexcept  // 종류 하나의 평균
+        {
+            if (roll.m_chance <= 0.0) return 0.0;  // 그 줄에 안 나오는 종류
+            const double unit{ IsPolishPercentKind(kind) ? PERCENT_VALUE_UNIT : PLAIN_VALUE_UNIT };  // 버림 단위
+            double sum{};  // 경계값 합
+            for (int step{}; step <= POLISH_VALUE_STEPS; ++step)  // 하급부터 상급까지 경계값마다
+            {
+                sum += std::floor((roll.m_low + (roll.m_high - roll.m_low) * step / POLISH_VALUE_STEPS) * unit + TRUNCATE_MARGIN) / unit;  // 버림한 수치
+            }
+            const double flash{ POLISH_FLASH_VALUES[groupIndex][lineIndex][static_cast<std::size_t>(kind)] };  // 번뜩임 수치
+            return roll.m_chance * ((1.0 - FLASH_CHANCE) * sum / (POLISH_VALUE_STEPS + 1) + FLASH_CHANCE * flash);  // 등장 확률 × 평균 수치
+        } };
+        return PolishAverage{ average(rolls.m_weaponPercent, PolishKind::KIND_WEAPON_ATTACK_PERCENT), average(rolls.m_baseAttack, PolishKind::KIND_BASE_ATTACK),  // 무기 공격력 % · 기본 공격력
+            average(rolls.m_mainStat, PolishKind::KIND_MAIN_STAT), average(rolls.m_special, PolishKind::KIND_SPECIAL) };  // 힘민지 · 특수 효과
+    }
+
+    std::string_view GetPolishSpecialName(std::string_view type, bool isSupporter) noexcept  // 부위 · 역할에 맞는 특수 효과 이름
+    {
+        const bool isSecond{ std::ranges::contains(ACCESSORY_TYPES, type) || std::ranges::contains(RELIC_TYPES, type) };  // 장신구 · 팔찌 · 보구인지
+        return (isSupporter ? SUPPORTER_SPECIAL_TEXTS : DEALER_SPECIAL_TEXTS)[isSecond ? 1 : 0];  // 무기 · 방어구는 극대화/가호, 나머지는 숙련도/성흔
     }
 
     bool IsPolishSpecialLine(std::size_t lineIndex) noexcept  // 3 · 5번째 줄인지

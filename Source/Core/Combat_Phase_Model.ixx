@@ -69,6 +69,7 @@ export namespace LostArkMultiTool::Core  // 코어 네임스페이스 내보내�
         double m_value{};                                           // 수치 (% 효과는 0.30 = 0.30%)
         bool m_isPercent{};                                         // 퍼센트 효과인지
         std::string m_name;                                         // 툴팁 효과 이름 (UTF-8, 특수 효과는 이 이름으로 역할에 맞는지 구분)
+        bool m_isAverage{};                                         // 아직 안 연 줄이라 공식 확률 평균으로 계산하는지 (참이면 종류 · 수치는 비어 있음)
 
         [[nodiscard]] bool operator==(const PhasePolishLine& other) const = default;  // 모든 멤버가 같으면 같은 줄 (기본 비교 연산)
     };
@@ -219,8 +220,8 @@ export namespace LostArkMultiTool::Core  // 코어 네임스페이스 내보내�
     // 마력 주입 줄 하나를 종류 · 등급으로 바꾸기 (수치 = 슬롯 위상의 표 값, 줄 번호가 범위 밖이면 그대로)
     void ApplyEnchantLine(PhaseSlot& slot, std::size_t lineIndex, Models::CombatPhaseData::EnchantKind kind, Models::CombatPhaseData::EnchantGrade grade);
 
-    // 연마 줄 하나를 종류의 번뜩임 값으로 바꾸기 (그 줄 위치에 나올 수 없는 종류 · 범위 밖 줄이면 그대로, 바꿨으면 true)
-    bool ApplyPolishFlash(PhasePolishPart& part, std::size_t lineIndex, Models::CombatPhaseData::PolishKind kind);
+    // 연마 줄 하나를 종류의 번뜩임 값으로 바꾸기 (특수 효과 이름은 부위 · 역할에 맞춤, 그 줄 위치에 나올 수 없는 종류 · 범위 밖 줄이면 그대로, 바꿨으면 true)
+    bool ApplyPolishFlash(PhasePolishPart& part, std::size_t lineIndex, Models::CombatPhaseData::PolishKind kind, bool isSupporter);
 
     // 슬롯 재련 단계 바꾸기 (0 ~ 25로 맞춤, 현재 단계와 같으면 현재 부위 그대로 · 다르면 공격 증폭력을 표 값으로)
     void ApplyRefineStage(PhaseRefinePart& target, const PhaseRefinePart& current, int stage);
@@ -228,8 +229,8 @@ export namespace LostArkMultiTool::Core  // 코어 네임스페이스 내보내�
     // 목표 연마 단계를 바꿀 수 있는 부위인지 (기본 효과를 읽은 부위)
     [[nodiscard]] bool IsPolishStageEditable(const PhasePolishPart& part) noexcept;  // 연마 단계 편집 가능 확인 함수 선언
 
-    // 연마 줄이 처음 열렸을 때의 줄 (효과 변환 전: 기본 공격력 +600 / +200)
-    [[nodiscard]] PhasePolishLine MakeOpenedPolishLine(Models::CombatPhaseData::PolishGroup group);  // 처음 열린 줄 만들기 함수 선언
+    // 새로 열리는 연마 줄 (무엇이 나올지 모르므로 공식 확률 평균으로 계산)
+    [[nodiscard]] PhasePolishLine MakeOpenedPolishLine();  // 새로 열린 줄 만들기 함수 선언
 
     // 연마 단계 바꾸기 (0 ~ 5로 맞춤, 현재 단계와 같으면 증가분도 현재 그대로 · 다르면 기본 효과 증가분을 계산, 고대 · 에스더면 단계 수만큼 효과 줄을 맞춤 · 잠긴 부위면 무시)
     void ApplyPolishStage(PhasePolishPart& target, const PhasePolishPart& current, int stage);  // 연마 목표 함수 선언

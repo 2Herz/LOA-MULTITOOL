@@ -131,6 +131,7 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
 
         // 연마 무기 공격력 %는 늘어난 무기 공격력에도 곱함
         constexpr double WEAPON_PERCENT{ 3.0 };          // 무기 공격력 % 줄
+        constexpr double OPENED_PERCENT{ 0.14805 };      // 새로 열린 2 ~ 5번째 줄의 확률 평균 합 (0.023625 × 2 + 0.0504 × 2)
         constexpr double PERCENT_SCALE{ 100.0 };         // % → 비율
         constexpr double ATTACK_TOLERANCE{ 1e-6 };       // 공격력 비교 오차
         Core::PhasePolishPart lined{ weapon.m_polishParts[0] };   // 줄 있는 무기
@@ -138,8 +139,8 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         lined.m_lines.push_back(Core::PhasePolishLine{ PolishData::PolishKind::KIND_WEAPON_ATTACK_PERCENT, WEAPON_PERCENT, true, "무기 공격력" });   // 3% 줄
         const Core::PhaseCombatState percent{ MakePolishState(lined, MAIN_STAT_SUM, WEAPON_EFFECT) };   // 상태
         const Core::PhaseMeasure percentUp{ Core::MeasurePhaseState(RaisePolish(percent, PolishData::MAX_POLISH_STAGE)) };   // 5단계 측정
-        const double expectedAttack{ WEAPON_UP_EFFECT * (1.0 + WEAPON_PERCENT / PERCENT_SCALE) };   // 130516 × 1.03
-        reporter.Check(isNear(percentUp.m_weaponAttack, expectedAttack, ATTACK_TOLERANCE), "2부 연마 · 무기 공격력 %는 늘어난 기본 효과에도 곱함 (130516 × 1.03)",   // 늘어난 무기 공격력에도 % 적용
+        const double expectedAttack{ WEAPON_UP_EFFECT * (1.0 + (WEAPON_PERCENT + OPENED_PERCENT) / PERCENT_SCALE) };   // 130516 × 1.0314805
+        reporter.Check(isNear(percentUp.m_weaponAttack, expectedAttack, ATTACK_TOLERANCE), "2부 연마 · 무기 공격력 %는 늘어난 기본 효과에도 곱함 (130516 × 1.0314805, 새 줄 평균 포함)",   // 늘어난 무기 공격력에도 % 적용
             std::format("{:.2f} · 기대 {:.2f}", percentUp.m_weaponAttack, expectedAttack));   // 결과
 
         // 저장 → 복원: 5단계 · 0단계
@@ -236,8 +237,8 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         reporter.Check(!current.m_polishParts.empty() && matchedCount == current.m_polishParts.size() && emptyRows.size() == 1,   // 부위마다 · 안내
             "2부 연마 카드 · 고른 장비 하나만 나옴 (유물이면 줄이 없는 이유, 안 고르면 안내 한 줄)", std::format("부위 {} · 맞음 {} · 안내 {}", current.m_polishParts.size(), matchedCount, emptyRows.size()));   // 결과
 
-        struct OpenCase { std::string_view m_type; double m_effect; double m_openValue; };   // 부위 · 기본 효과 · 처음 열릴 때 기본 공격력
-        for (const OpenCase& testCase : { OpenCase{ "무기", WEAPON_EFFECT, 600.0 }, OpenCase{ "상의", TOP_EFFECT, 200.0 } })   // 두 묶음
+        struct OpenCase { std::string_view m_type; double m_effect; double m_baseAttack; double m_weaponPercent; double m_special; std::wstring_view m_name; };   // 부위 · 기본 효과 · 3줄 평균 합(기본 공격력 · 무기 공격력 % · 특수) · 특수 이름
+        for (const OpenCase& testCase : { OpenCase{ "무기", WEAPON_EFFECT, 264.6, 0.09765, 1.18125, L"극대화" }, OpenCase{ "상의", TOP_EFFECT, 88.2, 0.0319166667, 0.39375, L"극대화" }, OpenCase{ "인장", WEAPON_EFFECT, 264.6, 0.09765, 1.18125, L"숙련도" }, OpenCase{ "목걸이", TOP_EFFECT, 88.2, 0.0319166667, 0.39375, L"숙련도" } })   // 네 묶음 (공식 확률표로 따로 계산한 값)
         {
             const Core::PhaseCombatState relic{ MakePolishState(MakePolishPart(testCase.m_type, WEAPON_STAGE, testCase.m_effect), MAIN_STAT_SUM, WEAPON_EFFECT) };   // 유물 2단계
             Core::PhaseCombatState now{ relic };                                             // 등급을 아는 현재
@@ -249,20 +250,25 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
             Core::ApplyPolishStage(goal.m_polishParts[0], now.m_polishParts[0], TOP_STAGE);  // 3단계 = 3줄
             const std::vector<Core::PhasePolishLine>& opened{ goal.m_polishParts[0].m_lines };   // 열린 줄
             const bool isOpened{ gradeLines == static_cast<std::size_t>(WEAPON_STAGE) && opened.size() == static_cast<std::size_t>(TOP_STAGE)   // 단계 수 = 줄 수
-                && std::ranges::all_of(opened, [&testCase](const Core::PhasePolishLine& line) { return line.m_kind == PolishData::PolishKind::KIND_BASE_ATTACK && line.m_value == testCase.m_openValue; }) };   // 기본 공격력
-            const double flatDifference{ Core::MeasurePhaseState(goal).m_flatBaseAttack - Core::MeasurePhaseState(now).m_flatBaseAttack };   // 늘어난 기본 공격력
-            reporter.Check(isOpened && std::abs(flatDifference - testCase.m_openValue * TOP_STAGE) < POLISH_RATIO_TOLERANCE, std::format("2부 연마 줄 · {} 유물 2단계 → 고대 3단계 = 기본 공격력 +{} 3줄", testCase.m_type, testCase.m_openValue),   // 줄 · 합
-                std::format("줄 {} → {} · 기본 공격력 +{}", gradeLines, opened.size(), flatDifference));   // 결과
+                && std::ranges::all_of(opened, [](const Core::PhasePolishLine& line) { return line.m_isAverage && !line.m_kind.has_value(); }) };   // 확률 평균 줄
+            const Core::PhaseMeasure after{ Core::MeasurePhaseState(goal) };    // 목표 잰 값
+            const Core::PhaseMeasure before{ Core::MeasurePhaseState(now) };    // 현재 잰 값
+            const double flatDifference{ after.m_flatBaseAttack - before.m_flatBaseAttack };              // 늘어난 기본 공격력
+            const double percentDifference{ after.m_weaponAttackPercent - before.m_weaponAttackPercent };   // 늘어난 무기 공격력 %
+            const double specialDifference{ after.m_polishSpecial - before.m_polishSpecial };             // 늘어난 특수 점수
+            const bool isAverage{ std::abs(flatDifference - testCase.m_baseAttack) < POLISH_RATIO_TOLERANCE && std::abs(percentDifference - testCase.m_weaponPercent) < POLISH_RATIO_TOLERANCE && std::abs(specialDifference - testCase.m_special) < POLISH_RATIO_TOLERANCE };   // 셋 다 맞는지
+            reporter.Check(isOpened && isAverage, std::format("2부 연마 줄 · {} 유물 2단계 → 고대 3단계 = 공식 확률 평균 3줄 (기본 공격력 +{})", testCase.m_type, testCase.m_baseAttack),   // 줄 · 합
+                std::format("줄 {} → {} · 기본 공격력 +{} · 무기 공격력 +{}% · 특수 +{}", gradeLines, opened.size(), flatDifference, percentDifference, specialDifference));   // 결과
 
             constexpr std::size_t SPECIAL_ROW{ 4 };      // 제목 · 기본 효과 · 1줄 · 2줄 다음 = 3줄
             constexpr std::size_t SPECIAL_LINE{ 2 };     // 3번째 줄 번호
             const std::vector<Views::CombatListRow> goalRows{ editor.BuildPolishRows(now, goal, 0) };   // 목표까지의 카드
-            const bool isRows{ goalRows.size() == SPECIAL_ROW + 1 && goalRows[SPECIAL_ROW].m_current == L"-" && goalRows[SPECIAL_ROW].m_hasChange && goalRows[SPECIAL_ROW].m_choices.size() > 1 && goalRows[SPECIAL_ROW].m_selectedChoice == std::size_t{} };   // 새 줄 행
+            const bool isRows{ goalRows.size() == SPECIAL_ROW + 1 && goalRows[SPECIAL_ROW].m_current == L"-" && goalRows[SPECIAL_ROW].m_hasChange && goalRows[SPECIAL_ROW].m_choices.size() > 1 && goalRows[SPECIAL_ROW].m_selectedChoice == std::size_t{} && goalRows[SPECIAL_ROW].m_target == L"공식 확률 평균" && std::ranges::any_of(goalRows[SPECIAL_ROW].m_choices, [&testCase](const std::wstring& text) { return text.starts_with(testCase.m_name); }) };   // 새 줄 행 · 부위에 맞는 특수 이름
             Core::PhaseCombatState chosen{ goal };       // 특수 효과를 고른 목표
-            const bool isChosen{ isRows && editor.ApplyPolish(SPECIAL_ROW, goalRows[SPECIAL_ROW].m_choices[1], now, chosen, 0) && chosen.m_polishParts[0].m_lines[SPECIAL_LINE].m_kind != PolishData::PolishKind::KIND_BASE_ATTACK };   // 첫 번뜩임 선택지
+            const bool isChosen{ isRows && editor.ApplyPolish(SPECIAL_ROW, goalRows[SPECIAL_ROW].m_choices[1], now, chosen, 0) && chosen.m_polishParts[0].m_lines[SPECIAL_LINE].m_kind.has_value() };   // 첫 번뜩임 선택지
             const bool isSaved{ isChosen && RestorePolish(SavePolishText(now, chosen), now) == chosen };   // 저장 왕복
             Core::PhaseCombatState undone{ chosen };     // 되돌린 목표
-            const bool isUndone{ isChosen && editor.ApplyPolish(SPECIAL_ROW, goalRows[SPECIAL_ROW].m_choices[0], now, undone, 0) && undone == goal };   // 처음 열릴 때 값으로
+            const bool isUndone{ isChosen && editor.ApplyPolish(SPECIAL_ROW, goalRows[SPECIAL_ROW].m_choices[0], now, undone, 0) && undone == goal };   // 공식 확률 평균으로
             Core::ApplyPolishStage(chosen.m_polishParts[0], now.m_polishParts[0], WEAPON_STAGE);   // 단계를 되돌리고
             Core::ApplyGearGrade(chosen.m_polishParts[0], now.m_polishParts[0], now.m_polishParts[0].m_grade.value_or(0));   // 등급도 되돌림
             reporter.Check(isSaved && isUndone && chosen == now, std::format("2부 연마 줄 · {} 새 줄 고르기 · 저장 왕복 · 되돌리기 · 유물로 돌리면 줄이 닫힘", testCase.m_type),   // 편집 결과

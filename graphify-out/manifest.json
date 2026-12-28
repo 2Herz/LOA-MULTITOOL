@@ -30,21 +30,21 @@
     "semantic_hash": "3f0ef05426f8012213355e7bc02dfe98"
   },
   "README.md": {
-    "mtime": 1798488446.802783,
-    "seen": 1798488897.0545561,
-    "ast_hash": "02874da9882ae78b2518b2970e731f8e",
+    "mtime": 1798490766.2710476,
+    "seen": 1798491399.7785378,
+    "ast_hash": "4650ebc4a87f93b00d8e50662c6fbe7a",
     "semantic_hash": ""
   },
   "Visual.html": {
-    "mtime": 1798488872.673275,
-    "seen": 1798488897.0545619,
-    "ast_hash": "5db12b89795595c38aa8b74616dbde83",
+    "mtime": 1798491382.849545,
+    "seen": 1798491399.7785447,
+    "ast_hash": "799ddeaa9e725e13644fe4297e20a37c",
     "semantic_hash": ""
   },
   "\ud328\uce58\ub178\ud2b8.md": {
-    "mtime": 1798488446.8002746,
-    "seen": 1798488897.0545754,
-    "ast_hash": "7ffb7eba913bf96ecd72b340687f0b4e",
+    "mtime": 1798490766.2669415,
+    "seen": 1798491399.7785642,
+    "ast_hash": "d0089b10a7fad073816eff02772140c8",
     "semantic_hash": ""
   },
   "tools/Graphify-ModuleEdges.py": {
@@ -444,9 +444,9 @@
     "semantic_hash": ""
   },
   "Source/Core/APP_Constants.ixx": {
-    "mtime": 1798488446.798757,
-    "seen": 1798488897.0517087,
-    "ast_hash": "f60b67cde766df4c6fad4f5065582ae3",
+    "mtime": 1798490742.6488683,
+    "seen": 1798491399.7751558,
+    "ast_hash": "a7fcc4fb6cdd3969279c53aecd48828c",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -536,15 +536,15 @@
     "language": "language=.cpp"
   },
   "Source/Core/Combat_Phase_Model.cpp": {
-    "mtime": 1798487263.712453,
-    "seen": 1798488897.051791,
-    "ast_hash": "f97a2b06ec86513d5e270f53239ef9ee",
+    "mtime": 1798490733.0790298,
+    "seen": 1798491399.7752497,
+    "ast_hash": "d06336f7f9c8697d992f4df9a39cfd9b",
     "semantic_hash": ""
   },
   "Source/Core/Combat_Phase_Model.ixx": {
-    "mtime": 1798487263.7104485,
-    "seen": 1798488897.051797,
-    "ast_hash": "ef90bcba3b61a69694db07317f271626",
+    "mtime": 1798490733.0755162,
+    "seen": 1798491399.7752578,
+    "ast_hash": "abc09767ae208c4c4e3ee270b218059a",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -934,15 +934,15 @@
     "language": "language=.cpp"
   },
   "Source/Models/Combat_Phase_Data.cpp": {
-    "mtime": 1798487263.7094417,
-    "seen": 1798488897.052087,
-    "ast_hash": "88b86c804090e59c02568f9bdd9b9b04",
+    "mtime": 1798490733.072516,
+    "seen": 1798491399.7757437,
+    "ast_hash": "c4413712c70a541bfd04db9c12e4cc2e",
     "semantic_hash": ""
   },
   "Source/Models/Combat_Phase_Data.ixx": {
-    "mtime": 1798487263.7069283,
-    "seen": 1798488897.0520914,
-    "ast_hash": "f93a2077de8759497073535abae045f5",
+    "mtime": 1798490733.069502,
+    "seen": 1798491399.7757783,
+    "ast_hash": "e5fe05d8f7d141b381e4f1c074171145",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -2159,9 +2159,9 @@
     "language": "language=.cpp"
   },
   "Source/Views/Combat_Phase_Editor.cpp": {
-    "mtime": 1798487263.76304,
-    "seen": 1798488897.0535936,
-    "ast_hash": "d21aa67ecb54d25a86d5210c39e29fba",
+    "mtime": 1798490733.083047,
+    "seen": 1798491399.7774606,
+    "ast_hash": "ec85d1bcd72edca2d3213718fe66d17a",
     "semantic_hash": ""
   },
   "Source/Views/Combat_Phase_Editor.ixx": {
@@ -2216,9 +2216,9 @@
     "semantic_hash": ""
   },
   "Source/Views/Combat_Simulator_Targets.cpp": {
-    "mtime": 1798487263.717968,
-    "seen": 1798488897.0536616,
-    "ast_hash": "4a0de23e0b0c498715bdcd1cecc1d107",
+    "mtime": 1798490733.0840476,
+    "seen": 1798491399.7775288,
+    "ast_hash": "65aef497100daa93724193e0a435e654",
     "semantic_hash": ""
   },
   "Source/Views/Combat_Simulator_Targets.ixx": {
@@ -2895,9 +2895,9 @@
     "language": "language=.cpp"
   },
   "Source/Tests/Self_Test_Polish.cpp": {
-    "mtime": 1798487263.746629,
-    "seen": 1798488897.0529196,
-    "ast_hash": "dba7815808e9173c9067cb40fe1354cc",
+    "mtime": 1798491090.9138494,
+    "seen": 1798491399.7769494,
+    "ast_hash": "aa22e60b479bb5beeb454d149cb44960",
     "semantic_hash": ""
   },
   "Source/Tests/Self_Test_Refine_Efficiency.cpp": {
@@ -2907,9 +2907,9 @@
     "semantic_hash": ""
   },
   "Source/Tests/Self_Test_Special.cpp": {
-    "mtime": 1798487263.7237437,
-    "seen": 1798488897.052952,
-    "ast_hash": "ebaf2ed745c6c26bebaf294725dfd021",
+    "mtime": 1798490733.0905595,
+    "seen": 1798491399.7769847,
+    "ast_hash": "1e8b22a8e4e391865ff1a7f6740966b8",
     "semantic_hash": ""
   },
   "Source/Tests/Self_Test_Targets.cpp": {

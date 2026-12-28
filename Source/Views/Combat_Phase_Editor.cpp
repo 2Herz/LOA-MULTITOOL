@@ -47,7 +47,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view POLISH_STAGE_ONLY_FORMAT{ L"연마 {}단계" };   // 효과 줄이 없는 부위의 제목 행
         constexpr std::wstring_view WEAPON_EFFECT_LABEL{ L"무기 공격력" };        // 무기 묶음 기본 효과 행 이름
         constexpr std::wstring_view ARMOR_EFFECT_LABEL{ L"힘 · 민첩 · 지능" };    // 방어구 묶음 기본 효과 행 이름
-        constexpr std::wstring_view OPENED_LINE_FORMAT{ L"처음 열릴 때 · {}" };   // 새로 열리는 줄의 되돌리기 선택지
+        constexpr std::wstring_view AVERAGE_LINE_TEXT{ L"공식 확률 평균" };   // 새로 열리는 줄 글자 (고르기 전)
         constexpr std::wstring_view EMPTY_TEXT{ L"-" };                       // 빈 칸 글자
 
         // ===== 각인 · 아크 그리드 카드 =====
@@ -215,6 +215,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         // 연마 줄 글자 ("무기 공격력 +0.30%", 계산 제외 줄(역할에 안 맞는 특수 효과 포함)은 뒤에 표시)
         [[nodiscard]] std::wstring FormatPolishLine(const Core::PhasePolishLine& line, bool isSupporter)
         {
+            if (line.m_isAverage) return std::wstring{ AVERAGE_LINE_TEXT };  // 새로 열리는 줄
             std::wstring text{ std::format(PLAIN_LINE_FORMAT, ToWide(line.m_name), FormatValue(line.m_value, line.m_isPercent)) };  // 이름 +수치
             if (!Core::IsPolishLineCounted(line, isSupporter)) text += EXCLUDED_SUFFIX;  // 계산 제외 표시
             return text;  // 줄 글자 반환
@@ -272,14 +273,14 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         }
 
         // 연마 줄 위치의 선택지 (번뜩임 값이 있는 종류만)
-        [[nodiscard]] std::vector<PolishChoice> BuildPolishChoices(Data::PolishGroup group, bool isSpecialLine)
+        [[nodiscard]] std::vector<PolishChoice> BuildPolishChoices(const Core::PhasePolishPart& part, bool isSpecialLine, bool isSupporter)
         {
             std::vector<PolishChoice> choices;  // 선택지 목록
             for (const Data::PolishKind kind : isSpecialLine ? SPECIAL_LINE_KINDS : NORMAL_LINE_KINDS)  // 줄 위치에 맞는 종류마다
             {
-                const std::optional<double> flash{ Data::GetPolishFlashValue(group, isSpecialLine, kind) };  // 번뜩임 값
+                const std::optional<double> flash{ Data::GetPolishFlashValue(part.m_group, isSpecialLine, kind) };  // 번뜩임 값
                 if (!flash.has_value()) continue;  // 그 줄에 나올 수 없으면 건너뜀
-                choices.push_back(PolishChoice{ kind, std::format(POLISH_FLASH_FORMAT, ToWide(Data::GetPolishKindName(kind)), FormatValue(*flash, Data::IsPolishPercentKind(kind))) });  // "종류 · 번뜩임 +값" (모두 계산에 들어가는 종류)
+                choices.push_back(PolishChoice{ kind, std::format(POLISH_FLASH_FORMAT, ToWide(kind == Data::PolishKind::KIND_SPECIAL ? Data::GetPolishSpecialName(part.m_type, isSupporter) : Data::GetPolishKindName(kind)), FormatValue(*flash, Data::IsPolishPercentKind(kind))) });  // "종류 · 번뜩임 +값" (모두 계산에 들어가는 종류)
             }
             return choices;  // 선택지 반환
         }
@@ -337,16 +338,16 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             return std::format(PLAIN_VALUE_FORMAT, Core::NumberFormat::FormatNumber(effect, INTEGER_DECIMALS));  // 정수로
         }
 
-        // 연마 줄의 기준 줄 (지금 있는 줄이면 현재 줄, 새로 열리는 줄이면 처음 열릴 때 값)
+        // 연마 줄의 기준 줄 (지금 있는 줄이면 현재 줄, 새로 열리는 줄이면 공식 확률 평균)
         [[nodiscard]] Core::PhasePolishLine GetPolishBaseLine(const Core::PhasePolishPart& now, std::size_t lineIndex)
         {
-            return lineIndex < now.m_lines.size() ? now.m_lines[lineIndex] : Core::MakeOpenedPolishLine(now.m_group);  // 범위 안이면 현재 줄
+            return lineIndex < now.m_lines.size() ? now.m_lines[lineIndex] : Core::MakeOpenedPolishLine();  // 범위 안이면 현재 줄
         }
 
         // 기준 줄로 되돌리는 선택지 글자
         [[nodiscard]] std::wstring FormatPolishRestore(const Core::PhasePolishPart& now, std::size_t lineIndex, bool isSupporter)
         {
-            return lineIndex < now.m_lines.size() ? std::wstring{ RESTORE_CHOICE } : std::format(OPENED_LINE_FORMAT, FormatPolishLine(GetPolishBaseLine(now, lineIndex), isSupporter));  // 새 줄이면 처음 값
+            return lineIndex < now.m_lines.size() ? std::wstring{ RESTORE_CHOICE } : FormatPolishLine(GetPolishBaseLine(now, lineIndex), isSupporter);  // 새 줄이면 공식 확률 평균
         }
 
         // 각인 · 아크 그리드 카드 행 배치 (정보가 있는 묶음만, 묶음마다 제목 행 + 항목 행)
@@ -555,9 +556,9 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             const std::size_t lineIndex{ *ref.m_line };  // 줄 번호
             const bool isSpecialLine{ Data::IsPolishSpecialLine(lineIndex) };  // 3 · 5번째 줄인지
             const bool isOpened{ lineIndex >= now.m_lines.size() };  // 목표에서 새로 열리는 줄인지
-            const Core::PhasePolishLine nowLine{ GetPolishBaseLine(now, lineIndex) };   // 현재 줄 (새 줄이면 처음 열릴 때 값)
+            const Core::PhasePolishLine nowLine{ GetPolishBaseLine(now, lineIndex) };   // 현재 줄 (새 줄이면 공식 확률 평균)
             const Core::PhasePolishLine& goalLine{ goal.m_lines[lineIndex] };  // 목표 줄
-            const std::vector<PolishChoice> choices{ BuildPolishChoices(goal.m_group, isSpecialLine) };  // 이 줄의 번뜩임 선택지
+            const std::vector<PolishChoice> choices{ BuildPolishChoices(goal, isSpecialLine, current.m_isSupporter) };  // 이 줄의 번뜩임 선택지
 
             CombatListRow& row{ rows.emplace_back() };  // 줄 행 추가
             row.m_label = isSpecialLine ? std::format(SPECIAL_LINE_LABEL_FORMAT, lineIndex + LINE_NUMBER_BASE) : std::format(LINE_LABEL_FORMAT, lineIndex + LINE_NUMBER_BASE);  // "3줄 (특수)" · "1줄" (서식 글자는 컴파일 시간 상수여야 해서 서식마다 따로 부름)
@@ -565,7 +566,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             row.m_target = FormatPolishLine(goalLine, current.m_isSupporter);  // 목표 줄 글자
             row.m_kind = CombatRowKind::ROW_CHOICE;  // 선택 상자로 고름
             row.m_choices.emplace_back(RESTORE_CHOICE);  // 되돌리기 먼저
-            row.m_choices.front() = FormatPolishRestore(now, lineIndex, current.m_isSupporter);  // 새 줄이면 "처음 열릴 때 · 기본 공격력 +600"
+            row.m_choices.front() = FormatPolishRestore(now, lineIndex, current.m_isSupporter);  // 새 줄이면 "공식 확률 평균"
             for (const PolishChoice& choice : choices) row.m_choices.push_back(choice.m_text);  // 번뜩임 선택지
             if (goalLine == nowLine) row.m_selectedChoice = RESTORE_CHOICE_INDEX;  // 현재와 같으면 되돌리기 칸
             else  // 바뀐 줄이면 같은 종류의 번뜩임 선택지
@@ -785,13 +786,13 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         const Core::PhasePolishPart& now{ current.m_polishParts[partIndex] };  // 현재 부위
         if (text == FormatPolishRestore(now, lineIndex, current.m_isSupporter))  // 되돌리기
         {
-            part.m_lines[lineIndex] = GetPolishBaseLine(now, lineIndex);  // 현재 줄 또는 처음 열릴 때 값으로
+            part.m_lines[lineIndex] = GetPolishBaseLine(now, lineIndex);  // 현재 줄 또는 공식 확률 평균으로
             return true;  // 반영함
         }
 
-        const std::vector<PolishChoice> choices{ BuildPolishChoices(part.m_group, Data::IsPolishSpecialLine(lineIndex)) };  // 이 줄의 선택지
+        const std::vector<PolishChoice> choices{ BuildPolishChoices(part, Data::IsPolishSpecialLine(lineIndex), current.m_isSupporter) };  // 이 줄의 선택지
         const auto found{ std::ranges::find(choices, text, &PolishChoice::m_text) };  // 고른 글자와 같은 선택지
         if (found == choices.end()) return false;  // 모르는 글자면 무시
-        return Core::ApplyPolishFlash(part, lineIndex, found->m_kind);  // 번뜩임 값으로 바꿈
+        return Core::ApplyPolishFlash(part, lineIndex, found->m_kind, current.m_isSupporter);  // 번뜩임 값으로 바꿈
     }
 }
