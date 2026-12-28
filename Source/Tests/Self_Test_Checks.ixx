@@ -39,6 +39,7 @@ export namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페
     // ===== 마력 주입 (Self_Test_Infusion.cpp) =====
     void CheckInfusionCalculator(Reporter& reporter);   // 마력 주입 계산기
     void CheckInfusionCombination(Reporter& reporter);   // 마력 주입 조합별 기댓값 (Self_Test_Infusion_Combination.cpp)
+    void CheckInfusionTransmutePhase(Reporter& reporter);   // 위상 계산의 변성 경험치 · 즉시 상승 (Self_Test_Infusion_Combination.cpp)
     void CheckInfusionLayout(Reporter& reporter);   // 마력 주입 계산기 배치 · 휠 스크롤
     void CheckInfusionCharacter(Reporter& reporter, const std::filesystem::path& reportPath);   // 마력 주입 계산기 캐릭터 조회 기반 (축소본)
     void CheckGridWheel(Reporter& reporter);   // 표 휠 (3행씩 · 끝에서 화면에 넘김)

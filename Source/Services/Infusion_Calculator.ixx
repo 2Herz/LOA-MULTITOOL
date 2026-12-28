@@ -5,7 +5,8 @@ import LostArkMultiTool.Models.CombatPhaseData;  // 옵션 종류 · 등급 · �
 import LostArkMultiTool.Models.InfusionData;     // 확률 · 경험치 · 비용 표
 
 // 마력 주입 계산 (상태 없는 함수 모음, 화면 · 저장과 무관 → 자체 검사에서 바로 부를 수 있음)
-// 위상: 구간마다 평균 = (1 − (1 − p)^n) ÷ p, 천장 n = ⌈필요 경험치 ÷ 주입 경험치⌉ (가이드 4-2 검산식, 변성 경험치 · 즉시 상승은 넣지 않음)
+// 위상: 구간마다 평균 = (1 − (1 − p)^n) ÷ p, 천장 n = ⌈필요 경험치 ÷ 주입 경험치⌉ (변성을 안 쓸 때 가이드 4-2 검산식과 같음)
+//       변성을 쓰면 주입 → 변성 순서로 경험치 · 즉시 상승을 모두 반영 (칸 = 경험치, 주입마다 확률을 옮기는 계산, 위상이 오르면 남은 변성은 다음 위상에)
 // 옵션: 주입 1회 = 3줄 독립 (줄마다 종류 확률 × 등급 확률), 변성은 줄 상태(맞음 · 종류만 틀림 · 등급만 틀림 · 둘 다 틀림) DP로
 //       남은 변성 횟수에서 성공 확률을 최대화하는 정책 (같은 확률이면 변성을 덜 쓰는 쪽) → 주입당 평균 변성 수도 함께 구함
 // 평균 주입 = 1 ÷ 성공 확률, 50% · 90% 지점 = 기하분포 분위수 ⌈ln(1 − q) ÷ ln(1 − P)⌉
@@ -32,6 +33,7 @@ export namespace LostArkMultiTool::Services::InfusionCalculator  // 마력 주�
         int m_lineCount{ MIN_LINE_COUNT };                          // 노릴 줄 수 (1 · 2 · 3줄 이상)
         bool m_useTransmute{ true };                                // 변성 사용 여부
         std::array<int, GROUP_COUNT> m_ownedControllers{};          // 보유 마력 제어기 (칸 번호 = EnchantGroup, 보구 · 장신구 제어기는 종류가 달라 따로, 기본 0)
+        int m_phaseTransmuteCount{};                                // 옵션을 노리지 않고 위상만 올릴 때 주입마다 쓸 변성 수 (0 ~ 3, 변성을 쓸 때만)
         bool m_isSupporter{};                                       // 서포터 (지원 옵션 이름으로 표시만 바뀜, 확률은 같음)
     };
 
@@ -43,9 +45,12 @@ export namespace LostArkMultiTool::Services::InfusionCalculator  // 마력 주�
         int m_startExp{};         // 시작 경험치 (첫 구간만 현재 경험치, 나머지 0)
         int m_infusionExp{};      // 주입 1회 경험치
         int m_infusionChance{};   // 주입 즉시 상승 확률 (만분율)
-        int m_ceiling{};          // 천장 주입 수 n
-        double m_mean{};          // 평균 주입 수 (1 − (1 − p)^n) ÷ p
+        int m_ceiling{};          // 이 구간에서 시작하는 주입 수의 천장 (즉시 상승이 한 번도 없을 때)
+        double m_mean{};          // 이 구간에서 시작하는 주입 수의 평균
     };
+
+    using TransmuteCounts = std::array<double, static_cast<std::size_t>(Models::InfusionData::MAX_TRANSMUTE_COUNT) + 1>;   // 칸 번호 = 주입 1회에 쓴 변성 수 (0 ~ 3), 값 = 확률
+    inline constexpr TransmuteCounts INFUSION_ONLY{ 1.0 };   // 변성을 쓰지 않음
 
     // 위상 목표 결과 (부위 하나 기준)
     struct PhasePlan
@@ -72,6 +77,8 @@ export namespace LostArkMultiTool::Services::InfusionCalculator  // 마력 주�
         double m_lineChance{};              // 한 줄이 맞을 확률 (종류 × 등급)
         double m_successChance{};           // 주입 1회(+ 변성)로 목표를 이룰 확률
         double m_transmutesPerInfusion{};   // 주입 1회당 평균 변성 수 (= 제어기 수)
+        TransmuteCounts m_successCounts{};  // 변성을 k번 쓰고 목표를 이룰 확률 (합 = 성공 확률)
+        TransmuteCounts m_failCounts{};     // 변성을 k번 쓰고 목표를 못 이룰 확률 (합 = 1 − 성공 확률)
     };
 
     // 전체 결과 (부위 하나 기준, 비용은 CalculateCost에서)
@@ -88,7 +95,7 @@ export namespace LostArkMultiTool::Services::InfusionCalculator  // 마력 주�
         double m_withTransmuteMean{};             // 비교용: 변성 최대 3회를 쓸 때 평균 주입 수
         double m_bothMean{};                      // 위상 · 옵션 둘 다 이룰 때까지 평균 주입 수 E[max(위상, 옵션)] (옵션 목표가 없으면 위상 평균)
         double m_phaseFirstChance{};              // 옵션을 이루는 주입까지 목표 위상에 도달해 있을 확률 P(위상 ≤ 옵션)
-        double m_controllersPerPart{};            // 옵션 시도 중 평균 마력 제어기 (변성 안 쓰면 0)
+        double m_controllersPerPart{};            // 평균 마력 제어기 (옵션 시도 + 위상만 올리는 주입의 변성, 변성 안 쓰면 0)
     };
 
     // 비용 (부위 수 · 마력핵 시세 반영)
@@ -105,8 +112,16 @@ export namespace LostArkMultiTool::Services::InfusionCalculator  // 마력 주�
         std::optional<double> m_ownedCoverage; // 보유 제어기로 몇 부위 분량인지 (부위당 제어기가 0이면 nullopt)
     };
 
-    // 위상 목표 (현재 경험치는 현재 위상 구간에서만 빼고, 범위 밖 입력은 범위 안으로 맞춤)
-    [[nodiscard]] PhasePlan CalculatePhase(int currentPhase, int currentExp, int targetPhase);
+    // 위상 · 옵션을 함께 노릴 때의 결과
+    struct BothPlan
+    {
+        double m_mean{};               // 둘 다 이룰 때까지 평균 주입 수 E[max(위상, 옵션)]
+        double m_phaseFirstChance{};   // 옵션을 이루는 주입까지 목표 위상에 도달해 있을 확률
+        double m_afterOptionMean{};    // 옵션을 이룬 뒤 위상만 더 올리는 평균 주입 수
+    };
+
+    // 위상 목표 (현재 경험치는 현재 위상 구간에서만 빼고, 범위 밖 입력은 범위 안으로 맞춤, transmutes = 주입마다 쓰는 변성 수의 확률)
+    [[nodiscard]] PhasePlan CalculatePhase(int currentPhase, int currentExp, int targetPhase, const TransmuteCounts& transmutes = INFUSION_ONLY);
 
     // 옵션 목표 확률 (transmuteCount = 변성 최대 횟수, 0이면 주입만)
     [[nodiscard]] OptionChance CalculateOptionChance(const OptionGoal& goal, int transmuteCount);
@@ -114,11 +129,14 @@ export namespace LostArkMultiTool::Services::InfusionCalculator  // 마력 주�
     // 기하분포 분위수: probability 확률로 끝나는 시도 수 (successChance ≤ 0이면 nullopt, ≥ 1이면 1)
     [[nodiscard]] std::optional<std::int64_t> GetGeometricQuantile(double successChance, double probability);
 
-    // E[max(위상 주입 수, 옵션 주입 수)] (위상 분포 · 옵션 성공 확률은 서로 독립)
-    [[nodiscard]] double CalculateBothMean(const PhasePlan& phase, double successChance);
+    // 위상 · 옵션 함께 (옵션을 이룰 때까지는 option의 변성, 그 뒤에는 주입마다 변성 phaseTransmuteCount번)
+    [[nodiscard]] BothPlan CalculateBoth(int currentPhase, int currentExp, int targetPhase, const OptionChance& option, int phaseTransmuteCount);
 
-    // P(위상 주입 수 ≤ 옵션 주입 수): 옵션을 이루는 주입까지 목표 위상에 도달해 있을 확률
-    [[nodiscard]] double CalculatePhaseFirstChance(const PhasePlan& phase, double successChance);
+    // 위상만 올리는 주입에 실제로 쓰는 변성 수 (변성을 안 쓰면 0)
+    [[nodiscard]] int GetPhaseTransmuteCount(const InfusionRequest& request) noexcept;
+
+    // 마력 제어기를 쓰는 입력인지 (isOptionTried = 옵션을 노리는 부위가 있는지)
+    [[nodiscard]] bool UsesController(const InfusionRequest& request, bool isOptionTried) noexcept;
 
     // 입력 → 전체 결과 (부위 하나 기준)
     [[nodiscard]] InfusionPlan Calculate(const InfusionRequest& request);

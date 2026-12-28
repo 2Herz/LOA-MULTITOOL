@@ -289,6 +289,7 @@ namespace LostArkMultiTool::Views::InfusionCalculatorFormat  // 글자 형식 �
         input.m_gradeIndex = gradeFound == GRADE_BY_INDEX.end() ? 0 : static_cast<std::size_t>(gradeFound - GRADE_BY_INDEX.begin());   // 없으면 최상급
         input.m_lineIndex = static_cast<std::size_t>(std::max(0, request.m_lineCount - LINE_INDEX_OFFSET));   // 줄 수 − 1
         input.m_useTransmute = request.m_useTransmute;                          // 변성
+        input.m_phaseTransmuteIndex = static_cast<std::size_t>(std::max(0, request.m_phaseTransmuteCount));   // 위상만 올릴 때 변성 (칸 번호 = 횟수)
         input.m_ownedRelic = ToOptionalText(request.m_ownedControllers[static_cast<std::size_t>(PhaseData::EnchantGroup::GROUP_RELIC)]);           // 보유 보구 제어기 (0이면 빈 칸)
         input.m_ownedAccessory = ToOptionalText(request.m_ownedControllers[static_cast<std::size_t>(PhaseData::EnchantGroup::GROUP_ACCESSORY)]);   // 보유 장신구 제어기
         input.m_isSupporter = request.m_isSupporter;                            // 서포터
@@ -308,6 +309,7 @@ namespace LostArkMultiTool::Views::InfusionCalculatorFormat  // 글자 형식 �
         request.m_minGrade = GRADE_BY_INDEX[std::min(input.m_gradeIndex, GRADE_BY_INDEX.size() - 1)];        // 최소 등급
         request.m_lineCount = static_cast<int>(input.m_lineIndex) + LINE_INDEX_OFFSET;                       // 줄 수
         request.m_useTransmute = input.m_useTransmute;                                                       // 변성
+        request.m_phaseTransmuteCount = static_cast<int>(input.m_phaseTransmuteIndex);                       // 위상만 올릴 때 변성 (칸 번호 = 횟수)
         request.m_ownedControllers[static_cast<std::size_t>(PhaseData::EnchantGroup::GROUP_RELIC)] = ParseDigits(input.m_ownedRelic).value_or(0);           // 보유 보구 제어기 (비면 0)
         request.m_ownedControllers[static_cast<std::size_t>(PhaseData::EnchantGroup::GROUP_ACCESSORY)] = ParseDigits(input.m_ownedAccessory).value_or(0);   // 보유 장신구 제어기 (비면 0)
         request.m_isSupporter = input.m_isSupporter;                                                         // 서포터

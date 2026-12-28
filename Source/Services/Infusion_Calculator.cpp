@@ -43,6 +43,8 @@ namespace LostArkMultiTool::Services::InfusionCalculator  // 마력 주입 계�
         {
             double m_chance{};      // 이 상태 · 남은 변성에서 목표를 이룰 확률
             double m_transmutes{};  // 이 상태에서 앞으로 쓸 평균 변성 수
+            TransmuteCounts m_successCounts{};   // 앞으로 변성을 k번 쓰고 성공할 확률
+            TransmuteCounts m_failCounts{};      // 앞으로 변성을 k번 쓰고 실패할 확률
         };
 
         // 변성 정책 DP (줄 상태 개수 · 남은 변성 → 최대 성공 확률, 같으면 변성을 덜 쓰는 행동)
@@ -59,8 +61,8 @@ namespace LostArkMultiTool::Services::InfusionCalculator  // 마력 주입 계�
 
             [[nodiscard]] StateValue Solve(const LineState& state, int remaining)  // 상태 값 (메모 사용)
             {
-                if (state.m_ok >= m_requiredLines) return StateValue{ CERTAIN, NO_TRANSMUTE };   // 이미 성공 → 변성 안 씀
-                if (remaining <= 0) return StateValue{ IMPOSSIBLE, NO_TRANSMUTE };                // 변성이 없으면 실패
+                if (state.m_ok >= m_requiredLines) return StateValue{ CERTAIN, NO_TRANSMUTE, INFUSION_ONLY, {} };   // 이미 성공 → 변성 안 씀
+                if (remaining <= 0) return StateValue{ IMPOSSIBLE, NO_TRANSMUTE, {}, INFUSION_ONLY };                // 변성이 없으면 실패
 
                 const std::size_t memoIndex{ ToMemoIndex(state, remaining) };   // 메모 칸 번호
                 if (const std::optional<StateValue>& cached{ m_memo[memoIndex] }; cached.has_value()) return *cached;   // 이미 계산한 상태
@@ -72,8 +74,13 @@ namespace LostArkMultiTool::Services::InfusionCalculator  // 마력 주입 계�
                 const auto consider{ [&](double chance, const LineState& success)
                 {
                     const StateValue next{ Solve(success, remaining - STEP_COUNT_ONE) };   // 재굴림 성공 뒤 상태
-                    const StateValue value{ chance * next.m_chance + (CERTAIN - chance) * failed.m_chance,                 // 성공 확률
-                        ONE_TRANSMUTE + chance * next.m_transmutes + (CERTAIN - chance) * failed.m_transmutes };          // 이번 변성 1회 + 이후 평균
+                    StateValue value{ chance * next.m_chance + (CERTAIN - chance) * failed.m_chance,                       // 성공 확률
+                        ONE_TRANSMUTE + chance * next.m_transmutes + (CERTAIN - chance) * failed.m_transmutes, {}, {} };   // 이번 변성 1회 + 이후 평균
+                    for (std::size_t count{ 1 }; count < value.m_successCounts.size(); ++count)   // 이번 변성만큼 한 칸씩 밀기
+                    {
+                        value.m_successCounts[count] = chance * next.m_successCounts[count - 1] + (CERTAIN - chance) * failed.m_successCounts[count - 1];   // 성공
+                        value.m_failCounts[count] = chance * next.m_failCounts[count - 1] + (CERTAIN - chance) * failed.m_failCounts[count - 1];            // 실패
+                    }
                     if (!best.has_value()) { best = value; return; }   // 첫 행동
                     const double tolerance{ TIE_TOLERANCE * std::max(value.m_chance, best->m_chance) };   // 같은 확률로 볼 오차
                     if (value.m_chance > best->m_chance + tolerance) best = value;   // 확률이 더 높음
@@ -89,7 +96,7 @@ namespace LostArkMultiTool::Services::InfusionCalculator  // 마력 주입 계�
                 if (state.m_bothWrong > 0)   // 둘 다 틀린 줄의 등급 재굴림 → 종류만 틀림
                     consider(m_gradeChance, LineState{ state.m_ok, state.m_kindWrong + STEP_COUNT_ONE, state.m_gradeWrong, state.m_bothWrong - STEP_COUNT_ONE });
 
-                const StateValue result{ (best.has_value() && best->m_chance > IMPOSSIBLE) ? *best : StateValue{ IMPOSSIBLE, NO_TRANSMUTE } };   // 이룰 수 없으면 변성을 멈춤
+                const StateValue result{ (best.has_value() && best->m_chance > IMPOSSIBLE) ? *best : StateValue{ IMPOSSIBLE, NO_TRANSMUTE, {}, INFUSION_ONLY } };   // 이룰 수 없으면 변성을 멈춤
                 m_memo[memoIndex] = result;   // 메모에 기록
                 return result;                // 상태 값
             }
@@ -107,60 +114,212 @@ namespace LostArkMultiTool::Services::InfusionCalculator  // 마력 주입 계�
             std::array<std::optional<StateValue>, MEMO_SIZE> m_memo{};   // 상태별 계산 결과
         };
 
-        // (1 − p)^count (count가 크고 p가 작아도 정확하게)
-        [[nodiscard]] double GetFailPower(double successChance, std::int64_t count) noexcept
+        // 항상 count번 변성하는 확률표
+        [[nodiscard]] TransmuteCounts MakeFixedCounts(int count) noexcept
         {
-            if (count <= 0) return CERTAIN;                        // 0번 실패할 확률 = 1
-            if (successChance >= CERTAIN) return IMPOSSIBLE;       // 반드시 성공 → 실패가 이어질 수 없음
-            return std::exp(static_cast<double>(count) * std::log1p(-successChance));   // exp(count × ln(1 − p))
+            TransmuteCounts counts{};   // 모두 0
+            counts[static_cast<std::size_t>(std::clamp(count, 0, Data::MAX_TRANSMUTE_COUNT))] = CERTAIN;   // 고른 칸만 1
+            return counts;              // 확률표
         }
 
-        // 1 − (1 − p)^count (작은 확률에서 뺄셈 오차가 없게)
-        [[nodiscard]] double GetAnySuccess(double successChance, std::int64_t count) noexcept
+        // 위상 구간 전체를 경험치 칸으로 편 확률 계산 (칸 하나 = 변성 1회 경험치, 마지막 칸 = 목표 위상 도달)
+        // 주입 경험치는 표의 모든 구간에서 변성 경험치의 배수라 칸으로 나눠도 정확함
+        class PhaseTrack
         {
-            if (count <= 0) return IMPOSSIBLE;                     // 0번 안에 성공할 확률 = 0
-            if (successChance >= CERTAIN) return CERTAIN;          // 반드시 성공
-            return -std::expm1(static_cast<double>(count) * std::log1p(-successChance));   // −(exp(x) − 1)
+        public:
+            using Mass = std::vector<double>;   // 칸마다 그 경험치에 있을 확률
+
+            PhaseTrack(int currentPhase, int currentExp, int targetPhase)   // 구간 펴기
+            {
+                const int current{ std::clamp(currentPhase, PhaseData::MIN_PHASE, PhaseData::MAX_PHASE) };   // 현재 위상 (범위 안)
+                const int target{ std::clamp(targetPhase, current, PhaseData::MAX_PHASE) };                  // 목표 위상 (현재 ~ 최고)
+                for (int from{ current }; from < target; ++from)   // 구간마다
+                {
+                    const std::optional<Data::PhaseStep> step{ Data::GetPhaseStep(from) };   // 구간 표
+                    if (!step.has_value()) break;   // 표가 없으면 멈춤 (최고 위상)
+                    const int startExp{ from == current ? std::clamp(currentExp, MIN_EXP, step->m_requiredExp - EXP_REMAINDER) : MIN_EXP };   // 첫 구간만 현재 경험치
+                    const int unit{ step->m_transmuteExp };   // 칸 하나의 경험치
+                    const int cells{ (step->m_requiredExp - startExp + unit - STEP_COUNT_ONE) / unit };   // 남은 경험치 칸 수 (올림, 1 이상)
+                    m_steps.push_back(Step{ m_doneCell, static_cast<std::size_t>(cells), static_cast<std::size_t>(step->m_infusionExp / unit),
+                        static_cast<double>(step->m_infusionChance) / PROBABILITY_UNIT, static_cast<double>(step->m_transmuteChance) / PROBABILITY_UNIT });   // 구간
+                    m_results.push_back(PhaseStepResult{ from, step->m_requiredExp, startExp, step->m_infusionExp, step->m_infusionChance, 0, IMPOSSIBLE });   // 결과 틀 (평균 · 천장은 나중에)
+                    m_doneCell += static_cast<std::size_t>(cells);   // 다음 구간 시작 칸
+                }
+            }
+
+            [[nodiscard]] bool IsEmpty() const noexcept { return m_steps.empty(); }              // 올릴 위상이 없는지
+            [[nodiscard]] std::size_t GetDoneCell() const noexcept { return m_doneCell; }        // 목표 위상 칸
+            [[nodiscard]] std::vector<PhaseStepResult>& GetResults() noexcept { return m_results; }   // 구간별 결과 틀
+
+            [[nodiscard]] Mass MakeEmpty() const { return Mass(m_doneCell + STEP_COUNT_ONE, IMPOSSIBLE); }   // 모두 0
+
+            // 주입 1회 (경험치 · 즉시 상승)
+            void Infuse(Mass& mass) const noexcept { for (const Step& step : std::views::reverse(m_steps)) Move(mass, step, step.m_infusionCells, step.m_infusionChance); }
+
+            // 변성 1회 (경험치 · 즉시 상승)
+            void Transmute(Mass& mass) const noexcept { for (const Step& step : std::views::reverse(m_steps)) Move(mass, step, STEP_COUNT_ONE, step.m_transmuteChance); }
+
+            // 구간마다 지금 그 구간에 있을 확률을 평균에 더함 (주입을 시작할 때 부르면 평균 주입 수)
+            void AddStepMeans(const Mass& mass) noexcept
+            {
+                for (std::size_t index{}; index < m_steps.size(); ++index)   // 구간마다
+                {
+                    const auto first{ mass.begin() + static_cast<std::ptrdiff_t>(m_steps[index].m_first) };   // 구간 첫 칸
+                    m_results[index].m_mean += std::accumulate(first, first + static_cast<std::ptrdiff_t>(m_steps[index].m_cells), IMPOSSIBLE);   // 구간 확률
+                }
+            }
+
+            // 즉시 상승이 한 번도 없고 주입마다 변성을 가장 적게 쓸 때의 주입 수를 구간마다 채움 → 합
+            [[nodiscard]] int FillCeilings(int minTransmutes) noexcept
+            {
+                int total{};                // 천장 합
+                std::size_t index{};        // 지금 구간
+                std::size_t cell{};         // 구간 안 칸
+                const auto gain{ [&](std::size_t cells)   // 경험치 얻기 (가득 차면 다음 구간 처음으로)
+                {
+                    cell += cells;          // 얻은 칸
+                    if (cell >= m_steps[index].m_cells) { ++index; cell = 0; }   // 위상 상승 (경험치 초기화)
+                } };
+                while (index < m_steps.size())   // 목표 위상까지
+                {
+                    ++m_results[index].m_ceiling;            // 이 구간에서 시작한 주입
+                    ++total;                                 // 합계
+                    gain(m_steps[index].m_infusionCells);    // 주입
+                    for (int count{}; count < minTransmutes && index < m_steps.size(); ++count) gain(STEP_COUNT_ONE);   // 변성
+                }
+                return total;   // 천장 합
+            }
+
+        private:
+            // 구간 하나 (경험치 칸 범위 · 확률)
+            struct Step
+            {
+                std::size_t m_first{};           // 첫 칸 번호
+                std::size_t m_cells{};           // 칸 수
+                std::size_t m_infusionCells{};   // 주입 1회에 나아가는 칸
+                double m_infusionChance{};       // 주입 즉시 상승 확률
+                double m_transmuteChance{};      // 변성 즉시 상승 확률
+            };
+
+            // 구간 하나를 gain칸 나아가게 함 (뒤 구간부터 부르면 새로 올라온 확률이 한 번에 두 번 움직이지 않음)
+            static void Move(Mass& mass, const Step& step, std::size_t gain, double chance) noexcept
+            {
+                const auto first{ mass.begin() + static_cast<std::ptrdiff_t>(step.m_first) };   // 첫 칸
+                const auto last{ first + static_cast<std::ptrdiff_t>(step.m_cells) };           // 다음 구간 첫 칸
+                const auto shift{ static_cast<std::ptrdiff_t>(std::min(gain, step.m_cells)) };  // 나아가는 칸 (구간 길이까지)
+                const double total{ std::accumulate(first, last, IMPOSSIBLE) };                 // 구간에 있을 확률
+                if (total <= IMPOSSIBLE) return;   // 이 구간에 없음
+                const double filled{ std::accumulate(last - shift, last, IMPOSSIBLE) };         // 경험치가 가득 차는 칸
+                *last += chance * total + (CERTAIN - chance) * filled;                          // 즉시 상승 + 가득 참 → 다음 위상
+                std::move_backward(first, last - shift, last);                                  // 나머지는 앞으로
+                std::fill(first, first + shift, IMPOSSIBLE);                                    // 비운 칸
+                std::for_each(first + shift, last, [chance](double& value) { value *= CERTAIN - chance; });   // 즉시 상승하지 않은 만큼
+            }
+
+            std::vector<Step> m_steps;                 // 구간 목록
+            std::vector<PhaseStepResult> m_results;    // 구간별 결과
+            std::size_t m_doneCell{};                  // 목표 위상 칸 번호 (= 모든 구간의 칸 수)
+        };
+
+        // from의 확률을 weight만큼 to에 더하기
+        void AddMass(PhaseTrack::Mass& to, const PhaseTrack::Mass& from, double weight) noexcept
+        {
+            if (weight <= IMPOSSIBLE) return;   // 더할 것 없음
+            std::ranges::transform(to, from, to.begin(), [weight](double sum, double value) { return sum + weight * value; });   // 칸마다
         }
     }
 
-    PhasePlan CalculatePhase(int currentPhase, int currentExp, int targetPhase)  // 위상 목표
+    PhasePlan CalculatePhase(int currentPhase, int currentExp, int targetPhase, const TransmuteCounts& transmutes)  // 위상 목표
     {
-        const int current{ std::clamp(currentPhase, PhaseData::MIN_PHASE, PhaseData::MAX_PHASE) };   // 현재 위상 (범위 안)
-        const int target{ std::clamp(targetPhase, current, PhaseData::MAX_PHASE) };                  // 목표 위상 (현재 ~ 최고)
+        PhaseTrack track{ currentPhase, currentExp, targetPhase };   // 경험치 칸
+        PhasePlan plan;   // 결과
+        plan.m_distribution.assign(STEP_COUNT_ONE, CERTAIN);   // 올릴 위상이 없으면 0번 주입에서 도달
+        if (track.IsEmpty()) return plan;   // 목표 = 현재
 
-        PhasePlan plan;                    // 결과
-        plan.m_distribution.assign(STEP_COUNT_ONE, CERTAIN);   // 처음엔 0번 주입에서 도달 (목표 = 현재)
-        for (int from{ current }; from < target; ++from)   // 구간마다
+        const auto usedCounts{ std::ranges::find_if(transmutes, [](double chance) { return chance > IMPOSSIBLE; }) };   // 가장 적게 쓰는 변성 수
+        const int minTransmutes{ usedCounts == transmutes.end() ? 0 : static_cast<int>(usedCounts - transmutes.begin()) };   // 천장은 이만큼만 쓴다고 봄
+        const auto lastUsed{ std::ranges::find_if(std::views::reverse(transmutes), [](double chance) { return chance > IMPOSSIBLE; }) };   // 가장 많이 쓰는 변성 수
+        const std::size_t maxTransmutes{ static_cast<std::size_t>(std::ranges::distance(lastUsed, transmutes.rend())) };   // 살펴볼 칸 수 (변성 수 + 1)
+        plan.m_ceiling = track.FillCeilings(minTransmutes);   // 천장
+        plan.m_distribution.assign(static_cast<std::size_t>(plan.m_ceiling) + STEP_COUNT_ONE, IMPOSSIBLE);   // 0 ~ 천장
+
+        PhaseTrack::Mass mass{ track.MakeEmpty() };   // 지금 경험치 확률
+        mass.front() = CERTAIN;                       // 처음 칸에서 시작
+        for (int tries{ FIRST_TRY }; tries <= plan.m_ceiling; ++tries)   // 주입마다
         {
-            const std::optional<Data::PhaseStep> step{ Data::GetPhaseStep(from) };   // 구간 표
-            if (!step.has_value()) break;   // 표가 없으면 멈춤 (최고 위상)
-
-            const int startExp{ from == current ? std::clamp(currentExp, MIN_EXP, step->m_requiredExp - EXP_REMAINDER) : MIN_EXP };   // 첫 구간만 현재 경험치
-            const int neededExp{ step->m_requiredExp - startExp };   // 남은 경험치 (1 이상)
-            const int ceiling{ (neededExp + step->m_infusionExp - STEP_COUNT_ONE) / step->m_infusionExp };   // n = ⌈남은 경험치 ÷ 주입 경험치⌉
-            const double chance{ static_cast<double>(step->m_infusionChance) / PROBABILITY_UNIT };   // 즉시 상승 확률 p
-            const double mean{ GetAnySuccess(chance, ceiling) / chance };   // (1 − (1 − p)^n) ÷ p
-
-            plan.m_steps.push_back(PhaseStepResult{ from, step->m_requiredExp, startExp, step->m_infusionExp, step->m_infusionChance, ceiling, mean });   // 구간 결과
-            plan.m_mean += mean;          // 평균 합계
-            plan.m_ceiling += ceiling;    // 천장 합계
-
-            // 이 구간의 주입 수 분포: j < n 이면 p(1 − p)^(j − 1), j = n 이면 (1 − p)^(n − 1) (경험치가 가득 참)
-            std::vector<double> next(plan.m_distribution.size() + static_cast<std::size_t>(ceiling), IMPOSSIBLE);   // 합친 분포
-            for (std::size_t before{}; before < plan.m_distribution.size(); ++before)   // 이전 구간까지의 주입 수
+            track.AddStepMeans(mass);         // 이번 주입을 시작하는 구간
+            track.Infuse(mass);               // 주입
+            PhaseTrack::Mass next{ track.MakeEmpty() };   // 이번 주입이 끝난 뒤
+            for (std::size_t count{}; count < maxTransmutes; ++count)   // 쓴 변성 수마다
             {
-                const double beforeChance{ plan.m_distribution[before] };   // 그 주입 수일 확률
-                if (beforeChance <= IMPOSSIBLE) continue;   // 확률 0이면 건너뜀
-                for (int tries{ FIRST_TRY }; tries <= ceiling; ++tries)   // 이 구간 주입 수
-                {
-                    const double tryChance{ tries < ceiling ? chance * GetFailPower(chance, tries - STEP_COUNT_ONE) : GetFailPower(chance, ceiling - STEP_COUNT_ONE) };   // 이 구간이 tries번에 끝날 확률
-                    next[before + static_cast<std::size_t>(tries)] += beforeChance * tryChance;   // 합친 주입 수에 더함
-                }
+                if (count > 0) track.Transmute(mass);        // 변성 하나 더
+                AddMass(next, mass, transmutes[count]);      // 여기서 멈출 확률만큼
             }
-            plan.m_distribution = std::move(next);   // 분포 교체
+            plan.m_distribution[static_cast<std::size_t>(tries)] = std::exchange(next.back(), IMPOSSIBLE);   // 이번 주입에 목표 위상 도달
+            mass = std::move(next);           // 다음 주입으로
         }
+        plan.m_steps = std::move(track.GetResults());   // 구간별 결과
+        for (const PhaseStepResult& step : plan.m_steps) plan.m_mean += step.m_mean;   // 평균 합계
         return plan;   // 위상 결과
+    }
+
+    BothPlan CalculateBoth(int currentPhase, int currentExp, int targetPhase, const OptionChance& option, int phaseTransmuteCount)  // 위상 · 옵션 함께
+    {
+        BothPlan plan;   // 결과
+        if (!(option.m_successChance > IMPOSSIBLE))   // 옵션을 이룰 수 없음
+        {
+            plan.m_mean = std::numeric_limits<double>::infinity();   // 끝나지 않음
+            plan.m_phaseFirstChance = CERTAIN;                       // 위상이 항상 먼저
+            return plan;   // 결과
+        }
+        PhaseTrack track{ currentPhase, currentExp, targetPhase };   // 경험치 칸
+        const double optionMean{ CERTAIN / option.m_successChance }; // 옵션 평균 주입
+        if (track.IsEmpty()) return BothPlan{ optionMean, CERTAIN, IMPOSSIBLE };   // 이미 목표 위상 → 옵션만
+
+        const int transmuteCount{ std::clamp(phaseTransmuteCount, 0, Data::MAX_TRANSMUTE_COUNT) };   // 옵션을 이룬 뒤 변성 수
+        const int ceiling{ track.FillCeilings(0) };      // 어떤 경우에도 이 안에 목표 위상
+        PhaseTrack::Mass pending{ track.MakeEmpty() };   // 옵션을 아직 못 이룸
+        PhaseTrack::Mass achieved{ track.MakeEmpty() };  // 옵션을 이룸 (위상만 남음)
+        pending.front() = CERTAIN;                       // 처음 칸에서 시작
+        double pendingAtTarget{};                        // 옵션을 못 이룬 채 목표 위상에 도달할 확률
+        for (int tries{ FIRST_TRY }; tries <= ceiling; ++tries)   // 주입마다
+        {
+            const double achievedChance{ std::accumulate(achieved.begin(), achieved.end(), IMPOSSIBLE) };   // 위상만 남았을 확률
+            plan.m_afterOptionMean += achievedChance;    // 위상만 올리는 주입
+            plan.m_mean += achievedChance + std::accumulate(pending.begin(), pending.end(), IMPOSSIBLE);     // 아직 위상이 안 끝난 주입
+
+            track.Infuse(achieved);   // 옵션을 이룬 쪽 주입
+            for (int count{}; count < transmuteCount; ++count) track.Transmute(achieved);   // 고른 만큼 변성
+            achieved.back() = IMPOSSIBLE;   // 둘 다 끝남
+
+            track.Infuse(pending);    // 옵션을 노리는 쪽 주입
+            PhaseTrack::Mass next{ track.MakeEmpty() };          // 이번에도 못 이룸
+            PhaseTrack::Mass justAchieved{ track.MakeEmpty() };  // 이번에 이룸
+            for (std::size_t count{}; count < option.m_successCounts.size(); ++count)   // 쓴 변성 수마다
+            {
+                if (count > 0) track.Transmute(pending);                       // 변성 하나 더
+                AddMass(next, pending, option.m_failCounts[count]);            // 못 이루고 멈춤
+                AddMass(justAchieved, pending, option.m_successCounts[count]); // 이루고 멈춤
+            }
+            const double reached{ std::exchange(next.back(), IMPOSSIBLE) };    // 옵션 없이 목표 위상 도달
+            pendingAtTarget += reached;                                        // 옵션만 남음
+            plan.m_phaseFirstChance += reached + std::exchange(justAchieved.back(), IMPOSSIBLE);   // 옵션보다 늦지 않게 도달
+            AddMass(achieved, justAchieved, CERTAIN);                          // 위상만 남은 쪽으로
+            pending = std::move(next);                                         // 다음 주입으로
+        }
+        plan.m_mean += pendingAtTarget * optionMean;   // 위상이 먼저 끝나면 옵션을 처음부터 다시 기다리는 것과 같음 (기하분포)
+        plan.m_phaseFirstChance = std::min(plan.m_phaseFirstChance, CERTAIN);   // 반올림 오차로 1을 넘지 않게
+        return plan;   // 결과
+    }
+
+    int GetPhaseTransmuteCount(const InfusionRequest& request) noexcept  // 위상만 올릴 때 변성 수
+    {
+        return request.m_useTransmute ? std::clamp(request.m_phaseTransmuteCount, 0, Data::MAX_TRANSMUTE_COUNT) : 0;   // 변성을 안 쓰면 0
+    }
+
+    bool UsesController(const InfusionRequest& request, bool isOptionTried) noexcept  // 제어기를 쓰는지
+    {
+        return request.m_useTransmute && (isOptionTried || GetPhaseTransmuteCount(request) > 0);   // 옵션 시도 또는 위상용 변성
     }
 
     OptionChance CalculateOptionChance(const OptionGoal& goal, int transmuteCount)  // 옵션 목표 확률
@@ -178,7 +337,11 @@ namespace LostArkMultiTool::Services::InfusionCalculator  // 마력 주입 계�
         result.m_kindChance = std::min(result.m_kindChance, CERTAIN);     // 반올림 오차로 1을 넘지 않게
         result.m_gradeChance = std::min(result.m_gradeChance, CERTAIN);   // 반올림 오차로 1을 넘지 않게
         result.m_lineChance = result.m_kindChance * result.m_gradeChance;   // 한 줄이 맞을 확률
-        if (result.m_lineChance <= IMPOSSIBLE) return result;   // 고른 종류가 없으면 성공 확률 0
+        if (result.m_lineChance <= IMPOSSIBLE)   // 고른 종류가 없으면 성공 확률 0
+        {
+            result.m_failCounts = INFUSION_ONLY;   // 변성 없이 항상 실패
+            return result;                         // 확률 0
+        }
 
         const int requiredLines{ std::clamp(goal.m_lineCount, MIN_LINE_COUNT, Data::LINE_COUNT) };   // 필요한 줄 수 (1 ~ 3)
         const int transmutes{ std::clamp(transmuteCount, 0, Data::MAX_TRANSMUTE_COUNT) };           // 변성 최대 횟수 (0 ~ 3)
@@ -201,6 +364,11 @@ namespace LostArkMultiTool::Services::InfusionCalculator  // 마력 주입 계�
                     const StateValue value{ solver.Solve(LineState{ ok, kindWrong, gradeWrong, bothWrong }, transmutes) };   // 최적 정책 값
                     result.m_successChance += stateChance * value.m_chance;                // 성공 확률에 더함
                     result.m_transmutesPerInfusion += stateChance * value.m_transmutes;    // 평균 변성 수에 더함
+                    for (std::size_t count{}; count < value.m_successCounts.size(); ++count)   // 쓴 변성 수마다
+                    {
+                        result.m_successCounts[count] += stateChance * value.m_successCounts[count];   // 성공
+                        result.m_failCounts[count] += stateChance * value.m_failCounts[count];         // 실패
+                    }
                 }
             }
         }
@@ -216,43 +384,20 @@ namespace LostArkMultiTool::Services::InfusionCalculator  // 마력 주입 계�
         return std::max<std::int64_t>(FIRST_TRY, static_cast<std::int64_t>(tries));   // 최소 1회
     }
 
-    double CalculateBothMean(const PhasePlan& phase, double successChance)  // E[max(위상, 옵션)]
-    {
-        if (!(successChance > IMPOSSIBLE)) return std::numeric_limits<double>::infinity();   // 옵션을 이룰 수 없음
-        // E[max(X, Y)] = E[Y] + Σ_{m ≥ 0} P(Y ≤ m) · P(X > m) (X = 위상 주입 수 · 유한, Y = 옵션 주입 수 · 기하분포)
-        double mean{ CERTAIN / successChance };   // E[Y]
-        double phaseAtMost{};                     // P(X ≤ m) 누적
-        for (std::size_t tries{}; tries < phase.m_distribution.size(); ++tries)   // 위상 주입 수 칸마다
-        {
-            phaseAtMost += phase.m_distribution[tries];   // P(X ≤ m)
-            const double phaseAbove{ std::max(IMPOSSIBLE, CERTAIN - phaseAtMost) };   // P(X > m) (음수 오차 방지)
-            if (phaseAbove <= IMPOSSIBLE) continue;   // 위상이 이미 끝났으면 더할 것 없음
-            mean += GetAnySuccess(successChance, static_cast<std::int64_t>(tries)) * phaseAbove;   // P(Y ≤ m) · P(X > m)
-        }
-        return mean;   // 둘 다 이룰 때까지 평균 주입 수
-    }
-
-    double CalculatePhaseFirstChance(const PhasePlan& phase, double successChance)  // P(X ≤ Y)
-    {
-        if (!(successChance > IMPOSSIBLE)) return CERTAIN;   // 옵션을 이룰 수 없으면 위상이 항상 먼저
-        double chance{};   // 누적 확률
-        for (std::size_t tries{}; tries < phase.m_distribution.size(); ++tries)   // 위상 주입 수 칸마다
-        {
-            const std::int64_t failCount{ std::max<std::int64_t>(0, static_cast<std::int64_t>(tries) - STEP_COUNT_ONE) };   // P(Y ≥ x) = (1 − P)^(x − 1), x = 0이면 1
-            chance += phase.m_distribution[tries] * GetFailPower(successChance, failCount);   // P(X = x) · P(Y ≥ x)
-        }
-        return std::min(chance, CERTAIN);   // 반올림 오차로 1을 넘지 않게
-    }
-
     InfusionPlan Calculate(const InfusionRequest& request)  // 입력 → 전체 결과
     {
         const InfusionRequest normalized{ Normalize(request) };   // 범위 안으로 맞춘 입력
         InfusionPlan plan;   // 결과
-        plan.m_phase = CalculatePhase(normalized.m_currentPhase, normalized.m_currentExp, normalized.m_targetPhase);   // 위상 목표
         plan.m_hasOptionGoal = std::ranges::any_of(normalized.m_kinds, std::identity{});   // 종류를 하나라도 골랐는지
-        plan.m_phaseFirstChance = CERTAIN;    // 옵션 목표가 없으면 위상만
-        plan.m_bothMean = plan.m_phase.m_mean;   // 옵션 목표가 없으면 위상 평균
-        if (!plan.m_hasOptionGoal) return plan;   // 위상만 계산
+        const int phaseTransmutes{ GetPhaseTransmuteCount(normalized) };   // 위상만 올릴 때 주입마다 쓰는 변성
+        if (!plan.m_hasOptionGoal)   // 위상만 계산
+        {
+            plan.m_phase = CalculatePhase(normalized.m_currentPhase, normalized.m_currentExp, normalized.m_targetPhase, MakeFixedCounts(phaseTransmutes));   // 위상 목표
+            plan.m_phaseFirstChance = CERTAIN;       // 옵션 목표가 없음
+            plan.m_bothMean = plan.m_phase.m_mean;   // 위상 평균
+            plan.m_controllersPerPart = plan.m_phase.m_mean * phaseTransmutes * Data::CONTROLLER_PER_TRANSMUTE;   // 주입마다 고른 만큼
+            return plan;   // 위상 결과
+        }
 
         const OptionGoal goal{ normalized.m_kinds, normalized.m_minGrade, normalized.m_lineCount };   // 옵션 목표
         const OptionChance withTransmute{ CalculateOptionChance(goal, Data::MAX_TRANSMUTE_COUNT) };   // 변성 최대 3회
@@ -266,10 +411,14 @@ namespace LostArkMultiTool::Services::InfusionCalculator  // 마력 주입 계�
         plan.m_withTransmuteMean = toMean(withTransmute.m_successChance);                        // 변성 3회 평균
         plan.m_optionMedian = GetGeometricQuantile(chance, MEDIAN_PROBABILITY);     // 50% 지점
         plan.m_optionUnlucky = GetGeometricQuantile(chance, UNLUCKY_PROBABILITY);   // 90% 지점
-        plan.m_bothMean = CalculateBothMean(plan.m_phase, chance);                  // 둘 다 이룰 때까지 평균
-        plan.m_phaseFirstChance = CalculatePhaseFirstChance(plan.m_phase, chance);  // 옵션 달성 시 목표 위상 도달 확률
-        // 제어기 = 옵션 시도 주입 수 × 주입당 평균 변성 (Wald 항등식: 성공으로 멈추는 시도에서도 평균끼리 곱하면 됨)
-        plan.m_controllersPerPart = chance > IMPOSSIBLE ? plan.m_optionMean * plan.m_option.m_transmutesPerInfusion * Data::CONTROLLER_PER_TRANSMUTE : IMPOSSIBLE;
+        TransmuteCounts counts{};   // 옵션을 노리는 주입 1회의 변성 수 확률 (성공 · 실패 합)
+        std::ranges::transform(plan.m_option.m_successCounts, plan.m_option.m_failCounts, counts.begin(), std::plus{});   // 칸마다 더함
+        plan.m_phase = CalculatePhase(normalized.m_currentPhase, normalized.m_currentExp, normalized.m_targetPhase, counts);   // 옵션을 노리는 동안의 위상
+        const BothPlan both{ CalculateBoth(normalized.m_currentPhase, normalized.m_currentExp, normalized.m_targetPhase, plan.m_option, phaseTransmutes) };   // 둘 다
+        plan.m_bothMean = both.m_mean;                          // 둘 다 이룰 때까지 평균
+        plan.m_phaseFirstChance = both.m_phaseFirstChance;      // 옵션 달성 시 목표 위상 도달 확률
+        // 제어기 = 옵션 시도 주입 수 × 주입당 평균 변성 (Wald 항등식: 성공으로 멈추는 시도에서도 평균끼리 곱하면 됨) + 옵션을 이룬 뒤 위상만 올리는 주입 × 고른 변성 수
+        plan.m_controllersPerPart = chance > IMPOSSIBLE ? (plan.m_optionMean * plan.m_option.m_transmutesPerInfusion + both.m_afterOptionMean * phaseTransmutes) * Data::CONTROLLER_PER_TRANSMUTE : IMPOSSIBLE;
         return plan;   // 전체 결과
     }
 
@@ -309,6 +458,7 @@ namespace LostArkMultiTool::Services::InfusionCalculator  // 마력 주입 계�
         const std::optional<Data::PhaseStep> step{ Data::GetPhaseStep(result.m_currentPhase) };   // 현재 위상 구간 (최고 위상이면 없음)
         result.m_currentExp = step.has_value() ? std::clamp(result.m_currentExp, MIN_EXP, step->m_requiredExp - EXP_REMAINDER) : MIN_EXP;   // 경험치 0 ~ 필요 − 1
         result.m_lineCount = std::clamp(result.m_lineCount, MIN_LINE_COUNT, Data::LINE_COUNT);   // 줄 수 1 ~ 3
+        result.m_phaseTransmuteCount = std::clamp(result.m_phaseTransmuteCount, 0, Data::MAX_TRANSMUTE_COUNT);   // 위상만 올릴 때 변성 0 ~ 3
         for (int& owned : result.m_ownedControllers) owned = std::clamp(owned, 0, MAX_OWNED_CONTROLLERS);   // 묶음별 보유 제어기 0 ~ 999,999
         return result;   // 맞춘 입력
     }
@@ -360,7 +510,7 @@ namespace LostArkMultiTool::Services::InfusionCalculator  // 마력 주입 계�
         const InfusionRequest normalized{ Normalize(common) };   // 보유 제어기 범위 맞춤
         PartTotal total;   // 결과
         std::array<bool, GROUP_COUNT> isPriceMissing{};   // 묶음별 시세 없음
-        std::array<int, GROUP_COUNT> unreachedCounts{};   // 묶음별 옵션 미달성 부위 수 (보유 분량 계산용)
+        std::array<int, GROUP_COUNT> controllerCounts{};   // 묶음별 제어기를 쓰는 부위 수 (보유 분량 계산용)
         for (const PartPlan& part : parts)   // 부위마다
         {
             const std::size_t groupIndex{ static_cast<std::size_t>(part.m_group) };   // 묶음 칸
@@ -368,7 +518,7 @@ namespace LostArkMultiTool::Services::InfusionCalculator  // 마력 주입 계�
             GroupTotal& group{ total.m_groups[groupIndex] };   // 묶음 합계
             ++group.m_partCount;                                            // 부위 수
             if (part.m_isOptionReached) ++group.m_reachedCount;             // 달성 부위 수
-            else if (part.m_plan.m_hasOptionGoal) ++unreachedCounts[groupIndex];   // 옵션을 노리는 부위
+            if (part.m_cost.m_controllers > IMPOSSIBLE) ++controllerCounts[groupIndex];   // 제어기를 쓰는 부위
             group.m_phaseMean += part.m_plan.m_phase.m_mean;                // 위상 평균
             group.m_phaseCeiling += part.m_plan.m_phase.m_ceiling;          // 위상 천장
             group.m_infusions += part.m_cost.m_infusions;                   // 주입
@@ -388,9 +538,9 @@ namespace LostArkMultiTool::Services::InfusionCalculator  // 마력 주입 계�
             group.m_ownedControllers = normalized.m_ownedControllers[groupIndex];   // 보유 제어기
             group.m_controllerShortage = std::max(IMPOSSIBLE, group.m_controllers - static_cast<double>(group.m_ownedControllers));   // 부족분
             group.m_packageMonths = group.m_controllerShortage / static_cast<double>(Data::MONTHLY_CONTROLLER_LIMIT);   // 월 30개 기준 개월
-            if (group.m_controllers > IMPOSSIBLE && unreachedCounts[groupIndex] > 0 && std::isfinite(group.m_controllers))   // 제어기를 쓰는 부위가 있으면
+            if (group.m_controllers > IMPOSSIBLE && controllerCounts[groupIndex] > 0 && std::isfinite(group.m_controllers))   // 제어기를 쓰는 부위가 있으면
             {
-                group.m_ownedCoverage = static_cast<double>(group.m_ownedControllers) / (group.m_controllers / static_cast<double>(unreachedCounts[groupIndex]));   // 보유분 ÷ 부위당 평균 제어기
+                group.m_ownedCoverage = static_cast<double>(group.m_ownedControllers) / (group.m_controllers / static_cast<double>(controllerCounts[groupIndex]));   // 보유분 ÷ 부위당 평균 제어기
             }
             if (group.m_partCount == 0) continue;   // 선택한 부위가 없는 묶음
             total.m_partCount += group.m_partCount;          // 부위 수

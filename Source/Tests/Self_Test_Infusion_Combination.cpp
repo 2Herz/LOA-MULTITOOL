@@ -124,4 +124,56 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         const auto elapsed{ std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start) };   // 걸린 시간
         reporter.Check(sum > 0.0 && elapsed < MAX_DURATION, "마력 주입 조합 · 등급 조합 125개 계산 시간", std::format("{}ms", elapsed.count()));   // 결과
     }
+
+    // ===== 위상 계산의 변성 경험치 · 즉시 상승 (기대값 = 경험치를 하나씩 옮기는 다른 방법으로 따로 구한 값) =====
+    void CheckInfusionTransmutePhase(Reporter& reporter)
+    {
+        namespace Phase = Services::InfusionCalculator;   // 위상 · 옵션 계산 (짧게 쓰기)
+        constexpr double TOLERANCE{ 2e-6 };               // 소수 여섯째 자리까지 받은 값의 허용 오차
+        constexpr int FROM_PHASE{ 1 };                    // 시작 위상
+        constexpr int TO_PHASE{ 11 };                     // 목표 위상
+        constexpr std::array<double, 4> FIXED_MEANS{ 516.057361, 413.106362, 344.744985, 295.487023 };   // 주입마다 변성 0 ~ 3회일 때 1 → 11 평균
+        const auto isNear{ [](double actual, double expected) { return std::abs(actual - expected) <= TOLERANCE; } };   // 절대 오차 비교
+
+        // 주입마다 같은 횟수
+        bool isFixed{ true };        // 평균 · 분포 합 · 구간 합이 모두 맞는지
+        std::string fixedDetail;     // 실제 값
+        for (std::size_t count{}; count < FIXED_MEANS.size(); ++count)   // 변성 수마다
+        {
+            Phase::TransmuteCounts counts{};   // 확률표
+            counts[count] = 1.0;               // 항상 이만큼
+            const Phase::PhasePlan plan{ Phase::CalculatePhase(FROM_PHASE, 0, TO_PHASE, counts) };   // 계산
+            const double sum{ std::accumulate(plan.m_distribution.begin(), plan.m_distribution.end(), 0.0) };   // 분포 합
+            double distributionMean{};   // 분포로 다시 구한 평균
+            for (std::size_t tries{}; tries < plan.m_distribution.size(); ++tries) distributionMean += static_cast<double>(tries) * plan.m_distribution[tries];   // 주입 수 × 확률
+            isFixed = isFixed && isNear(plan.m_mean, FIXED_MEANS[count]) && isNear(sum, 1.0) && isNear(distributionMean, plan.m_mean);   // 셋 다
+            fixedDetail += std::format("{}회 {:.6f} (천장 {}) · ", count, plan.m_mean, plan.m_ceiling);   // 기록
+        }
+        reporter.Check(isFixed, "마력 주입 · 위상 1→11에 변성 0 ~ 3회 (평균 516.06 · 413.11 · 344.74 · 295.49 · 분포 합 1)", fixedDetail);   // 세부
+
+        const Phase::PhasePlan partial{ Phase::CalculatePhase(3, 5000, 6, Phase::TransmuteCounts{ 0.0, 0.0, 0.0, 1.0 }) };   // 경험치가 있는 위상에서 시작
+        reporter.Check(isNear(partial.m_mean, 59.322471), "마력 주입 · 경험치 5,000에서 3→6 · 변성 3회 (평균 59.322471)", std::format("{:.6f}", partial.m_mean));   // 세부
+
+        // 옵션과 함께 (스킬 위력 상급 이상 1줄)
+        Phase::InfusionRequest request;   // 기본 = 장신구 · 1 → 11 · 스킬 위력 상급 이상 1줄 · 변성 사용
+        const Phase::InfusionPlan plain{ Phase::Calculate(request) };   // 옵션을 이룬 뒤 변성 안 씀
+        request.m_phaseTransmuteCount = Models::InfusionData::MAX_TRANSMUTE_COUNT;   // 매번 3회
+        const Phase::InfusionPlan full{ Phase::Calculate(request) };    // 옵션을 이룬 뒤에도 변성
+        const Phase::BothPlan shortBoth{ Phase::CalculateBoth(1, 0, 3, full.m_option, 2) };   // 1 → 3 · 이룬 뒤 2회
+        reporter.Check(isNear(plain.m_phase.m_mean, 324.914785) && isNear(plain.m_bothMean, 511.312257) && isNear(plain.m_controllersPerPart, 19.479244)
+            && isNear(full.m_bothMean, 296.266099) && std::abs(full.m_controllersPerPart - 883.568933) <= TOLERANCE * 10.0
+            && isNear(shortBoth.m_mean, 39.969528) && isNear(shortBoth.m_phaseFirstChance, 0.065166) && isNear(shortBoth.m_afterOptionMean, 31.733326),
+            "마력 주입 · 옵션을 노리는 동안과 이룬 뒤의 변성 (둘 다 평균 511.31 / 296.27 · 제어기 19.48 / 883.57)",
+            std::format("{:.6f} · {:.6f} · {:.6f} · {:.6f} · {:.6f} · {:.6f} · {:.8f} · {:.6f}", plain.m_phase.m_mean, plain.m_bothMean, plain.m_controllersPerPart, full.m_bothMean,
+                full.m_controllersPerPart, shortBoth.m_mean, shortBoth.m_phaseFirstChance, shortBoth.m_afterOptionMean));   // 실제 값
+
+        // 위상만 · 변성을 끄면 고른 횟수를 쓰지 않음
+        request.m_kinds.fill(false);   // 옵션 목표 없음
+        const Phase::InfusionPlan phaseOnly{ Phase::Calculate(request) };   // 매번 3회
+        request.m_useTransmute = false;                                     // 변성 끔
+        const Phase::InfusionPlan off{ Phase::Calculate(request) };         // 변성 없음
+        reporter.Check(isNear(phaseOnly.m_bothMean, FIXED_MEANS.back()) && isNear(phaseOnly.m_controllersPerPart, phaseOnly.m_bothMean * 3.0)
+            && isNear(off.m_bothMean, FIXED_MEANS.front()) && isNear(off.m_controllersPerPart, 0.0) && !Phase::UsesController(request, true),
+            "마력 주입 · 위상만 올릴 때 변성 3회 (제어기 = 주입 × 3) · 변성을 끄면 0회", std::format("{:.6f} · {:.6f} · {:.6f} · {}", phaseOnly.m_bothMean, phaseOnly.m_controllersPerPart, off.m_bothMean, off.m_controllersPerPart));   // 세부
+    }
 }

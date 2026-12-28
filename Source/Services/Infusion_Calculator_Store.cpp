@@ -25,6 +25,7 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
         constexpr std::string_view KEY_MIN_GRADE{ "MinGrade" };              // 최소 등급 이름
         constexpr std::string_view KEY_LINE_COUNT{ "LineCount" };            // 줄 수
         constexpr std::string_view KEY_USE_TRANSMUTE{ "UseTransmute" };      // 변성 사용
+        constexpr std::string_view KEY_PHASE_TRANSMUTES{ "PhaseTransmuteCount" };   // 위상만 올릴 때 주입마다 변성 수
         constexpr std::string_view KEY_OWNED_CONTROLLERS{ "OwnedControllers" };   // 보유 제어기
         constexpr std::string_view KEY_IS_SUPPORTER{ "IsSupporter" };        // 서포터
         constexpr std::string_view KEY_OWNED_RELIC{ "OwnedRelicControllers" };           // 보유 보구 제어기
@@ -36,9 +37,9 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
         constexpr std::size_t ACCESSORY_INDEX{ static_cast<std::size_t>(PhaseData::EnchantGroup::GROUP_ACCESSORY) };  // 장신구 칸
 
         // 이 저장소가 직접 읽고 쓰는 최상위 키 (이 밖의 키는 저장할 때 읽은 그대로 다시 씀)
-        constexpr std::array<std::string_view, 16> MANAGED_KEYS{ KEY_GROUP, KEY_PART_COUNT, KEY_CURRENT_PHASE, KEY_CURRENT_EXP, KEY_TARGET_PHASE,
+        constexpr std::array<std::string_view, 17> MANAGED_KEYS{ KEY_GROUP, KEY_PART_COUNT, KEY_CURRENT_PHASE, KEY_CURRENT_EXP, KEY_TARGET_PHASE,
             KEY_KINDS, KEY_MIN_GRADE, KEY_LINE_COUNT, KEY_USE_TRANSMUTE, KEY_OWNED_CONTROLLERS, KEY_IS_SUPPORTER,
-            KEY_OWNED_RELIC, KEY_OWNED_ACCESSORY, KEY_CHARACTER_NAME, KEY_SELECTED_PARTS, KEY_USE_CHARACTER };
+            KEY_OWNED_RELIC, KEY_OWNED_ACCESSORY, KEY_CHARACTER_NAME, KEY_SELECTED_PARTS, KEY_USE_CHARACTER, KEY_PHASE_TRANSMUTES };
 
         constexpr std::string_view INVALID_FORMAT_TEXT{ "마력 주입 계산기 저장 파일 형식이 올바르지 않습니다." };   // 루트가 객체가 아닐 때 (백업으로 다시 시도)
 
@@ -139,6 +140,7 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
             if (const std::optional<PhaseData::EnchantGrade> grade{ PhaseData::ParseEnchantGrade(root.FindMember(KEY_MIN_GRADE).GetString()) }; grade.has_value()) request.m_minGrade = *grade;   // 최소 등급
             ReadInt(root.FindMember(KEY_LINE_COUNT), request.m_lineCount);              // 줄 수
             ReadBool(root.FindMember(KEY_USE_TRANSMUTE), request.m_useTransmute);       // 변성 사용
+            ReadInt(root.FindMember(KEY_PHASE_TRANSMUTES), request.m_phaseTransmuteCount);   // 위상만 올릴 때 변성 수 (없으면 0)
             ReadInt(root.FindMember(KEY_OWNED_CONTROLLERS), request.m_ownedControllers[static_cast<std::size_t>(request.m_group)]);   // v1.17.0: 수동 부위 종류의 보유 제어기
             ReadInt(root.FindMember(KEY_OWNED_RELIC), request.m_ownedControllers[RELIC_INDEX]);           // 보유 보구 제어기 (있으면 이 값)
             ReadInt(root.FindMember(KEY_OWNED_ACCESSORY), request.m_ownedControllers[ACCESSORY_INDEX]);   // 보유 장신구 제어기 (있으면 이 값)
@@ -197,6 +199,8 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
             keys.emplace_back(KEY_SELECTED_PARTS);                               // 키
             values.push_back(JSONValue::CreateArray(std::move(selectedParts)));  // 고른 부위
         }
+        keys.emplace_back(KEY_PHASE_TRANSMUTES);                             // 키
+        values.push_back(MakeNumber(m_request.m_phaseTransmuteCount));       // 위상만 올릴 때 변성 수
         keys.emplace_back(KEY_USE_CHARACTER);                                // 키
         values.push_back(JSONValue::CreateBool(m_character.m_useCharacter)); // 캐릭터 기준 계산
 

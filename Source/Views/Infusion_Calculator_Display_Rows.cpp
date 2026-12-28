@@ -32,7 +32,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view REMAINING_EXP_FORMAT{ L"{} (남은 {})" };     // 현재 경험치가 있는 첫 구간
         constexpr std::wstring_view TOTAL_ROW_TEXT{ L"합계" };                   // 합계 행
         constexpr std::wstring_view PHASE_DONE_ROW_TEXT{ L"이미 목표 위상" };    // 구간이 없을 때
-        constexpr std::wstring_view PHASE_FOOTER_TEXT{ L"평균 = (1 − (1 − p)ⁿ) ÷ p · 천장 n = ⌈남은 경험치 ÷ 주입 경험치⌉ · 변성 경험치 미포함" };   // 위상 표 아래 안내
+        constexpr std::wstring_view PHASE_FOOTER_TEXT{ L"평균 = 주입 · 변성의 경험치와 즉시 상승 모두 반영 · 천장 = 즉시 상승이 한 번도 없을 때" };   // 위상 표 아래 안내
 
         // 비용 표
         constexpr std::wstring_view COST_TOTAL_HEADER_FORMAT{ L"합계 · {}부위" };   // 합계 열 머리글
@@ -151,7 +151,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             const InfusionArmoryPart& part{ source.m_parts[index] };          // 부위
             const Calc::PartPlan& plan{ source.m_partPlans[index] };  // 계산 결과
             const bool isSelected{ index < source.m_partSelected.size() && source.m_partSelected[index] };   // 포함 여부
-            const bool usesController{ plan.m_plan.m_hasOptionGoal && normalized.m_useTransmute };   // 이 부위가 제어기를 쓰는지
+            const bool usesController{ Calc::UsesController(normalized, plan.m_plan.m_hasOptionGoal) };   // 이 부위가 제어기를 쓰는지
 
             InfusionPartRow row;   // 행
             row.m_select = std::wstring{ isSelected ? SELECT_ON_TEXT : SELECT_OFF_TEXT };   // "포함" · "제외"
@@ -189,7 +189,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             rows.push_back(std::move(row));                  // 행 추가
             return rows.size() - 1;                          // 추가한 행 번호 (골드 칸을 채우려고)
         } };
-        const bool usesController{ hasOption && normalized.m_useTransmute };   // 제어기를 쓰는지
+        const bool usesController{ Calc::UsesController(normalized, hasOption) };   // 제어기를 쓰는지
         for (const PhaseData::EnchantGroup group : GROUP_BY_INDEX)   // 보구 · 장신구
         {
             const Calc::GroupTotal& total{ source.m_partTotal.m_groups[static_cast<std::size_t>(group)] };   // 묶음 합계
@@ -209,6 +209,8 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
     {
         const std::wstring none{ NO_VALUE_TEXT };   // 빈 칸 글자
         std::vector<InfusionCostRow> rows;   // 표 행
+        const double transmutesPerInfusion{ source.m_plan.m_hasOptionGoal ? source.m_plan.m_option.m_transmutesPerInfusion   // 옵션을 노리는 주입
+            : static_cast<double>(Calc::GetPhaseTransmuteCount(source.m_request)) };   // 위상만 올리는 주입
         const auto addHeader{ [&rows](std::wstring_view name)   // 구분 제목 행 추가
         {
             rows.push_back(InfusionCostRow{ std::wstring{ name }, {}, InfusionTone::TONE_HEADER });   // 제목만
@@ -220,7 +222,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             const Calc::GroupTotal& relic{ total.m_groups[static_cast<std::size_t>(PhaseData::EnchantGroup::GROUP_RELIC)] };          // 보구 합계
             const Calc::GroupTotal& accessory{ total.m_groups[static_cast<std::size_t>(PhaseData::EnchantGroup::GROUP_ACCESSORY)] };  // 장신구 합계
             const std::array<const Calc::GroupTotal*, Calc::GROUP_COUNT> groups{ &relic, &accessory };   // 열 순서
-            const bool usesController{ source.m_plan.m_hasOptionGoal && source.m_request.m_useTransmute };   // 제어기를 쓰는지
+            const bool usesController{ Calc::UsesController(source.m_request, source.m_plan.m_hasOptionGoal) };   // 제어기를 쓰는지
             const auto add{ [&rows](std::wstring_view name, std::vector<std::wstring> values, InfusionTone tone)   // 행 추가
             {
                 rows.push_back(InfusionCostRow{ std::wstring{ name }, std::move(values), tone });   // 항목 · 값 · 모양
@@ -248,7 +250,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             {
                 addHeader(ROW_CONTROLLER_HEADER);   // 구분: 제어기
                 add(ROW_CONTROLLER_MEAN, perGroup([](const Calc::GroupTotal& group) { return FormatPieces(group.m_controllers); }, none), InfusionTone::TONE_STRONG);   // 제어기 (종류별)
-                add(ROW_TRANSMUTE_PER_INFUSION, perGroup([&](const Calc::GroupTotal&) { return std::format(COUNT_FORMAT, FormatSmall(source.m_plan.m_option.m_transmutesPerInfusion)); }, none),   // 옵션 확률로 정해져 두 종류가 같은 값
+                add(ROW_TRANSMUTE_PER_INFUSION, perGroup([&](const Calc::GroupTotal&) { return std::format(COUNT_FORMAT, FormatSmall(transmutesPerInfusion)); }, none),   // 옵션 확률로 정해져 두 종류가 같은 값
                     InfusionTone::TONE_NORMAL);   // 주입당 평균 변성
                 add(ROW_OWNED, perGroup([](const Calc::GroupTotal& group) { return FormatPieces(group.m_ownedControllers); }, none),
                     InfusionTone::TONE_NORMAL);   // 보유
@@ -299,7 +301,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         }
 
         const double partCount{ static_cast<double>(source.m_request.m_partCount) };   // 부위 수
-        const bool usesController{ source.m_plan.m_hasOptionGoal && source.m_request.m_useTransmute };   // 제어기를 쓰는지
+        const bool usesController{ Calc::UsesController(source.m_request, source.m_plan.m_hasOptionGoal) };   // 제어기를 쓰는지
         const auto add{ [&rows](std::wstring_view name, std::wstring perPart, std::wstring total, InfusionTone tone)   // 행 추가
         {
             rows.push_back(InfusionCostRow{ std::wstring{ name }, { std::move(perPart), std::move(total) }, tone });   // 항목 · 부위당 · 합계 · 모양
@@ -320,7 +322,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         {
             addHeader(ROW_CONTROLLER_HEADER);
             add(ROW_CONTROLLER_MEAN, FormatPieces(source.m_plan.m_controllersPerPart), FormatPieces(source.m_cost.m_controllers), InfusionTone::TONE_STRONG);   // 평균 제어기
-            add(ROW_TRANSMUTE_PER_INFUSION, std::format(COUNT_FORMAT, FormatSmall(source.m_plan.m_option.m_transmutesPerInfusion)), none, InfusionTone::TONE_NORMAL);   // 주입당 평균 변성
+            add(ROW_TRANSMUTE_PER_INFUSION, std::format(COUNT_FORMAT, FormatSmall(transmutesPerInfusion)), none, InfusionTone::TONE_NORMAL);   // 주입당 평균 변성
             add(ROW_OWNED, source.m_cost.m_ownedCoverage.has_value() ? std::format(COVERAGE_FORMAT, FormatSmall(*source.m_cost.m_ownedCoverage)) : none,   // 부위당 열에는 몇 부위 분량인지
                 std::format(OWNED_FORMAT, FormatNumber(source.m_request.m_ownedControllers[static_cast<std::size_t>(source.m_request.m_group)], COUNT_DECIMALS)), InfusionTone::TONE_NORMAL);   // 보유분 = 몇 부위 분량
             add(ROW_SHORTAGE, none, FormatPieces(source.m_cost.m_controllerShortage), source.m_cost.m_controllerShortage > 0.0 ? InfusionTone::TONE_CAUTION : InfusionTone::TONE_NORMAL);   // 부족분

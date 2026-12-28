@@ -40,7 +40,8 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view PRICE_GUIDE_TEXT{ L" → [시세 갱신]" };   // 시세가 하나라도 없을 때 안내
         constexpr std::wstring_view PRICE_UNLINKED_TEXT{ L"시세 연결 없음 · 골드만 계산해요" };   // 시세 제공자가 없을 때
         constexpr std::wstring_view SUMMARY_FORMAT{ L"{} {}부위 · {} → {}위상 · {} · {}" };   // 입력 카드 머리말 요약
-        constexpr std::wstring_view TRANSMUTE_ON_TEXT{ L"변성 3회" };   // 요약: 변성 사용
+        constexpr std::wstring_view TRANSMUTE_ON_TEXT{ L"변성 최대 3회" };   // 요약: 옵션을 노릴 때 변성
+        constexpr std::wstring_view TRANSMUTE_PHASE_FORMAT{ L"주입마다 변성 {}회" };   // 요약: 위상만 올릴 때 변성
         constexpr std::wstring_view TRANSMUTE_OFF_TEXT{ L"변성 안 씀" }; // 요약: 변성 안 씀
         constexpr std::wstring_view NO_OPTION_TEXT{ L"옵션 목표 없음" }; // 요약: 옵션 없음
         constexpr std::wstring_view OPTION_SUMMARY_FORMAT{ L"{} {} {}" };   // 요약: 종류 · 등급 · 줄 수
@@ -65,9 +66,9 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         // 안내 · 경고 한 줄
         constexpr std::wstring_view UNREALISTIC_FORMAT{ L"현실적으로 어려운 목표예요 · 부위당 평균 {} 번 · 제어기 {}개 · 월 패키지 기준 {}" };   // 비현실적 목표 경고
         constexpr std::wstring_view UNREALISTIC_NO_TRANSMUTE_FORMAT{ L"현실적으로 어려운 목표예요 · 부위당 평균 {} 번 (변성 없이) · 변성을 쓰면 평균 {} 번" };   // 변성 없이 비현실적
-        constexpr std::wstring_view PHASE_DURING_OPTION_FORMAT{ L"옵션을 노리는 동안 평균 {}번째 주입에 {}위상 도달 (변성 경험치 미포함) · 옵션 달성 때 목표 위상일 확률 {}" };   // 위상 · 옵션 함께
+        constexpr std::wstring_view PHASE_DURING_OPTION_FORMAT{ L"옵션을 노리는 동안 평균 {}번째 주입에 {}위상 도달 · 옵션 달성 때 목표 위상일 확률 {}" };   // 위상 · 옵션 함께
         constexpr std::wstring_view PHASE_ALREADY_FORMAT{ L"이미 {}위상이에요 · 옵션 시도만 계산했어요" };   // 이미 목표 위상
-        constexpr std::wstring_view PHASE_ONLY_TEXT{ L"노릴 옵션을 고르지 않아 위상만 계산했어요 · 변성 경험치 · 즉시 상승은 넣지 않았어요" };   // 옵션 없음
+        constexpr std::wstring_view PHASE_ONLY_FORMAT{ L"노릴 옵션을 고르지 않아 위상만 계산했어요 · 주입마다 변성 {}회" };   // 옵션 없음
 
         // 캐릭터 기준 계산에서만 쓰는 문구
         constexpr std::wstring_view STAT_PHASE_CHARACTER_LABEL{ L"위상까지 · 선택 합" };   // 캐릭터 기준 위상 KPI 이름
@@ -78,7 +79,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view STAT_SELECTED_GOLD_CORE_FORMAT{ L"총 골드 (마력핵 포함) · 선택 {}부위" };   // 캐릭터 기준 (시세가 있을 때)
         constexpr std::wstring_view CHARACTER_UNREALISTIC_FORMAT{ L"현실적으로 어려운 목표예요 · 부위당 평균 {} 번 · 미달성 {}부위 제어기 {}개 · 월 패키지 기준 {}" };   // 캐릭터 기준 경고
         constexpr std::wstring_view CHARACTER_UNREALISTIC_NO_TRANSMUTE_FORMAT{ L"현실적으로 어려운 목표예요 · 부위당 평균 {} 번 (변성 없이) · 미달성 {}부위 · 변성을 쓰면 평균 {} 번" };   // 변성 없이
-        constexpr std::wstring_view CHARACTER_NOTICE_FORMAT{ L"{} · 선택 {}부위 (보구 {} · 장신구 {}) · 이미 달성 {}부위 · 목표 {}위상 · 위상 경험치 0 기준 (API에 없음) · 변성 경험치 미포함" };   // 캐릭터 기준 안내
+        constexpr std::wstring_view CHARACTER_NOTICE_FORMAT{ L"{} · 선택 {}부위 (보구 {} · 장신구 {}) · 이미 달성 {}부위 · 목표 {}위상 · 위상 경험치 0 기준 (API에 없음)" };   // 캐릭터 기준 안내
         constexpr std::wstring_view NOTHING_SELECTED_TEXT{ L"계산할 부위를 하나도 고르지 않았어요 · 부위 표의 선택 칸을 눌러 넣어 주세요" };   // 선택 없음
         constexpr std::wstring_view EACH_PART_TEXT{ L"각 부위" };         // 요약: 현재 위상 자리 (부위마다 다름)
 
@@ -90,7 +91,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             const Calc::PartTotal& total{ source.m_partTotal };   // 선택 부위 합계
             const int unreached{ total.m_partCount - total.m_reachedCount };   // 옵션을 노리는 부위 수
             const bool hasOption{ source.m_plan.m_hasOptionGoal };   // 옵션 목표가 있는지 (확률은 부위와 무관)
-            const bool usesController{ hasOption && source.m_request.m_useTransmute && unreached > 0 };   // 제어기를 쓰는지
+            const bool usesController{ total.m_partCount > 0 && Calc::UsesController(source.m_request, hasOption && unreached > 0) };   // 제어기를 쓰는지
 
             InfusionStatText& phaseStat{ stats[static_cast<std::size_t>(InfusionStat::STAT_PHASE)] };   // 위상 카드
             phaseStat.m_label = std::wstring{ STAT_PHASE_CHARACTER_LABEL };                            // 이름
@@ -193,7 +194,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 
             // 제어기 카드
             InfusionStatText& controllerStat{ stats[static_cast<std::size_t>(InfusionStat::STAT_CONTROLLER)] };   // 제어기 카드
-            const bool usesController{ source.m_plan.m_hasOptionGoal && source.m_request.m_useTransmute };   // 제어기를 쓰는지
+            const bool usesController{ Calc::UsesController(source.m_request, source.m_plan.m_hasOptionGoal) };   // 제어기를 쓰는지
             controllerStat.m_value = usesController ? FormatPieces(source.m_cost.m_controllers) : FormatPieces(0.0);   // 평균 제어기
             if (!usesController) controllerStat.m_sub = std::wstring{ source.m_plan.m_hasOptionGoal ? STAT_NO_TRANSMUTE : STAT_NO_OPTION_SUB };   // 안 씀
             else if (source.m_cost.m_packageMonths > 0.0) controllerStat.m_sub = std::format(STAT_PACKAGE_FORMAT, FormatShortMonths(source.m_cost.m_packageMonths));   // 부족분 기간
@@ -223,7 +224,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             {
                 display.m_notice = InfusionNoticeText{ std::format(PHASE_ALREADY_FORMAT, source.m_request.m_targetPhase), false };   // 안내
             }
-            else display.m_notice = InfusionNoticeText{ std::wstring{ PHASE_ONLY_TEXT }, false };   // 위상만
+            else display.m_notice = InfusionNoticeText{ std::format(PHASE_ONLY_FORMAT, Calc::GetPhaseTransmuteCount(source.m_request)), false };   // 위상만
             return display;   // 카드 · 안내
         }
     }
@@ -279,7 +280,9 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             const std::wstring kindText{ chosen.size() == 1 ? chosen.front() : std::format(MORE_KINDS_FORMAT, chosen.front(), chosen.size() - 1) };   // 종류 글자
             optionText = std::format(OPTION_SUMMARY_FORMAT, kindText, FormatGrade(source.m_request.m_minGrade), FormatLines(source.m_request.m_lineCount));   // 종류 · 등급 · 줄 수
         }
-        const std::wstring_view transmuteText{ source.m_request.m_useTransmute ? TRANSMUTE_ON_TEXT : TRANSMUTE_OFF_TEXT };   // 변성
+        const int phaseTransmutes{ Calc::GetPhaseTransmuteCount(source.m_request) };   // 위상만 올릴 때 변성
+        const std::wstring transmuteText{ !chosen.empty() && source.m_request.m_useTransmute ? std::wstring{ TRANSMUTE_ON_TEXT }
+            : phaseTransmutes > 0 ? std::format(TRANSMUTE_PHASE_FORMAT, phaseTransmutes) : std::wstring{ TRANSMUTE_OFF_TEXT } };   // 변성
         if (isCharacter)   // 캐릭터 기준: 이름 · 선택 부위 수 · 목표 위상
         {
             text.m_summary = std::format(SUMMARY_FORMAT, ToWideMessage(source.m_characterName), source.m_partTotal.m_partCount, EACH_PART_TEXT, source.m_request.m_targetPhase, optionText, transmuteText);   // 머리말 요약

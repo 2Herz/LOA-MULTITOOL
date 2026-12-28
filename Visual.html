@@ -128,7 +128,7 @@
   <header>
     <div>
       <h1>로스트아크 멀티툴 구조도</h1>
-      <div class="sub">C++23 모듈 · v1.26.1 · Win32 + Direct3D 11 / Direct2D 자체 UI · Lost Ark Open API · 기준 2026-12-29</div>
+      <div class="sub">C++23 모듈 · v1.26.2 · Win32 + Direct3D 11 / Direct2D 자체 UI · Lost Ark Open API · 기준 2026-12-29</div>
     </div>
     <button class="theme-btn" id="themeBtn" type="button">테마 전환</button>
   </header>
@@ -2238,8 +2238,8 @@ const MODULES = [
    "LostArkMultiTool.Models.InfusionData"
   ],
   "cppImports": [],
-  "lines": 197,
-  "cppLines": 412,
+  "lines": 215,
+  "cppLines": 562,
   "hasCpp": true,
   "filter": "3. 서비스\\16. 마력주입\\1. 계산",
   "desc": "마력 주입 계산 (상태 없는 함수 모음, 화면 · 저장과 무관 → 자체 검사에서 바로 부를 수 있음)",
@@ -2251,7 +2251,7 @@ const MODULES = [
    "OptionChance",
    "InfusionPlan",
    "InfusionCost",
-   "CurrentLine"
+   "BothPlan"
   ]
  },
  {
@@ -2270,7 +2270,7 @@ const MODULES = [
    "LostArkMultiTool.Views.InfusionCalculatorFormat"
   ],
   "lines": 128,
-  "cppLines": 300,
+  "cppLines": 303,
   "hasCpp": true,
   "filter": "1. 코어\\1. 기반\\7. 매니저\\2. 객체\\10. 마력 주입 계산기 매니저",
   "desc": "마력 주입 계산기의 화면 글자 만들기 (계산 결과 → 카드 · 표 행 · 안내 문구)",
@@ -2299,7 +2299,7 @@ const MODULES = [
    "LostArkMultiTool.Models.InfusionData"
   ],
   "lines": 105,
-  "cppLines": 351,
+  "cppLines": 353,
   "hasCpp": true,
   "filter": "1. 코어\\1. 기반\\7. 매니저\\2. 객체\\10. 마력 주입 계산기 매니저",
   "desc": "마력 주입 계산기의 글자 만들기: 숫자(횟수 · 개수 · 골드 · 확률 · 기간) 형식, 옵션 이름, 화면 입력 ↔ 계산 입력 변환",
@@ -2355,7 +2355,7 @@ const MODULES = [
    "LostArkMultiTool.Models.InfusionData"
   ],
   "lines": 51,
-  "cppLines": 216,
+  "cppLines": 220,
   "hasCpp": true,
   "filter": "3. 서비스\\16. 마력주입\\2. 저장",
   "desc": "캐릭터 조회 설정 (마지막으로 조회한 캐릭터 · 그 캐릭터에서 고른 부위 · 캐릭터 기준 계산 여부)",
@@ -2385,8 +2385,8 @@ const MODULES = [
    "LostArkMultiTool.Views.UI.Control",
    "LostArkMultiTool.Views.UI.ControlHost"
   ],
-  "lines": 328,
-  "cppLines": 879,
+  "lines": 330,
+  "cppLines": 888,
   "hasCpp": true,
   "filter": "4. 뷰\\14. 마력주입계산기",
   "desc": "결과 숫자 (골드 = 히어로, 나머지 넷 = 히어로 띠 오른쪽 KPI)",
@@ -3952,7 +3952,7 @@ const MODULES = [
    "LostArkMultiTool.Core.SelfTest.Support"
   ],
   "lines": 15,
-  "cppLines": 124,
+  "cppLines": 125,
   "hasCpp": true,
   "filter": "1. 코어\\1. 기반\\4. 시간\\4. 자체검사",
   "desc": "데이터 자체 검사 (실행 파일에 --self-test 인자를 주면 화면 없이 실행 → build_all.bat이 빌드 직후 호출)",
@@ -3965,7 +3965,7 @@ const MODULES = [
    "LostArkMultiTool.Core.SelfTest.Support"
   ],
   "cppImports": [],
-  "lines": 125,
+  "lines": 126,
   "cppLines": 0,
   "hasCpp": false,
   "filter": "1. 코어\\1. 기반\\4. 시간\\4. 자체검사",

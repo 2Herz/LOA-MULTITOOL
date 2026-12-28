@@ -52,6 +52,7 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         std::size_t m_gradeIndex{};        // 최소 등급 (0 = 최상급, 1 = 상급 이상 …)
         std::size_t m_lineIndex{};         // 줄 수 (0 = 1줄 이상, 1 = 2줄 이상, 2 = 3줄)
         bool m_useTransmute{};             // 변성 사용
+        std::size_t m_phaseTransmuteIndex{};   // 위상만 올릴 때 주입마다 변성 (칸 번호 = 횟수 0 ~ 3)
         std::wstring m_ownedRelic;         // 보유 보구 제어기 칸 (비우면 0)
         std::wstring m_ownedAccessory;     // 보유 장신구 제어기 칸 (비우면 0)
         bool m_isSupporter{};              // 서포터 (지원 옵션 이름)
@@ -258,7 +259,7 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         void RequestLookup();                                // 이름 칸 글자를 확정해서 조회 알림
 
         // 입력칸 위 이름 자리 (InfusionField 순서)
-        static constexpr std::size_t FIELD_LABEL_COUNT{ 11 };                  // 이름이 붙는 입력칸 수
+        static constexpr std::size_t FIELD_LABEL_COUNT{ 12 };                  // 이름이 붙는 입력칸 수
         std::array<Core::RectF, FIELD_LABEL_COUNT> m_fieldLabelBounds{};       // 이름 자리
 
         // 부품은 m_host(FinderViewBase)가 소유 (선언 순서 = 생성 순서 = Tab 이동 순서)
@@ -277,6 +278,7 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         UI::ComboBox& m_gradeBox;         // 최상급 · 상급 이상 …
         UI::ComboBox& m_lineBox;          // 1줄 이상 · 2줄 이상 · 3줄
         UI::CheckBox& m_transmuteBox;     // 변성 사용
+        UI::ComboBox& m_phaseTransmuteBox;   // 위상만 올릴 때 변성 0 ~ 3회
         UI::TextBox& m_ownedBox;          // 보유 보구 제어기 칸
         UI::TextBox& m_ownedAccessoryBox; // 보유 장신구 제어기 칸
         struct LineBox   // 줄 하나의 목록 두 개 (m_host 소유)

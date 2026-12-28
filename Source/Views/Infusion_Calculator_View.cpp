@@ -38,13 +38,15 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             FIELD_LINE,              // 줄 수
             FIELD_OWNED_RELIC,       // 보유 보구 제어기
             FIELD_OWNED_ACCESSORY,   // 보유 장신구 제어기
+            FIELD_PHASE_TRANSMUTE,   // 위상만 올릴 때 변성
             FIELD_COUNT              // 이름 개수 (끝 표식)
         };
         constexpr std::array<std::wstring_view, static_cast<std::size_t>(InfusionField::FIELD_COUNT)> FIELD_TEXTS{   // 입력칸 위 이름 목록
-            L"캐릭터", L"부위", L"부위 수", L"현재 위상", L"경험치", L"목표 위상", L"노릴 옵션", L"최소 등급", L"줄 수", L"보유 제어기 · 보구", L"보유 제어기 · 장신구" };   // 이름 글자 (InfusionField 순서)
+            L"캐릭터", L"부위", L"부위 수", L"현재 위상", L"경험치", L"목표 위상", L"노릴 옵션", L"최소 등급", L"줄 수", L"보유 제어기 · 보구", L"보유 제어기 · 장신구", L"위상만 올릴 때 변성" };   // 이름 글자 (InfusionField 순서)
 
         // ===== 글자 =====
         constexpr std::wstring_view SUPPORTER_TEXT{ L"서포터 (지원 옵션)" };   // 서포터 체크
+        constexpr std::array<std::wstring_view, 4> PHASE_TRANSMUTE_ITEMS{ L"안 씀", L"매번 1회", L"매번 2회", L"매번 3회" };   // 위상만 올릴 때 변성 (칸 번호 = 횟수)
         constexpr std::wstring_view TRANSMUTE_TEXT{ L"변성 사용 (최대 3회)" }; // 변성 체크
         constexpr std::wstring_view NAME_PLACEHOLDER{ L"캐릭터 이름" };        // 이름 칸 안내 글자
         constexpr std::wstring_view LOOKUP_TEXT{ L"조회" };                    // 조회 버튼
@@ -117,6 +119,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr float GRADE_BOX_WIDTH{ 192.0f };          // 최소 등급 목록 ("최하급 이상 (모든 등급)" 149 + 40)
         constexpr float LINE_BOX_WIDTH{ 100.0f };           // 줄 수 목록 ("2줄 이상" 55 + 40)
         constexpr float TRANSMUTE_WIDTH{ 160.0f };          // 변성 체크 (26 + 129)
+        constexpr float PHASE_TRANSMUTE_WIDTH{ 126.0f };    // 위상용 변성 목록 (이름 "위상만 올릴 때 변성" 약 115)
         constexpr float OWNED_RELIC_WIDTH{ 112.0f };        // 보유 보구 제어기 칸 (이름 "보유 제어기 · 보구" 108)
         constexpr float OWNED_ACCESSORY_WIDTH{ 126.0f };    // 보유 장신구 제어기 칸 (이름 "보유 제어기 · 장신구" 121)
         constexpr std::array<float, INFUSION_KIND_BOX_COUNT> KIND_BOX_WIDTHS{ 88.0f, 88.0f, 102.0f, 128.0f, 88.0f, 102.0f, 102.0f };   // 옵션 체크 (26 + 글자, 확률표 순서: 스킬 위력 · 스킬 피해 · 기본 공격력 · 힘/민첩/지능 · 최대 마나 · 물리 · 마법 방어력)
@@ -253,6 +256,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         , m_gradeBox{ m_host.Emplace<UI::ComboBox>() }                                                                                // 최소 등급 목록
         , m_lineBox{ m_host.Emplace<UI::ComboBox>() }                                                                                 // 줄 수 목록
         , m_transmuteBox{ m_host.Emplace<UI::CheckBox>(std::wstring{ TRANSMUTE_TEXT }, [this](bool) { NotifyInputChanged(); }) }     // 변성 사용
+        , m_phaseTransmuteBox{ m_host.Emplace<UI::ComboBox>() }                                                                       // 위상만 올릴 때 변성
         , m_ownedBox{ m_host.Emplace<UI::TextBox>(platform, std::wstring{ OWNED_PLACEHOLDER }) }                                      // 보유 보구 제어기 칸
         , m_ownedAccessoryBox{ m_host.Emplace<UI::TextBox>(platform, std::wstring{ OWNED_PLACEHOLDER }) }                             // 보유 장신구 제어기 칸
         , m_lineBoxes{ EmplaceLineBoxes() }                                                                                          // 줄별 옵션 · 수치 목록
@@ -274,12 +278,13 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
     {
         // 카드 밖 입력칸은 카드색 바탕
         for (UI::TextBox* box : { &m_nameBox, &m_partBox, &m_currentBox, &m_expBox, &m_targetBox, &m_ownedBox, &m_ownedAccessoryBox }) box->SetOnCard(false);   // 입력칸은 배경 위
-        for (UI::ComboBox* box : { &m_groupBox, &m_gradeBox, &m_lineBox }) box->SetOnCard(false);   // 목록도 배경 위
+        for (UI::ComboBox* box : { &m_groupBox, &m_gradeBox, &m_lineBox, &m_phaseTransmuteBox }) box->SetOnCard(false);   // 목록도 배경 위
 
         // 목록 항목 채우기
         m_groupBox.SetItems(MakeItems(GROUP_ITEMS));   // 보구 · 장신구
         m_gradeBox.SetItems(MakeItems(GRADE_ITEMS));   // 최상급 ~ 최하급 이상
         m_lineBox.SetItems(MakeItems(LINE_ITEMS));     // 1 · 2 · 3줄
+        m_phaseTransmuteBox.SetItems(MakeItems(PHASE_TRANSMUTE_ITEMS));   // 안 씀 ~ 매번 3회
         m_groupBox.SetOnSelectionChanged([this]   // 부위 종류가 바뀌면
         {
             if (m_isApplyingInput) return;   // 코드에서 채우는 중이면 무시
@@ -288,6 +293,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         });
         m_gradeBox.SetOnSelectionChanged([this] { NotifyInputChanged(); });   // 최소 등급 변경 알림
         m_lineBox.SetOnSelectionChanged([this] { NotifyInputChanged(); });    // 줄 수 변경 알림
+        m_phaseTransmuteBox.SetOnSelectionChanged([this] { NotifyInputChanged(); });   // 위상용 변성 변경 알림
 
         // 숫자 칸: 영문 입력 · 숫자만 · 길이 제한 · 바뀌면 알림
         const auto setupNumberBox{ [this](UI::TextBox& box, std::size_t maxLength)
@@ -410,6 +416,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         input.m_gradeIndex = m_gradeBox.GetSelectedIndex().value_or(0);       // 최소 등급 (선택 없으면 최상급)
         input.m_lineIndex = m_lineBox.GetSelectedIndex().value_or(0);         // 줄 수 (선택 없으면 1줄 이상)
         input.m_useTransmute = m_transmuteBox.IsChecked();                    // 변성 사용
+        input.m_phaseTransmuteIndex = m_phaseTransmuteBox.GetSelectedIndex().value_or(0);   // 위상만 올릴 때 변성 (선택 없으면 안 씀)
         input.m_ownedRelic = m_ownedBox.GetText();                            // 보유 보구 제어기 글자
         input.m_ownedAccessory = m_ownedAccessoryBox.GetText();               // 보유 장신구 제어기 글자
         input.m_isSupporter = m_supporterBox.IsChecked();                     // 서포터
@@ -429,6 +436,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         m_gradeBox.SetSelectedIndex(input.m_gradeIndex);          // 최소 등급
         m_lineBox.SetSelectedIndex(input.m_lineIndex);            // 줄 수
         m_transmuteBox.SetChecked(input.m_useTransmute);          // 변성 사용
+        m_phaseTransmuteBox.SetSelectedIndex(input.m_phaseTransmuteIndex);   // 위상만 올릴 때 변성
         m_ownedBox.SetText(input.m_ownedRelic);                   // 보유 보구 제어기
         m_ownedAccessoryBox.SetText(input.m_ownedAccessory);      // 보유 장신구 제어기
         m_characterModeBox.SetChecked(input.m_useCharacter);      // 캐릭터 기준 계산
@@ -671,8 +679,9 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         };
         const std::array<Item, 5> goalItems{ { { &m_groupBox, GROUP_BOX_WIDTH, InfusionField::FIELD_GROUP }, { &m_partBox, PART_BOX_WIDTH, InfusionField::FIELD_PART },   // 부위 종류 · 부위 수
             { &m_currentBox, PHASE_BOX_WIDTH, InfusionField::FIELD_CURRENT }, { &m_expBox, EXP_BOX_WIDTH, InfusionField::FIELD_EXP }, { &m_targetBox, PHASE_BOX_WIDTH, InfusionField::FIELD_TARGET } } };   // 목표 줄 (합 616)
-        const std::array<Item, 5> optionItems{ { { &m_gradeBox, GRADE_BOX_WIDTH, InfusionField::FIELD_GRADE }, { &m_lineBox, LINE_BOX_WIDTH, InfusionField::FIELD_LINE }, { &m_transmuteBox, TRANSMUTE_WIDTH, std::nullopt },   // 최소 등급 · 줄 수 · 변성
-            { &m_ownedBox, OWNED_RELIC_WIDTH, InfusionField::FIELD_OWNED_RELIC }, { &m_ownedAccessoryBox, OWNED_ACCESSORY_WIDTH, InfusionField::FIELD_OWNED_ACCESSORY } } };   // 옵션 · 보유 줄 (합 738)
+        const std::array<Item, 6> optionItems{ { { &m_gradeBox, GRADE_BOX_WIDTH, InfusionField::FIELD_GRADE }, { &m_lineBox, LINE_BOX_WIDTH, InfusionField::FIELD_LINE }, { &m_transmuteBox, TRANSMUTE_WIDTH, std::nullopt },   // 최소 등급 · 줄 수 · 변성
+            { &m_phaseTransmuteBox, PHASE_TRANSMUTE_WIDTH, InfusionField::FIELD_PHASE_TRANSMUTE },   // 위상만 올릴 때 변성
+            { &m_ownedBox, OWNED_RELIC_WIDTH, InfusionField::FIELD_OWNED_RELIC }, { &m_ownedAccessoryBox, OWNED_ACCESSORY_WIDTH, InfusionField::FIELD_OWNED_ACCESSORY } } };   // 옵션 · 보유 줄 (합 876 ≤ 884)
 
         const auto placeItems{ [this, &area](std::span<const Item> items)   // 입력칸 묶음을 한 줄로 놓는 람다
         {
@@ -692,7 +701,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         {
             for (const Item& item : items) singleRowWidth += item.m_width + PageLayout::FIELD_GAP;   // 칸 + 간격
         }
-        if (singleRowWidth <= area.GetWidth())   // 한 줄에 다 들어감 (1366부터)
+        if (singleRowWidth <= area.GetWidth())   // 한 줄에 다 들어감
         {
             std::vector<Item> allItems(goalItems.begin(), goalItems.end());                 // 목표 묶음
             allItems.insert(allItems.end(), optionItems.begin(), optionItems.end());        // + 옵션 · 보유 묶음

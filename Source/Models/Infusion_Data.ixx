@@ -38,8 +38,8 @@ export namespace LostArkMultiTool::Models::InfusionData  // 마력 주입 데이
         int m_requiredExp{};       // 다음 위상까지 필요한 경험치
         int m_infusionChance{};    // 주입 1회 즉시 상승 확률 (만분율)
         int m_infusionExp{};       // 주입 1회 경험치
-        int m_transmuteChance{};   // 변성 1회 즉시 상승 확률 (만분율, 계산에는 넣지 않고 표시만)
-        int m_transmuteExp{};      // 변성 1회 경험치 (계산에는 넣지 않고 표시만)
+        int m_transmuteChance{};   // 변성 1회 즉시 상승 확률 (만분율)
+        int m_transmuteExp{};      // 변성 1회 경험치 (주입 경험치의 1/4)
     };
 
     // ===== 확률 =====

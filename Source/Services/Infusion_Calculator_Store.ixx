@@ -20,7 +20,7 @@ export namespace LostArkMultiTool::Services  // 서비스 네임스페이스 내
 
     // 마력 주입 계산기 저장소 (InfusionCalculatorData.json)
     // 형식: { "Group": "ACCESSORY", "PartCount": 6, "CurrentPhase": 1, "CurrentExp": 0, "TargetPhase": 11,
-    //         "Kinds": [ "스킬 위력" ], "MinGrade": "상급", "LineCount": 1, "UseTransmute": true, "OwnedRelicControllers": 0, "OwnedAccessoryControllers": 0,
+    //         "Kinds": [ "스킬 위력" ], "MinGrade": "상급", "LineCount": 1, "UseTransmute": true, "PhaseTransmuteCount": 0, "OwnedRelicControllers": 0, "OwnedAccessoryControllers": 0,
     //         "OwnedControllers": 0 (v1.17.0 호환: 수동 입력 부위 종류의 보유량), "IsSupporter": false,
     //         "CharacterName": "이름", "SelectedParts": [ "성물", "목걸이", … ], "UseCharacter": true }
     //         (빠진 키는 기본값, 숫자는 범위 안으로 맞춤, 모르는 종류 · 등급 이름은 무시)

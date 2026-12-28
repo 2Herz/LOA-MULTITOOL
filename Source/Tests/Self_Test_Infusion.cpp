@@ -109,9 +109,9 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
                 highestOne.m_successChance, twoKinds.m_successChance, twoKindsTransmute.m_successChance, twoKindsTransmute.m_transmutesPerInfusion, everythingQuantile.value_or(-1)));   // 실제 값
 
         // 위상 + 옵션 함께
-        const Calc::PhasePlan twoPhase{ Calc::CalculatePhase(1, 0, 2) };   // 1 → 2
-        const double bothMean{ Calc::CalculateBothMean(twoPhase, 0.021444853248) };           // 둘 다 평균
-        const double firstChance{ Calc::CalculatePhaseFirstChance(twoPhase, 0.021444853248) };   // 위상 먼저 확률
+        const Calc::BothPlan plainBoth{ Calc::CalculateBoth(1, 0, 2, highOne, 0) };   // 1 → 2 · 변성 없음
+        const double bothMean{ plainBoth.m_mean };                    // 둘 다 평균
+        const double firstChance{ plainBoth.m_phaseFirstChance };     // 위상 먼저 확률
         reporter.Check(isClose(bothMean, 56.1189, FOUR_DECIMAL_TOLERANCE) && isClose(firstChance, 0.593440, SIX_DECIMAL_TOLERANCE), "마력 주입 · 위상과 옵션 함께 (평균 56.1189 · 위상 먼저 0.593440)",
             std::format("{:.4f} · {:.6f}", bothMean, firstChance));   // 세부
         Calc::InfusionRequest noKindRequest;                                  // 종류를 안 고른 입력
@@ -702,16 +702,16 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
             reporter.Check(isReached && isPerPart, "마력 주입 · 캐릭터 목표 스킬 피해 상급 1줄 (달성 6 = 인장 + 장신구 5 · 성물 · 팔찌 미달성 · 부위당 제어기 13.1360)",
                 std::format("달성 {} · 성물 {} · 인장 {} · 팔찌 {} · 제어기 {:.4f} · {:.4f}", reachedCount, damage.m_plans[0].m_isOptionReached, damage.m_plans[1].m_isOptionReached,
                     damage.m_plans[7].m_isOptionReached, damage.m_plans[0].m_cost.m_controllers, damage.m_plans[7].m_cost.m_controllers));   // 세부
-            const bool isRelicSum{ isClose(relic.m_phaseMean, 941.7057, FOUR_DECIMAL_TOLERANCE) && relic.m_phaseCeiling == 2057 && isClose(relic.m_gold, 2'825'117.1, ONE_DECIMAL_TOLERANCE)
-                && isClose(relic.m_cores, 9'417.1, ONE_DECIMAL_TOLERANCE) && isMatch(relic.m_coreGold, 941'705.7, ONE_DECIMAL_TOLERANCE) && isClose(relic.m_controllers, 13.136, FOUR_DECIMAL_TOLERANCE * 2) };   // 보구 합
-            reporter.Check(isRelicSum, "마력 주입 · 캐릭터 보구 합 (위상 평균 941.7057 · 천장 2057 · 골드 2,825,117.1 · 마력핵 9,417.1 · 환산 941,705.7 · 제어기 13.136)",
+            const bool isRelicSum{ isClose(relic.m_phaseMean, 751.7604, FOUR_DECIMAL_TOLERANCE) && relic.m_phaseCeiling == 2057 && isClose(relic.m_gold, 2'815'550.8, ONE_DECIMAL_TOLERANCE)
+                && isClose(relic.m_cores, 9'385.2, ONE_DECIMAL_TOLERANCE) && isMatch(relic.m_coreGold, 938'516.9, ONE_DECIMAL_TOLERANCE) && isClose(relic.m_controllers, 13.136, FOUR_DECIMAL_TOLERANCE * 2) };   // 보구 합
+            reporter.Check(isRelicSum, "마력 주입 · 캐릭터 보구 합 (위상 평균 751.7604 · 천장 2057 · 골드 2,815,550.8 · 마력핵 9,385.2 · 환산 938,516.9 · 제어기 13.136)",
                 std::format("{:.4f} · {} · {:.1f} · {:.1f} · {:.1f} · {:.4f}", relic.m_phaseMean, relic.m_phaseCeiling, relic.m_gold, relic.m_cores, relic.m_coreGold.value_or(-1.0), relic.m_controllers));   // 세부
-            const bool isAccessorySum{ isClose(accessory.m_phaseMean, 3'096.3442, FOUR_DECIMAL_TOLERANCE) && accessory.m_phaseCeiling == 6726 && isClose(accessory.m_gold, 3'096'344.2, ONE_DECIMAL_TOLERANCE)
-                && isClose(accessory.m_cores, 30'963.4, ONE_DECIMAL_TOLERANCE) && isMatch(accessory.m_coreGold, 1'548'172.1, ONE_DECIMAL_TOLERANCE) };   // 장신구 합
-            reporter.Check(isAccessorySum, "마력 주입 · 캐릭터 장신구 합 (위상 평균 3,096.3442 · 천장 6726 · 골드 3,096,344.2 · 마력핵 30,963.4 · 환산 1,548,172.1)",
+            const bool isAccessorySum{ isClose(accessory.m_phaseMean, 2'906.3989, FOUR_DECIMAL_TOLERANCE) && accessory.m_phaseCeiling == 6726 && isClose(accessory.m_gold, 3'093'155.4, ONE_DECIMAL_TOLERANCE)
+                && isClose(accessory.m_cores, 30'931.6, ONE_DECIMAL_TOLERANCE) && isMatch(accessory.m_coreGold, 1'546'577.7, ONE_DECIMAL_TOLERANCE) };   // 장신구 합
+            reporter.Check(isAccessorySum, "마력 주입 · 캐릭터 장신구 합 (위상 평균 2,906.3989 · 천장 6726 · 골드 3,093,155.4 · 마력핵 30,931.6 · 환산 1,546,577.7)",
                 std::format("{:.4f} · {} · {:.1f} · {:.1f} · {:.1f}", accessory.m_phaseMean, accessory.m_phaseCeiling, accessory.m_gold, accessory.m_cores, accessory.m_coreGold.value_or(-1.0)));   // 세부
-            const bool isTotal{ isMatch(damage.m_total.m_totalGold, 8'411'339.1, ONE_DECIMAL_TOLERANCE) && isClose(damage.m_total.m_packageMonths, 0.4379, FOUR_DECIMAL_TOLERANCE) && damage.m_total.m_reachedCount == 6 };   // 총합
-            reporter.Check(isTotal, "마력 주입 · 캐릭터 총 골드 8,411,339.1 · 기간 0.4379개월",
+            const bool isTotal{ isMatch(damage.m_total.m_totalGold, 8'393'800.8, ONE_DECIMAL_TOLERANCE) && isClose(damage.m_total.m_packageMonths, 0.4379, FOUR_DECIMAL_TOLERANCE) && damage.m_total.m_reachedCount == 6 };   // 총합
+            reporter.Check(isTotal, "마력 주입 · 캐릭터 총 골드 8,393,800.8 · 기간 0.4379개월",
                 std::format("{:.1f} · {:.4f} · 달성 {}", damage.m_total.m_totalGold.value_or(-1.0), damage.m_total.m_packageMonths, damage.m_total.m_reachedCount));   // 세부
         }
         else reporter.Check(false, "마력 주입 · 캐릭터 목표 스킬 피해 상급 1줄", "부위 수가 8이 아님");   // 부위 표가 틀리면 계산 검사 불가
