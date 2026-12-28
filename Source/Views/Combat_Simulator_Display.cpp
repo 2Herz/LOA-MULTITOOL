@@ -49,7 +49,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view GRADE_CHANGE_FORMAT{ L"{} → {}" };  // 목표 등급이 바뀐 아이템 칸 서식 "이름 → 고대 +3%"
         constexpr std::wstring_view GRADE_HINT_FORMAT{ L"{} {} → {} · 재련 · 위상 · 마력 주입 · 연마 줄은 그대로 옮긴다고 봐요. 등급이 올라 새로 생기는 연마 줄은 넣지 않아요." };  // 고른 행 안내 서식
         constexpr std::wstring_view GRADE_LOCKED_TEXT{ L"이 부위는 목표 등급을 고를 수 없어요. (빈 부위 · 기본 효과를 못 읽은 장비)" };  // 잠긴 행 안내
-        constexpr std::wstring_view ESTHER_HINT_FORMAT{ L"{} {} → {} · 엘라 4단계(약 +8%, 추정)와 장비 기본 효과 +10%를 넣었어요. 재련 · 연마 단계와 연마 줄은 그대로 옮긴다고 봐요." };  // 목표가 에스더일 때 고른 행 안내 서식
+        constexpr std::wstring_view ESTHER_HINT_FORMAT{ L"{} {} → {} · 엘라 효과(+{:.0f}%)와 그 무기의 기본 무기 공격력으로 계산했어요. 재련 · 연마 단계와 연마 줄은 그대로 옮긴다고 봐요." };  // 목표가 에스더일 때 고른 행 안내 서식
         constexpr std::wstring_view GEM_KEEP_TEXT{ L"현재 유지" };  // 보석 현재 유지 선택지 글자
         constexpr std::wstring_view GEM_INDIVIDUAL_TEXT{ L"개별 설정" };   // 보석 표에서 하나씩 바꾼 상태
         constexpr std::wstring_view GEM_SLOT_FORMAT{ L"{}" };  // 보석 칸 번호 서식
@@ -163,8 +163,10 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             row.m_selectedGrade = goal.m_grade;  // 목표 등급 칸 번호
             const std::wstring goalName{ ToCombatText(Data::GEAR_GRADE_OPTIONS[*goal.m_grade].m_name) };  // 목표 등급 이름
             const std::wstring nowName{ ToCombatText(Data::GEAR_GRADE_OPTIONS[*now.m_grade].m_name) };  // 현재 등급 이름
-            const bool isEstherGoal{ goal.m_grade == Data::ESTHER_GRADE_INDEX && now.m_grade != goal.m_grade };  // 에스더로 바꾸는 목표인지
-            row.m_gradeHint = isEstherGoal ? std::format(ESTHER_HINT_FORMAT, row.m_partName, nowName, goalName)  // "무기 고대 → 에스더 · 엘라 …"
+            const std::size_t elaStage{ Data::GEAR_GRADE_OPTIONS[*goal.m_grade].m_elaStage };  // 목표 무기의 엘라 단계 (에스더가 아니면 0)
+            const double elaPercent{ (Data::ELA_FACTORS[elaStage] - NO_CHANGE_FACTOR) * PERCENT_SCALE };  // 엘라 효과 %
+            const bool isEstherGoal{ elaStage > 0 && now.m_grade != goal.m_grade };  // 에스더로 바꾸는 목표인지
+            row.m_gradeHint = isEstherGoal ? std::format(ESTHER_HINT_FORMAT, row.m_partName, nowName, goalName, elaPercent)  // "무기 고대 → 에스더 · 엘라 …"
                 : std::format(GRADE_HINT_FORMAT, row.m_partName, nowName, goalName);  // "견갑 유물 → 고대 · …"
             row.m_hasGradeChange = goal.m_grade != now.m_grade;  // 등급이 바뀌면 아이템 칸 강조
             if (row.m_hasGradeChange) row.m_itemName = std::format(GRADE_CHANGE_FORMAT, row.m_itemName, goalName);  // 이름 뒤에 목표 등급

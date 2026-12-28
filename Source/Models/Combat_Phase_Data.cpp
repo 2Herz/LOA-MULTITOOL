@@ -165,13 +165,14 @@ namespace LostArkMultiTool::Models::CombatPhaseData  // 2부 수치 데이터 �
         return std::ranges::find(POLISH_WEAPON_TYPES, type) != POLISH_WEAPON_TYPES.end() ? PolishGroup::GROUP_WEAPON : PolishGroup::GROUP_ARMOR;  // 무기류면 무기 묶음, 아니면 방어구 묶음
     }
 
-    std::optional<std::size_t> FindGearGrade(std::string_view gradeName, double basePercent) noexcept  // 등급 이름 · % → 목표 등급 칸 번호
+    std::optional<std::size_t> FindGearGrade(std::string_view gradeName, double basePercent, int elaStage) noexcept  // 등급 이름 · % → 목표 등급 칸 번호
     {
         std::optional<std::size_t> found;  // 찾은 칸 번호
         for (std::size_t index{}; index < GEAR_GRADE_OPTIONS.size(); ++index)  // 낮은 칸부터
         {
             const GearGradeOption& option{ GEAR_GRADE_OPTIONS[index] };  // 이번 칸
-            if (option.m_gradeName == gradeName && option.m_basePercent <= basePercent) found = index;  // 같은 등급에서 %를 넘지 않는 가장 높은 칸
+            const bool isSameEla{ static_cast<int>(option.m_elaStage) == elaStage };  // 엘라 단계가 같은지 (에스더가 아니면 둘 다 0)
+            if (option.m_gradeName == gradeName && isSameEla && option.m_basePercent <= basePercent) found = index;  // 같은 등급에서 %를 넘지 않는 가장 높은 칸
         }
         return found;  // 칸 번호 (모르는 등급이면 없음)
     }
@@ -179,7 +180,7 @@ namespace LostArkMultiTool::Models::CombatPhaseData  // 2부 수치 데이터 �
     bool IsGearGradeAllowed(std::string_view type, std::size_t gradeIndex) noexcept  // 부위가 고를 수 있는 등급 칸인지
     {
         if (gradeIndex >= GEAR_GRADE_OPTIONS.size()) return false;  // 범위 밖 번호 (경계 검사)
-        return gradeIndex != ESTHER_GRADE_INDEX || type == WEAPON_TYPE;  // 에스더는 무기만, 나머지 등급은 모든 부위
+        return GEAR_GRADE_OPTIONS[gradeIndex].m_elaStage == 0 || type == WEAPON_TYPE;  // 에스더는 무기만, 나머지 등급은 모든 부위
     }
 
     std::optional<RefineGroup> FindRefineGroup(std::string_view type) noexcept  // 장비 Type → 슬롯 재련 묶음

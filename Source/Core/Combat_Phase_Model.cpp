@@ -100,7 +100,7 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
             part.m_gradeName = item->m_grade;  // 등급 이름
             part.m_baseEffect = part.m_group == Data::PolishGroup::GROUP_WEAPON ? item->m_weaponAttack : item->m_mainStat;  // 기본 효과 (무기 · 완갑 · 인장 · 성물 = 무기 공격력, 나머지 = 힘민지)
             part.m_basePercent = item->m_baseEffectPercent;  // 추가 효과 "장비 기본 효과 +N%"
-            part.m_grade = Data::FindGearGrade(item->m_grade, item->m_baseEffectPercent);  // 현재 등급 칸 번호 (모르는 등급이면 없음)
+            part.m_grade = Data::FindGearGrade(item->m_grade, item->m_baseEffectPercent, item->m_elaStage);  // 현재 등급 칸 번호 (모르는 등급이면 없음)
             for (const Models::GearEffectLine& effect : item->m_polishLines)  // 툴팁 연마 줄마다
             {
                 part.m_lines.push_back(PhasePolishLine{ Data::ParsePolishKind(effect.m_name, effect.m_isPercent), effect.m_value, effect.m_isPercent, effect.m_name });  // 종류 · 수치 · % 여부 · 이름으로 줄 추가
@@ -328,9 +328,11 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
 
         measure.m_polishSpecialFactor = std::exp(POLISH_SPECIAL_RATE * measure.m_polishSpecial);  // 연마 특수 요소 (특수 효과가 없으면 1)
 
-        // 엘라: 에스더 등급 부위가 있으면 배율을 한 번 곱함 (에스더는 무기 하나뿐)
-        const bool hasEsther{ std::ranges::any_of(state.m_polishParts, [](const PhasePolishPart& part) { return part.m_grade == Data::ESTHER_GRADE_INDEX; }) };  // 에스더 무기인지
-        if (hasEsther) measure.m_elaFactor = Data::ELA_FACTOR;  // 엘라 4단계 몫
+        // 엘라: 에스더 무기면 엘라 단계의 배율을 곱함 (에스더가 아닌 등급은 0단계 = 1배)
+        for (const PhasePolishPart& part : state.m_polishParts)  // 부위마다
+        {
+            if (part.m_grade.has_value()) measure.m_elaFactor *= Data::ELA_FACTORS[Data::GEAR_GRADE_OPTIONS[*part.m_grade].m_elaStage];  // 등급 칸의 엘라 단계 몫
+        }
 
         // 슬롯 재련: 부위별 공격 증폭력 합
         for (const PhaseRefinePart& part : state.m_refineParts) measure.m_amplify += part.m_amplify;  // 부위마다 더함

@@ -69,7 +69,9 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view POLISH_OTHER_LABEL{ L"연마 그 밖의 줄 (마나 · 생명력 · 무력화 · 가호 · 성흔)" };   // 계산 제외 연마 줄 행 이름 (딜러)
         constexpr std::wstring_view POLISH_OTHER_SUPPORTER_LABEL{ L"연마 그 밖의 줄 (마나 · 생명력 · 무력화 · 극대화 · 숙련도)" };   // 계산 제외 연마 줄 행 이름 (서포터)
         constexpr std::wstring_view POLISH_RAISE_LABEL{ L"고대 · 에스더 연마 단계를 올릴 때 새 효과 줄" };   // 고대 연마 단계 올리기 행 이름
-        constexpr std::wstring_view REPLACE_LABEL{ L"각인 · 코어 종류 교체" };      // 다른 각인 · 코어로 바꾸기 행 이름
+        constexpr std::wstring_view ENGRAVING_REPLACE_LABEL{ L"각인 종류 교체" };   // 다른 각인으로 바꾸기 행 이름
+        constexpr std::wstring_view ENGRAVING_REPLACE_TARGET{ L"전투력 그대로 (각인서 단계 · 슬롯 레벨만 영향)" };   // 각인 교체 행 목표 칸 (각인을 바꾼 86명으로 확인)
+        constexpr std::wstring_view REPLACE_LABEL{ L"코어 종류 교체" };      // 다른 코어로 바꾸기 행 이름
         constexpr std::wstring_view REPLACE_EXCLUDED_TARGET{ L"계산 제외 (종류를 바꾼 자료 부족)" };   // 종류 교체 행 목표 칸
         constexpr std::wstring_view ARK_LABEL{ L"아크 패시브" };             // 아크 행 이름
         constexpr std::wstring_view LEGACY_LABEL{ L"1부 요소 (품질 · 스톤 · 카드 · 진화/도약)" };   // 1부 요소 행 이름
@@ -108,7 +110,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view SIGNED_NUMBER_FORMAT{ L"+{}" };                // "+1,600"
         constexpr std::wstring_view RATIO_FORMAT{ L"×{:.4f}" };                    // "×1.0123"
         constexpr std::wstring_view NO_BASIS_TEXT{ L"계산 못 함 (주스탯 · 무기 공격력 없음)" };   // 공격력 요소를 못 잴 때
-        constexpr std::array<std::wstring_view, Core::PHASE_FACTOR_COUNT> FACTOR_LABELS{ L"공격력", L"공격 증폭력", L"스킬 위력 · 피해", L"보석 피해", L"보석 가속", L"각인 (추정 계수)", L"아크 그리드 (추정 계수)", L"연마 특수 (추정 계수)", L"엘라 (추정 계수)" };   // 요소 이름 (PhaseFactorKind 순서)
+        constexpr std::array<std::wstring_view, Core::PHASE_FACTOR_COUNT> FACTOR_LABELS{ L"공격력", L"공격 증폭력", L"스킬 위력 · 피해", L"보석 피해", L"보석 가속", L"각인 (추정 계수)", L"아크 그리드 (추정 계수)", L"연마 특수 (추정 계수)", L"엘라" };   // 요소 이름 (PhaseFactorKind 순서)
 
         // ===== 선택지 종류 =====
         constexpr std::array<Data::EnchantKind, 4> ENCHANT_CHOICE_KINDS{   // 딜러 마력 주입 선택지에 넣는 종류 (계산에 들어가는 것만)
@@ -631,7 +633,8 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         }
         if (raisedCount > 0) rows.push_back(MakeInfoRow(std::wstring{ POLISH_RAISE_LABEL }, std::format(PART_COUNT_FORMAT, raisedCount), std::wstring{ POLISH_RAISE_EXCLUDED_TARGET }, false));  // 올린 부위가 있을 때만 안내 행
 
-        // 각인 · 코어 종류 교체(자료 부족) · 아크 패시브(화면에서 못 바꿔서 현재 = 목표 → 비율에서 지워짐) · 1부 요소
+        // 각인 종류 교체(영향 없음) · 코어 종류 교체(자료 부족) · 아크 패시브(화면에서 못 바꿔서 현재 = 목표 → 비율에서 지워짐) · 1부 요소
+        rows.push_back(MakeInfoRow(std::wstring{ ENGRAVING_REPLACE_LABEL }, std::wstring{ EMPTY_TEXT }, std::wstring{ ENGRAVING_REPLACE_TARGET }, false));  // 각인 교체 행
         rows.push_back(MakeInfoRow(std::wstring{ REPLACE_LABEL }, std::wstring{ EMPTY_TEXT }, std::wstring{ REPLACE_EXCLUDED_TARGET }, false));  // 종류 교체 행
         rows.push_back(MakeInfoRow(std::wstring{ ARK_LABEL }, std::wstring{ EMPTY_TEXT }, std::wstring{ FIXED_EXCLUDED_TARGET }, false));  // 아크 행
         rows.push_back(MakeInfoRow(std::wstring{ LEGACY_LABEL }, std::wstring{ LEGACY_CURRENT }, std::wstring{ HIDDEN_TARGET }, false));  // 1부 요소 행

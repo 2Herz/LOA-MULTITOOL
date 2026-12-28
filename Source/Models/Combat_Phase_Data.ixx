@@ -26,7 +26,11 @@ export namespace LostArkMultiTool::Models::CombatPhaseData  // 2부 수치 데�
 
     inline constexpr double ESTHER_EFFECT_SCALE{ 1.2506 };   // 에스더 무기 기본 효과 ÷ 고대 무기 기본 효과 (연마 0단계 163,223 ÷ 130,516, 연마 1 · 5단계도 같은 비율)
     inline constexpr std::string_view WEAPON_TYPE{ "무기" };   // 에스더 등급을 고를 수 있는 장비 Type
-    inline constexpr double ELA_FACTOR{ 1.08 };   // 에스더 무기 "엘라 부여 4단계" 전투력 배율 (에스더 무기 44명을 같은 직업과 비교한 추정치 약 7.4 ~ 8%, 연마 단계와 무관, 1 ~ 3단계는 자료 없음)
+    inline constexpr double ELA_THREE_EFFECT_SCALE{ 90751.0 / 130516.0 };   // 엘라 3단계(티어 3) 에스더 무기 공격력 ÷ 고대 무기 공격력
+    inline constexpr double ELA_TWO_EFFECT_SCALE{ 49646.0 / 130516.0 };     // 엘라 2단계(티어 2) 에스더 무기 공격력 ÷ 고대 무기 공격력
+    inline constexpr double ELA_ONE_EFFECT_SCALE{ 3900.0 / 130516.0 };      // 엘라 1단계(티어 1) 에스더 무기 공격력 ÷ 고대 무기 공격력
+    // 에스더 무기 "엘라 부여 N단계" 전투력 배율 (칸 번호 = 단계, 0 = 엘라 없음 · 공식 API 전투력 ÷ 공격력으로 확인, 연마 단계와 무관)
+    inline constexpr std::array<double, 5> ELA_FACTORS{ 1.0, 1.0, 1.04, 1.06, 1.08 };
 
     // 보주: 시즌 3 · 4 보주는 고정 피해가 점수로 더해지고, 시즌 5 보주는 기본 공격력을 올림 (보주를 바꾼 104명의 바꾸기 전 / 후로 확인)
     inline constexpr std::string_view ORB_TYPE{ "보주" };                      // API 장비 Type 이름
@@ -46,14 +50,17 @@ export namespace LostArkMultiTool::Models::CombatPhaseData  // 2부 수치 데�
         double m_basePercent{};         // 추가 효과 "장비 기본 효과 +N%" (고대만 있음)
         int m_itemLevel{};              // 연마 0단계 아이템 레벨
         double m_effectScale{ 1.0 };    // 등급 단계로 설명되지 않는 기본 효과 배율 (에스더만 1이 아님)
+        std::size_t m_elaStage{};       // 에스더 무기의 엘라 단계 (ELA_FACTORS 칸 번호, 에스더가 아니면 0)
     };
     // 낮은 등급부터 (저장 파일이 칸 번호를 쓰므로 순서를 바꾸지 않고, 늘릴 때는 뒤에만 추가)
-    inline constexpr std::array<GearGradeOption, 10> GEAR_GRADE_OPTIONS{ {
+    inline constexpr std::array<GearGradeOption, 13> GEAR_GRADE_OPTIONS{ {
         { "고급", "고급", 0, 0.0, 1675 }, { "희귀", "희귀", 1, 0.0, 1700 }, { "영웅", "영웅", 2, 0.0, 1725 },            // 낮은 등급
         { "전설", "전설", 3, 0.0, 1750 }, { "유물", "유물", 4, 0.0, 1775 }, { "고대", ANCIENT_GRADE_NAME, 5, 0.0, 1800 },   // 높은 등급
         { "고대 +3%", ANCIENT_GRADE_NAME, 5, 3.0, 1800 }, { "고대 +6%", ANCIENT_GRADE_NAME, 5, 6.0, 1800 }, { "고대 +10%", ANCIENT_GRADE_NAME, 5, 10.0, 1800 },   // 장비 기본 효과 %가 붙은 고대
-        { "에스더", ESTHER_GRADE_NAME, 5, 10.0, 1840, ESTHER_EFFECT_SCALE } } };   // 에스더 무기 (엘라 4단계 · 장비 기본 효과 +10%)
-    inline constexpr std::size_t ESTHER_GRADE_INDEX{ 9 };   // GEAR_GRADE_OPTIONS의 에스더 칸 번호
+        { "에스더 엘라 4", ESTHER_GRADE_NAME, 5, 10.0, 1840, ESTHER_EFFECT_SCALE, 4 },      // 최종 에스더 무기 (장비 기본 효과 +10%)
+        { "에스더 엘라 3", ESTHER_GRADE_NAME, 5, 0.0, 1735, ELA_THREE_EFFECT_SCALE, 3 },    // 티어 3 에스더 무기
+        { "에스더 엘라 2", ESTHER_GRADE_NAME, 5, 0.0, 1625, ELA_TWO_EFFECT_SCALE, 2 },      // 티어 2 에스더 무기
+        { "에스더 엘라 1", ESTHER_GRADE_NAME, 5, 0.0, 1100, ELA_ONE_EFFECT_SCALE, 1 } } };   // 티어 1 에스더 무기
     inline constexpr int MIN_ENGRAVING_LEVEL{ 0 };        // 각인서 단계 · 각인 슬롯 레벨 최저 값
     inline constexpr int MAX_ENGRAVING_BOOK_LEVEL{ 4 };   // 유물 각인서 최고 단계
     inline constexpr int MAX_ENGRAVING_SLOT_LEVEL{ 7 };   // 각인 슬롯 최고 레벨
@@ -138,8 +145,8 @@ export namespace LostArkMultiTool::Models::CombatPhaseData  // 2부 수치 데�
     [[nodiscard]] std::optional<RefineGroup> FindRefineGroup(std::string_view type) noexcept;    // 장비 Type → 슬롯 재련 묶음 (재련 부위가 아니면 nullopt)
 
     // ===== 장비 등급 =====
-    // 등급 이름 · 장비 기본 효과 % → GEAR_GRADE_OPTIONS 칸 번호 (표에 없는 %면 그보다 낮은 칸, 모르는 등급이면 nullopt)
-    [[nodiscard]] std::optional<std::size_t> FindGearGrade(std::string_view gradeName, double basePercent) noexcept;  // 목표 등급 칸 찾기
+    // 등급 이름 · 장비 기본 효과 % → GEAR_GRADE_OPTIONS 칸 번호 (표에 없는 %면 그보다 낮은 칸, 에스더는 엘라 단계가 같은 칸, 모르는 등급이면 nullopt)
+    [[nodiscard]] std::optional<std::size_t> FindGearGrade(std::string_view gradeName, double basePercent, int elaStage = 0) noexcept;  // 목표 등급 칸 찾기
     // 그 부위가 고를 수 있는 등급 칸인지 (에스더는 무기만, 범위 밖 번호면 false)
     [[nodiscard]] bool IsGearGradeAllowed(std::string_view type, std::size_t gradeIndex) noexcept;  // 등급 칸 허용 확인
 
