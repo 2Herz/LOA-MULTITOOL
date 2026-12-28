@@ -120,6 +120,7 @@ namespace LostArkMultiTool::Models::CombatPhaseData  // 2부 수치 데이터 �
         constexpr std::string_view STAGGER_TEXT{ "무력화" };           // 무력화 피해
         constexpr std::string_view PHYSICAL_DEFENSE_TEXT{ "물리 방어력" };   // 물리 방어력
         constexpr std::string_view MAGIC_DEFENSE_TEXT{ "마법 방어력" };      // 마법 방어력
+        constexpr std::array<std::string_view, 2> SECOND_SPECIAL_TEXTS{ "숙련도", "성흔" };   // 극대화 · 가호와 따로 곱하는 특수 효과 이름
         constexpr std::array<std::string_view, 2> DEALER_SPECIAL_TEXTS{ "극대화", "숙련도" };   // 딜러 연마 특수 효과
         constexpr std::array<std::string_view, 2> SUPPORTER_SPECIAL_TEXTS{ "가호", "성흔" };    // 서포터 연마 특수 효과
 
@@ -342,6 +343,11 @@ namespace LostArkMultiTool::Models::CombatPhaseData  // 2부 수치 데이터 �
     bool IsPolishSpecialForRole(std::string_view name, bool isSupporter) noexcept  // 특수 효과 이름이 역할에 맞는지
     {
         return !ContainsAny(name, isSupporter ? DEALER_SPECIAL_TEXTS : SUPPORTER_SPECIAL_TEXTS);  // 다른 역할의 이름이 없으면 맞음 ("특수 효과"도 맞음)
+    }
+
+    bool IsPolishSecondSpecial(std::string_view name) noexcept  // 숙련도 · 성흔인지
+    {
+        return ContainsAny(name, SECOND_SPECIAL_TEXTS);  // 따로 곱하는 특수 효과 이름
     }
 
     bool IsPolishSpecialLine(std::size_t lineIndex) noexcept  // 3 · 5번째 줄인지

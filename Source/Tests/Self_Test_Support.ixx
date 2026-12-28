@@ -37,14 +37,21 @@ export namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페
     // 2부 전투력 모델의 기대 계수 (제품 상수를 가져오지 않고 따로 적음 → 계수가 바뀌면 여기만 고치면 기대값이 따라감)
     namespace ExpectedRates   // 기대 계수 모음
     {
-        inline constexpr double AMPLIFY_RATE{ 0.00007 };          // 공격 증폭력 1당 배율
-        inline constexpr double ENGRAVING_STEP_RATE{ 0.0064 };    // 각인서 · 슬롯 레벨 하나의 로그 배율 (두 역할)
-        inline constexpr double SUPPORT_POWER_WEIGHT{ 4.2 };      // 서포터 스킬 위력 지원 가중치
-        inline constexpr double SUPPORT_DAMAGE_WEIGHT{ 3.0 };     // 서포터 스킬 피해 지원 가중치
-        inline constexpr double SUPPORT_GEM_RATE{ 0.40 };         // 서포터 보석 레벨 합 100당 로그 배율
-        inline constexpr double POLISH_SPECIAL_RATE{ 0.0002 };    // 연마 특수 1점의 로그 배율
-        inline constexpr std::array<double, 13> DEALER_GEM_LOGS{  // 딜러 보석 한 개의 로그 배율 (칸 번호 = 레벨, 0 = 없음)
-            0.0, 0.0, 0.0020, 0.0060, 0.0100, 0.0140, 0.0180, 0.0224, 0.0268, 0.0306, 0.0346, 0.0389, 0.0414 };   // 0 ~ 12레벨
+        inline constexpr double AMPLIFY_DIVISOR{ 14000.0 };       // 공격 증폭력 ÷ 이 값 = 늘어나는 비율
+        inline constexpr double PET_ATTACK_PERCENT{ 1.0 };        // 펫 기본 공격력 %
+        inline constexpr double ENGRAVING_BASE{ 1.15 };           // 0단계 · 0레벨 각인 배율
+        inline constexpr double ENGRAVING_STEP{ 0.0075 };         // 각인서 · 슬롯 레벨 하나의 몫 (두 역할)
+        inline constexpr double POLISH_SPECIAL_RATE{ 0.0002 };    // 연마 특수 1점의 몫
+        inline constexpr std::array<double, 13> GEM_RATES{        // 보석 한 개의 몫 (칸 번호 = 레벨, 0 = 없음, 두 역할)
+            0.0, 0.0103, 0.0149, 0.0197, 0.0248, 0.0301, 0.0357, 0.0416, 0.0477, 0.0542, 0.0610, 0.0682, 0.0719 };   // 0 ~ 12레벨
+        inline constexpr double FIXTURE_GEM_FACTOR{ 1.0 + 11.0 * GEM_RATES[8] };   // 축소본 보석 11개 (모두 8레벨) 배율
+
+        // 축소본에서 보석 count개를 8레벨 → level로 바꾼 요소 배율 (보석 몫 × 기본 공격력 % 몫, percentStep = 보석 하나의 기본 공격력 % 증가)
+        [[nodiscard]] constexpr double GetFixtureGemRatio(int count, int level, double percentStep) noexcept   // 보석 교체 배율
+        {
+            constexpr double BASE_PERCENT{ 100.0 + 9.50 + PET_ATTACK_PERCENT };   // 축소본 기본 공격력 % (100% 포함)
+            return (FIXTURE_GEM_FACTOR + count * (GEM_RATES[static_cast<std::size_t>(level)] - GEM_RATES[8])) / FIXTURE_GEM_FACTOR * (BASE_PERCENT + count * percentStep) / BASE_PERCENT;   // 두 몫의 곱
+        }
     }
 
     // 2부 무기고 · 주문서 축소본 파일

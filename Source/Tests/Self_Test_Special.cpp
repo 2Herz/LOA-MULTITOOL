@@ -113,7 +113,7 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
     // 연마 특수: 역할별 이름 · "특수 효과" 목표 줄 · 저장 후 복원
     void CheckPolishSpecial(Reporter& reporter)   // 특수 효과 검사
     {
-        const double expected{ std::exp(ExpectedRates::POLISH_SPECIAL_RATE * SPECIAL_POINTS) };   // 45점 배율 (1.009041)
+        const double expected{ 1.0 + ExpectedRates::POLISH_SPECIAL_RATE * SPECIAL_POINTS };   // 45점 배율 (1.009000)
         const auto ratioOf{ [](bool isSupporter, const std::string& name) {   // 0점 → 45점 배율
             const Core::PhaseCombatState before{ MakeLineState(isSupporter, { MakeSpecialLine(name, 0.0) }) };          // 0점
             const Core::PhaseCombatState after{ MakeLineState(isSupporter, { MakeSpecialLine(name, SPECIAL_POINTS) }) };   // 45점
@@ -126,6 +126,10 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         reporter.Check(isNear(dealerOwn, expected) && isNear(dealerOther, 1.0) && isNear(supportOwn, expected) && isNear(supportOther, 1.0),   // 역할별
             std::format("2부 연마 특수 · 역할에 맞는 효과만 (45점 = {:.6f}, 딜러 극대화 · 서포터 가호 / 반대는 1)", expected),   // 검사 이름
             std::format("{:.6f} · {:.6f} · {:.6f} · {:.6f}", dealerOwn, dealerOther, supportOwn, supportOther));   // 실제 값
+        const Core::PhaseCombatState twoBefore{ MakeLineState(false, { MakeSpecialLine("극대화", 0.0), MakeSpecialLine("숙련도", 0.0) }) };                          // 두 종류 0점
+        const Core::PhaseCombatState twoAfter{ MakeLineState(false, { MakeSpecialLine("극대화", SPECIAL_POINTS), MakeSpecialLine("숙련도", SPECIAL_POINTS) }) };   // 두 종류 45점
+        const double twoKinds{ Core::CalculatePhaseCombat(std::nullopt, twoBefore, twoAfter).m_totalRatio };   // 두 종류 배율
+        reporter.Check(isNear(twoKinds, expected * expected), "2부 연마 특수 · 극대화와 숙련도는 따로 곱함", std::format("{:.6f} · 기대 {:.6f}", twoKinds, expected * expected));   // 곱 확인
         const double namedDealer{ ratioOf(false, "특수 효과") };   // 목표로 고른 줄 · 딜러
         const double namedSupport{ ratioOf(true, "특수 효과") };   // 목표로 고른 줄 · 서포터
         reporter.Check(isNear(namedDealer, expected) && isNear(namedSupport, expected), "2부 연마 특수 · \"특수 효과\" 목표 줄 45점은 두 역할 모두 계산",   // 두 역할
@@ -145,7 +149,7 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
             Views::RestoreTargets(Services::CombatSimulatorStore::ReadSettings(Services::ParseJSONText(text)).m_phase, restored);   // 복원
             const double before{ Core::CalculatePhaseCombat(std::nullopt, current, target).m_totalRatio };    // 저장 전 배율
             const double after{ Core::CalculatePhaseCombat(std::nullopt, current, restored).m_totalRatio };   // 복원 뒤 배율
-            const double flash{ std::exp(ExpectedRates::POLISH_SPECIAL_RATE * target.m_polishParts[0].m_lines[SPECIAL_LINE].m_value) };   // 번뜩임 점수의 배율
+            const double flash{ 1.0 + ExpectedRates::POLISH_SPECIAL_RATE * target.m_polishParts[0].m_lines[SPECIAL_LINE].m_value };   // 번뜩임 점수의 배율
             reporter.Check(isApplied && text.contains("SPECIAL") && restored == target && before > 1.0 && isNear(before, flash) && isNear(after, before),   // 저장 · 복원
                 std::format("저장 파일 · 2부 연마 특수 목표(SPECIAL) 복원 후 같은 배율 ({})", isSupporter ? "서포터" : "딜러"),   // 검사 이름
                 std::format("바꿈 {} · 같음 {} · {:.6f} → {:.6f}", isApplied, restored == target, before, after));   // 실제 값
@@ -169,8 +173,8 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
                     const Core::PhaseMeasure measure{ Core::MeasurePhaseState(MakeGemState(isSupporter, slot, level)) };   // 잰 값
                     const double factor{ slot == Core::PhaseGemSlot::GEM_DAMAGE ? measure.m_gemDamageFactor : measure.m_gemHasteFactor };   // 그 칸 요소
                     const int counted{ std::min(level, SpecialData::MAX_GEM_LEVEL) };   // 최고 레벨로 맞춤
-                    const double log{ isSupporter ? ExpectedRates::SUPPORT_GEM_RATE * counted / 100.0 : ExpectedRates::DEALER_GEM_LOGS[static_cast<std::size_t>(counted)] };   // 기대 로그
-                    if (std::abs(factor - std::exp(log)) >= SPECIAL_TOLERANCE) { isTable = false; detail += std::format("{}레벨 {:.6f} ", level, factor); }   // 표와 다름
+                    const double expected{ 1.0 + ExpectedRates::GEM_RATES[static_cast<std::size_t>(counted)] };   // 기대 배율
+                    if (std::abs(factor - expected) >= SPECIAL_TOLERANCE) { isTable = false; detail += std::format("{}레벨 {:.6f} ", level, factor); }   // 표와 다름
                     isRising = isRising && factor >= previous;   // 앞보다 작지 않음
                     previous = factor;                           // 기록
                 }
@@ -407,7 +411,7 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
             Core::PhaseCombatState target{ current };                       // 목표
             target.m_gemLevels = { GEM_TO };                                // 보석만 올림
             const Core::PhaseCombatResult result{ Core::CalculatePhaseCombat(POWER, current, target) };   // 계산
-            const double ratio{ std::exp(ExpectedRates::DEALER_GEM_LOGS[GEM_TO] - ExpectedRates::DEALER_GEM_LOGS[GEM_FROM]) };   // 보석 배율 (공격력 요소는 재료가 없어 1)
+            const double ratio{ (1.0 + ExpectedRates::GEM_RATES[GEM_TO]) / (1.0 + ExpectedRates::GEM_RATES[GEM_FROM]) };   // 보석 배율 (공격력 요소는 재료가 없어 1)
             const double expected{ (POWER - testCase.m_score) * ratio + testCase.m_score };   // 점수에는 배율을 곱하지 않음
             const double same{ Core::CalculatePhaseCombat(POWER, current, current).m_totalRatio };   // 안 바꾸면 1
             reporter.Check(std::abs(current.m_orbScore - testCase.m_score) < ORB_TOLERANCE && std::abs(flatAttack - testCase.m_flatAttack) < ORB_TOLERANCE   // 점수 · 기본 공격력

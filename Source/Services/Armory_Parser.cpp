@@ -29,6 +29,7 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
         constexpr std::string_view KEY_GEM_SLOT{ "GemSlot" };  // 보석 슬롯 번호 키
         constexpr std::string_view GEM_DAMAGE_TEXT{ "피해" };          // 설명에 "피해 N% 증가" → 겁화 계열
         constexpr std::string_view GEM_COOLDOWN_TEXT{ "재사용" };      // 설명에 "재사용 대기시간 N% 감소" → 작열 계열
+        constexpr std::array<std::string_view, Models::ARK_CORE_COUNT> CORE_SLOT_NAMES{ "질서의 해", "질서의 달", "질서의 별", "혼돈의 해", "혼돈의 달", "혼돈의 별" };   // 코어 칸 번호 순서의 제목 글자
         constexpr std::string_view CORE_NAME_SEPARATOR{ " : " };          // 코어 제목 "질서의 해 코어 : 샷건 오버로드"
         constexpr std::string_view GEM_DAMAGE_KIND{ "겁화" };  // 겁화 보석 종류 이름
         constexpr std::string_view GEM_COOLDOWN_KIND{ "작열" };  // 작열 보석 종류 이름
@@ -835,10 +836,12 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
         {
             for (const OrderedJSON& slot : GetItems(FindMember(arkGrid, KEY_SLOTS)))  // 코어 슬롯을 순회
             {
-                const auto index{ static_cast<std::size_t>(GetNumber(FindMember(slot, KEY_INDEX))) };  // 코어 번호
-                if (index >= Models::ARK_CORE_COUNT) continue;  // 범위 밖이면 건너뜀
                 // 코어 이름: "혼돈의 해 코어 : 재빠른 공격" → ":" 뒤 글자 (없으면 빈 글자)
                 const std::string coreTitle{ GetString(FindMember(slot, KEY_NAME)) };  // 코어 제목 글자
+                const auto titled{ std::ranges::find_if(CORE_SLOT_NAMES, [&coreTitle](std::string_view name) { return coreTitle.contains(name); }) };  // 제목에 적힌 칸 찾기
+                const auto index{ titled != CORE_SLOT_NAMES.end() ? static_cast<std::size_t>(std::distance(CORE_SLOT_NAMES.begin(), titled))   // 제목의 칸 번호
+                    : static_cast<std::size_t>(GetNumber(FindMember(slot, KEY_INDEX))) };  // 제목에 칸이 없으면 API 번호 (API 번호는 장착 순서라 칸과 다를 수 있음)
+                if (index >= Models::ARK_CORE_COUNT) continue;  // 범위 밖이면 건너뜀
                 const std::size_t nameBegin{ coreTitle.find(CORE_NAME_SEPARATOR) };  // 이름 구분 글자 위치
                 const std::string coreName{ nameBegin == std::string::npos ? std::string{} : Models::NormalizeSpaces(std::string_view{ coreTitle }.substr(nameBegin + CORE_NAME_SEPARATOR.size())) };  // 구분 글자 뒤 이름 (없으면 빈 글자)
                 extra.m_cores[index] = Models::ArkCoreState{ ToCoreGrade(GetString(FindMember(slot, KEY_GRADE))), static_cast<int>(GetNumber(FindMember(slot, KEY_POINT))), coreName };  // 등급 · 포인트 · 이름으로 코어 기록

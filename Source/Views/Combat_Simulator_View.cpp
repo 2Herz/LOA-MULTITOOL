@@ -84,7 +84,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view KPI_ITEM_LEVEL_LABEL{ L"아이템 레벨" };  // KPI 아이템 레벨 (현재 값, 목표 연마로 오르는 레벨은 표시하지 않음)
         constexpr std::wstring_view KPI_TOP_LABEL{ L"1위 1%당 골드" };  // KPI 순위 1위 항목의 1%당 골드
         constexpr std::wstring_view NO_VALUE_TEXT{ L"-" };  // KPI 값 없음
-        constexpr std::wstring_view NOTE_TEXT{ L"※ 추정치예요. 2부 전투력 공식은 비공개라 실제 전투력(API)에 '바꾼 뒤 배율 ÷ 지금 배율'을 곱해요. 장비를 실제로 바꾼 캐릭터로 맞춰 본 오차는 보통 0.2%, 크면 1% 안팎이에요. 아이템 레벨 1740 미만은 확인하지 못했어요. 보석 · 각인 · 아크 그리드 · 연마 특수는 추정 계수로 계산해요. 넣지 않은 효과는 '계산 제외' 카드에 있어요." };  // 2부 추정치 안내 문구 (오차 = 딜러 358명 · 서포터 40명 검증, 추가 안내까지 두 줄 안에 들어가게 짧게)
+        constexpr std::wstring_view NOTE_TEXT{ L"※ 추정치예요. 2부 전투력 공식은 비공개라 실제 전투력(API)에 '바꾼 뒤 배율 ÷ 지금 배율'을 곱해요. 장비를 실제로 바꾼 캐릭터로 맞춰 본 오차는 보통 0.1%, 크면 0.5% 안팎이에요. 아이템 레벨 1740 미만은 확인하지 못했어요. 보석 · 각인 · 아크 그리드 · 연마 특수는 추정 계수로 계산해요. 넣지 않은 효과는 '계산 제외' 카드에 있어요." };  // 2부 추정치 안내 문구 (오차 = 장비를 바꾼 딜러 959번 · 서포터 150번 전후 비교, 추가 안내까지 두 줄 안에 들어가게 짧게)
         constexpr std::wstring_view NOTE_EXTRA_SEPARATOR{ L" " };  // 안내 문구와 추가 안내 사이 구분 글자
 
         // 안내 문구 전체 글자 (추정치 안내 + 필요할 때 추가 안내)

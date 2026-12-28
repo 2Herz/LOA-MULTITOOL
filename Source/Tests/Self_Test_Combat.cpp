@@ -130,7 +130,7 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         const bool isMeasure{ isNear(measure.m_mainStat, 1960221.0, MEASURE_TOLERANCE) && isNear(measure.m_weaponAttack, 469294.0, MEASURE_TOLERANCE)
             && isNear(measure.m_flatBaseAttack, 1600.0, MEASURE_TOLERANCE) && isNear(measure.m_baseAttackPercent, 9.50, RATIO_TOLERANCE)
             && isNear(measure.m_skillPercent, 6.30, RATIO_TOLERANCE) && isNear(measure.m_gemDamageMean, 1.36, RATIO_TOLERANCE)
-            && isNear(measure.m_prowessFactor, 1.0, RATIO_TOLERANCE) && isNear(measure.m_attack, 430511.26, MEASURE_TOLERANCE) };   // 측정값
+            && isNear(measure.m_prowessFactor, 1.0, RATIO_TOLERANCE) && isNear(measure.m_attack, 453493.83, MEASURE_TOLERANCE) };   // 측정값
         reporter.Check(isMeasure, "2부 상대 모델 · 축소본 측정값 (주스탯 · 무기 공격력 · 기본 공격력 · 스킬 % · 보석 평균 · 기량 · 공격력)",
             std::format("주스탯 {} · 무기 {} · 기본 {} · 기본% {} · 스킬% {} · 보석 {} · 기량 {:.6f} · 공격력 {:.2f}", measure.m_mainStat, measure.m_weaponAttack,
                 measure.m_flatBaseAttack, measure.m_baseAttackPercent, measure.m_skillPercent, measure.m_gemDamageMean, measure.m_prowessFactor, measure.m_attack));   // 실제 값
@@ -150,13 +150,10 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         if (Core::PhaseSlot* slot{ findSlot(sigil, "인장") }) Core::ApplySlotPhase(*slot, 5);   // 위상 5
         Core::PhaseCombatState necklace{ current };                                             // 목걸이 1줄 → 스킬 위력 최상급
         if (Core::PhaseSlot* slot{ findSlot(necklace, "목걸이") }) Core::ApplyEnchantLine(*slot, 0, Data::EnchantKind::KIND_SKILL_POWER, Data::EnchantGrade::GRADE_HIGHEST);   // 첫 줄
-        constexpr std::size_t FIXTURE_GEM_COUNT{ 11 };   // 축소본 보석 수 (모두 8레벨)
-        constexpr double FIXTURE_BASE_PERCENT{ 9.50 };   // 축소본 기본 공격력 % 합
-        constexpr double TEN_GEM_PERCENT{ FIXTURE_BASE_PERCENT + 11 * (1.2 - 0.8) };   // 보석 기본 공격력 % 8레벨 0.8 → 10레벨 1.2
-        const double gemsTenRatio{ SecondUpdateFixture::WithOrb((1.0 + TEN_GEM_PERCENT / 100.0) / (1.0 + FIXTURE_BASE_PERCENT / 100.0)   // 공격력 몫
-            * std::exp(static_cast<double>(FIXTURE_GEM_COUNT) * (ExpectedRates::DEALER_GEM_LOGS[10] - ExpectedRates::DEALER_GEM_LOGS[8]))) };   // 보석 로그 몫 (1.133371 → 보주 점수를 빼고 1.129884)
-        constexpr double SIGIL_RATIO{ SecondUpdateFixture::WithOrb(1.005595) };      // 인장 위상 5 배율
-        constexpr double NECKLACE_RATIO{ SecondUpdateFixture::WithOrb(1.0028555) };   // 목걸이 첫 줄 배율
+        constexpr int FIXTURE_GEM_COUNT{ 11 };   // 축소본 보석 수 (모두 8레벨)
+        constexpr double gemsTenRatio{ SecondUpdateFixture::WithOrb(ExpectedRates::GetFixtureGemRatio(FIXTURE_GEM_COUNT, 10, 0.4)) };   // 보석 전부 10레벨 (요소 1.139593 → 보주 점수를 빼고 1.135944)
+        constexpr double SIGIL_RATIO{ SecondUpdateFixture::WithOrb(1.0055528) };                   // 인장 위상 5 배율 (tools/Combat-Model.py로 따로 계산)
+        constexpr double NECKLACE_RATIO{ SecondUpdateFixture::WithOrb(1.0711 / 1.0681) };          // 목걸이 첫 줄 배율 (0.37% → 0.67%)
         const std::array<Scenario, 5> scenarios{ {
             { "바꾼 것 없음", 1.0, 6205.77, unchanged }, { "보석 전부 10레벨", gemsTenRatio, ACTUAL_POWER * gemsTenRatio, gemsTen }, { "기량 171 (계산 제외 · 배율 1.0)", 1.0, 6205.77, prowess },   // 기대값 (추정 계수 식)
             { "인장 위상 5", SIGIL_RATIO, ACTUAL_POWER * SIGIL_RATIO, sigil }, { "목걸이 1줄 스킬 위력 최상급", NECKLACE_RATIO, ACTUAL_POWER * NECKLACE_RATIO, necklace } } };   // 기대값 (추정 계수 식)
@@ -187,7 +184,7 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         struct PolishScenario { std::string_view m_name; Data::PolishKind m_kind; bool m_isPercent; double m_from; double m_to; double m_ratio; };   // 연마 시나리오
         const std::array<PolishScenario, 3> polishScenarios{ {
             { "무기 공격력 0.30% → 0.90%", Data::PolishKind::KIND_WEAPON_ATTACK_PERCENT, true, 0.30, 0.90, 1.0029866 },
-            { "기본 공격력 600 → 1800", Data::PolishKind::KIND_BASE_ATTACK, false, 600.0, 1800.0, 1.0092522 },
+            { "기본 공격력 600 → 1800", Data::PolishKind::KIND_BASE_ATTACK, false, 600.0, 1800.0, 1.0088636 },
             { "힘민지 3900 → 11700", Data::PolishKind::KIND_MAIN_STAT, false, 3900.0, 11700.0, 1.0038773 } } };   // 기대 배율
         for (const PolishScenario& scenario : polishScenarios)   // 시나리오마다
         {
@@ -246,10 +243,10 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         reporter.Check(isHaste, "2부 수치표 · 보석 가속 (레벨 0/1/5/6/12/13 = 0/6/14/16/27/0)");   // 결과
 
         // 서포터 · 딜러 역할별 식 (직접 만든 상태, 주스탯 · 무기 공격력이 없어 공격력 요소는 1)
-        constexpr double SUPPORT_FROM{ 6.30 };            // 지원 합 (전)
-        constexpr double SUPPORT_TO{ 6.67 };              // 지원 합 (후)
-        const auto supportFactor{ [](double weight, double percent) { return 1.0 + weight * percent / 100.0; } };   // 서포터 스킬 요소 (1 + 가중치 × 지원 %)
-        const double SUPPORT_GEM_RATIO{ std::exp(ExpectedRates::SUPPORT_GEM_RATE / 100.0) };   // 레벨 합 +1 (1.004008)
+        constexpr double SUPPORT_FROM{ 0.12 };            // 장신구 상급 (전)
+        constexpr double SUPPORT_TO{ 0.17 };              // 장신구 최상급 (후)
+        constexpr double TWO_GEMS{ 1.0 + 2.0 * ExpectedRates::GEM_RATES[8] };   // 8레벨 두 개
+        constexpr double SUPPORT_GEM_RATIO{ (TWO_GEMS + ExpectedRates::GEM_RATES[9] - ExpectedRates::GEM_RATES[8]) / TWO_GEMS };   // 하나를 9레벨로 (1.005934)
         constexpr int ROLE_GEM_LEVEL{ 8 };                // 시험 보석 레벨
         const auto makeState{ [](bool isSupporter, Data::EnchantKind kind, double value) {   // 마력 주입 줄 하나짜리 상태
             Core::PhaseCombatState state;                                            // 빈 상태
@@ -271,16 +268,16 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         const double dealerSupport{ totalRatio(makeState(false, Data::EnchantKind::KIND_SKILL_POWER_SUPPORT, SUPPORT_FROM), makeState(false, Data::EnchantKind::KIND_SKILL_POWER_SUPPORT, SUPPORT_TO)) };   // 딜러의 지원 줄
         reporter.Check(isNear(supporterPower, 1.0, RATIO_TOLERANCE) && isNear(dealerSupport, 1.0, RATIO_TOLERANCE), "2부 상대 모델 · 역할에 안 맞는 줄은 배율 1.0 (서포터 스킬 위력 · 딜러 지원)",
             std::format("서포터 {:.6f} · 딜러 {:.6f}", supporterPower, dealerSupport));   // 실제 값
-        struct SupportCase { std::string_view m_name; Data::EnchantKind m_kind; double m_weight; };   // 지원 종류마다 기대 가중치
-        constexpr std::array<SupportCase, 2> SUPPORT_CASES{ { { "위력", Data::EnchantKind::KIND_SKILL_POWER_SUPPORT, ExpectedRates::SUPPORT_POWER_WEIGHT },   // 스킬 위력 지원
-            { "피해", Data::EnchantKind::KIND_SKILL_DAMAGE_SUPPORT, ExpectedRates::SUPPORT_DAMAGE_WEIGHT } } };   // 스킬 피해 지원
+        struct SupportCase { std::string_view m_name; Data::EnchantKind m_kind; double m_ratio; };   // 지원 종류마다 기대 배율
+        constexpr std::array<SupportCase, 2> SUPPORT_CASES{ { { "위력", Data::EnchantKind::KIND_SKILL_POWER_SUPPORT, 1.0067 / 1.0050 },   // 스킬 위력 지원
+            { "피해", Data::EnchantKind::KIND_SKILL_DAMAGE_SUPPORT, 1.0050 / 1.0037 } } };   // 스킬 피해 지원
         for (const SupportCase& testCase : SUPPORT_CASES)   // 종류마다
         {
-            const double expected{ supportFactor(testCase.m_weight, SUPPORT_TO) / supportFactor(testCase.m_weight, SUPPORT_FROM) };   // 기대 배율
+            const double expected{ testCase.m_ratio };   // 기대 배율
             const Core::PhaseCombatResult result{ Core::CalculatePhaseCombat(std::nullopt, makeState(true, testCase.m_kind, SUPPORT_FROM), makeState(true, testCase.m_kind, SUPPORT_TO)) };   // 지원 % 변화
             const double skill{ result.m_ratios[static_cast<std::size_t>(Core::PhaseFactorKind::FACTOR_SKILL)] };   // 스킬 요소 배율
             reporter.Check(isNear(skill, expected, RATIO_TOLERANCE) && isNear(result.m_totalRatio, expected, RATIO_TOLERANCE),   // 요소 · 총 배율
-                std::format("2부 상대 모델 · 서포터 스킬 {} 지원 6.30% → 6.67% (가중치 {})", testCase.m_name, testCase.m_weight), std::format("스킬 {:.6f} · 총 {:.6f} · 기대 {:.6f}", skill, result.m_totalRatio, expected));   // 실제 값
+                std::format("2부 상대 모델 · 서포터 스킬 {} 지원 0.12% → 0.17% (장신구, 배율 {:.6f})", testCase.m_name, testCase.m_ratio), std::format("스킬 {:.6f} · 총 {:.6f} · 기대 {:.6f}", skill, result.m_totalRatio, expected));   // 실제 값
         }
         Core::PhaseCombatState gemBefore;                                                              // 서포터 보석 상태
         gemBefore.m_isSupporter = true;                                                                // 서포터
@@ -295,10 +292,10 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
             const Core::PhaseCombatResult result{ Core::CalculatePhaseCombat(std::nullopt, gemBefore, gemAfter) };   // 계산
             const Core::PhaseFactorKind kind{ index == 0 ? Core::PhaseFactorKind::FACTOR_GEM_DAMAGE : Core::PhaseFactorKind::FACTOR_GEM_HASTE };   // 바뀐 칸의 요소
             const double ratio{ result.m_ratios[static_cast<std::size_t>(kind)] };                     // 요소 배율
-            isSupportGem = isSupportGem && isNear(ratio, SUPPORT_GEM_RATIO, RATIO_TOLERANCE);          // 요소 일치
+            isSupportGem = isSupportGem && isNear(result.m_totalRatio, SUPPORT_GEM_RATIO, RATIO_TOLERANCE) && ratio > 1.0;   // 두 칸 모두 같은 총 배율
             supportGemDetail += std::format("{:.6f} ", ratio);                                         // 실제 값
         }
-        reporter.Check(isSupportGem, std::format("2부 상대 모델 · 서포터 보석 레벨 합 +1 (보석 요소 {:.6f}, 피해 · 가속 칸)", SUPPORT_GEM_RATIO), supportGemDetail);   // 결과
+        reporter.Check(isSupportGem, std::format("2부 상대 모델 · 서포터 보석 하나 8 → 9레벨 (배율 {:.6f}, 피해 · 가속 칸)", SUPPORT_GEM_RATIO), supportGemDetail);   // 결과
 
         // 축소본: 현재 요소 값 · 재련 단계 바꾸기
         const std::optional<std::filesystem::path> fixture{ SecondUpdateFixture::FindFixture(reportPath.parent_path(), SecondUpdateFixture::ARMORY_FILE) };   // 축소본
@@ -307,16 +304,15 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         const Core::PhaseCombatState current{ Core::BuildPhaseState(armory) };   // 현재 상태
         const Core::PhaseMeasure measure{ Core::MeasurePhaseState(current) };    // 잰 값
         constexpr double AMPLIFY_SUM{ 7314.0 };          // 8부위 증폭력 합
-        constexpr double AMPLIFY_RATE{ ExpectedRates::AMPLIFY_RATE };   // 공격 증폭력 1당 배율
-        constexpr double AMPLIFY_FACTOR{ 1.0 + AMPLIFY_RATE * AMPLIFY_SUM };   // 증폭력 요소 (1.511980)
-        constexpr double SKILL_FACTOR{ 1.0 + 0.0484 + 1.35 * 0.0146 };   // 스킬 요소 (피해 4.84% · 위력 1.46% → 1.068110)
-        const double GEM_DAMAGE_FACTOR{ std::exp(6.0 * ExpectedRates::DEALER_GEM_LOGS[8]) };   // 보석 피해 요소 (8레벨 6개, 1.174450)
-        const double GEM_HASTE_FACTOR{ std::exp(5.0 * ExpectedRates::DEALER_GEM_LOGS[8]) };    // 보석 가속 요소 (8레벨 5개, 1.143393)
+        constexpr double AMPLIFY_FACTOR{ 1.0 + AMPLIFY_SUM / ExpectedRates::AMPLIFY_DIVISOR };   // 증폭력 요소 (1.522429)
+        constexpr double SKILL_FACTOR{ 1.0681 };   // 스킬 요소 (피해 4.84% + 위력 두 줄 1.09% · 0.88%)
+        constexpr double GEM_DAMAGE_FACTOR{ 1.0 + 6.0 * ExpectedRates::GEM_RATES[8] };   // 보석 피해 요소 (8레벨 6개, 1.286200)
+        constexpr double GEM_HASTE_FACTOR{ ExpectedRates::FIXTURE_GEM_FACTOR / GEM_DAMAGE_FACTOR };   // 보석 가속 요소 (나머지 5개, 1.185430)
         constexpr std::size_t REFINE_PART_COUNT{ 8 };    // 재련 부위 수
         reporter.Check(!current.m_isSupporter && current.m_refineParts.size() == REFINE_PART_COUNT && isNear(measure.m_amplify, AMPLIFY_SUM, TABLE_TOLERANCE)
             && isNear(measure.m_amplifyFactor, AMPLIFY_FACTOR, RATIO_TOLERANCE) && isNear(measure.m_skillFactor, SKILL_FACTOR, RATIO_TOLERANCE)
             && isNear(measure.m_gemDamageFactor, GEM_DAMAGE_FACTOR, RATIO_TOLERANCE) && isNear(measure.m_gemHasteFactor, GEM_HASTE_FACTOR, RATIO_TOLERANCE),
-            std::format("2부 상대 모델 · 축소본 요소 값 (딜러 8부위 · 증폭력 7314 · {:.6f} · 스킬 1.068110 · 보석 피해 {:.6f} · 가속 {:.6f})", AMPLIFY_FACTOR, GEM_DAMAGE_FACTOR, GEM_HASTE_FACTOR),   // 검사 이름 (요소 값은 상수에서)
+            std::format("2부 상대 모델 · 축소본 요소 값 (딜러 8부위 · 증폭력 7314 · {:.6f} · 스킬 1.068100 · 보석 피해 {:.6f} · 가속 {:.6f})", AMPLIFY_FACTOR, GEM_DAMAGE_FACTOR, GEM_HASTE_FACTOR),   // 검사 이름 (요소 값은 상수에서)
             std::format("부위 {} · 합 {} · {:.6f} · {:.6f} · {:.6f} · {:.6f}", current.m_refineParts.size(), measure.m_amplify, measure.m_amplifyFactor,
                 measure.m_skillFactor, measure.m_gemDamageFactor, measure.m_gemHasteFactor));   // 실제 값
 
@@ -337,8 +333,8 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         constexpr int FIXTURE_WEAPON_STAGE{ 20 };           // 축소본 무기 재련
         constexpr double FIXTURE_POWER{ 6205.77 };          // 축소본 실제 전투력
         const double amplifyGain{ Data::GetAttackAmplify(Data::RefineGroup::GROUP_WEAPON, Data::MAX_REFINE_STAGE) - Data::GetAttackAmplify(Data::RefineGroup::GROUP_WEAPON, FIXTURE_WEAPON_STAGE) };   // 무기 20 → 25 증폭력 증가 (2679 − 1830)
-        const double weaponUpRatio{ SecondUpdateFixture::WithOrb((1.0 + AMPLIFY_RATE * (AMPLIFY_SUM + amplifyGain)) / AMPLIFY_FACTOR) };   // 무기 20 → 25 배율 (1.039306 → 보주 점수를 빼고 1.038279)
-        const double weaponUpPower{ FIXTURE_POWER * weaponUpRatio };   // 무기 20 → 25 전투력 (6443.32)
+        const double weaponUpRatio{ SecondUpdateFixture::WithOrb((1.0 + (AMPLIFY_SUM + amplifyGain) / ExpectedRates::AMPLIFY_DIVISOR) / AMPLIFY_FACTOR) };   // 무기 20 → 25 배율 (1.039833 → 보주 점수를 빼고 1.038792)
+        const double weaponUpPower{ FIXTURE_POWER * weaponUpRatio };   // 무기 20 → 25 전투력 (6446.50)
         Core::PhaseCombatState weaponUp{ current };         // 무기만 올린 목표
         Core::ApplyRefineStage(weaponUp.m_refineParts[weaponIndex], *weapon, Data::MAX_REFINE_STAGE);   // 25단계
         const Core::PhaseCombatResult upResult{ Core::CalculatePhaseCombat(armory.m_combatPower, current, weaponUp) };   // 계산
@@ -387,29 +383,29 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
             if (!state.m_isSupporter) state.m_arkCores[0] = Core::PhaseArkCore{ index, std::string{ name }, grade, points }; }; } };   // 딜러만 바꿈
         const auto setSupportCore{ [](std::size_t index, std::string_view name, int points) -> Change { return [index, name, points](Core::PhaseCombatState& state) {   // 서포터 칸 · 이름 지정
             if (state.m_isSupporter) state.m_arkCores[0] = Core::PhaseArkCore{ index, std::string{ name }, Models::ArkCoreGrade::CORE_RELIC, points }; }; } };   // 서포터만 바꿈
-        const double oneStep{ std::exp(ExpectedRates::ENGRAVING_STEP_RATE) };          // 서포터 각인 한 단계 (1.006421)
-        const double sevenSteps{ std::exp(7.0 * ExpectedRates::ENGRAVING_STEP_RATE) };  // 서포터 슬롯 0 → 7 (1.045819)
+        constexpr double FIRST_STEP{ (ExpectedRates::ENGRAVING_BASE + ExpectedRates::ENGRAVING_STEP) / ExpectedRates::ENGRAVING_BASE };          // 각인 첫 단계 (1.006522)
+        constexpr double SEVEN_STEPS{ (ExpectedRates::ENGRAVING_BASE + 7.0 * ExpectedRates::ENGRAVING_STEP) / ExpectedRates::ENGRAVING_BASE };   // 슬롯 0 → 7 (1.045652)
         const std::array<SetupCase, 20> cases{ {   // 스무 경우
             { "질서 해 유물 14 → 17P", ARK_GRID_FACTOR, setCore(Models::ArkCoreGrade::CORE_RELIC, 14), setCore(Models::ArkCoreGrade::CORE_RELIC, 17), 1.075 / 1.04, 1.075 / 1.04 },   // 서포터도 17P 미만
             { "질서 해 전설 20P → 유물 17P", ARK_GRID_FACTOR, setCore(Models::ArkCoreGrade::CORE_LEGENDARY, 20), setCore(Models::ArkCoreGrade::CORE_RELIC, 17), 1.075 / 1.04, 1.075 / 1.04 },   // 전설은 14P까지
             { "질서 해 영웅 20P → 전설 14P", ARK_GRID_FACTOR, setCore(Models::ArkCoreGrade::CORE_EPIC, 20), setCore(Models::ArkCoreGrade::CORE_LEGENDARY, 14), 1.04 / 1.015, 1.04 / 1.015 },   // 영웅은 10P까지
             { "서포터 혼돈 해 10 → 17P", ARK_GRID_FACTOR, setSupportCore(3, "시험", 10), setSupportCore(3, "시험", 17), 1.0, 1.025 / 1.005 },   // 혼돈의 해 표
-            { "서포터 혼돈 별 무기 10 → 14P", ARK_GRID_FACTOR, setSupportCore(5, "무기", 10), setSupportCore(5, "무기", 14), 1.0, 1.0055 / 1.001 },   // 혼돈의 별 표
+            { "서포터 혼돈 별 무기 10 → 14P", ARK_GRID_FACTOR, setSupportCore(5, "무기", 10), setSupportCore(5, "무기", 14), 1.0, 1.0021 / 1.0010 },   // 혼돈의 별 표
             { "서포터 혼돈 별 속도 10 → 14P", ARK_GRID_FACTOR, setSupportCore(5, "속도", 10), setSupportCore(5, "속도", 14), 1.0, 1.0 },   // 전투력에 안 들어감
             { "원한 → 각성 (7레벨)", ENGRAVING_FACTOR, setSlot(7), setAwaken(7), 1.0 / 1.2025, 1.0 },   // 전투력에 안 들어가는 각인
-            { "부러진 뼈 슬롯 0 → 7", ENGRAVING_FACTOR, setHalf(0), setHalf(7), 1.10125 / 1.075, sevenSteps },   // 절반 각인
+            { "부러진 뼈 슬롯 0 → 7", ENGRAVING_FACTOR, setHalf(0), setHalf(7), 1.10125 / 1.075, SEVEN_STEPS },   // 절반 각인
             { "원한 → 부러진 뼈 (7레벨)", ENGRAVING_FACTOR, setSlot(7), setHalf(7), 1.10125 / 1.2025, 1.0 },   // 종류 교체
             { "질서 별 유물 10 → 14P", ARK_GRID_FACTOR, setSlotCore(2, "시험", Models::ArkCoreGrade::CORE_RELIC, 10), setSlotCore(2, "시험", Models::ArkCoreGrade::CORE_RELIC, 14), 1.025 / 1.01, 1.0 },   // 17P 미만
             { "혼돈 달 유물 9 → 고대 17P", ARK_GRID_FACTOR, setSlotCore(4, "시험", Models::ArkCoreGrade::CORE_RELIC, 9), setSlotCore(4, "시험", Models::ArkCoreGrade::CORE_ANCIENT, 17), 1.035, 1.0 },   // 효과 없음에서
             { "혼돈 별 공격 고대 14 → 20P (젬 공격력 3.25%)", ARK_GRID_FACTOR, setSlotCore(5, "공격", Models::ArkCoreGrade::CORE_ANCIENT, 14), setSlotCore(5, "공격", Models::ArkCoreGrade::CORE_ANCIENT, 20), 1.0593 / 1.0380, 1.0 },   // 젬 공격력 %와 더함
             { "혼돈 별 속도 고대 14 → 20P", ARK_GRID_FACTOR, setSlotCore(5, "속도", Models::ArkCoreGrade::CORE_ANCIENT, 14), setSlotCore(5, "속도", Models::ArkCoreGrade::CORE_ANCIENT, 20), 1.0, 1.0 },   // 전투력에 안 들어감
-            { "슬롯 0 → 1", ENGRAVING_FACTOR, setSlot(0), setSlot(1), 1.1575 / 1.15, oneStep },   // 첫 레벨
-            { "슬롯 1 → 2", ENGRAVING_FACTOR, setSlot(1), setSlot(2), 1.165 / 1.1575, oneStep },   // 다음 레벨
-            { "슬롯 0 → 7", ENGRAVING_FACTOR, setSlot(0), setSlot(7), 1.2025 / 1.15, sevenSteps },   // 0레벨에서 최고 레벨
-            { "각인서 +1단계", ENGRAVING_FACTOR, setBook(0), setBook(1), 1.1575 / 1.15, oneStep },   // 각인서
-            { "코어 유물 → 고대", ARK_GRID_FACTOR, setCore(Models::ArkCoreGrade::CORE_RELIC, 17), setCore(Models::ArkCoreGrade::CORE_ANCIENT, 17), 1.085 / 1.075, 1.009949 },   // 코어 등급
-            { "코어 17 → 20P", ARK_GRID_FACTOR, setCore(Models::ArkCoreGrade::CORE_RELIC, 17), setCore(Models::ArkCoreGrade::CORE_RELIC, 20), 1.080 / 1.075, 1.003908 },   // 코어 포인트
-            { "젬 60 → 72레벨 (딜러 공격력 · 서포터 아군 피해 강화)", ARK_GRID_FACTOR, setGems(60), setGems(72), 1.006295, 1.005495 } } };   // 경우 표
+            { "슬롯 0 → 1", ENGRAVING_FACTOR, setSlot(0), setSlot(1), 1.1575 / 1.15, FIRST_STEP },   // 첫 레벨
+            { "슬롯 1 → 2", ENGRAVING_FACTOR, setSlot(1), setSlot(2), 1.165 / 1.1575, 1.165 / 1.1575 },   // 다음 레벨
+            { "슬롯 0 → 7", ENGRAVING_FACTOR, setSlot(0), setSlot(7), 1.2025 / 1.15, SEVEN_STEPS },   // 0레벨에서 최고 레벨
+            { "각인서 +1단계", ENGRAVING_FACTOR, setBook(0), setBook(1), 1.1575 / 1.15, FIRST_STEP },   // 각인서
+            { "코어 유물 → 고대", ARK_GRID_FACTOR, setCore(Models::ArkCoreGrade::CORE_RELIC, 17), setCore(Models::ArkCoreGrade::CORE_ANCIENT, 17), 1.085 / 1.075, 1.085 / 1.075 },   // 코어 등급
+            { "코어 17 → 20P", ARK_GRID_FACTOR, setCore(Models::ArkCoreGrade::CORE_RELIC, 17), setCore(Models::ArkCoreGrade::CORE_RELIC, 20), 1.080 / 1.075, 1.080 / 1.075 },   // 코어 포인트
+            { "젬 60 → 72레벨 (딜러 공격력 · 서포터 아군 피해 강화)", ARK_GRID_FACTOR, setGems(60), setGems(72), 1.006295, 1.0378 / 1.0315 } } };   // 경우 표
         for (const SetupCase& testCase : cases)   // 경우마다
         {
             std::array<double, 2> ratios{};   // 딜러 · 서포터 요소 배율
@@ -630,11 +626,8 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         constexpr double GAIN_TOLERANCE{ 5e-5 };        // % 표기 오차 (소수 넷째 자리)
         constexpr double PER_PERCENT_TOLERANCE{ 1.0 };  // 1%당 골드 오차
         struct GemCase { Core::PhaseGemSlot m_slot; bool m_isBound; std::size_t m_count; double m_gain; double m_gold; std::optional<double> m_perPercent; };   // 기대값
-        constexpr double LOWER_PERCENT{ 9.50 };   // 8레벨일 때 기본 공격력 % 합
-        constexpr double UPPER_PERCENT{ 9.70 };   // 하나를 9레벨로 (0.8 → 1.0)
-        const double gemGain{ (SecondUpdateFixture::WithOrb((1.0 + UPPER_PERCENT / 100.0) / (1.0 + LOWER_PERCENT / 100.0)   // 공격력 몫
-            * std::exp(ExpectedRates::DEALER_GEM_LOGS[9] - ExpectedRates::DEALER_GEM_LOGS[8])) - 1.0) * 100.0 };   // 보석 하나 8 → 9 상승 % (0.5641 → 보주 점수를 빼고 0.5493)
-        const double tradePerPercent{ static_cast<double>(HIGH_PRICE - LOW_PRICE) / gemGain };   // 거래 가능 1%당 골드 (995,792)
+        constexpr double gemGain{ (SecondUpdateFixture::WithOrb(ExpectedRates::GetFixtureGemRatio(1, UPPER_GEM_LEVEL, 0.2)) - 1.0) * 100.0 };   // 보석 하나 8 → 9 상승 % (0.6081 → 보주 점수를 빼고 0.5922)
+        const double tradePerPercent{ static_cast<double>(HIGH_PRICE - LOW_PRICE) / gemGain };   // 거래 가능 1%당 골드 (923,713)
         const std::array<GemCase, 4> gemCases{ {
             { Core::PhaseGemSlot::GEM_DAMAGE, false, 2, gemGain, static_cast<double>(HIGH_PRICE - LOW_PRICE), tradePerPercent },   // 피해 거래 가능
             { Core::PhaseGemSlot::GEM_DAMAGE, true, 4, gemGain, static_cast<double>(HIGH_PRICE), std::nullopt },                // 피해 귀속
@@ -663,7 +656,7 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         const auto findSlot{ [&current](std::string_view type) {   // 종류로 부위 번호 찾기
             return static_cast<std::size_t>(std::ranges::distance(current.m_slots.begin(), std::ranges::find(current.m_slots, type, &Core::PhaseSlot::m_type))); } };
         struct RerollCase { std::string_view m_type; double m_chance; double m_gain; };   // 기대값
-        constexpr std::array<RerollCase, 3> REROLL_CASES{ { { "팔찌", 0.073428, 0.000112039 }, { "목걸이", 0.013466, 0.000014735 }, { "성물", 0.339554, 0.001387298 } } };   // 따로 계산한 값 (기대 상승은 보주 점수를 빼기 전)
+        constexpr std::array<RerollCase, 3> REROLL_CASES{ { { "팔찌", 0.073575, 0.000114049 }, { "목걸이", 0.013327, 0.000013802 }, { "성물", 0.343525, 0.001390673 } } };   // 따로 계산한 값 (기대 상승은 보주 점수를 빼기 전)
         bool isReroll{ true };                          // 모두 일치
         std::string rerollDetail;                       // 실제 값
         for (const RerollCase& testCase : REROLL_CASES)   // 부위마다
