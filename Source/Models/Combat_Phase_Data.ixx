@@ -64,7 +64,7 @@ export namespace LostArkMultiTool::Models::CombatPhaseData  // 2부 수치 데�
     inline constexpr int MIN_ENGRAVING_LEVEL{ 0 };        // 각인서 단계 · 각인 슬롯 레벨 최저 값
     inline constexpr int MAX_ENGRAVING_BOOK_LEVEL{ 4 };   // 유물 각인서 최고 단계
     inline constexpr int MAX_ENGRAVING_SLOT_LEVEL{ 7 };   // 각인 슬롯 최고 레벨
-    inline constexpr int MIN_ARK_CORE_POINT{ 17 };        // 계산하는 코어 최저 포인트 (17P 미만은 자료 부족으로 제외)
+    inline constexpr int MIN_ARK_CORE_POINT{ 17 };        // 코어 셋째 효과가 켜지는 포인트 (서포터는 이 값 미만이면 계산 제외)
     inline constexpr int MAX_ARK_CORE_POINT{ 20 };        // 코어 최고 포인트
     inline constexpr int MIN_ARK_GEM_LEVEL{ 0 };          // 젬 효과 레벨 합 최저 값
     inline constexpr int MAX_ARK_GEM_LEVEL{ 120 };        // 젬 효과 레벨 합 최고 값 (코어 6개 × 젬 4개 × 효과 5레벨)

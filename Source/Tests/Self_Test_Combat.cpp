@@ -155,8 +155,8 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         constexpr double TEN_GEM_PERCENT{ FIXTURE_BASE_PERCENT + 11 * (1.2 - 0.8) };   // 보석 기본 공격력 % 8레벨 0.8 → 10레벨 1.2
         const double gemsTenRatio{ SecondUpdateFixture::WithOrb((1.0 + TEN_GEM_PERCENT / 100.0) / (1.0 + FIXTURE_BASE_PERCENT / 100.0)   // 공격력 몫
             * std::exp(static_cast<double>(FIXTURE_GEM_COUNT) * (ExpectedRates::DEALER_GEM_LOGS[10] - ExpectedRates::DEALER_GEM_LOGS[8]))) };   // 보석 로그 몫 (1.133371 → 보주 점수를 빼고 1.129884)
-        constexpr double SIGIL_RATIO{ SecondUpdateFixture::WithOrb(1.005655) };      // 인장 위상 5 배율
-        constexpr double NECKLACE_RATIO{ SecondUpdateFixture::WithOrb(1.002859) };   // 목걸이 첫 줄 배율
+        constexpr double SIGIL_RATIO{ SecondUpdateFixture::WithOrb(1.005595) };      // 인장 위상 5 배율
+        constexpr double NECKLACE_RATIO{ SecondUpdateFixture::WithOrb(1.0028555) };   // 목걸이 첫 줄 배율
         const std::array<Scenario, 5> scenarios{ {
             { "바꾼 것 없음", 1.0, 6205.77, unchanged }, { "보석 전부 10레벨", gemsTenRatio, ACTUAL_POWER * gemsTenRatio, gemsTen }, { "기량 171 (계산 제외 · 배율 1.0)", 1.0, 6205.77, prowess },   // 기대값 (추정 계수 식)
             { "인장 위상 5", SIGIL_RATIO, ACTUAL_POWER * SIGIL_RATIO, sigil }, { "목걸이 1줄 스킬 위력 최상급", NECKLACE_RATIO, ACTUAL_POWER * NECKLACE_RATIO, necklace } } };   // 기대값 (추정 계수 식)
@@ -309,14 +309,14 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         constexpr double AMPLIFY_SUM{ 7314.0 };          // 8부위 증폭력 합
         constexpr double AMPLIFY_RATE{ ExpectedRates::AMPLIFY_RATE };   // 공격 증폭력 1당 배율
         constexpr double AMPLIFY_FACTOR{ 1.0 + AMPLIFY_RATE * AMPLIFY_SUM };   // 증폭력 요소 (1.511980)
-        constexpr double SKILL_FACTOR{ 1.068342 };       // 스킬 요소
+        constexpr double SKILL_FACTOR{ 1.0 + 0.0484 + 1.35 * 0.0146 };   // 스킬 요소 (피해 4.84% · 위력 1.46% → 1.068110)
         const double GEM_DAMAGE_FACTOR{ std::exp(6.0 * ExpectedRates::DEALER_GEM_LOGS[8]) };   // 보석 피해 요소 (8레벨 6개, 1.174450)
         const double GEM_HASTE_FACTOR{ std::exp(5.0 * ExpectedRates::DEALER_GEM_LOGS[8]) };    // 보석 가속 요소 (8레벨 5개, 1.143393)
         constexpr std::size_t REFINE_PART_COUNT{ 8 };    // 재련 부위 수
         reporter.Check(!current.m_isSupporter && current.m_refineParts.size() == REFINE_PART_COUNT && isNear(measure.m_amplify, AMPLIFY_SUM, TABLE_TOLERANCE)
             && isNear(measure.m_amplifyFactor, AMPLIFY_FACTOR, RATIO_TOLERANCE) && isNear(measure.m_skillFactor, SKILL_FACTOR, RATIO_TOLERANCE)
             && isNear(measure.m_gemDamageFactor, GEM_DAMAGE_FACTOR, RATIO_TOLERANCE) && isNear(measure.m_gemHasteFactor, GEM_HASTE_FACTOR, RATIO_TOLERANCE),
-            std::format("2부 상대 모델 · 축소본 요소 값 (딜러 8부위 · 증폭력 7314 · {:.6f} · 스킬 1.068342 · 보석 피해 {:.6f} · 가속 {:.6f})", AMPLIFY_FACTOR, GEM_DAMAGE_FACTOR, GEM_HASTE_FACTOR),   // 검사 이름 (요소 값은 상수에서)
+            std::format("2부 상대 모델 · 축소본 요소 값 (딜러 8부위 · 증폭력 7314 · {:.6f} · 스킬 1.068110 · 보석 피해 {:.6f} · 가속 {:.6f})", AMPLIFY_FACTOR, GEM_DAMAGE_FACTOR, GEM_HASTE_FACTOR),   // 검사 이름 (요소 값은 상수에서)
             std::format("부위 {} · 합 {} · {:.6f} · {:.6f} · {:.6f} · {:.6f}", current.m_refineParts.size(), measure.m_amplify, measure.m_amplifyFactor,
                 measure.m_skillFactor, measure.m_gemDamageFactor, measure.m_gemHasteFactor));   // 실제 값
 
@@ -381,15 +381,26 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         const auto setCore{ [](Models::ArkCoreGrade grade, int points) -> Change { return [grade, points](Core::PhaseCombatState& state) { state.m_arkCores[0].m_grade = grade; state.m_arkCores[0].m_points = points; }; } };   // 코어 지정
         const auto setGems{ [](int level) -> Change { return [level](Core::PhaseCombatState& state) {   // 젬 효과 지정
             state.m_arkGemLevels[state.m_isSupporter ? 5 : 0] = level; }; } };   // 서포터 = 아군 피해 강화, 딜러 = 공격력
-        const double oneStep{ std::exp(ExpectedRates::ENGRAVING_STEP_RATE) };          // 각인 한 단계 (1.006421)
-        const double sevenSteps{ std::exp(7.0 * ExpectedRates::ENGRAVING_STEP_RATE) };  // 슬롯 0 → 7 (1.045819)
-        const std::array<SetupCase, 7> cases{ {   // 일곱 경우
-            { "슬롯 0 → 1", ENGRAVING_FACTOR, setSlot(0), setSlot(1), oneStep, oneStep },   // 첫 레벨
-            { "슬롯 1 → 2", ENGRAVING_FACTOR, setSlot(1), setSlot(2), oneStep, oneStep },   // 다음 레벨
-            { "슬롯 0 → 7", ENGRAVING_FACTOR, setSlot(0), setSlot(7), sevenSteps, sevenSteps },   // 0레벨에서 최고 레벨
-            { "각인서 +1단계", ENGRAVING_FACTOR, setBook(0), setBook(1), oneStep, oneStep },   // 각인서
-            { "코어 유물 → 고대", ARK_GRID_FACTOR, setCore(Models::ArkCoreGrade::CORE_RELIC, 17), setCore(Models::ArkCoreGrade::CORE_ANCIENT, 17), 1.008032, 1.009949 },   // 코어 등급
-            { "코어 17 → 20P", ARK_GRID_FACTOR, setCore(Models::ArkCoreGrade::CORE_RELIC, 17), setCore(Models::ArkCoreGrade::CORE_RELIC, 20), 1.005415, 1.003908 },   // 코어 포인트
+        const auto setHalf{ [](int level) -> Change { return [level](Core::PhaseCombatState& state) { state.m_engravings[0].m_name = "부러진 뼈"; state.m_engravings[0].m_slotLevel = level; }; } };   // 절반 각인 지정
+        const auto setAwaken{ [](int level) -> Change { return [level](Core::PhaseCombatState& state) { state.m_engravings[0].m_name = "각성"; state.m_engravings[0].m_slotLevel = level; }; } };   // 각성 지정
+        const auto setSlotCore{ [](std::size_t index, std::string_view name, Models::ArkCoreGrade grade, int points) -> Change { return [index, name, grade, points](Core::PhaseCombatState& state) {   // 칸 · 이름까지 지정
+            if (!state.m_isSupporter) state.m_arkCores[0] = Core::PhaseArkCore{ index, std::string{ name }, grade, points }; }; } };   // 딜러만 바꿈
+        const double oneStep{ std::exp(ExpectedRates::ENGRAVING_STEP_RATE) };          // 서포터 각인 한 단계 (1.006421)
+        const double sevenSteps{ std::exp(7.0 * ExpectedRates::ENGRAVING_STEP_RATE) };  // 서포터 슬롯 0 → 7 (1.045819)
+        const std::array<SetupCase, 14> cases{ {   // 열네 경우
+            { "원한 → 각성 (7레벨)", ENGRAVING_FACTOR, setSlot(7), setAwaken(7), 1.0 / 1.2025, 1.0 },   // 전투력에 안 들어가는 각인
+            { "부러진 뼈 슬롯 0 → 7", ENGRAVING_FACTOR, setHalf(0), setHalf(7), 1.10125 / 1.075, sevenSteps },   // 절반 각인
+            { "원한 → 부러진 뼈 (7레벨)", ENGRAVING_FACTOR, setSlot(7), setHalf(7), 1.10125 / 1.2025, 1.0 },   // 종류 교체
+            { "질서 별 유물 10 → 14P", ARK_GRID_FACTOR, setSlotCore(2, "시험", Models::ArkCoreGrade::CORE_RELIC, 10), setSlotCore(2, "시험", Models::ArkCoreGrade::CORE_RELIC, 14), 1.025 / 1.01, 1.0 },   // 17P 미만
+            { "혼돈 달 유물 9 → 고대 17P", ARK_GRID_FACTOR, setSlotCore(4, "시험", Models::ArkCoreGrade::CORE_RELIC, 9), setSlotCore(4, "시험", Models::ArkCoreGrade::CORE_ANCIENT, 17), 1.035, 1.0 },   // 효과 없음에서
+            { "혼돈 별 공격 고대 14 → 20P (젬 공격력 3.25%)", ARK_GRID_FACTOR, setSlotCore(5, "공격", Models::ArkCoreGrade::CORE_ANCIENT, 14), setSlotCore(5, "공격", Models::ArkCoreGrade::CORE_ANCIENT, 20), 1.0593 / 1.0380, 1.0 },   // 젬 공격력 %와 더함
+            { "혼돈 별 속도 고대 14 → 20P", ARK_GRID_FACTOR, setSlotCore(5, "속도", Models::ArkCoreGrade::CORE_ANCIENT, 14), setSlotCore(5, "속도", Models::ArkCoreGrade::CORE_ANCIENT, 20), 1.0, 1.0 },   // 전투력에 안 들어감
+            { "슬롯 0 → 1", ENGRAVING_FACTOR, setSlot(0), setSlot(1), 1.1575 / 1.15, oneStep },   // 첫 레벨
+            { "슬롯 1 → 2", ENGRAVING_FACTOR, setSlot(1), setSlot(2), 1.165 / 1.1575, oneStep },   // 다음 레벨
+            { "슬롯 0 → 7", ENGRAVING_FACTOR, setSlot(0), setSlot(7), 1.2025 / 1.15, sevenSteps },   // 0레벨에서 최고 레벨
+            { "각인서 +1단계", ENGRAVING_FACTOR, setBook(0), setBook(1), 1.1575 / 1.15, oneStep },   // 각인서
+            { "코어 유물 → 고대", ARK_GRID_FACTOR, setCore(Models::ArkCoreGrade::CORE_RELIC, 17), setCore(Models::ArkCoreGrade::CORE_ANCIENT, 17), 1.085 / 1.075, 1.009949 },   // 코어 등급
+            { "코어 17 → 20P", ARK_GRID_FACTOR, setCore(Models::ArkCoreGrade::CORE_RELIC, 17), setCore(Models::ArkCoreGrade::CORE_RELIC, 20), 1.080 / 1.075, 1.003908 },   // 코어 포인트
             { "젬 60 → 72레벨 (딜러 공격력 · 서포터 아군 피해 강화)", ARK_GRID_FACTOR, setGems(60), setGems(72), 1.006295, 1.005495 } } };   // 경우 표
         for (const SetupCase& testCase : cases)   // 경우마다
         {
@@ -453,17 +464,18 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         Core::PhaseCombatState dealer{ MakeSetupState(false) };   // 딜러
         const Core::PhaseCombatState dealerBefore{ dealer };      // 바꾸기 전
         const bool isLockedBook{ !Core::ApplyEngraving(legendBook, 4, 7) && legendBook == legendBookBefore };   // 각인 잠금
-        const bool isLockedLegend{ !Core::ApplyArkCore(legendCore, Models::ArkCoreGrade::CORE_ANCIENT, 20) && legendCore == legendCoreBefore };   // 전설 코어 잠금
-        const bool isLockedLow{ !Core::ApplyArkCore(lowCore, Models::ArkCoreGrade::CORE_ANCIENT, 20) && lowCore == lowCoreBefore };   // 14P 잠금
+        const bool isLockedLegend{ !Core::ApplyArkCore(legendCore, Models::ArkCoreGrade::CORE_ANCIENT, 20, true) && legendCore == legendCoreBefore };   // 전설 코어 잠금
+        const bool isLockedLow{ !Core::ApplyArkCore(lowCore, Models::ArkCoreGrade::CORE_ANCIENT, 20, true) && lowCore == lowCoreBefore };   // 서포터 14P 잠금
+        const bool isDealerCore{ Core::ApplyArkCore(lowCore, Models::ArkCoreGrade::CORE_ANCIENT, 17, false) && lowCore.m_points == 17 && Core::ApplyArkCore(lowCore, lowCoreBefore.m_grade, lowCoreBefore.m_points, false) && lowCore == lowCoreBefore };   // 딜러 14P는 바꾸고 되돌릴 수 있음
         const bool isLockedGem{ !Core::ApplyArkGemLevel(dealer, BRAND_EFFECT, 120) && dealer == dealerBefore };   // 딜러 낙인력 잠금
-        reporter.Check(isLockedBook && isLockedLegend && isLockedLow && isLockedGem, "2부 각인 · 그리드 · 잠금 (유물 아닌 각인 · 전설 코어 · 14P 코어 · 딜러 낙인력 → false · 값 그대로)",   // 결과 판정
+        reporter.Check(isLockedBook && isLockedLegend && isLockedLow && isDealerCore && isLockedGem, "2부 각인 · 그리드 · 잠금 (유물 아닌 각인 · 서포터 전설 코어 · 서포터 14P 코어 · 딜러 낙인력 → false · 값 그대로)",   // 결과 판정
             std::format("각인 {} · 전설 {} · 14P {} · 낙인력 {}", isLockedBook, isLockedLegend, isLockedLow, isLockedGem));   // 결과
 
         // 범위를 넘는 목표는 맞추고, 고대 · 유물이 아닌 목표 등급은 거절
         Core::PhaseCombatState clamped{ MakeSetupState(false) };   // 바꿀 상태
         const bool isBookClamped{ Core::ApplyEngraving(clamped.m_engravings[0], 9, -1) && clamped.m_engravings[0].m_bookLevel == 4 && clamped.m_engravings[0].m_slotLevel == 0 };   // 각인 범위
-        const bool isCoreClamped{ Core::ApplyArkCore(clamped.m_arkCores[0], Models::ArkCoreGrade::CORE_ANCIENT, 30) && clamped.m_arkCores[0].m_points == 20 };   // 코어 범위
-        const bool isGradeRefused{ !Core::ApplyArkCore(clamped.m_arkCores[0], Models::ArkCoreGrade::CORE_LEGENDARY, 17) && clamped.m_arkCores[0].m_grade == Models::ArkCoreGrade::CORE_ANCIENT };   // 전설 목표 거절
+        const bool isCoreClamped{ Core::ApplyArkCore(clamped.m_arkCores[0], Models::ArkCoreGrade::CORE_ANCIENT, 30, false) && clamped.m_arkCores[0].m_points == 20 };   // 코어 범위
+        const bool isGradeRefused{ !Core::ApplyArkCore(clamped.m_arkCores[0], Models::ArkCoreGrade::CORE_LEGENDARY, 17, true) && clamped.m_arkCores[0].m_grade == Models::ArkCoreGrade::CORE_ANCIENT };   // 전설 목표 거절
         const bool isGemClamped{ Core::ApplyArkGemLevel(clamped, 0, 999) && clamped.m_arkGemLevels[0] == Data::MAX_ARK_GEM_LEVEL };   // 젬 범위
         reporter.Check(isBookClamped && isCoreClamped && isGradeRefused && isGemClamped, "2부 각인 · 그리드 · 목표 범위 (각인서 9 → 4 · 슬롯 −1 → 0 · 30P → 20 · 전설 목표 거절 · 젬 999 → 120)",   // 결과 판정
             std::format("각인 {} · 코어 {} · 등급 {} · 젬 {}", isBookClamped, isCoreClamped, isGradeRefused, isGemClamped));   // 결과
@@ -487,7 +499,7 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         {
             const Core::PhaseCombatState current{ MakeSetupState(isSupporter) };   // 현재
             Core::PhaseCombatState target{ current };   // 목표
-            const bool isApplied{ Core::ApplyEngraving(target.m_engravings[0], 3, 5) && Core::ApplyArkCore(target.m_arkCores[0], Models::ArkCoreGrade::CORE_ANCIENT, 19)   // 각인 · 코어 적용
+            const bool isApplied{ Core::ApplyEngraving(target.m_engravings[0], 3, 5) && Core::ApplyArkCore(target.m_arkCores[0], Models::ArkCoreGrade::CORE_ANCIENT, 19, isSupporter)   // 각인 · 코어 적용
                 && Core::ApplyArkGemLevel(target, isSupporter ? 5 : 0, 88) };   // 세 묶음 모두 바꿈
             const Services::JSONValue root{ Services::ParseJSONText(save(current, target)) };   // 저장 글자 다시 파싱
             const Services::CombatSimulatorSettings again{ Services::CombatSimulatorStore::ReadSettings(root) };   // 읽기
@@ -650,7 +662,7 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         const auto findSlot{ [&current](std::string_view type) {   // 종류로 부위 번호 찾기
             return static_cast<std::size_t>(std::ranges::distance(current.m_slots.begin(), std::ranges::find(current.m_slots, type, &Core::PhaseSlot::m_type))); } };
         struct RerollCase { std::string_view m_type; double m_chance; double m_gain; };   // 기대값
-        constexpr std::array<RerollCase, 3> REROLL_CASES{ { { "팔찌", 0.073425, 0.00011502 }, { "목걸이", 0.013384, 0.00001423 }, { "성물", 0.339554, 0.00141671 } } };   // 따로 계산한 값 (기대 상승은 보주 점수를 빼기 전)
+        constexpr std::array<RerollCase, 3> REROLL_CASES{ { { "팔찌", 0.073428, 0.000112039 }, { "목걸이", 0.013466, 0.000014735 }, { "성물", 0.339554, 0.001387298 } } };   // 따로 계산한 값 (기대 상승은 보주 점수를 빼기 전)
         bool isReroll{ true };                          // 모두 일치
         std::string rerollDetail;                       // 실제 값
         for (const RerollCase& testCase : REROLL_CASES)   // 부위마다

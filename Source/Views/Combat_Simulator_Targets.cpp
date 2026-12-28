@@ -43,7 +43,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
                 const auto found{ std::ranges::find_if(target.m_arkCores, [&saved](const Core::PhaseArkCore& core) { return core.m_slotIndex == static_cast<std::size_t>(saved.m_slotIndex) && core.m_name == saved.m_name; }) };  // 같은 칸 · 같은 이름의 코어 찾기
                 if (found == target.m_arkCores.end()) continue;  // 코어를 바꿨으면 건너뜀
                 if (saved.m_grade.has_value() && *saved.m_grade != Models::ArkCoreGrade::CORE_RELIC && *saved.m_grade != Models::ArkCoreGrade::CORE_ANCIENT) continue;  // 유물 · 고대가 아닌 목표 등급은 잘못된 값이라 통째로 건너뜀
-                (void)Core::ApplyArkCore(*found, PickTarget(saved.m_grade, saved.m_startGrade, found->m_grade), PickTarget(saved.m_points, saved.m_startPoints, found->m_points));  // 저장된 칸만 목표로 (지나간 목표는 현재 유지)
+                (void)Core::ApplyArkCore(*found, PickTarget(saved.m_grade, saved.m_startGrade, found->m_grade), PickTarget(saved.m_points, saved.m_startPoints, found->m_points), target.m_isSupporter);  // 저장된 칸만 목표로 (지나간 목표는 현재 유지)
             }
             if (!Core::HasArkGems(target)) return;  // 젬 정보가 없으면 젬 목표는 복원하지 않음 (아직 현재 값 그대로라 여기서 판단)
             for (const Services::CombatArkGemTarget& saved : phase.m_arkGemTargets)  // 저장된 젬 효과마다

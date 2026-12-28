@@ -50,7 +50,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view CORE_HEADER{ L"아크 그리드 코어" };             // 코어 묶음 제목
         constexpr std::wstring_view CORE_SUMMARY_FORMAT{ L"고대 {}개 · 17P 초과 {}P" };   // 코어 묶음 합계 (계산에 들어가는 코어만)
         constexpr std::wstring_view CORE_FORMAT{ L"{} {}P" };                      // 코어 값 · 선택지 "고대 20P"
-        constexpr std::wstring_view CORE_EXCLUDED_TARGET{ L"계산 제외 (유물 · 고대 17P 이상만)" };   // 자료 범위 밖 코어 목표 칸
+        constexpr std::wstring_view CORE_EXCLUDED_TARGET{ L"계산 제외 (유물 · 고대 17P 이상만)" };   // 자료 범위 밖 서포터 코어 목표 칸
         constexpr std::wstring_view ARK_GEM_HEADER{ L"젬 효과" };                  // 젬 묶음 제목
         constexpr std::wstring_view ARK_GEM_SUMMARY{ L"레벨 합" };                 // 젬 묶음 제목 행 현재 · 목표 칸
         constexpr std::wstring_view NO_SETUP_LABEL{ L"각인 · 아크 그리드 정보 없음" };   // 정보가 하나도 없을 때 안내 행 이름
@@ -70,9 +70,10 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view POLISH_OTHER_SUPPORTER_LABEL{ L"연마 그 밖의 줄 (마나 · 생명력 · 무력화 · 극대화 · 숙련도)" };   // 계산 제외 연마 줄 행 이름 (서포터)
         constexpr std::wstring_view POLISH_RAISE_LABEL{ L"고대 · 에스더 연마 단계를 올릴 때 새 효과 줄" };   // 고대 연마 단계 올리기 행 이름
         constexpr std::wstring_view ENGRAVING_REPLACE_LABEL{ L"각인 종류 교체" };   // 다른 각인으로 바꾸기 행 이름
-        constexpr std::wstring_view ENGRAVING_REPLACE_TARGET{ L"전투력 그대로 (각인서 단계 · 슬롯 레벨만 영향)" };   // 각인 교체 행 목표 칸 (각인을 바꾼 86명으로 확인)
+        constexpr std::wstring_view ENGRAVING_REPLACE_TARGET{ L"전투력 그대로 (각인서 단계 · 슬롯 레벨만 영향)" };   // 서포터 각인 교체 행 목표 칸
+        constexpr std::wstring_view DEALER_ENGRAVING_REPLACE_TARGET{ L"유효 각인끼리 그대로 (부러진 뼈 · 시선 집중 절반, 각성 0)" };   // 딜러 각인 교체 행 목표 칸
         constexpr std::wstring_view REPLACE_LABEL{ L"코어 종류 교체" };      // 다른 코어로 바꾸기 행 이름
-        constexpr std::wstring_view REPLACE_EXCLUDED_TARGET{ L"계산 제외 (종류를 바꾼 자료 부족)" };   // 종류 교체 행 목표 칸
+        constexpr std::wstring_view REPLACE_EXCLUDED_TARGET{ L"목표에서 종류는 바꿀 수 없어요" };   // 종류 교체 행 목표 칸
         constexpr std::wstring_view ARK_LABEL{ L"아크 패시브" };             // 아크 행 이름
         constexpr std::wstring_view LEGACY_LABEL{ L"1부 요소 (품질 · 스톤 · 카드 · 진화/도약)" };   // 1부 요소 행 이름
         constexpr std::wstring_view LEGACY_CURRENT{ L"2부에서 없어짐" };             // 1부 요소 행 현재 칸
@@ -380,9 +381,9 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             int extraPoints{};   // 17P를 넘은 포인트 합
             for (const Core::PhaseArkCore& core : state.m_arkCores)  // 코어마다
             {
-                if (!Core::IsArkCoreCounted(core)) continue;  // 계산 제외 코어는 건너뜀
+                if (!Core::IsArkCoreCounted(core, state.m_isSupporter)) continue;  // 계산 제외 코어는 건너뜀
                 if (core.m_grade == Models::ArkCoreGrade::CORE_ANCIENT) ++ancientCount;  // 고대 코어를 셈
-                extraPoints += std::min(core.m_points, Data::MAX_ARK_CORE_POINT) - Data::MIN_ARK_CORE_POINT;  // 넘은 포인트 더함
+                extraPoints += std::clamp(core.m_points, Data::MIN_ARK_CORE_POINT, Data::MAX_ARK_CORE_POINT) - Data::MIN_ARK_CORE_POINT;  // 넘은 포인트 더함 (17P 미만은 0)
             }
             return std::format(CORE_SUMMARY_FORMAT, ancientCount, extraPoints);  // 합계 글자
         }
@@ -402,19 +403,25 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             return choices;  // 선택지 목록 반환
         }
 
-        // 코어 선택지 목록 (고대 20P부터 유물 17P까지, 한 번만 만듦)
-        [[nodiscard]] const std::vector<CoreChoice>& GetCoreChoices()  // 코어 선택지 조회
+        // 코어 선택지 만들기 (고대부터, 높은 포인트부터)
+        [[nodiscard]] std::vector<CoreChoice> BuildCoreChoices(std::span<const int> points)  // 포인트 목록 → 선택지
         {
-            static const std::vector<CoreChoice> choices{ []  // 처음 부를 때 한 번만 만듦
+            std::vector<CoreChoice> built;  // 만든 선택지
+            for (const Models::ArkCoreGrade grade : CORE_CHOICE_GRADES)  // 등급마다
             {
-                std::vector<CoreChoice> built;  // 만든 선택지
-                for (const Models::ArkCoreGrade grade : CORE_CHOICE_GRADES)  // 등급마다
-                {
-                    for (int points{ Data::MAX_ARK_CORE_POINT }; points >= Data::MIN_ARK_CORE_POINT; --points) built.push_back(CoreChoice{ grade, points, FormatCore(grade, points) });  // 포인트마다
-                }
-                return built;  // 선택지 반환
-            }() };  // 람다를 바로 불러 값을 정함
-            return choices;  // 선택지 목록 반환
+                for (const int point : points) built.push_back(CoreChoice{ grade, point, FormatCore(grade, point) });  // 포인트마다
+            }
+            return built;  // 선택지 반환
+        }
+
+        // 역할에 맞는 코어 선택지 (한 번만 만듦, 딜러는 14P · 10P도 고를 수 있음)
+        [[nodiscard]] const std::vector<CoreChoice>& GetCoreChoices(bool isSupporter)  // 코어 선택지 조회
+        {
+            static constexpr std::array<int, 6> CORE_POINTS{ 20, 19, 18, 17, 14, 10 };  // 효과가 바뀌는 포인트
+            static constexpr std::size_t SUPPORTER_POINT_COUNT{ 4 };  // 서포터가 고를 수 있는 앞쪽 개수 (17P 이상)
+            static const std::vector<CoreChoice> dealerChoices{ BuildCoreChoices(CORE_POINTS) };  // 딜러 선택지
+            static const std::vector<CoreChoice> supporterChoices{ BuildCoreChoices(std::span{ CORE_POINTS }.first(SUPPORTER_POINT_COUNT)) };  // 서포터 선택지
+            return isSupporter ? supporterChoices : dealerChoices;  // 역할에 맞는 목록
         }
 
         // 젬 효과 칸에 넣은 숫자 → 레벨 합 (최고 레벨로 맞춤, 비었거나 숫자가 아니면 nullopt)
@@ -584,11 +591,11 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             {
                 const Core::PhaseArkCore& now{ current.m_arkCores[index] };   // 현재 코어
                 const Core::PhaseArkCore& goal{ target.m_arkCores[index] };   // 목표 코어
-                const bool isCounted{ Core::IsArkCoreCounted(now) };  // 계산에 넣는 코어인지
+                const bool isCounted{ Core::IsArkCoreCounted(now, current.m_isSupporter) };  // 계산에 넣는 코어인지
                 row.m_label = ToWide(now.m_name);  // 코어 이름
                 row.m_current = FormatCore(now.m_grade, now.m_points);  // 현재 등급 · 포인트
                 row.m_target = isCounted ? FormatCore(goal.m_grade, goal.m_points) : std::wstring{ CORE_EXCLUDED_TARGET };  // 목표 등급 · 포인트 (제외면 이유)
-                if (isCounted) FillChoices(row, GetCoreChoices());  // 고칠 수 있는 코어면 선택지
+                if (isCounted) FillChoices(row, GetCoreChoices(current.m_isSupporter));  // 고칠 수 있는 코어면 선택지
                 row.m_hasChange = goal != now;  // 바뀐 코어 강조
             }
             else  // 젬 효과
@@ -633,8 +640,8 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         }
         if (raisedCount > 0) rows.push_back(MakeInfoRow(std::wstring{ POLISH_RAISE_LABEL }, std::format(PART_COUNT_FORMAT, raisedCount), std::wstring{ POLISH_RAISE_EXCLUDED_TARGET }, false));  // 올린 부위가 있을 때만 안내 행
 
-        // 각인 종류 교체(영향 없음) · 코어 종류 교체(자료 부족) · 아크 패시브(화면에서 못 바꿔서 현재 = 목표 → 비율에서 지워짐) · 1부 요소
-        rows.push_back(MakeInfoRow(std::wstring{ ENGRAVING_REPLACE_LABEL }, std::wstring{ EMPTY_TEXT }, std::wstring{ ENGRAVING_REPLACE_TARGET }, false));  // 각인 교체 행
+        // 각인 종류 교체(영향 없음) · 코어 종류 교체(고르는 칸 없음) · 아크 패시브(화면에서 못 바꿔서 현재 = 목표 → 비율에서 지워짐) · 1부 요소
+        rows.push_back(MakeInfoRow(std::wstring{ ENGRAVING_REPLACE_LABEL }, std::wstring{ EMPTY_TEXT }, std::wstring{ target.m_isSupporter ? ENGRAVING_REPLACE_TARGET : DEALER_ENGRAVING_REPLACE_TARGET }, false));  // 각인 교체 행
         rows.push_back(MakeInfoRow(std::wstring{ REPLACE_LABEL }, std::wstring{ EMPTY_TEXT }, std::wstring{ REPLACE_EXCLUDED_TARGET }, false));  // 종류 교체 행
         rows.push_back(MakeInfoRow(std::wstring{ ARK_LABEL }, std::wstring{ EMPTY_TEXT }, std::wstring{ FIXED_EXCLUDED_TARGET }, false));  // 아크 행
         rows.push_back(MakeInfoRow(std::wstring{ LEGACY_LABEL }, std::wstring{ LEGACY_CURRENT }, std::wstring{ HIDDEN_TARGET }, false));  // 1부 요소 행
@@ -662,7 +669,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             rows.push_back(MakeValueRow(SUPPORT_POWER_LABEL, FormatSignedPercent(now.m_supportPowerPercent), FormatSignedPercent(goal.m_supportPowerPercent)));      // 스킬 위력 지원
             rows.push_back(MakeValueRow(SUPPORT_DAMAGE_LABEL, FormatSignedPercent(now.m_supportDamagePercent), FormatSignedPercent(goal.m_supportDamagePercent)));   // 스킬 피해 지원
         }
-        else  // 딜러는 스킬 위력 · 스킬 피해를 따로 보여 줌 (지수가 다름)
+        else  // 딜러는 스킬 위력 · 스킬 피해를 따로 보여 줌 (가중치가 다름)
         {
             rows.push_back(MakeValueRow(SKILL_POWER_LABEL, FormatSignedPercent(now.m_skillPowerPercent), FormatSignedPercent(goal.m_skillPowerPercent)));     // 스킬 위력
             rows.push_back(MakeValueRow(SKILL_DAMAGE_LABEL, FormatSignedPercent(now.m_skillDamagePercent), FormatSignedPercent(goal.m_skillDamagePercent)));  // 스킬 피해
@@ -742,10 +749,10 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         }
 
         const Core::PhaseArkCore& now{ current.m_arkCores[index] };  // 현재 코어
-        if (text == RESTORE_CHOICE) return Core::ApplyArkCore(target.m_arkCores[index], now.m_grade, now.m_points);  // 되돌리기
-        const std::vector<CoreChoice>& choices{ GetCoreChoices() };  // 선택지 목록
+        if (text == RESTORE_CHOICE) return Core::ApplyArkCore(target.m_arkCores[index], now.m_grade, now.m_points, current.m_isSupporter);  // 되돌리기
+        const std::vector<CoreChoice>& choices{ GetCoreChoices(current.m_isSupporter) };  // 선택지 목록
         const auto found{ std::ranges::find(choices, text, &CoreChoice::m_text) };  // 고른 글자와 같은 선택지
-        return found != choices.end() && Core::ApplyArkCore(target.m_arkCores[index], found->m_grade, found->m_points);  // 모르는 글자 · 계산 제외 코어면 거짓
+        return found != choices.end() && Core::ApplyArkCore(target.m_arkCores[index], found->m_grade, found->m_points, current.m_isSupporter);  // 모르는 글자 · 계산 제외 코어면 거짓
     }
 
     bool CombatPhaseEditor::ApplyPolish(std::size_t row, const std::wstring& text, const Core::PhaseCombatState& current, Core::PhaseCombatState& target) const  // 연마 선택 반영

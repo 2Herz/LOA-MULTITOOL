@@ -14,16 +14,18 @@ import LostArkMultiTool.Models.CombatPhaseData;  // 2부 수치 데이터 가져
 //       목표 연마 기본 효과 = 현재 기본 효과 × 1.0283467^(목표 단계 − 현재 단계) (5단계 = 1.15배, 새로 생기는 연마 효과 줄은 넣지 않음)
 //       기본 공격력 합 = 마력 주입 · 연마 기본 공격력 줄 / 기본 공격력 % 합 = 보석 슬롯 공용 효과 + 위상 기본 효과
 //     공격 증폭력 = 1 + 0.00007 × 슬롯 재련 8부위 공격 증폭력 합
-//     딜러: 스킬 = (1 + 스킬 위력 % 합)^1.3 × (1 + 스킬 피해 % 합)^1.0
+//     딜러: 스킬 = 1 + 스킬 피해 % 합 + 1.35 × 스킬 위력 % 합
 //           보석 = exp(보석마다 레벨의 로그값 합) (피해 칸 · 가속 칸이 같은 표: 6레벨 0.0180 · 7 0.0224 · 8 0.0268 · 9 0.0306 · 10 0.0346 · 11 0.0389 · 12 0.0414)
 //                  1 ~ 5레벨은 자료가 없어 6레벨에서 한 레벨마다 0.0040씩 내림 (0 아래로는 안 감)
 //     서포터: 스킬 = (1 + (스킬 위력 지원 + 스킬 피해 지원 %) 합)^3.2
 //             보석 = exp(0.40 × 보석 레벨 합 ÷ 100)
 //     보석은 역할과 상관없이 피해 칸 몫 = 보석 피해 요소, 가속 칸 몫 = 보석 가속 요소 (보석의 기본 공격력 %는 공격력에 따로 들어감)
-//     각인 = exp(0.0064 × (슬롯 레벨 합 + 각인서 단계 합)) (딜러 · 서포터가 같음, 유물 각인만)
-//     아크 그리드 = exp(고대 코어 수 × g + 17P를 넘은 포인트 합 × p) × 젬마다 (1 + 젬 %)^k
-//       딜러 g 0.008 · p 0.0018 · k: 공격력 · 보스 피해 · 추가 피해 1 / 서포터 g 0.0099 · p 0.0013 · k: 아군 피해 강화 0.9 · 아군 공격 강화 0.7 · 낙인력 0.3
-//       고대 · 유물이고 17P 이상인 코어만 (그 밖은 자료가 없어 추정하지 않음)
+//     각인 (유물만): 딜러 = 각인마다 1 + 비중 × (0.15 + 0.0075 × (각인서 단계 + 슬롯 레벨)) (비중: 유효 각인 1 · 부러진 뼈와 시선 집중 0.5 · 각성과 그 밖 0)
+//             서포터 = exp(0.0064 × (슬롯 레벨 합 + 각인서 단계 합))
+//     아크 그리드 = 코어 몫 × 젬마다 (1 + 젬 %)^k
+//       딜러 코어 = 칸마다 10P · 14P · 17P 표 (고대 17P부터 +0.01 · 20P까지 +0.005), 혼돈의 별은 "공격" · "무기" 툴팁 값을 공격력 · 무기 공격력에 더함
+//       서포터 코어 = exp(0.0099 × 고대 코어 수 + 0.0013 × 17P를 넘은 포인트 합) (고대 · 유물 17P 이상만)
+//       k: 딜러 공격력 · 보스 피해 · 추가 피해 1 / 서포터 아군 피해 강화 0.9 · 아군 공격 강화 0.7 · 낙인력 0.3
 //     연마 특수 = exp(0.0002 × 특수 효과 점수 합) (딜러 = 극대화 + 숙련도, 서포터 = 가호 + 성흔, 역할에 안 맞는 줄은 계산 제외)
 //     치명 · 특화 · 신속 · 기량은 넣지 않음: 배율 1 + 0.02517 × 쓴 특성 포인트 합 (32 → 31포인트 게임 실측), 특성끼리 옮겨도 같고 실제 전투력에 이미 들어 있음
 // 계수는 모두 추정: 장비를 실제로 바꾼 딜러 358명 · 서포터 40명의 바꾸기 전 / 후로 검증 (아이템 레벨 1740 이상, tools/Check-Phase2Pairs.py)
@@ -118,8 +120,8 @@ export namespace LostArkMultiTool::Core  // 코어 네임스페이스 내보내�
     {
         std::size_t m_slotIndex{};                                       // 코어 칸 번호 (질서 해 · 달 · 별, 혼돈 해 · 달 · 별)
         std::string m_name;                                              // 코어 이름 (UTF-8)
-        Models::ArkCoreGrade m_grade{ Models::ArkCoreGrade::CORE_RELIC };   // 코어 등급 (고대 · 유물이 아니면 계산 제외)
-        int m_points{};                                                  // 코어 포인트 (17P 미만이면 계산 제외)
+        Models::ArkCoreGrade m_grade{ Models::ArkCoreGrade::CORE_RELIC };   // 코어 등급 (서포터는 고대 · 유물이 아니면 계산 제외)
+        int m_points{};                                                  // 코어 포인트 (서포터는 17P 미만이면 계산 제외)
 
         [[nodiscard]] bool operator==(const PhaseArkCore& other) const = default;  // 모든 멤버가 같으면 같은 코어 (기본 비교 연산)
     };
@@ -242,8 +244,8 @@ export namespace LostArkMultiTool::Core  // 코어 네임스페이스 내보내�
     // 각인 목표 바꾸기 (각인서 0 ~ 4 · 슬롯 0 ~ 7로 맞춤, 계산 제외 각인이면 그대로 두고 false)
     bool ApplyEngraving(PhaseEngraving& engraving, int bookLevel, int slotLevel);  // 각인 목표 함수 선언
 
-    // 코어 목표 바꾸기 (17 ~ 20P로 맞춤, 계산 제외 코어 · 고대와 유물이 아닌 등급이면 그대로 두고 false)
-    bool ApplyArkCore(PhaseArkCore& core, Models::ArkCoreGrade grade, int points);  // 코어 목표 함수 선언
+    // 코어 목표 바꾸기 (딜러 0 ~ 20P · 서포터 17 ~ 20P로 맞춤, 서포터의 계산 제외 코어 · 고대와 유물이 아닌 등급이면 그대로 두고 false)
+    bool ApplyArkCore(PhaseArkCore& core, Models::ArkCoreGrade grade, int points, bool isSupporter);  // 코어 목표 함수 선언
 
     // 젬 효과 레벨 합 바꾸기 (0 ~ 120으로 맞춤, 역할에 안 맞는 효과면 그대로 두고 false)
     bool ApplyArkGemLevel(PhaseCombatState& state, std::size_t effectIndex, int level);  // 젬 효과 목표 함수 선언
@@ -256,7 +258,7 @@ export namespace LostArkMultiTool::Core  // 코어 네임스페이스 내보내�
 
     // 계산에 넣는 각인 · 코어인지 (자료 범위 밖이면 거짓 → 목표도 못 바꿈)
     [[nodiscard]] bool IsEngravingCounted(const PhaseEngraving& engraving) noexcept;  // 유물 · 자료 범위 안의 각인인지
-    [[nodiscard]] bool IsArkCoreCounted(const PhaseArkCore& core) noexcept;  // 고대 · 유물 17P 이상 코어인지
+    [[nodiscard]] bool IsArkCoreCounted(const PhaseArkCore& core, bool isSupporter) noexcept;  // 계산하는 코어인지 (딜러 = 모두, 서포터 = 고대 · 유물 17P 이상)
 
     // 계산에 넣는 줄인지 (마력 주입 = 역할에 맞는 종류: 딜러는 '지원' 줄 제외 · 서포터는 '지원'이 아닌 스킬 줄 제외, 연마 = 공격력에 들어가는 종류 + 역할에 맞는 특수 효과)
     [[nodiscard]] bool IsEnchantLineCounted(const PhaseEnchantLine& line, bool isSupporter) noexcept;

@@ -17,34 +17,72 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
 
         // ===== 추정 계수 (장비를 실제로 바꾼 딜러 358명 · 서포터 40명의 바꾸기 전 / 후로 검증, 아이템 레벨 1740 이상) =====
         constexpr double AMPLIFY_RATE{ 0.00007 };         // 공격 증폭력 1당 배율 (재련을 바꾼 딜러 86명 최적 0.000069, 95% 범위 0.000068 ~ 0.000072)
-        constexpr double SKILL_POWER_EXPONENT{ 1.3 };     // 딜러 스킬 위력 지수
-        constexpr double SKILL_DAMAGE_EXPONENT{ 1.0 };    // 딜러 스킬 피해 지수
+        constexpr double SKILL_POWER_WEIGHT{ 1.35 };      // 딜러 스킬 위력 가중치 (마력 주입이 바뀐 딜러 495번의 전후로 확인)
         constexpr double SUPPORT_DAMAGE_WEIGHT{ 3.0 };    // 서포터 스킬 피해 지원의 가중치 (마력 주입이 바뀐 서포터 69번 최적 3.0, 95% 범위 2.8 ~ 3.2)
         constexpr double SUPPORT_POWER_WEIGHT{ 4.2 };     // 서포터 스킬 위력 지원의 가중치 (최적 4.2, 95% 범위 4.1 ~ 4.5)
         constexpr double SUPPORT_GEM_RATE{ 0.40 };        // 서포터 보석 레벨 합 100당 로그 배율
         constexpr double GEM_LEVEL_SUM_UNIT{ 100.0 };     // 서포터 보석 레벨 합 단위
         constexpr double POLISH_SPECIAL_RATE{ 0.0002 };   // 연마 특수 효과 1점의 로그 배율 (특수 효과가 바뀐 딜러 195명 · 서포터 25명 전후, 네 종류가 같음)
-        constexpr double ENGRAVING_STEP_RATE{ 0.0064 };   // 각인 한 단계의 로그 배율 (슬롯이 바뀐 224명, 각인서 · 슬롯 · 두 역할이 같음)
+        constexpr double ENGRAVING_STEP_RATE{ 0.0064 };   // 서포터 각인 한 단계의 로그 배율 (각인서 · 슬롯이 같음)
 
         // 딜러 보석 한 개의 로그 배율 (칸 번호 = 레벨, 피해 칸 · 가속 칸이 같음, 보석이 바뀐 162명)
         constexpr std::array<double, static_cast<std::size_t>(Data::MAX_GEM_LEVEL) + 1> DEALER_GEM_LOGS{   // 0번 칸 = 보석 없음
             0.0, 0.0, 0.0020, 0.0060, 0.0100, 0.0140,                       // 없음 · 1 ~ 5레벨 (자료가 없어 6레벨에서 0.0040씩 내림, 1레벨은 0 아래라 0)
             0.0180, 0.0224, 0.0268, 0.0306, 0.0346, 0.0389, 0.0414 };       // 6 ~ 12레벨
 
-        // 역할마다 다른 각인 · 아크 그리드 추정 계수 묶음
-        struct SetupRates  // 역할별 계수 구조체
-        {
-            double m_firstSlotRate{};     // 각인 슬롯 첫 레벨의 로그 배율
-            double m_nextSlotRate{};      // 각인 슬롯 다음 레벨마다의 로그 배율
-            double m_bookRate{};          // 각인서 1단계의 로그 배율
-            double m_ancientCoreRate{};   // 고대 코어 1개의 로그 배율 (유물 대비)
-            double m_corePointRate{};     // 17P를 넘은 코어 포인트 1당 로그 배율
-            std::array<double, Models::ARK_GEM_EFFECT_COUNT> m_gemExponents{};   // 젬 효과 지수 (ARK_GEM_EFFECT_NAMES 순서, 0 = 계산 안 함)
-        };
-        constexpr SetupRates DEALER_SETUP_RATES{ ENGRAVING_STEP_RATE, ENGRAVING_STEP_RATE, ENGRAVING_STEP_RATE, 0.008, 0.0018, { 1.0, 1.0, 1.0, 0.0, 0.0, 0.0 } };      // 딜러 계수 (공격력 · 추가 피해 · 보스 피해)
-        constexpr SetupRates SUPPORTER_SETUP_RATES{ ENGRAVING_STEP_RATE, ENGRAVING_STEP_RATE, ENGRAVING_STEP_RATE, 0.0099, 0.0013, { 0.0, 0.0, 0.0, 0.3, 0.7, 0.9 } };  // 서포터 계수 (낙인력 · 아군 공격 강화 · 아군 피해 강화)
+        // 딜러 각인 하나의 배율 = 1 + 비중 × (0.15 + 0.0075 × (각인서 단계 + 슬롯 레벨))
+        constexpr double DEALER_ENGRAVING_BASE{ 0.15 };     // 0단계 · 0레벨 유물 각인의 몫
+        constexpr double DEALER_ENGRAVING_STEP{ 0.0075 };   // 각인서 단계 · 슬롯 레벨 하나의 몫
+        constexpr double FULL_ENGRAVING_WEIGHT{ 1.0 };      // 보통 각인 비중
+        constexpr double HALF_ENGRAVING_WEIGHT{ 0.5 };      // 절반만 들어가는 각인 비중
+        constexpr double NO_ENGRAVING_WEIGHT{ 0.0 };        // 전투력에 안 들어가는 각인 비중 (각성 · 유효 각인이 아닌 각인)
+        constexpr std::array<std::string_view, 2> HALF_ENGRAVINGS{ "부러진 뼈", "시선 집중" };   // 절반만 들어가는 딜러 각인
+        constexpr std::array<std::string_view, 19> FULL_ENGRAVINGS{   // 모두 들어가는 딜러 유효 각인 (공지 유효 각인에서 각성 · 절반 각인 제외)
+            "결투의 대가", "기습의 대가", "달인의 저력", "돌격대장", "마나 효율 증가", "바리케이드", "속전속결", "슈퍼 차지", "아드레날린", "안정된 상태",
+            "약자 무시", "에테르 포식자", "예리한 둔기", "원한", "저주받은 인형", "정밀 단도", "질량 증가", "추진력", "타격의 대가" };
 
-        constexpr int FIRST_SLOT_LEVEL{ 1 };   // 첫 레벨 계수를 쓰는 각인 슬롯 레벨
+        // 딜러 코어 칸마다의 몫 (배율 = 1 + 몫, 17P 미만은 그런 코어를 낀 딜러들의 실제 전투력으로 확인)
+        struct CoreRates  // 코어 칸 하나의 몫 구조체
+        {
+            double m_low{};    // 10 ~ 13P 몫
+            double m_middle{}; // 14 ~ 16P 몫
+            double m_high{};   // 17P 유물 몫
+        };
+        constexpr int LOW_CORE_POINT{ 10 };       // 첫 효과가 켜지는 포인트
+        constexpr int MIDDLE_CORE_POINT{ 14 };    // 둘째 효과가 켜지는 포인트
+        constexpr std::size_t CHAOS_STAR_INDEX{ 5 };   // 혼돈의 별 칸 번호 (공격력 · 무기 공격력으로 따로 계산)
+        constexpr std::array<CoreRates, 5> DEALER_CORE_RATES{ {   // 코어 칸 번호 순서 (혼돈의 별은 제외)
+            { 0.015, 0.040, 0.075 },      // 질서의 해
+            { 0.015, 0.040, 0.075 },      // 질서의 달
+            { 0.010, 0.025, 0.045 },      // 질서의 별
+            { 0.005, 0.010, 0.027 },      // 혼돈의 해
+            { 0.005, 0.010, 0.025 } } };  // 혼돈의 달
+        constexpr double DEALER_ANCIENT_CORE_RATE{ 0.010 };        // 고대 코어가 17P부터 더 받는 몫
+        constexpr double DEALER_CORE_POINT_RATE{ 0.005 / 3.0 };    // 17P를 넘은 포인트 하나의 몫 (20P에서 0.005)
+
+        // 혼돈의 별 "공격" · "무기" 코어 효과 (툴팁 값, 다른 종류는 전투력에 안 들어감)
+        struct ChaosStarRates  // 혼돈의 별 효과 표 구조체
+        {
+            std::string_view m_name;       // 코어 이름
+            double m_lowFlat{};            // 10P 고정 수치
+            double m_middlePercent{};      // 14P %
+            double m_relicPercent{};       // 유물 17P %
+            double m_relicFlat{};          // 유물 17P 고정 수치
+            double m_ancientPercent{};     // 고대 17P %
+            double m_ancientFlat{};        // 고대 17P 고정 수치
+            double m_pointPercent{};       // 18 ~ 20P 포인트마다 %
+        };
+        constexpr ChaosStarRates CHAOS_STAR_ATTACK{ "공격", 900.0, 0.55, 1.10, 1800.0, 1.65, 2700.0, 0.16 };     // 공격력
+        constexpr ChaosStarRates CHAOS_STAR_WEAPON{ "무기", 1300.0, 0.75, 1.50, 2600.0, 2.25, 3900.0, 0.23 };    // 무기 공격력
+
+        // 서포터 코어 추정 계수 (유물 · 고대 17P 이상만)
+        constexpr double SUPPORT_ANCIENT_CORE_RATE{ 0.0099 };   // 고대 코어 1개의 로그 배율 (유물 대비)
+        constexpr double SUPPORT_CORE_POINT_RATE{ 0.0013 };     // 17P를 넘은 코어 포인트 1당 로그 배율
+
+        // 젬 효과 지수 (ARK_GEM_EFFECT_NAMES 순서, 0 = 계산 안 함)
+        constexpr std::array<double, Models::ARK_GEM_EFFECT_COUNT> DEALER_GEM_EXPONENTS{ 1.0, 1.0, 1.0, 0.0, 0.0, 0.0 };      // 딜러 (공격력 · 추가 피해 · 보스 피해)
+        constexpr std::array<double, Models::ARK_GEM_EFFECT_COUNT> SUPPORTER_GEM_EXPONENTS{ 0.0, 0.0, 0.0, 0.3, 0.7, 0.9 };   // 서포터 (낙인력 · 아군 공격 강화 · 아군 피해 강화)
+        constexpr std::size_t ATTACK_GEM_EFFECT{ 0 };   // 젬 공격력 % 효과 번호 (혼돈의 별 공격력 %와 더해짐)
         constexpr std::size_t ROLE_ARK_GEM_COUNT{ 3 };   // 역할마다 쓰는 젬 효과 수
         constexpr std::array<std::size_t, ROLE_ARK_GEM_COUNT> DEALER_ARK_GEMS{ 0, 2, 1 };      // 딜러 젬 효과 번호 (공격력 · 보스 피해 · 추가 피해)
         constexpr std::array<std::size_t, ROLE_ARK_GEM_COUNT> SUPPORTER_ARK_GEMS{ 5, 4, 3 };   // 서포터 젬 효과 번호 (아군 피해 강화 · 아군 공격 강화 · 낙인력)
@@ -147,36 +185,88 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
             return goalEffect * ToRate(goalPercent) - current.m_baseEffect * ToRate(current.m_basePercent);  // %까지 곱한 차이
         }
 
-        // 각인 슬롯 레벨 → 로그 배율 (첫 레벨 계수 + 다음 레벨마다의 계수, 0레벨은 0)
-        [[nodiscard]] double GetSlotLog(int level, const SetupRates& rates) noexcept  // 각인 슬롯 몫
+        // 딜러 각인 이름 → 비중
+        [[nodiscard]] double GetEngravingWeight(std::string_view name) noexcept  // 각인 비중 조회
         {
-            if (level < FIRST_SLOT_LEVEL) return 0.0;  // 슬롯을 올리지 않음
-            return rates.m_firstSlotRate + static_cast<double>(level - FIRST_SLOT_LEVEL) * rates.m_nextSlotRate;  // 첫 레벨 + 나머지 레벨
+            if (std::ranges::contains(FULL_ENGRAVINGS, name)) return FULL_ENGRAVING_WEIGHT;  // 유효 각인
+            return std::ranges::contains(HALF_ENGRAVINGS, name) ? HALF_ENGRAVING_WEIGHT : NO_ENGRAVING_WEIGHT;  // 절반 각인 · 그 밖은 0
         }
 
-        // 각인 요소 = exp(각인마다 슬롯 몫 + 각인서 몫) (계산 제외 각인은 건너뜀)
-        [[nodiscard]] double MeasureEngravings(const PhaseCombatState& state, const SetupRates& rates)  // 각인 요소 재기
+        // 각인 요소: 딜러 = 각인마다의 배율을 곱함, 서포터 = exp(단계 합 × 계수) (계산 제외 각인은 건너뜀)
+        [[nodiscard]] double MeasureEngravings(const PhaseCombatState& state)  // 각인 요소 재기
         {
-            double logSum{};  // 로그 배율 합
+            double factor{ NO_CHANGE_RATIO };  // 배율 곱
             for (const PhaseEngraving& engraving : state.m_engravings)  // 각인마다
             {
                 if (!IsEngravingCounted(engraving)) continue;  // 자료 범위 밖이면 건너뜀
-                logSum += GetSlotLog(engraving.m_slotLevel, rates) + static_cast<double>(engraving.m_bookLevel) * rates.m_bookRate;  // 슬롯 몫 + 각인서 몫
+                const double steps{ static_cast<double>(engraving.m_bookLevel + engraving.m_slotLevel) };  // 각인서 단계 + 슬롯 레벨
+                if (state.m_isSupporter) { factor *= std::exp(ENGRAVING_STEP_RATE * steps); continue; }  // 서포터는 단계마다 같은 로그 배율
+                factor *= NO_CHANGE_RATIO + GetEngravingWeight(engraving.m_name) * (DEALER_ENGRAVING_BASE + DEALER_ENGRAVING_STEP * steps);  // 딜러 각인 하나의 배율
             }
-            return std::exp(logSum);  // 로그 → 배율 (각인이 없으면 1)
+            return factor;  // 배율 (각인이 없으면 1)
         }
 
-        // 아크 그리드 코어 몫 = exp(고대 코어 수 × g + 17P를 넘은 포인트 합 × p) (계산 제외 코어는 건너뜀)
-        [[nodiscard]] double MeasureArkCores(const PhaseCombatState& state, const SetupRates& rates)  // 코어 몫 재기
+        // 딜러 코어 하나 → 몫 (혼돈의 별 · 10P 미만은 0)
+        [[nodiscard]] double GetDealerCoreRate(const PhaseArkCore& core) noexcept  // 코어 몫 조회
         {
-            double logSum{};  // 로그 배율 합
+            if (core.m_slotIndex >= DEALER_CORE_RATES.size() || core.m_points < LOW_CORE_POINT) return 0.0;  // 표에 없는 칸 · 효과가 안 켜진 코어
+            const CoreRates& rates{ DEALER_CORE_RATES[core.m_slotIndex] };  // 이 칸의 표
+            if (core.m_points < MIDDLE_CORE_POINT) return rates.m_low;  // 10 ~ 13P
+            if (core.m_points < Data::MIN_ARK_CORE_POINT) return rates.m_middle;  // 14 ~ 16P
+            const double ancientRate{ core.m_grade == Models::ArkCoreGrade::CORE_ANCIENT ? DEALER_ANCIENT_CORE_RATE : 0.0 };  // 고대 몫
+            return rates.m_high + ancientRate + static_cast<double>(std::min(core.m_points, Data::MAX_ARK_CORE_POINT) - Data::MIN_ARK_CORE_POINT) * DEALER_CORE_POINT_RATE;  // 17 ~ 20P
+        }
+
+        // 아크 그리드 코어 몫: 딜러 = 칸마다의 표, 서포터 = exp(고대 코어 수 × g + 17P를 넘은 포인트 합 × p) (계산 제외 코어는 건너뜀)
+        [[nodiscard]] double MeasureArkCores(const PhaseCombatState& state)  // 코어 몫 재기
+        {
+            double factor{ NO_CHANGE_RATIO };  // 배율 곱
             for (const PhaseArkCore& core : state.m_arkCores)  // 코어마다
             {
-                if (!IsArkCoreCounted(core)) continue;  // 자료 범위 밖이면 건너뜀
-                if (core.m_grade == Models::ArkCoreGrade::CORE_ANCIENT) logSum += rates.m_ancientCoreRate;  // 고대 코어 몫
-                logSum += static_cast<double>(std::min(core.m_points, Data::MAX_ARK_CORE_POINT) - Data::MIN_ARK_CORE_POINT) * rates.m_corePointRate;  // 17P를 넘은 포인트 몫 (최대 3)
+                if (!IsArkCoreCounted(core, state.m_isSupporter)) continue;  // 자료 범위 밖이면 건너뜀
+                if (!state.m_isSupporter) { factor *= NO_CHANGE_RATIO + GetDealerCoreRate(core); continue; }  // 딜러는 표 값
+                const double ancientRate{ core.m_grade == Models::ArkCoreGrade::CORE_ANCIENT ? SUPPORT_ANCIENT_CORE_RATE : 0.0 };  // 고대 코어 몫
+                factor *= std::exp(ancientRate + static_cast<double>(std::min(core.m_points, Data::MAX_ARK_CORE_POINT) - Data::MIN_ARK_CORE_POINT) * SUPPORT_CORE_POINT_RATE);  // 17P를 넘은 포인트 몫 (최대 3)
             }
-            return std::exp(logSum);  // 로그 → 배율 (코어가 없으면 1)
+            return factor;  // 배율 (코어가 없으면 1)
+        }
+
+        // 혼돈의 별 코어가 주는 고정 수치 · % (이름이 다르면 0)
+        struct ChaosStarBonus  // 혼돈의 별 효과 합 구조체
+        {
+            double m_flat{};      // 고정 수치
+            double m_percent{};   // %
+        };
+        [[nodiscard]] ChaosStarBonus GetChaosStarBonus(const PhaseCombatState& state, const ChaosStarRates& rates) noexcept  // 혼돈의 별 효과 재기
+        {
+            ChaosStarBonus bonus;  // 효과 합
+            if (state.m_isSupporter) return bonus;  // 서포터는 자료가 없어 계산하지 않음
+            for (const PhaseArkCore& core : state.m_arkCores)  // 코어마다
+            {
+                if (core.m_slotIndex != CHAOS_STAR_INDEX || core.m_name != rates.m_name) continue;  // 이 종류의 혼돈의 별이 아니면 건너뜀
+                if (core.m_points >= LOW_CORE_POINT) bonus.m_flat += rates.m_lowFlat;  // 10P 효과
+                if (core.m_points >= MIDDLE_CORE_POINT) bonus.m_percent += rates.m_middlePercent;  // 14P 효과
+                if (core.m_points < Data::MIN_ARK_CORE_POINT) continue;  // 17P 미만이면 여기까지
+                const bool isAncient{ core.m_grade == Models::ArkCoreGrade::CORE_ANCIENT };  // 고대인지
+                bonus.m_flat += isAncient ? rates.m_ancientFlat : rates.m_relicFlat;  // 17P 고정 수치
+                bonus.m_percent += (isAncient ? rates.m_ancientPercent : rates.m_relicPercent)  // 17P %
+                    + static_cast<double>(std::min(core.m_points, Data::MAX_ARK_CORE_POINT) - Data::MIN_ARK_CORE_POINT) * rates.m_pointPercent;  // 18 ~ 20P %
+            }
+            return bonus;  // 효과 합 반환
+        }
+
+        // 혼돈의 별 배율: 무기 공격력은 √ 안에, 고정 공격력은 증폭력까지 곱한 공격력에, 공격력 %는 젬 공격력 %와 더함
+        [[nodiscard]] double MeasureChaosStar(const PhaseCombatState& state, const PhaseMeasure& measure, double baseWeaponAttack)  // 혼돈의 별 몫 재기
+        {
+            const ChaosStarBonus attack{ GetChaosStarBonus(state, CHAOS_STAR_ATTACK) };   // 공격 코어 효과
+            const ChaosStarBonus weapon{ GetChaosStarBonus(state, CHAOS_STAR_WEAPON) };   // 무기 코어 효과
+            const double gemPercent{ measure.m_arkGemPercents[ATTACK_GEM_EFFECT] };       // 젬 공격력 %
+            double factor{ ToRate(gemPercent + attack.m_percent) / ToRate(gemPercent) };  // 공격력 % 몫 (코어가 없으면 1)
+            if (measure.m_attack <= 0.0) return factor;  // 공격력을 못 재면 % 몫만
+            const double weaponAttack{ (baseWeaponAttack + weapon.m_flat) * ToRate(measure.m_weaponAttackPercent + weapon.m_percent) };  // 코어까지 넣은 무기 공격력
+            const double baseGain{ (std::sqrt(measure.m_mainStat * weaponAttack / BASE_ATTACK_DIVISOR) - std::sqrt(measure.m_mainStat * measure.m_weaponAttack / BASE_ATTACK_DIVISOR)) * ToRate(measure.m_baseAttackPercent) };  // 무기 코어로 늘어난 공격력
+            factor *= (measure.m_attack + baseGain + attack.m_flat / measure.m_amplifyFactor) / measure.m_attack;  // 고정 공격력은 증폭력을 받지 않아서 나눠 둠
+            return factor;  // 혼돈의 별 배율
         }
 
         // 보석 한 개 → 로그 배율 (피해 칸 · 가속 칸이 같은 식, 딜러 = 레벨 표 · 서포터 = 레벨에 비례)
@@ -363,17 +453,17 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
         if (state.m_isSupporter) measure.m_skillFactor = NO_CHANGE_RATIO + (SUPPORT_DAMAGE_WEIGHT * measure.m_supportDamagePercent + SUPPORT_POWER_WEIGHT * measure.m_supportPowerPercent) / PERCENT_SCALE;  // 서포터: 1 + 3.0 × 피해 지원 + 4.2 × 위력 지원
         else  // 딜러
         {
-            measure.m_skillFactor = std::pow(ToRate(measure.m_skillPowerPercent), SKILL_POWER_EXPONENT) * std::pow(ToRate(measure.m_skillDamagePercent), SKILL_DAMAGE_EXPONENT);  // 스킬 위력^1.3 × 스킬 피해^1.0
+            measure.m_skillFactor = ToRate(measure.m_skillDamagePercent + SKILL_POWER_WEIGHT * measure.m_skillPowerPercent);  // 1 + 스킬 피해 + 1.35 × 스킬 위력
         }
 
         // 각인 · 아크 그리드 요소: 역할마다 계수가 다름
-        const SetupRates& setupRates{ state.m_isSupporter ? SUPPORTER_SETUP_RATES : DEALER_SETUP_RATES };  // 역할에 맞는 계수
-        measure.m_engravingFactor = MeasureEngravings(state, setupRates);  // 각인 요소
-        measure.m_arkGridFactor = MeasureArkCores(state, setupRates);  // 코어 몫에서 시작
+        const std::array<double, Models::ARK_GEM_EFFECT_COUNT>& gemExponents{ state.m_isSupporter ? SUPPORTER_GEM_EXPONENTS : DEALER_GEM_EXPONENTS };  // 역할에 맞는 젬 지수
+        measure.m_engravingFactor = MeasureEngravings(state);  // 각인 요소
+        measure.m_arkGridFactor = MeasureArkCores(state);  // 코어 몫에서 시작
         for (const std::size_t effect : GetRoleArkGems(state.m_isSupporter))  // 역할이 쓰는 젬 효과마다
         {
             measure.m_arkGemPercents[effect] = Data::GetArkGemPercent(effect, state.m_arkGemLevels[effect]);  // 젬 % (툴팁 값)
-            measure.m_arkGridFactor *= std::pow(ToRate(measure.m_arkGemPercents[effect]), setupRates.m_gemExponents[effect]);  // (1 + 젬 %)^k를 곱함
+            measure.m_arkGridFactor *= std::pow(ToRate(measure.m_arkGemPercents[effect]), gemExponents[effect]);  // (1 + 젬 %)^k를 곱함
         }
 
         // 공격력 요소: 주스탯 · 무기 공격력을 모두 알 때만
@@ -383,6 +473,8 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
             const double statAttack{ std::sqrt(measure.m_mainStat * measure.m_weaponAttack / BASE_ATTACK_DIVISOR) };  // √(주스탯 × 무기 공격력 ÷ 6)
             measure.m_attack = (statAttack + measure.m_flatBaseAttack) * (NO_CHANGE_RATIO + measure.m_baseAttackPercent / PERCENT_SCALE);  // (… + 기본 공격력) × (1 + 기본 공격력 %)
         }
+
+        measure.m_arkGridFactor *= MeasureChaosStar(state, measure, baseWeaponAttack);  // 혼돈의 별 몫 (공격력을 잰 뒤에 계산)
 
         measure.m_prowessFactor = NO_CHANGE_RATIO;  // 기량은 계산 제외 (전투 특성은 쓴 포인트 합만 전투력에 들어가서 특성끼리 옮겨도 그대로) → 늘 1
         return measure;  // 잰 값 반환
@@ -494,12 +586,12 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
         return true;  // 바꿈
     }
 
-    bool ApplyArkCore(PhaseArkCore& core, Models::ArkCoreGrade grade, int points)  // 코어 목표 바꾸기
+    bool ApplyArkCore(PhaseArkCore& core, Models::ArkCoreGrade grade, int points, bool isSupporter)  // 코어 목표 바꾸기
     {
-        const bool isKnownGrade{ grade == Models::ArkCoreGrade::CORE_RELIC || grade == Models::ArkCoreGrade::CORE_ANCIENT };  // 자료가 있는 등급인지
-        if (!IsArkCoreCounted(core) || !isKnownGrade) return false;  // 계산 제외 코어 · 모르는 등급은 바꾸지 않음
+        const bool isKnownGrade{ !isSupporter || grade == Models::ArkCoreGrade::CORE_RELIC || grade == Models::ArkCoreGrade::CORE_ANCIENT };  // 자료가 있는 등급인지 (딜러는 모든 등급)
+        if (!IsArkCoreCounted(core, isSupporter) || !isKnownGrade) return false;  // 계산 제외 코어 · 모르는 등급은 바꾸지 않음
         core.m_grade = grade;  // 목표 등급
-        core.m_points = std::clamp(points, Data::MIN_ARK_CORE_POINT, Data::MAX_ARK_CORE_POINT);  // 목표 포인트 (17 ~ 20)
+        core.m_points = std::clamp(points, isSupporter ? Data::MIN_ARK_CORE_POINT : 0, Data::MAX_ARK_CORE_POINT);  // 목표 포인트 (딜러 0 ~ 20, 서포터 17 ~ 20)
         return true;  // 바꿈
     }
 
@@ -527,10 +619,11 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
         return engraving.m_isRelic && isBookInRange && isSlotInRange;  // 유물이고 범위 안일 때
     }
 
-    bool IsArkCoreCounted(const PhaseArkCore& core) noexcept  // 코어를 계산에 넣는지
+    bool IsArkCoreCounted(const PhaseArkCore& core, bool isSupporter) noexcept  // 코어를 계산에 넣는지
     {
+        if (!isSupporter) return true;  // 딜러는 모든 등급 · 포인트의 표가 있음
         const bool isKnownGrade{ core.m_grade == Models::ArkCoreGrade::CORE_RELIC || core.m_grade == Models::ArkCoreGrade::CORE_ANCIENT };  // 자료가 있는 등급인지
-        return isKnownGrade && core.m_points >= Data::MIN_ARK_CORE_POINT;  // 고대 · 유물이고 17P 이상일 때
+        return isKnownGrade && core.m_points >= Data::MIN_ARK_CORE_POINT;  // 서포터는 고대 · 유물이고 17P 이상일 때
     }
 
     bool IsEnchantLineCounted(const PhaseEnchantLine& line, bool isSupporter) noexcept  // 마력 주입 줄을 계산에 넣는지

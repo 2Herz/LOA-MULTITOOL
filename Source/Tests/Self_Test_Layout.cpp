@@ -367,7 +367,7 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
             current.m_arkGemLevels.fill(120);   // 가장 큰 레벨 합
             Core::PhaseCombatState target{ current };   // 목표
             static_cast<void>(Core::ApplyEngraving(target.m_engravings[0], 3, 6));   // 바뀐 각인 (강조)
-            static_cast<void>(Core::ApplyArkCore(target.m_arkCores[0], Models::ArkCoreGrade::CORE_RELIC, 19));   // 바뀐 코어 (강조)
+            static_cast<void>(Core::ApplyArkCore(target.m_arkCores[0], Models::ArkCoreGrade::CORE_RELIC, 19, target.m_isSupporter));   // 바뀐 코어 (강조)
             return Views::CombatPhaseEditor{}.BuildSetupRows(current, target);   // 앱과 같은 행
         }
 
