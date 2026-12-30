@@ -14,11 +14,16 @@ import LostArkMultiTool.Views.UI.ControlHost;
 import LostArkMultiTool.Views.UI.Grid;
 import LostArkMultiTool.Views.UI.Label;
 import LostArkMultiTool.Views.UI.TextBox;
+import LostArkMultiTool.Views.ViewCommon;   // 숫자 칸 글자 · 열 번호 (화면 공용)
 
 namespace LostArkMultiTool::Views
 {
     namespace
     {
+        using ViewCommon::IsDecimalCharacter;   // 가격 · 수량 칸에 받을 글자 (숫자 · 소수점 · 쉼표)
+        using ViewCommon::IsDigitCharacter;     // 단계 칸에 받을 글자 (숫자만)
+        using ViewCommon::ToColumn;             // 열 열거값 → 열 번호
+
         // 열 너비 = 가장 긴 글자(맑은 고딕 실측, DIP) + 칸 좌우 여백 20 (칩은 안쪽 여백 16 더함) → 합계가 표 최소 너비
         // ===== 슬롯 표 =====
         constexpr std::size_t SLOT_COLUMN_COUNT{ static_cast<std::size_t>(RefineSlotColumn::COLUMN_COUNT) };   // 열 수
@@ -147,18 +152,6 @@ namespace LostArkMultiTool::Views
         constexpr Core::TextStyle STATUS_TEXT_STYLE{ .m_size = Theme::FONT_SIZE_SMALL, .m_wrap = Core::TextWrap::WORD_WRAP };                                              // 상태 줄 (여러 줄)
         constexpr Core::TextStyle SUMMARY_TEXT_STYLE{ .m_size = Theme::FONT_SIZE_SMALL, .m_align = Core::TextAlign::TRAILING, .m_wrap = Core::TextWrap::WORD_WRAP };   // 슬롯 카드 제목 오른쪽 안내 (두 줄까지)
 
-        // 단계 칸: 숫자만
-        [[nodiscard]] bool IsDigitCharacter(wchar_t character) noexcept
-        {
-            return character >= L'0' && character <= L'9';   // 0 ~ 9
-        }
-
-        // 가격 · 수량 칸: 숫자 · 소수점 · 쉼표
-        [[nodiscard]] bool IsPriceCharacter(wchar_t character) noexcept
-        {
-            return IsDigitCharacter(character) || character == L'.' || character == L',';   // 숫자 · . · ,
-        }
-
         // 머리글 · 너비 · 정렬 → 열 목록
         template <std::size_t Count>
         // 표 4개가 함께 씀
@@ -171,13 +164,6 @@ namespace LostArkMultiTool::Views
                 columns.push_back(UI::GridColumn{ std::wstring{ headers[column] }, widths[column], aligns[column] });   // 머리글 · 너비 · 정렬
             }
             return columns;
-        }
-
-        // 열 열거 → 번호
-        template <typename Column>
-        [[nodiscard]] constexpr std::size_t ToColumn(Column column) noexcept
-        {
-            return static_cast<std::size_t>(column);   // 열거 값 그대로
         }
 
         // 켬 · 끔 칩 색 (켬 = 성공 색, 끔 = 흐린 색)
@@ -239,6 +225,17 @@ namespace LostArkMultiTool::Views
         m_bulkTargetBox.SetOnSubmit([this] { RequestBulkTarget(); });       // Enter
         m_bulkTargetButton.SetOnClick([this] { RequestBulkTarget(); });     // 버튼
 
+        SetupGrids();   // 슬롯 · 재료 · 1회 비용 표의 누르기 · 편집
+
+        // 단계별 상세 표: 읽기 전용, 행 단위 선택
+        m_stageGrid.SetSelectionMode(UI::GridSelectionMode::SELECT_ROW);
+    }
+
+    RefineSimulatorView::~RefineSimulatorView() = default;
+
+    // 고치는 표 3개 준비: 슬롯 · 재료 · 1회 비용 (생성자에서 한 번)
+    void RefineSimulatorView::SetupGrids()
+    {
         // 슬롯 표: 이름 · 계산 · 선택 재료 칸은 누르기, 단계 칸은 편집
         m_slotGrid.SetEditInput(false, IsDigitCharacter);
         m_slotGrid.SetOnCellClicked([this](std::size_t row, std::size_t column)
@@ -251,7 +248,7 @@ namespace LostArkMultiTool::Views
         });
 
         // 재료 표: 거래 칸은 누르기, 가격 · 보유 칸은 편집
-        m_materialGrid.SetEditInput(false, IsPriceCharacter);
+        m_materialGrid.SetEditInput(false, IsDecimalCharacter);
         m_materialGrid.SetOnCellClicked([this](std::size_t row, std::size_t column)
         {
             if (const auto onMaterialCellClicked{ m_onMaterialCellClicked }) onMaterialCellClicked(row, static_cast<RefineMaterialColumn>(column));
@@ -269,17 +266,12 @@ namespace LostArkMultiTool::Views
         });   // 묶음 알림 연결 끝
 
         // 1회 비용 표: 수량 칸 편집
-        m_costGrid.SetEditInput(false, IsPriceCharacter);
+        m_costGrid.SetEditInput(false, IsDecimalCharacter);
         m_costGrid.SetOnCellEdited([this](std::size_t row, std::size_t column, const std::wstring& text)
         {
             if (const auto onCostCellEdited{ m_onCostCellEdited }) onCostCellEdited(row, static_cast<RefineCostColumn>(column), text);
         });
-
-        // 단계별 상세 표: 읽기 전용, 행 단위 선택
-        m_stageGrid.SetSelectionMode(UI::GridSelectionMode::SELECT_ROW);
     }
-
-    RefineSimulatorView::~RefineSimulatorView() = default;
 
     void RefineSimulatorView::SetOnRefresh(std::function<void()> onRefresh)
     {

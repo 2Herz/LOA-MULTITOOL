@@ -3,7 +3,7 @@ module LostArkMultiTool.Views.RefineSimulatorManager;
 // 재련 시뮬레이터 매니저 중 캐릭터 조회: 무기고 조회 시작 · 8슬롯 재련 단계 반영 · 다른 탭의 조회 결과 반영 · 귀속재료 계산기 보유량(2부 키) 불러오기
 
 import std;
-import LostArkMultiTool.Core.APPExceptions;
+import LostArkMultiTool.Core.APIErrorNotice;   // 조회 오류 → 종류 · 안내 문구 · 키 재입력 질문 (탭 공용)
 import LostArkMultiTool.Core.CharacterArmoryStore;   // 캐릭터 무기고 공용 저장소
 import LostArkMultiTool.Core.LocalTime;
 import LostArkMultiTool.Core.MarketAPI;
@@ -154,36 +154,23 @@ namespace LostArkMultiTool::Views
     void RefineSimulatorManager::FinishLookup()
     {
         m_view->SetLookupBusy(false);   // 조회 중 표시 해제
-        std::optional<std::string> keyError;   // API 키 오류 메시지 보관
+        std::optional<std::wstring> keyError;   // API 키 오류 메시지 보관
 
         try   // 조회 결과 적용 시도
         {
             ApplyArmory(*m_armoryTask.TakeResult(), false);   // 백그라운드에서 난 예외는 여기서 다시 던져짐
         }
-        catch (const Core::APIKeyInvalidException& error)   // API 키 오류
+        catch (const std::exception& error)   // 키 오류 · 호출 한도 · 점검 · 없는 캐릭터 등
         {
-            keyError = error.what();   // 키 오류 메시지 보관
-            m_lookupMessage = ToWideMessage(error.what());   // 상태 줄에 표시할 오류
-        }
-        catch (const Core::APIRateLimitException& error)   // 호출 한도 초과
-        {
-            m_lookupMessage = ToWideMessage(error.what());   // 상태 줄에 표시할 오류
-            m_context->m_notifier.ShowMessage(std::wstring{ RATE_LIMIT_TITLE }, *m_lookupMessage, Core::NoticeKind::NOTICE_WARNING, nullptr);   // 경고 알림
-        }
-        catch (const Core::APIMaintenanceException& error)   // 서버 점검
-        {
-            m_lookupMessage = ToWideMessage(error.what());   // 상태 줄에 표시할 오류
-            m_context->m_notifier.ShowMessage(std::wstring{ MAINTENANCE_TITLE }, *m_lookupMessage, Core::NoticeKind::NOTICE_INFO, nullptr);   // 안내 알림
-        }
-        catch (const std::exception& error)   // 그 밖의 오류 (없는 캐릭터 · 통신 오류 등)
-        {
-            m_lookupMessage = ToWideMessage(error.what());   // 상태 줄에 표시할 오류
-            m_context->m_notifier.ShowMessage(std::wstring{ ERROR_TITLE }, *m_lookupMessage, Core::NoticeKind::NOTICE_ERROR, nullptr);   // 오류 알림
+            const Core::APIErrorInfo info{ Core::DescribeAPIError(error) };   // 종류 · 제목 · 문구
+            m_lookupMessage = info.m_message;   // 상태 줄에 표시할 오류
+            if (info.m_kind == Core::APIErrorKind::API_ERROR_KEY) keyError = info.m_message;   // 화면 갱신 뒤에 재입력 질문
+            else Core::ShowAPIError(m_context->m_notifier, info);   // 종류에 맞는 대화상자
         }
 
         RefreshStatus();   // 상태 줄 갱신
 
-        if (keyError.has_value()) HandleAPIKeyError(*keyError);   // 조회가 끝난 뒤에 키 재입력 안내
+        if (keyError.has_value()) Core::AskAPIKeyAgain(*m_context, *keyError);   // 조회가 끝난 뒤에 키 재입력 안내
     }
 
     // 귀속재료 계산기 저장 파일에서 같은 이름의 캐릭터 보유 수량을 읽어 보유 칸에 반영 (없으면 false, 연결된 재료만 덮어씀)

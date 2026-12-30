@@ -60,7 +60,6 @@ export namespace LostArkMultiTool::Views
         void FinishRosterSync();
         void AskNextRename();      // 닉네임 변경 후보를 하나씩 확인 (예 → 모든 시즌의 기록 이전)
         void FinishRenames();
-        void HandleAPIKeyError(const std::string& message);
 
         // ===== 화면 갱신 =====
         void RefreshSeasonList();       // 시즌 선택 목록 (번호순, 지금 시즌 선택)

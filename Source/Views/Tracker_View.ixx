@@ -107,6 +107,8 @@ export namespace LostArkMultiTool::Views
             [[nodiscard]] bool operator==(const CharacterPage& other) const noexcept = default;   // 범위가 같은지
         };
 
+        void SetupInputs();                                                           // 입력 줄 버튼 · 시즌 목록 연결 (생성자에서 한 번)
+        void SetupRoster();                                                           // 검색 · 목록 · 통계 표 · 그래프 기간 준비 (생성자에서 한 번)
         [[nodiscard]] float PlacePage(Core::RectF area, float viewHeight) override;   // 부품 · 카드 배치 (내용 아래쪽 y를 돌려줌)
         void PlaceFields(Core::RectF& area);                                          // 입력 줄 + 마감 안내 줄
         void PlaceRecordCard(Core::RectF& area, float viewBottom);                    // 주차별 입력 표 카드
@@ -182,4 +184,24 @@ export namespace LostArkMultiTool::Views
         std::function<void()> m_onChartRangeChanged;
         std::function<void(std::size_t, std::size_t, std::optional<double>)> m_onScoreEdited;
     };
+}
+
+// 모듈 내부에서만 쓰는 상수 · 함수 (내보내지 않음: 화면 구현 파일들이 함께 씀)
+namespace LostArkMultiTool::Views::TrackerViewParts
+{
+    // ===== 통계 표 열 =====
+    inline constexpr std::size_t STAT_COLUMN_COUNT{ 5 };     // 열 수
+
+    // 열마다 가장 긴 글자(맑은 고딕으로 잰 너비) + 칸 여백 20이 들어가는 너비 (DIP, 남는 너비는 이 비율로 나눔)
+    inline constexpr float WEEK_COLUMN_WIDTH{ 66.0f };        // "12주차" 굵게 44
+    inline constexpr float CHARACTER_COLUMN_WIDTH{ 92.0f };   // 머리글 "(Lv.1740.83)" 69, 값 "9,999,999" 60
+    inline constexpr float PAST_COLUMN_WIDTH{ 178.0f };       // 원정대 제외 캐릭터 이름 12자 156
+    inline constexpr std::array<float, STAT_COLUMN_COUNT> STAT_WIDTHS{ WEEK_COLUMN_WIDTH, 92.0f, 84.0f, 92.0f, 92.0f };   // "99,999,999" 68 · "9,999,999" 60 · 머리글 71
+
+    // ===== 캐릭터별 목록 표 열 =====
+    inline constexpr std::size_t ROSTER_COLUMN_COUNT{ 7 };    // 열 수
+    inline constexpr std::array<float, ROSTER_COLUMN_COUNT> ROSTER_WIDTHS{ 40.0f, 224.0f, 166.0f, 66.0f, 86.0f, 92.0f, 84.0f };   // "01" · 배지 34 + 이름 12자 168 · "홀리나이트 · Lv.1,740.8" 144 · 머리글 44 · "9,999,999" 굵게 64 · "+1,234.5%" 굵게 70 · 추이 선
+
+    // ===== 배치 (DIP) =====
+    inline constexpr float HEADER_HEIGHT{ 44.0f };              // 두 줄 머리글 "직업\n(Lv.1740)"
 }

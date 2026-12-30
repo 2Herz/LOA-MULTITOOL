@@ -8,12 +8,14 @@ import LostArkMultiTool.Core.GemPriceService;
 import LostArkMultiTool.Core.LocalTime;
 import LostArkMultiTool.Core.MarketAPI;
 import LostArkMultiTool.Core.TextEncoding;
+import LostArkMultiTool.Core.TextTools;   // 공백 정리 · 화면 문구 · 날짜 글자 (탭 공용)
 import LostArkMultiTool.Core.ToolContext;
 import LostArkMultiTool.Models.GemCatalog;
 import LostArkMultiTool.Models.GemQuote;
 import LostArkMultiTool.Models.PriceAlarm;
 import LostArkMultiTool.Models.RateLimitState;
 import LostArkMultiTool.Services.RefreshScheduler;
+import LostArkMultiTool.Views.FinderFormat;   // 추이 선 · 변동률 정렬 (검색기 공용)
 import LostArkMultiTool.Views.GemFinderView;
 import LostArkMultiTool.Views.UI.LineChart;
 
@@ -37,67 +39,12 @@ namespace LostArkMultiTool::Views
         constexpr std::wstring_view CHART_EMPTY_FORMAT{ L"{} — 아직 기록이 없어요" };   // 그래프 자리 안내
 
         // ===== 표 계산 =====
-        constexpr std::size_t TREND_DAY_COUNT{ 14 };                                          // 추이 선에 쓰는 최근 기록 일수
         constexpr int YESTERDAY_OFFSET_DAYS{ -1 };                                            // 전일 = 게임 날짜(오전 6시 기준)의 하루 전
         constexpr double PERCENT_FACTOR{ 100.0 };                                             // 비율 → 퍼센트
-        constexpr std::wstring_view SEARCH_IGNORED_CHARACTERS{ L" \t" };                       // 검색할 때 무시하는 글자 (띄어쓰기 차이)
-
-        // ===== 날짜 키 "yyyy-MM-dd" → 그래프 글자 "MM/dd" =====
-        constexpr std::size_t DATE_KEY_LENGTH{ 10 };
-        constexpr std::size_t DATE_KEY_MONTH_POSITION{ 5 };
-        constexpr std::size_t DATE_KEY_DAY_POSITION{ 8 };
-        constexpr std::size_t DATE_PART_LENGTH{ 2 };
-        constexpr wchar_t CHART_DATE_SEPARATOR{ L'/' };
 
         [[nodiscard]] std::wstring ToDisplayName(const Models::GemSelection& gem)
         {
             return Core::TextEncoding::UTF8ToWide(Models::GemCatalog::MakeDisplayName(gem));
-        }
-
-        // 저장 키 "yyyy-MM-dd" → 그래프 표시 "MM/dd" (형식이 다르면 그대로)
-        [[nodiscard]] std::wstring ToChartDateLabel(const std::string& dateKey)
-        {
-            const std::wstring wideKey{ Core::TextEncoding::UTF8ToWide(dateKey) };
-            if (wideKey.size() != DATE_KEY_LENGTH) return wideKey;
-
-            std::wstring label{ wideKey.substr(DATE_KEY_MONTH_POSITION, DATE_PART_LENGTH) };
-            label.push_back(CHART_DATE_SEPARATOR);
-            label += wideKey.substr(DATE_KEY_DAY_POSITION, DATE_PART_LENGTH);
-            return label;
-        }
-
-        // 띄어쓰기를 뺀 글자 (검색어 · 이름 비교용)
-        [[nodiscard]] std::wstring RemoveSpaces(std::wstring_view text)
-        {
-            std::wstring compact;
-            compact.reserve(text.size());
-            for (const wchar_t character : text)
-            {
-                if (!SEARCH_IGNORED_CHARACTERS.contains(character)) compact.push_back(character);
-            }
-            return compact;
-        }
-
-        // 일별 최저가 기록 → 추이 선 값 (날짜순 마지막 TREND_DAY_COUNT일)
-        [[nodiscard]] std::vector<double> MakeTrend(const std::map<std::string, std::int64_t>& history)
-        {
-            std::vector<double> trend;                                          // 결과
-            const std::size_t skip{ history.size() > TREND_DAY_COUNT ? history.size() - TREND_DAY_COUNT : 0 };   // 오래된 날은 건너뜀
-            std::size_t index{};                                                // 지금까지 본 날 수
-            for (const auto& [dateKey, price] : history)
-            {
-                if (index++ < skip) continue;
-                trend.push_back(static_cast<double>(price));
-            }
-            return trend;
-        }
-
-        // 변동률이 없는 행은 정렬 방향과 상관없이 맨 아래로
-        [[nodiscard]] bool CompareChange(const GemRow& left, const GemRow& right, bool isDescending) noexcept
-        {
-            if (left.m_changeRate.has_value() != right.m_changeRate.has_value()) return left.m_changeRate.has_value();
-            if (!left.m_changeRate.has_value()) return false;
-            return isDescending ? *left.m_changeRate > *right.m_changeRate : *left.m_changeRate < *right.m_changeRate;
         }
 
         // 매물이 없는 행은 정렬 방향과 상관없이 맨 아래로
@@ -121,8 +68,8 @@ namespace LostArkMultiTool::Views
                 switch (order)
                 {
                     case GemSortOrder::SORT_PRICE_ASC:   return ComparePrice(left, right, false);
-                    case GemSortOrder::SORT_CHANGE_DESC: return CompareChange(left, right, true);
-                    case GemSortOrder::SORT_CHANGE_ASC:  return CompareChange(left, right, false);
+                    case GemSortOrder::SORT_CHANGE_DESC: return FinderFormat::CompareChange(left.m_changeRate, right.m_changeRate, true);
+                    case GemSortOrder::SORT_CHANGE_ASC:  return FinderFormat::CompareChange(left.m_changeRate, right.m_changeRate, false);
                     default:                             return ComparePrice(left, right, true);
                 }
             });
@@ -147,7 +94,7 @@ namespace LostArkMultiTool::Views
         if (!m_view) return;
 
         const std::map<std::string, Models::GemQuote>& quotes{ m_service->GetQuotes() };
-        const std::wstring keyword{ RemoveSpaces(m_view->GetSearchText()) };
+        const std::wstring keyword{ Core::TextTools::RemoveSpaces(m_view->GetSearchText()) };
         const std::optional<std::string> category{ m_view->GetCategoryTypeName() };
 
         std::vector<GemRow> rows;
@@ -161,13 +108,13 @@ namespace LostArkMultiTool::Views
 
             std::wstring name{ Core::TextEncoding::UTF8ToWide(Models::GemCatalog::MakeItemName(*type, gem.m_level)) };
             std::wstring typeText{ Core::TextEncoding::UTF8ToWide(gem.m_typeName) };
-            if (!keyword.empty() && !RemoveSpaces(name + typeText).contains(keyword)) continue;
+            if (!keyword.empty() && !Core::TextTools::RemoveSpaces(name + typeText).contains(keyword)) continue;
 
             // 전일 최저가 = 일별 기록의 어제 값, 변동률 = 현재가가 그 값보다 몇 % 높은지
             const std::optional<std::int64_t> yesterdayPrice{ GetYesterdayPrice(key) };
             const ShownPrice shown{ GetShownPrice(quote) };   // 보일 시세
             rows.push_back(GemRow{ gem, std::move(name), std::move(typeText), shown.m_price, shown.m_isQueried, quote.GetDiff(),   // 보석 · 분류 · 시세 · 직전 갱신 대비
-                yesterdayPrice, CalculateChangeRate(shown.m_price, yesterdayPrice), MakeTrend(m_service->GetHistory(key)), GetNextLevelDiff(gem, shown.m_price) });   // 전일 최저가 · 변동률 · 추이 · 다음 레벨 차액
+                yesterdayPrice, CalculateChangeRate(shown.m_price, yesterdayPrice), FinderFormat::MakeTrend(m_service->GetHistory(key)), GetNextLevelDiff(gem, shown.m_price) });   // 전일 최저가 · 변동률 · 추이 · 다음 레벨 차액
         }
 
         SortRows(rows, m_view->GetSortOrder());
@@ -333,7 +280,7 @@ namespace LostArkMultiTool::Views
         const std::map<std::string, std::int64_t>& history{ m_service->GetHistory(Models::GemCatalog::MakeKey(*gem)) };
         std::vector<UI::ChartPoint> points;
         points.reserve(history.size());
-        for (const auto& [dateKey, price] : history) points.push_back(UI::ChartPoint{ ToChartDateLabel(dateKey), static_cast<double>(price) });
+        for (const auto& [dateKey, price] : history) points.push_back(UI::ChartPoint{ Core::TextTools::ToChartDateLabel(dateKey), static_cast<double>(price) });
 
         const std::wstring name{ ToDisplayName(*gem) };
         m_view->SetChart(history.empty() ? std::format(CHART_EMPTY_FORMAT, name) : std::format(CHART_TITLE_FORMAT, name), std::move(points));

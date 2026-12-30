@@ -168,6 +168,7 @@ export namespace LostArkMultiTool::Views
         [[nodiscard]] float PlacePage(Core::RectF area, float viewHeight) override;   // 부품 · 카드 놓기 → 내용 아래쪽 y
 
     private:
+        void SetupGrids();                                                // 슬롯 · 재료 · 1회 비용 표의 누르기 · 편집 준비 (생성자에서 한 번)
         void MeasureStatus(Core::Renderer& renderer, float width);        // 상태 글자가 몇 줄인지 재고 높이가 바뀌면 다시 배치
         void PlaceInputs(Core::RectF& area);                              // 입력 줄 · 상태 줄 (쓴 만큼 area가 줄어듦)
         void PlaceSlotCard(Core::RectF& column);                          // 슬롯 재련 카드 (열 맨 위에서 떼어 냄, 아래 셋도 같음)

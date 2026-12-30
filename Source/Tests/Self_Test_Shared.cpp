@@ -1,7 +1,18 @@
-﻿module LostArkMultiTool.Core.SelfTest.Checks;  // 자체 검사 · v1.20.0 공용 저장소 · 저장 형식 번호 · 골드 글자
+﻿module LostArkMultiTool.Core.SelfTest.Checks;  // 자체 검사 · 공용 저장소 · 저장 형식 번호 · 골드 글자 · 공용 도우미 (오류 알림 · 글자 · JSON · 화면)
 
 import std;  // 표준 라이브러리
 import LostArkMultiTool.Core.SelfTest.Support;  // 검사 공통 도구
+import LostArkMultiTool.Core.APIErrorNotice;  // 조회 오류 알림
+import LostArkMultiTool.Core.APPExceptions;  // API 예외
+import LostArkMultiTool.Core.Notifier;  // 가짜 알림의 기반
+import LostArkMultiTool.Core.Platform;  // 가짜 창의 기반
+import LostArkMultiTool.Core.Input;  // 마우스 모양 (가짜 창)
+import LostArkMultiTool.Core.Renderer;  // 사각형 (가짜 창)
+import LostArkMultiTool.Core.TextTools;  // 공용 글자 도우미
+import LostArkMultiTool.Core.ToolContext;  // 공용 서비스 묶음
+import LostArkMultiTool.Services.JSONHelper;  // 저장 파일 읽기 도우미
+import LostArkMultiTool.Views.FinderFormat;  // 변동률 정렬
+import LostArkMultiTool.Views.ViewCommon;  // 입력 글자 판별
 import LostArkMultiTool.Core.CharacterArmoryStore;  // 무기고 공용 저장소
 import LostArkMultiTool.Services.CombatEfficiency;  // 골드당 순위 항목 (전투력 골드 글자 검사)
 import LostArkMultiTool.Core.GemPriceCache;  // 보석 최저가 공용 보관함
@@ -67,6 +78,44 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
             }
             return {};   // 예외 없음
         }
+
+        // ===== 조회 오류 알림 검사용 가짜 객체 =====
+        // 부른 것만 기록하는 가짜 알림
+        class FakeNotifier final : public Notifier   // 가짜 알림
+        {
+        public:
+            void ShowMessage(std::wstring title, std::wstring message, NoticeKind kind, std::function<void()>) override { ++m_messages; m_title = std::move(title); m_text = std::move(message); m_kind = kind; }   // 대화상자 기록
+            void AskYesNo(std::wstring title, std::wstring message, std::function<void(bool isYes)> onAnswer) override { ++m_questions; m_title = std::move(title); m_text = std::move(message); m_answer = std::move(onAnswer); }   // 질문 기록
+            void AskDateRange(std::wstring, std::wstring, const std::chrono::year_month_day&, const std::chrono::year_month_day&, std::function<std::optional<std::wstring>(const std::chrono::year_month_day&, const std::chrono::year_month_day&)>) override {}   // 쓰지 않음
+            void ShowToast(std::wstring message, NoticeKind kind) override { ++m_toasts; m_text = std::move(message); m_kind = kind; }   // 토스트 기록
+
+            int m_messages{};                                 // 대화상자 수
+            int m_questions{};                                // 질문 수
+            int m_toasts{};                                   // 토스트 수
+            std::wstring m_title;                             // 마지막 제목
+            std::wstring m_text;                              // 마지막 문구
+            NoticeKind m_kind{ NoticeKind::NOTICE_INFO };     // 마지막 그림
+            std::function<void(bool)> m_answer;               // 마지막 질문의 답 받기
+        };
+
+        // 창이 보이는지만 고를 수 있는 가짜 운영체제
+        class FakeWindowPlatform final : public Platform   // 가짜 창
+        {
+        public:
+            [[nodiscard]] std::wstring GetClipboardText() override { return {}; }   // 쓰지 않음
+            bool SetClipboardText(std::wstring_view) override { return false; }   // 쓰지 않음
+            void SetCursor(CursorShape) override {}   // 쓰지 않음
+            void SetIMEEnabled(bool) override {}   // 쓰지 않음
+            void SetIMEPosition(const RectF&) override {}   // 쓰지 않음
+            void CancelComposition() override {}   // 쓰지 않음
+            [[nodiscard]] bool OpenURL(std::wstring_view) override { return false; }   // 쓰지 않음
+            [[nodiscard]] bool IsWindowShown() const override { return m_isShown; }   // 고른 상태
+            void RestoreWindow() override {}   // 쓰지 않음
+            void ShowTrayBalloon(std::wstring_view, std::wstring_view, NoticeKind) override {}   // 쓰지 않음
+            void SetTrayTooltip(std::wstring_view) override {}   // 쓰지 않음
+
+            bool m_isShown{};   // 창이 보이는지
+        };
 
         // ===== 저장 형식 번호 검사 =====
         constexpr std::string_view VERSION_KEY{ "DataVersion" };                 // 형식 번호 키
@@ -330,5 +379,101 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
 
         const std::wstring refineText{ Views::RefineSimulatorCommon::FormatShortGold(REFINE_GOLD) };   // 재련 글자
         reporter.Check(refineText == REFINE_TEXT, "골드 글자 · 재련 590000 → 59.0만 G", TextEncoding::WideToUTF8(refineText));   // 결과
+    }
+
+    // ===== 조회 오류 알림 =====
+    void CheckAPIErrorNotice(Reporter& reporter)   // 오류 4종 · 키 다시 묻기
+    {
+        const APIKeyInvalidException keyError;                       // 키 오류
+        const APIRateLimitException limitError;                      // 호출 한도
+        const APIMaintenanceException maintenanceError;              // 서버 점검
+        const std::runtime_error otherError{ "시험 오류 문구" };     // 그 밖
+        const std::array<std::tuple<const std::exception*, APIErrorKind, std::wstring_view, NoticeKind>, 4> cases{ {   // 예외 · 종류 · 제목 · 그림
+            { &keyError, APIErrorKind::API_ERROR_KEY, L"API 키 오류", NoticeKind::NOTICE_ERROR },                       // 키
+            { &limitError, APIErrorKind::API_ERROR_RATE_LIMIT, L"호출 한도", NoticeKind::NOTICE_WARNING },              // 한도
+            { &maintenanceError, APIErrorKind::API_ERROR_MAINTENANCE, L"API 서버 점검", NoticeKind::NOTICE_INFO },     // 점검
+            { &otherError, APIErrorKind::API_ERROR_OTHER, L"오류", NoticeKind::NOTICE_ERROR } } };                     // 그 밖
+        for (const auto& [error, kind, title, noticeKind] : cases)   // 종류마다
+        {
+            const APIErrorInfo info{ DescribeAPIError(*error) };   // 알릴 내용
+            FakeNotifier notifier;                                 // 가짜 알림
+            ShowAPIError(notifier, info);                          // 대화상자
+            const std::wstring expected{ TextEncoding::UTF8ToWide(error->what()) };   // 예외 문구
+            reporter.Check(info.m_kind == kind && info.m_title == title && info.m_noticeKind == noticeKind && info.m_message == expected   // 내용 · 대화상자 일치
+                && notifier.m_messages == 1 && notifier.m_title == title && notifier.m_text == expected && notifier.m_kind == noticeKind,   // 내용 · 대화상자
+                std::format("조회 오류 알림 · {} (종류 · 제목 · 그림 · 문구 그대로)", TextEncoding::WideToUTF8(title)),   // 검사 이름
+                TextEncoding::WideToUTF8(info.m_title));   // 실제 제목
+        }
+
+        const std::wstring reason{ L"시험 키 거절 이유" };   // 안내 문구
+        FakeWindowPlatform platform;          // 가짜 창
+        FakeNotifier notifier;                // 가짜 알림
+        FakeMarketAPI marketAPI;              // 가짜 API
+        int openCount{};                      // 키 입력 창을 연 수
+        ToolContext context{ platform, notifier, marketAPI, [&openCount] { ++openCount; } };   // 서비스 묶음
+        AskAPIKeyAgain(context, reason);      // 창이 숨어 있을 때
+        reporter.Check(notifier.m_toasts == 1 && notifier.m_questions == 0 && notifier.m_messages == 0 && notifier.m_text == reason && notifier.m_kind == NoticeKind::NOTICE_ERROR && openCount == 0,   // 토스트만
+            "API 키 다시 묻기 · 창이 숨어 있으면 풍선 알림만", std::format("토스트 {} · 질문 {}", notifier.m_toasts, notifier.m_questions));   // 결과
+        platform.m_isShown = true;            // 창 보임
+        AskAPIKeyAgain(context, reason);      // 다시
+        const bool isAsked{ notifier.m_questions == 1 && notifier.m_toasts == 1 && notifier.m_title == L"API 키 오류" && notifier.m_text.starts_with(reason) && notifier.m_text.size() > reason.size() && static_cast<bool>(notifier.m_answer) };   // 질문
+        int openAfterNo{ -1 };                // "아니요" 뒤
+        if (isAsked) { notifier.m_answer(false); openAfterNo = openCount; notifier.m_answer(true); }   // 아니요 → 예
+        reporter.Check(isAsked && openAfterNo == 0 && openCount == 1, "API 키 다시 묻기 · 창이 보이면 질문, \"예\"일 때만 입력 창",   // 입력 창 결과
+            std::format("질문 {} · 아니요 뒤 {} · 예 뒤 {}", notifier.m_questions, openAfterNo, openCount));   // 결과
+    }
+
+    // ===== 공용 글자 도우미 =====
+    void CheckTextTools(Reporter& reporter)   // 공백 · 화면 문구 · 날짜 글자
+    {
+        const std::wstring_view trimmed{ TextTools::TrimSpaces(L"\u3000 이름\t \u3000") };   // 양 끝 공백
+        reporter.Check(trimmed == L"이름\t" && TextTools::TrimSpaces(L" \u3000 ").empty() && TextTools::TrimSpaces(L"").empty(),   // 전각 지움 · 탭 남김
+            "글자 도우미 · 양 끝 공백 (전각 공백 지움 · 탭 남김 · 전부 공백이면 빈 글자)", TextEncoding::WideToUTF8(trimmed));   // 결과
+        const std::wstring compact{ TextTools::RemoveSpaces(L" 아드 레\t날린 ") };   // 띄어쓰기 빼기
+        reporter.Check(compact == L"아드레날린", "글자 도우미 · 띄어쓰기 빼기 (공백 · 탭)", TextEncoding::WideToUTF8(compact));   // 결과
+        const std::wstring normal{ TextTools::ToWideMessage("시험 문구") };     // 정상
+        const std::wstring broken{ TextTools::ToWideMessage("\xff\xfe") };    // 깨진 UTF-8 (변환 함수가 실패하지 않고 U+FFFD로 바꿈)
+        reporter.Check(normal == L"시험 문구" && broken == L"\uFFFD\uFFFD", "글자 도우미 · 화면 문구 (깨진 UTF-8 글자는 예외 없이 대체 글자)",   // 문구 결과
+            TextEncoding::WideToUTF8(normal + L" / " + broken));   // 결과
+        const std::wstring label{ TextTools::ToChartDateLabel("2026-12-25") };   // 날짜 키
+        const std::wstring shortKey{ TextTools::ToChartDateLabel("12-25") };     // 길이가 다름
+        reporter.Check(label == L"12/25" && shortKey == L"12-25", "글자 도우미 · 그래프 날짜 (\"2026-12-25\" → \"12/25\", 길이가 다르면 그대로)",   // 날짜 결과
+            TextEncoding::WideToUTF8(label + L" · " + shortKey));   // 결과
+    }
+
+    // ===== 저장 파일 읽기 · 화면 도우미 =====
+    void CheckCommonHelpers(Reporter& reporter)   // JSON 손상 예외 · 변동률 정렬 · 입력 글자
+    {
+        constexpr std::string_view STRUCTURE_ERROR{ "시험 구조 오류" };   // 손상 문구
+        constexpr double FALLBACK{ 7.0 };                                 // 없을 때 값
+        constexpr double STORED{ 3.0 };                                   // 저장된 값
+        const Services::JSONStrictReader reader{ STRUCTURE_ERROR };       // 읽기 도우미
+        const Services::JSONValue object{ Services::ParseJSONText(R"({"Good":3,"Text":"3","Null":null})") };   // 시험 객체
+        std::string thrown;                                               // 예외 문구
+        try { static_cast<void>(reader.ReadNumber(object, "Text", FALLBACK)); }   // 숫자 칸에 글자
+        catch (const std::runtime_error& error) { thrown = error.what(); }        // 손상 예외
+        reporter.Check(thrown == STRUCTURE_ERROR && reader.ReadNumber(object, "Good", FALLBACK) == STORED && reader.ReadNumber(object, "Null", FALLBACK) == FALLBACK   // 손상 예외 · 기본값
+            && reader.ReadNumber(object, "Missing", FALLBACK) == FALLBACK, "JSON 도우미 · 숫자 칸에 글자면 손상 예외 (없거나 null이면 기본값)", thrown);   // 결과
+
+        const std::optional<double> low{ 1.0 };    // 낮은 값
+        const std::optional<double> high{ 2.0 };   // 높은 값
+        const std::optional<double> none;          // 값 없음
+        bool isNoneLast{ !Views::FinderFormat::CompareChange(none, none, false) && !Views::FinderFormat::CompareChange(none, none, true) };   // 둘 다 없음
+        for (const bool isDescending : { false, true })   // 오름 · 내림
+        {
+            isNoneLast = isNoneLast && Views::FinderFormat::CompareChange(low, none, isDescending) && !Views::FinderFormat::CompareChange(none, low, isDescending);   // 없는 쪽은 뒤
+        }
+        reporter.Check(isNoneLast && Views::FinderFormat::CompareChange(low, high, false) && !Views::FinderFormat::CompareChange(low, high, true) && Views::FinderFormat::CompareChange(high, low, true),   // 순서
+            "시세 검색기 · 변동률 정렬 (값 없는 행은 오름 · 내림 모두 뒤)");   // 결과
+
+        constexpr std::array<std::tuple<wchar_t, bool, bool, bool>, 4> CHARACTER_CASES{ {   // 글자 · 숫자 · 정수 · 소수
+            { L'7', true, true, true }, { L',', false, true, true }, { L'.', false, false, true }, { L'a', false, false, false } } };   // 네 가지 글자
+        bool isSorted{ true };   // 판별 일치
+        for (const auto& [character, isDigit, isInteger, isDecimal] : CHARACTER_CASES)   // 글자마다
+        {
+            isSorted = isSorted && Views::ViewCommon::IsDigitCharacter(character) == isDigit && Views::ViewCommon::IsIntegerCharacter(character) == isInteger   // 숫자 · 정수 판별
+                && Views::ViewCommon::IsDecimalCharacter(character) == isDecimal;   // 세 판별
+        }
+        reporter.Check(isSorted, "화면 도우미 · 입력 글자 판별 (숫자 · 콤마 · 소수점 · 글자)");   // 결과
     }
 }

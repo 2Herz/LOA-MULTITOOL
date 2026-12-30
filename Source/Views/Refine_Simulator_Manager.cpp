@@ -9,7 +9,7 @@ module LostArkMultiTool.Views.RefineSimulatorManager;
 
 import std;
 import LostArkMultiTool.Core.APPConstants;
-import LostArkMultiTool.Core.APPExceptions;
+import LostArkMultiTool.Core.APIErrorNotice;   // 조회 오류 → 종류 · 안내 문구 · 키 재입력 질문 (탭 공용)
 import LostArkMultiTool.Core.BackgroundTask;
 import LostArkMultiTool.Core.CharacterArmoryStore;   // 다른 탭이 조회한 캐릭터
 import LostArkMultiTool.Core.Input;
@@ -45,8 +45,6 @@ namespace LostArkMultiTool::Views
         constexpr std::wstring_view CALCULATION_ERROR_FORMAT{ L"계산하지 못했어요: {}" };
         constexpr std::wstring_view AUTO_REFRESH_FAILED_TITLE{ L"재련 재료 시세 자동 갱신 실패" };
         constexpr std::wstring_view RATE_SHORTAGE_FORMAT{ L"남은 호출이 부족해서 이번 시세 갱신은 건너뛰었어요.\n{} 이후 다시 시도해 주세요." };
-        constexpr std::wstring_view API_KEY_ERROR_TITLE{ L"API 키 오류" };
-        constexpr std::wstring_view API_KEY_RETRY_TEXT{ L"\n\nAPI 키를 다시 입력할까요?" };
         constexpr std::wstring_view LOAD_WARNING_TITLE{ L"저장 파일 안내" };
         constexpr std::wstring_view SAVE_ERROR_TITLE{ L"저장 오류" };
         constexpr std::wstring_view SAVE_ERROR_TEXT{ L"재련 시뮬레이터 설정을 저장하지 못했어요.\n" };
@@ -223,7 +221,7 @@ namespace LostArkMultiTool::Views
     {
         m_view->SetRefreshEnabled(true);
         const bool isAuto{ m_isRunningAuto };
-        std::optional<std::string> keyError;
+        std::optional<std::wstring> keyError;
 
         try
         {
@@ -231,48 +229,22 @@ namespace LostArkMultiTool::Views
             m_lastAutoError.reset();
             MarkChanged(true);
         }
-        catch (const Core::APIKeyInvalidException& error)
-        {
-            if (m_view->IsAutoRefreshChecked()) SetAutoRefresh(false);   // 잘못된 키로 계속 재시도하지 않도록 중지 (사용자 설정은 기억)
-            keyError = error.what();
-        }
-        catch (const Core::APIRateLimitException& error)
-        {
-            if (isAuto) ShowAutoError(RATE_LIMIT_TITLE, ToWideMessage(error.what()));
-            else m_context->m_notifier.ShowMessage(std::wstring{ RATE_LIMIT_TITLE }, ToWideMessage(error.what()), Core::NoticeKind::NOTICE_WARNING, nullptr);
-        }
-        catch (const Core::APIMaintenanceException& error)
-        {
-            if (isAuto) ShowAutoError(MAINTENANCE_TITLE, ToWideMessage(error.what()));
-            else m_context->m_notifier.ShowMessage(std::wstring{ MAINTENANCE_TITLE }, ToWideMessage(error.what()), Core::NoticeKind::NOTICE_INFO, nullptr);
-        }
         catch (const std::exception& error)
         {
-            if (isAuto) ShowAutoError(AUTO_REFRESH_FAILED_TITLE, ToWideMessage(error.what()));
-            else m_context->m_notifier.ShowMessage(std::wstring{ ERROR_TITLE }, ToWideMessage(error.what()), Core::NoticeKind::NOTICE_ERROR, nullptr);
+            const Core::APIErrorInfo info{ Core::DescribeAPIError(error) };   // 종류 · 제목 · 문구
+            if (info.m_kind == Core::APIErrorKind::API_ERROR_KEY)
+            {
+                if (m_view->IsAutoRefreshChecked()) SetAutoRefresh(false);   // 잘못된 키로 계속 재시도하지 않도록 중지 (사용자 설정은 기억)
+                keyError = info.m_message;
+            }
+            else if (isAuto) ShowAutoError(info.m_kind == Core::APIErrorKind::API_ERROR_OTHER ? AUTO_REFRESH_FAILED_TITLE : info.m_title, info.m_message);   // 토스트
+            else Core::ShowAPIError(m_context->m_notifier, info);            // 직접 누른 갱신은 대화상자
         }
 
         RefreshStatus();
 
         // 조회가 끝난 뒤에 키 재입력 안내
-        if (keyError.has_value()) HandleAPIKeyError(*keyError);
-    }
-
-    // API 키 오류(401): 창이 보이면 다시 입력할지 묻고, 숨어 있으면 풍선 알림 (다른 검색기와 같음)
-    void RefineSimulatorManager::HandleAPIKeyError(const std::string& message)
-    {
-        const std::wstring reason{ ToWideMessage(message.c_str()) };
-        if (!m_context->m_platform.IsWindowShown())
-        {
-            m_context->m_notifier.ShowToast(reason, Core::NoticeKind::NOTICE_ERROR);
-            return;
-        }
-
-        m_context->m_notifier.AskYesNo(std::wstring{ API_KEY_ERROR_TITLE }, reason + std::wstring{ API_KEY_RETRY_TEXT },
-            [openAPIKeyDialog = m_context->m_openAPIKeyDialog](bool isYes)
-        {
-            if (isYes && openAPIKeyDialog) openAPIKeyDialog();
-        });
+        if (keyError.has_value()) Core::AskAPIKeyAgain(*m_context, *keyError);
     }
 
     // 자동 갱신 오류는 내용이 바뀌었을 때만 알림 (같은 오류 반복 방지, 숨어 있으면 풍선 알림)

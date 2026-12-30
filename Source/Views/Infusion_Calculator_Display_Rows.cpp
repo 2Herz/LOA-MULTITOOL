@@ -205,94 +205,142 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         return InfusionPartTable{ std::move(rows), std::format(PART_TITLE_FORMAT, ToWideMessage(source.m_characterName)), std::wstring{ PART_FOOTER_TEXT } };   // 행 · 제목 · 아래 안내
     }
 
-    InfusionCostTable BuildCostTable(const InfusionDisplaySource& source)   // 비용 표 만들기 (캐릭터 기준 · 수동 입력)
+    namespace  // 비용 표 보조 함수 (캐릭터 기준 · 수동 입력을 묶음마다 나눠 채움)
     {
-        const std::wstring none{ NO_VALUE_TEXT };   // 빈 칸 글자
-        std::vector<InfusionCostRow> rows;   // 표 행
-        const double transmutesPerInfusion{ source.m_plan.m_hasOptionGoal ? source.m_plan.m_option.m_transmutesPerInfusion   // 옵션을 노리는 주입
-            : static_cast<double>(Calc::GetPhaseTransmuteCount(source.m_request)) };   // 위상만 올리는 주입
-        const auto addHeader{ [&rows](std::wstring_view name)   // 구분 제목 행 추가
+        // 구분 제목 행 추가
+        void AddHeader(std::vector<InfusionCostRow>& rows, std::wstring_view name)
         {
             rows.push_back(InfusionCostRow{ std::wstring{ name }, {}, InfusionTone::TONE_HEADER });   // 제목만
-        } };
+        }
 
-        if (source.m_isCharacterMode)   // 캐릭터 기준: 보구 · 장신구 · 선택 합계 열
+        // 값 행 추가 (캐릭터 기준: 보구 · 장신구 · 선택 합계)
+        void AddRow(std::vector<InfusionCostRow>& rows, std::wstring_view name, std::vector<std::wstring> values, InfusionTone tone)
         {
-            const Calc::PartTotal& total{ source.m_partTotal };   // 선택 부위 합계
+            rows.push_back(InfusionCostRow{ std::wstring{ name }, std::move(values), tone });   // 항목 · 값 · 모양
+        }
+
+        // 값 행 추가 (수동 입력: 부위당 · 합계)
+        void AddPartRow(std::vector<InfusionCostRow>& rows, std::wstring_view name, std::wstring perPart, std::wstring total, InfusionTone tone)
+        {
+            rows.push_back(InfusionCostRow{ std::wstring{ name }, { std::move(perPart), std::move(total) }, tone });   // 항목 · 부위당 · 합계 · 모양
+        }
+
+        // 주입당 평균 변성 횟수
+        [[nodiscard]] double GetTransmutesPerInfusion(const InfusionDisplaySource& source)
+        {
+            return source.m_plan.m_hasOptionGoal ? source.m_plan.m_option.m_transmutesPerInfusion   // 옵션을 노리는 주입
+                : static_cast<double>(Calc::GetPhaseTransmuteCount(source.m_request));   // 위상만 올리는 주입
+        }
+
+        // 묶음마다 값을 만들고 합계 칸을 붙임 (부위가 없는 묶음은 "-", 열 순서 = 보구 · 장신구 · 합계)
+        template <typename ValueFactory>
+        [[nodiscard]] std::vector<std::wstring> MakeGroupValues(const Calc::PartTotal& total, const std::wstring& none, const ValueFactory& makeValue, std::wstring totalValue)   // 값 칸 만들기
+        {
+            std::vector<std::wstring> values;   // 칸 목록
+            for (const PhaseData::EnchantGroup groupKind : { PhaseData::EnchantGroup::GROUP_RELIC, PhaseData::EnchantGroup::GROUP_ACCESSORY })   // 열 순서
+            {
+                const Calc::GroupTotal& group{ total.m_groups[static_cast<std::size_t>(groupKind)] };   // 묶음 합계
+                values.push_back(group.m_partCount > 0 ? makeValue(group) : none);   // 묶음 칸
+            }
+            values.push_back(std::move(totalValue));   // 합계 칸
+            return values;   // 칸 목록
+        }
+
+        // 캐릭터 기준: 골드 · 마력핵 묶음
+        void AddGroupCost(std::vector<InfusionCostRow>& rows, const Calc::PartTotal& total)
+        {
+            const std::wstring none{ NO_VALUE_TEXT };   // 빈 칸 글자
+            AddHeader(rows, ROW_COST_HEADER);   // 구분: 비용
+            AddRow(rows, ROW_GOLD, MakeGroupValues(total, none, [](const Calc::GroupTotal& group) { return FormatTableGold(group.m_gold); }, FormatTableGold(total.m_gold)), InfusionTone::TONE_GOLD);   // 골드
+            AddRow(rows, ROW_CORES, MakeGroupValues(total, none, [](const Calc::GroupTotal& group) { return FormatTablePieces(group.m_cores); }, none), InfusionTone::TONE_NORMAL);   // 마력핵 (종류가 달라 합계 비움)
+            AddRow(rows, ROW_CORE_GOLD, MakeGroupValues(total, none, [](const Calc::GroupTotal& group) { return group.m_coreGold.has_value() ? FormatTableGold(*group.m_coreGold) : std::wstring{ PRICE_MISSING_TEXT }; },   // 마력핵 환산 (묶음별)
+                total.m_totalGold.has_value() ? FormatTableGold(*total.m_totalGold - total.m_gold) : std::wstring{ PRICE_MISSING_TEXT }),
+                total.m_totalGold.has_value() ? InfusionTone::TONE_GOLD : InfusionTone::TONE_CAUTION);   // 마력핵 환산
+            AddRow(rows, ROW_TOTAL_GOLD, MakeGroupValues(total, none, [](const Calc::GroupTotal& group) { return group.m_coreGold.has_value() ? FormatTableGold(group.m_gold + *group.m_coreGold) : std::wstring{ PRICE_MISSING_TEXT }; },   // 총 골드 (묶음별)
+                total.m_totalGold.has_value() ? FormatTableGold(*total.m_totalGold) : std::wstring{ PRICE_MISSING_TEXT }),
+                total.m_totalGold.has_value() ? InfusionTone::TONE_GOLD : InfusionTone::TONE_CAUTION);   // 총 골드
+        }
+
+        // 캐릭터 기준: 패키지 수 · 로열 크리스탈 행
+        void AddGroupPackages(std::vector<InfusionCostRow>& rows, const Calc::PartTotal& total)
+        {
+            const std::wstring none{ NO_VALUE_TEXT };   // 빈 칸 글자
             const Calc::GroupTotal& relic{ total.m_groups[static_cast<std::size_t>(PhaseData::EnchantGroup::GROUP_RELIC)] };          // 보구 합계
             const Calc::GroupTotal& accessory{ total.m_groups[static_cast<std::size_t>(PhaseData::EnchantGroup::GROUP_ACCESSORY)] };  // 장신구 합계
             const std::array<const Calc::GroupTotal*, Calc::GROUP_COUNT> groups{ &relic, &accessory };   // 열 순서
-            const bool usesController{ Calc::UsesController(source.m_request, source.m_plan.m_hasOptionGoal) };   // 제어기를 쓰는지
-            const auto add{ [&rows](std::wstring_view name, std::vector<std::wstring> values, InfusionTone tone)   // 행 추가
+            double crystalSum{};   // 크리스탈 합
+            std::array<std::wstring, Calc::GROUP_COUNT> packageTexts{ none, none };   // 묶음별 패키지 수
+            std::array<std::wstring, Calc::GROUP_COUNT> crystalTexts{ none, none };   // 묶음별 크리스탈
+            for (std::size_t index{}; index < Calc::GROUP_COUNT; ++index)   // 묶음마다
             {
-                rows.push_back(InfusionCostRow{ std::wstring{ name }, std::move(values), tone });   // 항목 · 값 · 모양
-            } };
-            // 묶음마다 값을 만들고 합계 칸을 붙임 (부위가 없는 묶음은 "-")
-            const auto perGroup{ [&groups, &none](const auto& makeValue, std::wstring totalValue)
-            {
-                std::vector<std::wstring> values;   // 칸 목록
-                for (const Calc::GroupTotal* group : groups) values.push_back(group->m_partCount > 0 ? makeValue(*group) : none);   // 묶음 칸
-                values.push_back(std::move(totalValue));   // 합계 칸
-                return values;   // 칸 목록
-            } };
-
-            addHeader(ROW_COST_HEADER);   // 구분: 비용
-            add(ROW_GOLD, perGroup([](const Calc::GroupTotal& group) { return FormatTableGold(group.m_gold); }, FormatTableGold(total.m_gold)), InfusionTone::TONE_GOLD);   // 골드
-            add(ROW_CORES, perGroup([](const Calc::GroupTotal& group) { return FormatTablePieces(group.m_cores); }, none), InfusionTone::TONE_NORMAL);   // 마력핵 (종류가 달라 합계 비움)
-            add(ROW_CORE_GOLD, perGroup([](const Calc::GroupTotal& group) { return group.m_coreGold.has_value() ? FormatTableGold(*group.m_coreGold) : std::wstring{ PRICE_MISSING_TEXT }; },
-                total.m_totalGold.has_value() ? FormatTableGold(*total.m_totalGold - total.m_gold) : std::wstring{ PRICE_MISSING_TEXT }),
-                total.m_totalGold.has_value() ? InfusionTone::TONE_GOLD : InfusionTone::TONE_CAUTION);   // 마력핵 환산
-            add(ROW_TOTAL_GOLD, perGroup([](const Calc::GroupTotal& group) { return group.m_coreGold.has_value() ? FormatTableGold(group.m_gold + *group.m_coreGold) : std::wstring{ PRICE_MISSING_TEXT }; },
-                total.m_totalGold.has_value() ? FormatTableGold(*total.m_totalGold) : std::wstring{ PRICE_MISSING_TEXT }),
-                total.m_totalGold.has_value() ? InfusionTone::TONE_GOLD : InfusionTone::TONE_CAUTION);   // 총 골드
-
-            if (usesController)   // 제어기
-            {
-                addHeader(ROW_CONTROLLER_HEADER);   // 구분: 제어기
-                add(ROW_CONTROLLER_MEAN, perGroup([](const Calc::GroupTotal& group) { return FormatPieces(group.m_controllers); }, none), InfusionTone::TONE_STRONG);   // 제어기 (종류별)
-                add(ROW_TRANSMUTE_PER_INFUSION, perGroup([&](const Calc::GroupTotal&) { return std::format(COUNT_FORMAT, FormatSmall(transmutesPerInfusion)); }, none),   // 옵션 확률로 정해져 두 종류가 같은 값
-                    InfusionTone::TONE_NORMAL);   // 주입당 평균 변성
-                add(ROW_OWNED, perGroup([](const Calc::GroupTotal& group) { return FormatPieces(group.m_ownedControllers); }, none),
-                    InfusionTone::TONE_NORMAL);   // 보유
-                add(ROW_OWNED_COVERAGE, perGroup([&none](const Calc::GroupTotal& group) { return group.m_ownedCoverage.has_value() ? std::format(PARTS_COVERAGE_FORMAT, FormatSmall(*group.m_ownedCoverage)) : none; },
-                    none), InfusionTone::TONE_NORMAL);   // 보유 = 몇 부위 분량
-                add(ROW_SHORTAGE, perGroup([](const Calc::GroupTotal& group) { return FormatPieces(group.m_controllerShortage); }, none),
-                    relic.m_controllerShortage + accessory.m_controllerShortage > 0.0 ? InfusionTone::TONE_CAUTION : InfusionTone::TONE_NORMAL);   // 부족분
-                add(ROW_PACKAGE_MONTHS, perGroup([](const Calc::GroupTotal& group) { return FormatShortMonths(group.m_packageMonths); },
-                    FormatShortMonths(total.m_packageMonths)),
-                    total.m_packageMonths >= UNREALISTIC_MONTHS ? InfusionTone::TONE_CAUTION : InfusionTone::TONE_NORMAL);   // 기간 (합계 = 긴 쪽)
-                double crystalSum{};   // 크리스탈 합
-                std::array<std::wstring, Calc::GROUP_COUNT> packageTexts{ none, none };   // 묶음별 패키지 수
-                std::array<std::wstring, Calc::GROUP_COUNT> crystalTexts{ none, none };   // 묶음별 크리스탈
-                for (std::size_t index{}; index < Calc::GROUP_COUNT; ++index)   // 묶음마다
-                {
-                    if (groups[index]->m_partCount <= 0) continue;   // 부위가 없는 묶음은 "-"
-                    const double packages{ std::ceil(groups[index]->m_controllerShortage / static_cast<double>(Data::PACKAGE_CONTROLLER_COUNT)) };   // 패키지 수 (올림)
-                    const double crystals{ packages * static_cast<double>(Data::GetPackageCrystal(GROUP_BY_INDEX[index])) };   // 크리스탈
-                    packageTexts[index] = FormatPieces(packages);   // 패키지 수
-                    crystalTexts[index] = std::isfinite(crystals) ? FormatNumber(crystals, COUNT_DECIMALS) : std::wstring{ INFINITE_TEXT };   // 크리스탈
-                    crystalSum += crystals;   // 합 (이룰 수 없으면 합도 계산 불가)
-                }
-                add(ROW_PACKAGE_COUNT, { packageTexts[0], packageTexts[1], none }, InfusionTone::TONE_NORMAL);   // 패키지 수 (종류가 달라 합계 비움)
-                add(ROW_PACKAGE_CRYSTAL, { crystalTexts[0], crystalTexts[1], std::isfinite(crystalSum) ? FormatNumber(crystalSum, COUNT_DECIMALS) : std::wstring{ INFINITE_TEXT } },
-                    InfusionTone::TONE_NORMAL);   // 로열 크리스탈
+                if (groups[index]->m_partCount <= 0) continue;   // 부위가 없는 묶음은 "-"
+                const double packages{ std::ceil(groups[index]->m_controllerShortage / static_cast<double>(Data::PACKAGE_CONTROLLER_COUNT)) };   // 패키지 수 (올림)
+                const double crystals{ packages * static_cast<double>(Data::GetPackageCrystal(GROUP_BY_INDEX[index])) };   // 크리스탈
+                packageTexts[index] = FormatPieces(packages);   // 패키지 수
+                crystalTexts[index] = std::isfinite(crystals) ? FormatNumber(crystals, COUNT_DECIMALS) : std::wstring{ INFINITE_TEXT };   // 크리스탈
+                crystalSum += crystals;   // 합 (이룰 수 없으면 합도 계산 불가)
             }
+            AddRow(rows, ROW_PACKAGE_COUNT, { packageTexts[0], packageTexts[1], none }, InfusionTone::TONE_NORMAL);   // 패키지 수 (종류가 달라 합계 비움)
+            AddRow(rows, ROW_PACKAGE_CRYSTAL, { crystalTexts[0], crystalTexts[1], std::isfinite(crystalSum) ? FormatNumber(crystalSum, COUNT_DECIMALS) : std::wstring{ INFINITE_TEXT } },   // 묶음별 · 합계
+                InfusionTone::TONE_NORMAL);   // 로열 크리스탈
+        }
 
-            addHeader(ROW_INFUSION_HEADER);   // 구분: 주입
-            add(ROW_SELECTED_PARTS, perGroup([](const Calc::GroupTotal& group) { return std::format(PARTS_REACHED_FORMAT, group.m_partCount, group.m_reachedCount); },
+        // 캐릭터 기준: 마력 제어기 묶음
+        void AddGroupController(std::vector<InfusionCostRow>& rows, const InfusionDisplaySource& source)
+        {
+            const std::wstring none{ NO_VALUE_TEXT };   // 빈 칸 글자
+            const Calc::PartTotal& total{ source.m_partTotal };   // 선택 부위 합계
+            const Calc::GroupTotal& relic{ total.m_groups[static_cast<std::size_t>(PhaseData::EnchantGroup::GROUP_RELIC)] };          // 보구 합계
+            const Calc::GroupTotal& accessory{ total.m_groups[static_cast<std::size_t>(PhaseData::EnchantGroup::GROUP_ACCESSORY)] };  // 장신구 합계
+            const double transmutesPerInfusion{ GetTransmutesPerInfusion(source) };   // 주입당 평균 변성
+            AddHeader(rows, ROW_CONTROLLER_HEADER);   // 구분: 제어기
+            AddRow(rows, ROW_CONTROLLER_MEAN, MakeGroupValues(total, none, [](const Calc::GroupTotal& group) { return FormatPieces(group.m_controllers); }, none), InfusionTone::TONE_STRONG);   // 제어기 (종류별)
+            AddRow(rows, ROW_TRANSMUTE_PER_INFUSION, MakeGroupValues(total, none, [&](const Calc::GroupTotal&) { return std::format(COUNT_FORMAT, FormatSmall(transmutesPerInfusion)); }, none),   // 옵션 확률로 정해져 두 종류가 같은 값
+                InfusionTone::TONE_NORMAL);   // 주입당 평균 변성
+            AddRow(rows, ROW_OWNED, MakeGroupValues(total, none, [](const Calc::GroupTotal& group) { return FormatPieces(group.m_ownedControllers); }, none),   // 보유 (묶음별)
+                InfusionTone::TONE_NORMAL);   // 보유
+            AddRow(rows, ROW_OWNED_COVERAGE, MakeGroupValues(total, none, [&none](const Calc::GroupTotal& group) { return group.m_ownedCoverage.has_value() ? std::format(PARTS_COVERAGE_FORMAT, FormatSmall(*group.m_ownedCoverage)) : none; },   // 분량 (묶음별)
+                none), InfusionTone::TONE_NORMAL);   // 보유 = 몇 부위 분량
+            AddRow(rows, ROW_SHORTAGE, MakeGroupValues(total, none, [](const Calc::GroupTotal& group) { return FormatPieces(group.m_controllerShortage); }, none),   // 부족분 (묶음별)
+                relic.m_controllerShortage + accessory.m_controllerShortage > 0.0 ? InfusionTone::TONE_CAUTION : InfusionTone::TONE_NORMAL);   // 부족분
+            AddRow(rows, ROW_PACKAGE_MONTHS, MakeGroupValues(total, none, [](const Calc::GroupTotal& group) { return FormatShortMonths(group.m_packageMonths); },   // 기간 (묶음별)
+                FormatShortMonths(total.m_packageMonths)),
+                total.m_packageMonths >= UNREALISTIC_MONTHS ? InfusionTone::TONE_CAUTION : InfusionTone::TONE_NORMAL);   // 기간 (합계 = 긴 쪽)
+            AddGroupPackages(rows, total);   // 패키지 수 · 로열 크리스탈
+        }
+
+        // 캐릭터 기준: 주입 횟수 묶음
+        void AddGroupInfusion(std::vector<InfusionCostRow>& rows, const InfusionDisplaySource& source)
+        {
+            const std::wstring none{ NO_VALUE_TEXT };   // 빈 칸 글자
+            const Calc::PartTotal& total{ source.m_partTotal };   // 선택 부위 합계
+            AddHeader(rows, ROW_INFUSION_HEADER);   // 구분: 주입
+            AddRow(rows, ROW_SELECTED_PARTS, MakeGroupValues(total, none, [](const Calc::GroupTotal& group) { return std::format(PARTS_REACHED_FORMAT, group.m_partCount, group.m_reachedCount); },   // 부위 수 (묶음별)
                 std::format(PARTS_REACHED_FORMAT, total.m_partCount, total.m_reachedCount)), InfusionTone::TONE_NORMAL);   // 부위 수 (달성)
-            add(ROW_PHASE_MEAN_SUM, perGroup([](const Calc::GroupTotal& group) { return FormatCount(group.m_phaseMean, MEAN_DECIMALS); },
+            AddRow(rows, ROW_PHASE_MEAN_SUM, MakeGroupValues(total, none, [](const Calc::GroupTotal& group) { return FormatCount(group.m_phaseMean, MEAN_DECIMALS); },   // 위상 평균 (묶음별)
                 FormatCount(total.m_phaseMean, MEAN_DECIMALS)), InfusionTone::TONE_NORMAL);   // 위상 평균 합
-            add(ROW_PHASE_CEILING_SUM, perGroup([](const Calc::GroupTotal& group) { return FormatCount(group.m_phaseCeiling, COUNT_DECIMALS); },
+            AddRow(rows, ROW_PHASE_CEILING_SUM, MakeGroupValues(total, none, [](const Calc::GroupTotal& group) { return FormatCount(group.m_phaseCeiling, COUNT_DECIMALS); },   // 위상 천장 (묶음별)
                 FormatCount(total.m_phaseCeiling, COUNT_DECIMALS)), InfusionTone::TONE_NORMAL);   // 위상 천장 합
             if (source.m_plan.m_hasOptionGoal)   // 옵션 목표가 있으면
             {
                 const std::wstring optionMean{ FormatCompactCount(source.m_plan.m_optionMean, MEAN_DECIMALS) };   // 부위당 평균 (묶음과 무관)
-                add(ROW_OPTION_PER_PART, perGroup([&optionMean, &none](const Calc::GroupTotal& group) { return group.m_partCount > group.m_reachedCount ? optionMean : none; },
+                AddRow(rows, ROW_OPTION_PER_PART, MakeGroupValues(total, none, [&optionMean, &none](const Calc::GroupTotal& group) { return group.m_partCount > group.m_reachedCount ? optionMean : none; },   // 옵션 평균 (묶음별)
                     total.m_partCount > total.m_reachedCount ? optionMean : none), InfusionTone::TONE_NORMAL);   // 미달성 부위가 있는 묶음만
             }
-            add(ROW_BOTH_SUM, perGroup([](const Calc::GroupTotal& group) { return FormatCompactCount(group.m_infusions, MEAN_DECIMALS); },
+            AddRow(rows, ROW_BOTH_SUM, MakeGroupValues(total, none, [](const Calc::GroupTotal& group) { return FormatCompactCount(group.m_infusions, MEAN_DECIMALS); },   // 주입 합 (묶음별)
                 FormatCompactCount(total.m_infusions, MEAN_DECIMALS)), InfusionTone::TONE_STRONG);   // 비용 기준 주입 합
+        }
+
+        // 캐릭터 기준 비용 표: 보구 · 장신구 · 선택 합계 열
+        [[nodiscard]] InfusionCostTable BuildGroupCostTable(const InfusionDisplaySource& source)
+        {
+            const Calc::PartTotal& total{ source.m_partTotal };   // 선택 부위 합계
+            const Calc::GroupTotal& relic{ total.m_groups[static_cast<std::size_t>(PhaseData::EnchantGroup::GROUP_RELIC)] };          // 보구 합계
+            const Calc::GroupTotal& accessory{ total.m_groups[static_cast<std::size_t>(PhaseData::EnchantGroup::GROUP_ACCESSORY)] };  // 장신구 합계
+            std::vector<InfusionCostRow> rows;   // 표 행
+            AddGroupCost(rows, total);   // 비용
+            if (Calc::UsesController(source.m_request, source.m_plan.m_hasOptionGoal)) AddGroupController(rows, source);   // 제어기 (쓸 때만)
+            AddGroupInfusion(rows, source);   // 주입 횟수
 
             std::vector<std::wstring> headers{ std::format(COST_GROUP_HEADER_FORMAT, Core::TextEncoding::UTF8ToWide(Data::GetGroupName(PhaseData::EnchantGroup::GROUP_RELIC)), relic.m_partCount),   // 보구 열
                 std::format(COST_GROUP_HEADER_FORMAT, Core::TextEncoding::UTF8ToWide(Data::GetGroupName(PhaseData::EnchantGroup::GROUP_ACCESSORY)), accessory.m_partCount),
@@ -300,61 +348,74 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             return InfusionCostTable{ std::move(rows), std::move(headers), std::wstring{ CHARACTER_COST_FOOTER } };   // 행 · 머리글 · 아래 안내
         }
 
-        const double partCount{ static_cast<double>(source.m_request.m_partCount) };   // 부위 수
-        const bool usesController{ Calc::UsesController(source.m_request, source.m_plan.m_hasOptionGoal) };   // 제어기를 쓰는지
-        const auto add{ [&rows](std::wstring_view name, std::wstring perPart, std::wstring total, InfusionTone tone)   // 행 추가
+        // 수동 입력: 골드 · 마력핵 묶음
+        void AddPartCost(std::vector<InfusionCostRow>& rows, const InfusionDisplaySource& source)
         {
-            rows.push_back(InfusionCostRow{ std::wstring{ name }, { std::move(perPart), std::move(total) }, tone });   // 항목 · 부위당 · 합계 · 모양
-        } };
+            const double partCount{ static_cast<double>(source.m_request.m_partCount) };   // 부위 수
+            AddHeader(rows, ROW_COST_HEADER);   // 구분: 비용
+            AddPartRow(rows, std::format(ROW_GOLD_FORMAT, FormatNumber(Data::GetInfusionGold(source.m_request.m_group), COUNT_DECIMALS)),   // 이름에 1회 골드를 붙임
+                FormatTableGold(source.m_cost.m_gold / partCount), FormatTableGold(source.m_cost.m_gold), InfusionTone::TONE_GOLD);   // 골드
+            AddPartRow(rows, std::format(ROW_CORE_FORMAT, Data::CORE_PER_INFUSION), FormatTablePieces(source.m_cost.m_cores / partCount), FormatTablePieces(source.m_cost.m_cores), InfusionTone::TONE_NORMAL);   // 마력핵 개수
+            if (source.m_cost.m_coreGold.has_value()) AddPartRow(rows, ROW_CORE_GOLD, FormatTableGold(*source.m_cost.m_coreGold / partCount), FormatTableGold(*source.m_cost.m_coreGold), InfusionTone::TONE_GOLD);   // 마력핵 환산
+            else AddPartRow(rows, ROW_CORE_GOLD, std::wstring{ PRICE_MISSING_TEXT }, std::wstring{ PRICE_MISSING_TEXT }, InfusionTone::TONE_CAUTION);   // 시세 없음
+            if (source.m_cost.m_totalGold.has_value()) AddPartRow(rows, ROW_TOTAL_GOLD, FormatTableGold(*source.m_cost.m_totalGold / partCount), FormatTableGold(*source.m_cost.m_totalGold), InfusionTone::TONE_GOLD);   // 총 골드
+            else AddPartRow(rows, ROW_TOTAL_GOLD, std::wstring{ PRICE_MISSING_TEXT }, std::wstring{ PRICE_MISSING_TEXT }, InfusionTone::TONE_CAUTION);   // 시세 없음
+        }
 
-        // 비용
-        addHeader(ROW_COST_HEADER);
-        add(std::format(ROW_GOLD_FORMAT, FormatNumber(Data::GetInfusionGold(source.m_request.m_group), COUNT_DECIMALS)),   // 이름에 1회 골드를 붙임
-            FormatTableGold(source.m_cost.m_gold / partCount), FormatTableGold(source.m_cost.m_gold), InfusionTone::TONE_GOLD);   // 골드
-        add(std::format(ROW_CORE_FORMAT, Data::CORE_PER_INFUSION), FormatTablePieces(source.m_cost.m_cores / partCount), FormatTablePieces(source.m_cost.m_cores), InfusionTone::TONE_NORMAL);   // 마력핵 개수
-        if (source.m_cost.m_coreGold.has_value()) add(ROW_CORE_GOLD, FormatTableGold(*source.m_cost.m_coreGold / partCount), FormatTableGold(*source.m_cost.m_coreGold), InfusionTone::TONE_GOLD);   // 마력핵 환산
-        else add(ROW_CORE_GOLD, std::wstring{ PRICE_MISSING_TEXT }, std::wstring{ PRICE_MISSING_TEXT }, InfusionTone::TONE_CAUTION);   // 시세 없음
-        if (source.m_cost.m_totalGold.has_value()) add(ROW_TOTAL_GOLD, FormatTableGold(*source.m_cost.m_totalGold / partCount), FormatTableGold(*source.m_cost.m_totalGold), InfusionTone::TONE_GOLD);   // 총 골드
-        else add(ROW_TOTAL_GOLD, std::wstring{ PRICE_MISSING_TEXT }, std::wstring{ PRICE_MISSING_TEXT }, InfusionTone::TONE_CAUTION);   // 시세 없음
-
-        // 마력 제어기 (변성을 쓸 때만)
-        if (usesController)
+        // 수동 입력: 마력 제어기 묶음 (변성을 쓸 때만)
+        void AddPartController(std::vector<InfusionCostRow>& rows, const InfusionDisplaySource& source)
         {
-            addHeader(ROW_CONTROLLER_HEADER);
-            add(ROW_CONTROLLER_MEAN, FormatPieces(source.m_plan.m_controllersPerPart), FormatPieces(source.m_cost.m_controllers), InfusionTone::TONE_STRONG);   // 평균 제어기
-            add(ROW_TRANSMUTE_PER_INFUSION, std::format(COUNT_FORMAT, FormatSmall(transmutesPerInfusion)), none, InfusionTone::TONE_NORMAL);   // 주입당 평균 변성
-            add(ROW_OWNED, source.m_cost.m_ownedCoverage.has_value() ? std::format(COVERAGE_FORMAT, FormatSmall(*source.m_cost.m_ownedCoverage)) : none,   // 부위당 열에는 몇 부위 분량인지
+            const std::wstring none{ NO_VALUE_TEXT };   // 빈 칸 글자
+            const double transmutesPerInfusion{ GetTransmutesPerInfusion(source) };   // 주입당 평균 변성
+            AddHeader(rows, ROW_CONTROLLER_HEADER);   // 구분: 제어기
+            AddPartRow(rows, ROW_CONTROLLER_MEAN, FormatPieces(source.m_plan.m_controllersPerPart), FormatPieces(source.m_cost.m_controllers), InfusionTone::TONE_STRONG);   // 평균 제어기
+            AddPartRow(rows, ROW_TRANSMUTE_PER_INFUSION, std::format(COUNT_FORMAT, FormatSmall(transmutesPerInfusion)), none, InfusionTone::TONE_NORMAL);   // 주입당 평균 변성
+            AddPartRow(rows, ROW_OWNED, source.m_cost.m_ownedCoverage.has_value() ? std::format(COVERAGE_FORMAT, FormatSmall(*source.m_cost.m_ownedCoverage)) : none,   // 부위당 열에는 몇 부위 분량인지
                 std::format(OWNED_FORMAT, FormatNumber(source.m_request.m_ownedControllers[static_cast<std::size_t>(source.m_request.m_group)], COUNT_DECIMALS)), InfusionTone::TONE_NORMAL);   // 보유분 = 몇 부위 분량
-            add(ROW_SHORTAGE, none, FormatPieces(source.m_cost.m_controllerShortage), source.m_cost.m_controllerShortage > 0.0 ? InfusionTone::TONE_CAUTION : InfusionTone::TONE_NORMAL);   // 부족분
-            add(ROW_PACKAGE_MONTHS, none, FormatMonths(source.m_cost.m_packageMonths), source.m_cost.m_packageMonths >= UNREALISTIC_MONTHS ? InfusionTone::TONE_CAUTION : InfusionTone::TONE_NORMAL);   // 기간
+            AddPartRow(rows, ROW_SHORTAGE, none, FormatPieces(source.m_cost.m_controllerShortage), source.m_cost.m_controllerShortage > 0.0 ? InfusionTone::TONE_CAUTION : InfusionTone::TONE_NORMAL);   // 부족분
+            AddPartRow(rows, ROW_PACKAGE_MONTHS, none, FormatMonths(source.m_cost.m_packageMonths), source.m_cost.m_packageMonths >= UNREALISTIC_MONTHS ? InfusionTone::TONE_CAUTION : InfusionTone::TONE_NORMAL);   // 기간
             const double packages{ std::ceil(source.m_cost.m_controllerShortage / static_cast<double>(Data::PACKAGE_CONTROLLER_COUNT)) };   // 필요한 패키지 수 (올림)
             const double crystals{ packages * static_cast<double>(Data::GetPackageCrystal(source.m_request.m_group)) };                       // 로열 크리스탈
-            add(ROW_PACKAGE_COUNT, none, FormatPieces(packages), InfusionTone::TONE_NORMAL);   // 패키지 수
-            add(ROW_PACKAGE_CRYSTAL, none, std::isfinite(crystals) ? FormatNumber(crystals, COUNT_DECIMALS) : std::wstring{ INFINITE_TEXT }, InfusionTone::TONE_NORMAL);   // 로열 크리스탈
+            AddPartRow(rows, ROW_PACKAGE_COUNT, none, FormatPieces(packages), InfusionTone::TONE_NORMAL);   // 패키지 수
+            AddPartRow(rows, ROW_PACKAGE_CRYSTAL, none, std::isfinite(crystals) ? FormatNumber(crystals, COUNT_DECIMALS) : std::wstring{ INFINITE_TEXT }, InfusionTone::TONE_NORMAL);   // 로열 크리스탈
         }
 
-        // 주입 횟수
-        addHeader(ROW_INFUSION_HEADER);
-        add(ROW_PHASE_MEAN, FormatCount(source.m_plan.m_phase.m_mean, MEAN_DECIMALS), FormatCount(source.m_plan.m_phase.m_mean * partCount, MEAN_DECIMALS), InfusionTone::TONE_NORMAL);   // 위상 평균
-        add(ROW_PHASE_CEILING, FormatCount(source.m_plan.m_phase.m_ceiling, COUNT_DECIMALS), FormatCount(source.m_plan.m_phase.m_ceiling * partCount, COUNT_DECIMALS), InfusionTone::TONE_NORMAL);   // 위상 천장
-        if (source.m_plan.m_hasOptionGoal)   // 옵션 목표가 있으면
+        // 수동 입력: 주입 횟수 묶음
+        void AddPartInfusion(std::vector<InfusionCostRow>& rows, const InfusionDisplaySource& source)
         {
-            add(ROW_OPTION_MEAN, FormatCompactCount(source.m_plan.m_optionMean, MEAN_DECIMALS), FormatCompactCount(source.m_plan.m_optionMean * partCount, MEAN_DECIMALS), InfusionTone::TONE_STRONG);   // 옵션 평균
-            add(ROW_OPTION_QUANTILE, std::format(QUANTILE_FORMAT,
-                source.m_plan.m_optionMedian.has_value() ? FormatCompact(static_cast<double>(*source.m_plan.m_optionMedian), COUNT_DECIMALS) : none,   // 50% 지점
-                source.m_plan.m_optionUnlucky.has_value() ? FormatCompact(static_cast<double>(*source.m_plan.m_optionUnlucky), COUNT_DECIMALS) : none), none, InfusionTone::TONE_NORMAL);   // 50% · 90% (부위 하나 기준)
-            if (source.m_request.m_useTransmute)   // 변성을 쓰면 비교 행
+            const std::wstring none{ NO_VALUE_TEXT };   // 빈 칸 글자
+            const double partCount{ static_cast<double>(source.m_request.m_partCount) };   // 부위 수
+            AddHeader(rows, ROW_INFUSION_HEADER);   // 구분: 주입
+            AddPartRow(rows, ROW_PHASE_MEAN, FormatCount(source.m_plan.m_phase.m_mean, MEAN_DECIMALS), FormatCount(source.m_plan.m_phase.m_mean * partCount, MEAN_DECIMALS), InfusionTone::TONE_NORMAL);   // 위상 평균
+            AddPartRow(rows, ROW_PHASE_CEILING, FormatCount(source.m_plan.m_phase.m_ceiling, COUNT_DECIMALS), FormatCount(source.m_plan.m_phase.m_ceiling * partCount, COUNT_DECIMALS), InfusionTone::TONE_NORMAL);   // 위상 천장
+            if (source.m_plan.m_hasOptionGoal)   // 옵션 목표가 있으면
             {
-                add(ROW_WITHOUT_TRANSMUTE, FormatCompactCount(source.m_plan.m_withoutTransmuteMean, MEAN_DECIMALS), FormatCompactCount(source.m_plan.m_withoutTransmuteMean * partCount, MEAN_DECIMALS), InfusionTone::TONE_MUTED);   // 변성 없이
+                AddPartRow(rows, ROW_OPTION_MEAN, FormatCompactCount(source.m_plan.m_optionMean, MEAN_DECIMALS), FormatCompactCount(source.m_plan.m_optionMean * partCount, MEAN_DECIMALS), InfusionTone::TONE_STRONG);   // 옵션 평균
+                AddPartRow(rows, ROW_OPTION_QUANTILE, std::format(QUANTILE_FORMAT,   // 50% · 90% 지점
+                    source.m_plan.m_optionMedian.has_value() ? FormatCompact(static_cast<double>(*source.m_plan.m_optionMedian), COUNT_DECIMALS) : none,   // 50% 지점
+                    source.m_plan.m_optionUnlucky.has_value() ? FormatCompact(static_cast<double>(*source.m_plan.m_optionUnlucky), COUNT_DECIMALS) : none), none, InfusionTone::TONE_NORMAL);   // 50% · 90% (부위 하나 기준)
+                if (source.m_request.m_useTransmute)   // 변성을 쓰면 비교 행
+                {
+                    AddPartRow(rows, ROW_WITHOUT_TRANSMUTE, FormatCompactCount(source.m_plan.m_withoutTransmuteMean, MEAN_DECIMALS), FormatCompactCount(source.m_plan.m_withoutTransmuteMean * partCount, MEAN_DECIMALS), InfusionTone::TONE_MUTED);   // 변성 없이
+                }
+                if (!source.m_plan.m_phase.m_steps.empty())   // 올릴 위상이 있으면
+                {
+                    AddPartRow(rows, ROW_PHASE_DURING_OPTION, std::format(NTH_INFUSION_FORMAT, FormatNumber(source.m_plan.m_phase.m_mean, MEAN_DECIMALS)),   // 평균 몇 번째 주입에 도달하는지
+                        std::format(REACH_CHANCE_FORMAT, FormatPercent(source.m_plan.m_phaseFirstChance)), InfusionTone::TONE_NORMAL);   // 옵션 시도 중 위상 도달
+                }
+                AddPartRow(rows, ROW_BOTH_MEAN, FormatCompactCount(source.m_plan.m_bothMean, MEAN_DECIMALS), FormatCompactCount(source.m_cost.m_infusions, MEAN_DECIMALS), InfusionTone::TONE_STRONG);   // E[max] (비용 기준)
             }
-            if (!source.m_plan.m_phase.m_steps.empty())   // 올릴 위상이 있으면
-            {
-                add(ROW_PHASE_DURING_OPTION, std::format(NTH_INFUSION_FORMAT, FormatNumber(source.m_plan.m_phase.m_mean, MEAN_DECIMALS)),   // 평균 몇 번째 주입에 도달하는지
-                    std::format(REACH_CHANCE_FORMAT, FormatPercent(source.m_plan.m_phaseFirstChance)), InfusionTone::TONE_NORMAL);   // 옵션 시도 중 위상 도달
-            }
-            add(ROW_BOTH_MEAN, FormatCompactCount(source.m_plan.m_bothMean, MEAN_DECIMALS), FormatCompactCount(source.m_cost.m_infusions, MEAN_DECIMALS), InfusionTone::TONE_STRONG);   // E[max] (비용 기준)
         }
+    }
 
+    InfusionCostTable BuildCostTable(const InfusionDisplaySource& source)   // 비용 표 만들기 (캐릭터 기준 · 수동 입력)
+    {
+        if (source.m_isCharacterMode) return BuildGroupCostTable(source);   // 캐릭터 기준: 보구 · 장신구 · 선택 합계 열
+
+        std::vector<InfusionCostRow> rows;   // 표 행
+        AddPartCost(rows, source);   // 비용
+        if (Calc::UsesController(source.m_request, source.m_plan.m_hasOptionGoal)) AddPartController(rows, source);   // 마력 제어기 (변성을 쓸 때만)
+        AddPartInfusion(rows, source);   // 주입 횟수
         return InfusionCostTable{ std::move(rows), { std::wstring{ COST_PER_PART_HEADER }, std::format(COST_TOTAL_HEADER_FORMAT, source.m_request.m_partCount) }, std::wstring{ COST_FOOTER_TEXT } };   // 행 · 머리글(부위당 · 합계) · 아래 안내
     }
 

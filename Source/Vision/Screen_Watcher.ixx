@@ -88,6 +88,11 @@ export namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 �
         [[nodiscard]] const std::optional<PixelRect>& GetPlateBounds() const noexcept;         // 마지막으로 찾은 이름표 위치
 
     private:
+        void ForgetConfirmed();   // 확정 기록 지우기 (로딩 · 선택 화면 뒤에는 처음부터 다시 확정)
+        void EnterLoading(std::chrono::steady_clock::time_point now, ScanResult result, std::vector<ScanResult>& results);   // 로딩 화면을 봄 → 처음이면 로딩 알림
+        void EnterLobby(ScanResult result, std::vector<ScanResult>& results);     // 캐릭터 선택 화면을 봄 → 막 들어왔으면 로딩 알림 재사용
+        void ReportMissing(const CharacterReading& reading, ScanResult result, std::vector<ScanResult>& results);   // 이름을 못 찾음 → 못 맞춘 글자 · 이름표가 있으면 알림
+
         ScanConfirmer m_confirmer;                                // 확정 도구 (로딩 화면이면 새로 만듦)
         CharacterArbiter m_arbiter;                               // 정보 창 · 이름표 우선순위
         std::chrono::steady_clock::time_point m_nextScan{};       // 다음 확인 시각
@@ -210,7 +215,16 @@ export namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 �
             const std::function<void(std::string_view)>& onError);
 
     private:
+        struct WatchState;                                // 감시 스레드가 주기 사이에 이어 쓰는 값 (구현 파일에만)
+
         void Run(std::stop_token stopToken);              // 감시 스레드 본문
+        [[nodiscard]] bool PrepareGame(WatchState& state);   // 게임 창 찾기 · 캡처 시작 · 상태 안내 (프레임을 받아도 되면 true)
+        void ScanFrame(WatchState& state);                // 최신 프레임을 받아 차례가 온 인식 하기
+        void UpdatePreview(WatchState& state, const FrameImage& frame);   // 미리 보기 그림 만들기
+        void ScanBoss(WatchState& state, const FrameImage& frame, std::chrono::steady_clock::time_point steadyNow);        // 보스 체력 · 남은 시간 · 인원
+        void ScanCombat(WatchState& state, const FrameImage& frame, std::chrono::steady_clock::time_point steadyNow);      // 전투 분석기
+        void ScanBuffs(WatchState& state, const FrameImage& frame, std::chrono::steady_clock::time_point steadyNow);       // 버프 · 디버프
+        void ScanCharacter(WatchState& state, const FrameImage& frame, std::chrono::steady_clock::time_point steadyNow);   // 현재 캐릭터
         void SetStatus(WatcherState state, std::string message);   // 상태 바꾸기 (잠금 안에서)
 
         mutable std::mutex m_mutex;                                    // 큐 · 상태 보호

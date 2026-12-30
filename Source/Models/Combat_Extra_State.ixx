@@ -55,7 +55,7 @@ export namespace LostArkMultiTool::Models  // 모델 네임스페이스 내보�
         CORE_ANCIENT         // 고대
     };
 
-    // 완갑 등급 (한계 해방으로 오름, 번호 = 계수 표 GetVambraceGradeBonuses() 순서)
+    // 완갑 등급 (한계 해방으로 오름, 번호 = 등급 이름 표 순서)
     enum class VambraceGrade
     {
         VAMBRACE_EPIC,       // 영웅 (재련 전 ~ 10단계)
@@ -135,7 +135,7 @@ export namespace LostArkMultiTool::Models  // 모델 네임스페이스 내보�
         std::array<int, ARK_GEM_EFFECT_COUNT> m_arkGemLevels{};             // 효과별 젬 레벨 합 (공격력 · 추가 피해 · 보스 피해)
         ArkPassiveState m_passive;  // 아크 패시브 상태
         std::optional<int> m_vambraceLevel;                                  // 완갑 재련 (없으면 nullopt)
-        std::optional<double> m_vambraceGradeRate;                           // 완갑 한계 해방 추가 효과 기본 공격력 (0.02 = 2%, API에서 읽음, 모르면 등급 표로 추정)
+        std::optional<double> m_vambraceGradeRate;                           // 완갑 한계 해방 추가 효과 기본 공격력 (0.02 = 2%, API에서 읽음, 모르면 없음)
         std::optional<VambraceGrade> m_vambraceGrade;                        // 완갑 등급 (현재 = API 등급, 목표 = 사용자가 고름, 모르면 단계로 추정)
         bool m_isEstherWeapon{};                                             // 에스더 무기 (완갑 · 무기 공격력 옵션 계수 선택용)
         CombatRole m_role{ CombatRole::ROLE_DEALER };                        // 딜러 · 서포터 (아크 패시브 칭호로 판별, 현재 · 목표 같음)
@@ -155,19 +155,6 @@ export namespace LostArkMultiTool::Models  // 모델 네임스페이스 내보�
     // ===== 규칙 =====
     namespace CombatExtra  // 추가 시스템 규칙 네임스페이스
     {
-        // 목표가 올려 주는 주스탯 합 (악세서리 주스탯 + 팔찌 힘/민첩/지능), 장비 재련의 S에 더해짐
-        [[nodiscard]] double GetMainStatGain(const ExtraState& current, const ExtraState& target);  // 주스탯 증가량 계산 함수 선언
-
-        // 완갑 재련이 바꾸는 값 (현재 → 목표 단계의 차이)
-        struct VambraceGain  // 완갑 재련 변화량 구조체
-        {
-            double m_weaponAttack{};         // 무기 공격력 차이 → 장비 재련의 W에 더해짐
-            double m_mainStat{};             // 주스탯 차이 → 장비 재련의 S에 더해짐
-            double m_baseAttack{};           // 기본 공격력 고정값 차이 → 완갑 배율 (A + ΔB) / A
-            double m_gradeRateFrom{};        // 현재 완갑 한계 해방 추가 효과 기본 공격력 비율 (보석 기본 공격력 %와 합산)
-            double m_gradeRateTo{};          // 목표 완갑 한계 해방 추가 효과 기본 공격력 비율
-        };
-
         // 완갑 재련 단계의 기본 등급 (해방 경계 10 · 15 · 20단계는 해방 전 등급)
         [[nodiscard]] VambraceGrade GetVambraceGradeForLevel(int level) noexcept;  // 단계 → 기본 등급 함수 선언
 
@@ -176,9 +163,6 @@ export namespace LostArkMultiTool::Models  // 모델 네임스페이스 내보�
 
         // 완갑 등급 이름 ("영웅" · "전설" · "유물" · "고대") → 등급 (모르면 nullopt)
         [[nodiscard]] std::optional<VambraceGrade> ParseVambraceGrade(std::string_view name) noexcept;  // 등급 이름 해석 함수 선언
-
-        // 완갑 재련 단계 차이 (현재나 목표 완갑이 없으면 모두 0 · 배율 1)
-        [[nodiscard]] VambraceGain GetVambraceGain(const ExtraState& current, const ExtraState& target);  // 완갑 재련 변화량 계산 함수 선언
 
         // 입력 범위 안으로 맞춤 (스톤 · 각인서 · 코어 · 패시브 · 완갑 수치)
         [[nodiscard]] ExtraState Clamp(const ExtraState& state);  // 범위 보정 함수 선언

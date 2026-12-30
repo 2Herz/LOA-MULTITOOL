@@ -174,32 +174,47 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         const Core::RectF firstRow{ content.m_left, content.m_top, textRight, content.m_top + NAME_ROW_HEIGHT };   // 첫 줄
         const float noteTop = GetNoteTop(content);                                                          // 상태 줄 위쪽
         const Core::RectF noteRow{ content.m_left, noteTop, content.m_right, noteTop + NOTE_ROW_HEIGHT };   // 상태 줄
-        const auto drawNote = [&renderer](std::wstring_view text, const Core::RectF& rect, const Core::Color& color)   // 상태 줄 한 줄 (길면 줄여서 다 보이게)
-            { renderer.DrawString(text, rect, color, FitStyle(renderer, text, NOTE_STYLE, rect.GetWidth())); };   // 자리에 맞춰 줄인 글자
 
         if (m_isPicking)                                                                                     // 고르기 목록
         {
-            drawNote(PICK_HINT_TEXT, firstRow, Theme::MUTED_TEXT_COLOR);             // 안내
-            DrawButton(renderer, GetChangeRect(content), CANCEL_TEXT, m_isHoverChange);                     // [취소]
-            for (std::size_t row = 0; row < GetVisibleRowCount(); ++row)                                    // 보이는 줄마다
-            {
-                const std::size_t index = m_scrollIndex + row;                                              // 후보 번호
-                if (index >= m_summary.m_candidates.size()) break;                                          // 끝
-                const Core::RectF rect = GetRowRect(content, row);                                          // 줄 영역
-                if (m_hoverRow == index) renderer.FillRect(rect, Core::WithAlpha(Theme::ACCENT_COLOR, ROW_HOVER_ALPHA));   // 마우스 올림
-                const bool isCurrent = m_summary.m_currentIndex == index;                                   // 지금 캐릭터
-                const std::wstring label = isCurrent ? std::format(CURRENT_MARK_FORMAT, m_summary.m_candidates[index])
-                    : std::format(OTHER_MARK_FORMAT, m_summary.m_candidates[index]);                         // 표시 글자 (형식 글자는 상수여야 해서 따로)
-                renderer.DrawString(label, rect, isCurrent ? Theme::ACCENT_COLOR : Theme::TEXT_COLOR, FitStyle(renderer, label, ROW_STYLE, rect.GetWidth()));   // 이름
-            }
+            RenderPicker(renderer, content, firstRow);                                                       // 안내 · [취소] · 후보 줄
             return;                                                                                          // 목록만
         }
 
         if (canChange) DrawButton(renderer, GetChangeRect(content), CHANGE_TEXT, m_isHoverChange);          // [변경]
+        if (RenderUnknownState(renderer, content, firstRow, noteRow)) return;                                // 이름을 모르면 상태 · 할 일만
+        RenderIdentity(renderer, content, firstRow);                                                         // 이름 · 직업 · 레벨
+        RenderStatusLine(renderer, content, noteRow, isInteractive);                                         // 경고 · 갱신 중 · 알아본 방법
+    }
+
+    void CharacterPanel::DrawNote(Core::Renderer& renderer, std::wstring_view text, const Core::RectF& rect, const Core::Color& color)
+    {
+        renderer.DrawString(text, rect, color, FitStyle(renderer, text, NOTE_STYLE, rect.GetWidth()));       // 자리에 맞춰 줄인 글자
+    }
+
+    void CharacterPanel::RenderPicker(Core::Renderer& renderer, const Core::RectF& content, const Core::RectF& firstRow) const
+    {
+        DrawNote(renderer, PICK_HINT_TEXT, firstRow, Theme::MUTED_TEXT_COLOR);             // 안내
+        DrawButton(renderer, GetChangeRect(content), CANCEL_TEXT, m_isHoverChange);                     // [취소]
+        for (std::size_t row = 0; row < GetVisibleRowCount(); ++row)                                    // 보이는 줄마다
+        {
+            const std::size_t index = m_scrollIndex + row;                                              // 후보 번호
+            if (index >= m_summary.m_candidates.size()) break;                                          // 끝
+            const Core::RectF rect = GetRowRect(content, row);                                          // 줄 영역
+            if (m_hoverRow == index) renderer.FillRect(rect, Core::WithAlpha(Theme::ACCENT_COLOR, ROW_HOVER_ALPHA));   // 마우스 올림
+            const bool isCurrent = m_summary.m_currentIndex == index;                                   // 지금 캐릭터
+            const std::wstring label = isCurrent ? std::format(CURRENT_MARK_FORMAT, m_summary.m_candidates[index])
+                : std::format(OTHER_MARK_FORMAT, m_summary.m_candidates[index]);                         // 표시 글자 (형식 글자는 상수여야 해서 따로)
+            renderer.DrawString(label, rect, isCurrent ? Theme::ACCENT_COLOR : Theme::TEXT_COLOR, FitStyle(renderer, label, ROW_STYLE, rect.GetWidth()));   // 이름
+        }
+    }
+
+    bool CharacterPanel::RenderUnknownState(Core::Renderer& renderer, const Core::RectF& content, const Core::RectF& firstRow, const Core::RectF& noteRow) const
+    {
         const auto drawState = [&](std::wstring_view title, std::wstring_view hint, const Core::Color& color)   // 이름을 모를 때: 상태 (굵게) + 할 일
             {
                 renderer.DrawString(title, firstRow, color, FitStyle(renderer, title, STATE_STYLE, firstRow.GetWidth()));   // 상태
-                if (!IsRoomy(content.GetHeight())) { drawNote(hint, noteRow, Theme::MUTED_TEXT_COLOR); return; }   // 두 줄이면 한 줄로
+                if (!IsRoomy(content.GetHeight())) { DrawNote(renderer, hint, noteRow, Theme::MUTED_TEXT_COLOR); return; }   // 두 줄이면 한 줄로
                 Core::TextStyle wrapStyle{ NOTE_STYLE };                                                     // 세 줄이면 남은 두 줄에 줄바꿈
                 wrapStyle.m_wrap = Core::TextWrap::WORD_WRAP;                                                // 줄바꿈
                 renderer.DrawString(hint, Core::RectF{ content.m_left, firstRow.m_bottom, content.m_right, noteRow.m_bottom }, Theme::MUTED_TEXT_COLOR, wrapStyle);   // 할 일
@@ -208,17 +223,21 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         {
         case CurrentCharacterState::CHARACTER_VISION_OFF:                                                    // 꺼짐
             drawState(VISION_OFF_TEXT, VISION_OFF_HINT, Theme::MUTED_TEXT_COLOR);   // 인식을 켜는 곳 안내
-            return;
+            return true;
         case CurrentCharacterState::CHARACTER_NO_ROSTER:                                                     // 원정대 없음
             drawState(NO_ROSTER_TEXT, NO_ROSTER_HINT, Theme::CAUTION_TEXT_COLOR);   // 원정대를 불러오는 곳 안내
-            return;
+            return true;
         case CurrentCharacterState::CHARACTER_CHECKING:                                                      // 확인 중
             drawState(CHECKING_TEXT, CHECKING_HINT, Theme::CAUTION_TEXT_COLOR);   // 알아보게 하는 방법 안내
-            return;
+            return true;
         case CurrentCharacterState::CHARACTER_KNOWN:                                                         // 확인됨 (아래에서 그림)
             break;
         }
+        return false;                                                                                        // 이름을 앎
+    }
 
+    void CharacterPanel::RenderIdentity(Core::Renderer& renderer, const Core::RectF& content, const Core::RectF& firstRow) const
+    {
         // 이름 (크게) + 직업 · 레벨 (흐리게, 세 줄이면 아래 줄 · 두 줄이면 이름 오른쪽)
         const std::wstring detail = m_summary.m_itemLevel <= 0.0 ? std::wstring{}
             : (m_summary.m_className.empty() ? std::format(LEVEL_FORMAT, m_summary.m_itemLevel) : std::format(DETAIL_FORMAT, m_summary.m_className, m_summary.m_itemLevel));   // 직업 · 레벨
@@ -245,18 +264,21 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             renderer.DrawString(detail, AlignBaseline(Core::RectF{ firstRow.m_left + nameWidth + NAME_GAP, firstRow.m_top, firstRow.m_right, firstRow.m_bottom },   // 이름 바로 오른쪽 자리
                 nameStyle.m_size, detailStyle.m_size), Theme::MUTED_TEXT_COLOR, detailStyle);                // 직업 · 레벨 (이름과 밑선 맞춤)
         }
+    }
 
+    void CharacterPanel::RenderStatusLine(Core::Renderer& renderer, const Core::RectF& content, const Core::RectF& noteRow, bool isInteractive) const
+    {
         // 상태 줄: 경고 · 갱신 중 · 알아본 방법
         if (m_summary.m_isSyncing)                                                                           // 갱신 중
         {
-            drawNote(SYNCING_TEXT, noteRow, Theme::MUTED_TEXT_COLOR);   // 원정대 정보를 받는 중 안내
+            DrawNote(renderer, SYNCING_TEXT, noteRow, Theme::MUTED_TEXT_COLOR);   // 원정대 정보를 받는 중 안내
             return;
         }
         if (m_summary.m_isOutdated && m_summary.m_readItemLevel.has_value())                                 // 저장된 정보가 옛날 것
         {
             const bool canRefresh = isInteractive && CanRefresh();                                           // [갱신] 보일 때
             const Core::RectF warningRow{ noteRow.m_left, noteRow.m_top, canRefresh ? noteRow.m_right - BUTTON_WIDTH - BUTTON_GAP : noteRow.m_right, noteRow.m_bottom };   // 경고 글자 자리 ([갱신]이 있으면 그 앞까지)
-            drawNote(std::format(OUTDATED_FORMAT, m_summary.m_itemLevel, *m_summary.m_readItemLevel), warningRow, Theme::CAUTION_TEXT_COLOR);   // 경고
+            DrawNote(renderer, std::format(OUTDATED_FORMAT, m_summary.m_itemLevel, *m_summary.m_readItemLevel), warningRow, Theme::CAUTION_TEXT_COLOR);   // 경고
             if (canRefresh) DrawButton(renderer, GetRefreshRect(content), REFRESH_TEXT, m_isHoverRefresh);   // [갱신]
             return;
         }
@@ -264,7 +286,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             : (m_summary.m_source == CurrentCharacterSource::SOURCE_INFO_WINDOW ? SOURCE_INFO_TEXT : SOURCE_PLATE_TEXT) };   // 알아본 방법
         if (!m_summary.m_isAutoEnabled) source += AUTO_OFF_SUFFIX;                                           // 자동 인식 꺼짐
         if (!isInteractive) source += PASSIVE_CHANGE_HINT;                                                   // 평소엔 바꾸는 방법 안내
-        drawNote(source, noteRow, Theme::MUTED_TEXT_COLOR);                                                  // 상태 줄
+        DrawNote(renderer, source, noteRow, Theme::MUTED_TEXT_COLOR);                                                  // 상태 줄
     }
 
     bool CharacterPanel::HandleContentInput(const Core::InputEvent& event, const Core::RectF& content)

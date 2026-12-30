@@ -11,7 +11,7 @@ export namespace LostArkMultiTool::Views
 {
     // 시세 검색기 5종 매니저의 공통 바탕 (템플릿 메서드 패턴)
     // 탭 활성 · 그리기 · 입력 · 커서는 파생 매니저가 알려 주는 화면(GetFinderView)으로 그대로 넘기고,
-    // API 키 오류 안내 · 같은 자동 갱신 오류 반복 방지처럼 5종이 똑같이 하던 안내를 맡음
+    // 같은 자동 갱신 오류 반복 방지처럼 5종이 똑같이 하던 안내를 맡음 (API 키 오류 안내는 Core::AskAPIKeyAgain)
     // Application은 지금처럼 ToolManager로만 다루므로 공개 인터페이스는 바뀌지 않음
     class FinderManagerBase : public Core::ToolManager
     {
@@ -31,7 +31,6 @@ export namespace LostArkMultiTool::Views
 
         [[nodiscard]] virtual FinderViewBase* GetFinderView() const noexcept = 0;   // 파생 매니저의 화면 (Initialize 전 · Shutdown 뒤에는 nullptr)
 
-        void HandleAPIKeyError(const std::string& message);                          // API 키 오류(401): 창이 보이면 재입력 질문, 숨어 있으면 풍선 알림
         void ShowAutoError(std::wstring_view title, const std::wstring& message);    // 자동 갱신 오류는 내용이 바뀌었을 때만 알림
 
         Core::ToolContext* m_context{};                // Application이 소유 (Initialize ~ Shutdown 동안만 유효)

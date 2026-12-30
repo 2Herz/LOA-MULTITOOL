@@ -50,7 +50,6 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         // ===== 조회 =====
         void RequestSearch(const std::wstring& characterName);  // 무기고 조회 요청
         void FinishSearch();   // 백그라운드 조회가 끝났을 때 (화면 스레드에서)
-        void HandleAPIKeyError(const std::string& message);  // API 키 오류 처리
         void ApplySharedArmory(Core::SharedArmory armory);  // 다른 탭이 조회한 캐릭터 반영 (토스트 · 파일 저장 없음)
         void ApplyArmory(Core::SharedArmory armory, bool isShared);   // 무기고 → 현재 상태 + 목표 (같은 캐릭터면 저장된 목표 복원, isShared면 파일에 쓰지 않음)
         [[nodiscard]] const Models::CharacterArmory* GetArmory() const noexcept;   // 조회한 무기고 (조회 전이면 nullptr)

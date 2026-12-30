@@ -478,6 +478,12 @@
     <ClCompile Include="Source\Core\APP_Exceptions.ixx">
       <Filter>1. 코어\1. 기반\2. 예외처리</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Core\API_Error_Notice.cpp">
+      <Filter>1. 코어\1. 기반\2. 예외처리</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Core\API_Error_Notice.ixx">
+      <Filter>1. 코어\1. 기반\2. 예외처리</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Core\APP_Exceptions.cpp">
       <Filter>1. 코어\1. 기반\2. 예외처리</Filter>
     </ClCompile>
@@ -739,22 +745,34 @@
     <ClCompile Include="Source\Core\Tool_Manager.cpp">
       <Filter>1. 코어\1. 기반\7. 매니저\1. 최상위\1. 툴</Filter>
     </ClCompile>
-    <ClCompile Include="Source\Views\Roster_Provider.ixx">
+    <ClCompile Include="Source\Core\Roster_Provider.ixx">
       <Filter>1. 코어\1. 기반\7. 매니저\1. 최상위\1. 툴</Filter>
     </ClCompile>
-    <ClCompile Include="Source\Views\Roster_Provider.cpp">
+    <ClCompile Include="Source\Core\Roster_Provider.cpp">
       <Filter>1. 코어\1. 기반\7. 매니저\1. 최상위\1. 툴</Filter>
     </ClCompile>
-    <ClCompile Include="Source\Views\Paradise_Summary_Provider.ixx">
+    <ClCompile Include="Source\Core\Paradise_Summary_Provider.ixx">
       <Filter>1. 코어\1. 기반\7. 매니저\1. 최상위\1. 툴</Filter>
     </ClCompile>
-    <ClCompile Include="Source\Views\Paradise_Summary_Provider.cpp">
+    <ClCompile Include="Source\Core\Paradise_Summary_Provider.cpp">
       <Filter>1. 코어\1. 기반\7. 매니저\1. 최상위\1. 툴</Filter>
     </ClCompile>
-    <ClCompile Include="Source\Views\DX11_Renderer.ixx">
+    <ClCompile Include="Source\UI\DX11_Renderer.ixx">
       <Filter>4. 뷰\1. DX11</Filter>
     </ClCompile>
-    <ClCompile Include="Source\Views\DX11_Renderer.cpp">
+    <ClCompile Include="Source\UI\DX11_Text_Layout.ixx">
+      <Filter>4. 뷰\1. DX11</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\UI\DX11_COM.ixx">
+      <Filter>4. 뷰\1. DX11</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\UI\DX11_Renderer.cpp">
+      <Filter>4. 뷰\1. DX11</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\UI\DX11_Text_Layout.cpp">
+      <Filter>4. 뷰\1. DX11</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\UI\DX11_COM.cpp">
       <Filter>4. 뷰\1. DX11</Filter>
     </ClCompile>
     <ClCompile Include="Source\App\Main_Window.ixx">
@@ -802,6 +820,15 @@
     <ClCompile Include="Source\Views\Calculator_Manager.cpp">
       <Filter>1. 코어\1. 기반\7. 매니저\2. 객체\1. 귀속재료 계산기 매니저</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Views\Calculator_Manager_Display.cpp">
+      <Filter>1. 코어\1. 기반\7. 매니저\2. 객체\1. 귀속재료 계산기 매니저</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Views\Calculator_Common.cpp">
+      <Filter>1. 코어\1. 기반\7. 매니저\2. 객체\1. 귀속재료 계산기 매니저</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Views\Calculator_Common.ixx">
+      <Filter>1. 코어\1. 기반\7. 매니저\2. 객체\1. 귀속재료 계산기 매니저</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Views\Gem_Finder_Manager.ixx">
       <Filter>1. 코어\1. 기반\7. 매니저\2. 객체\2. 보석 최저가 검색기 매니저</Filter>
     </ClCompile>
@@ -817,13 +844,31 @@
     <ClCompile Include="Source\Views\Tracker_Manager.cpp">
       <Filter>1. 코어\1. 기반\7. 매니저\2. 객체\3. 낙원력 트래커 매니저</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Views\Tracker_Manager_Season.cpp">
+      <Filter>1. 코어\1. 기반\7. 매니저\2. 객체\3. 낙원력 트래커 매니저</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Views\Tracker_Manager_Display.cpp">
+      <Filter>1. 코어\1. 기반\7. 매니저\2. 객체\3. 낙원력 트래커 매니저</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Views\Tracker_Common.cpp">
+      <Filter>1. 코어\1. 기반\7. 매니저\2. 객체\3. 낙원력 트래커 매니저</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Views\Tracker_Common.ixx">
+      <Filter>1. 코어\1. 기반\7. 매니저\2. 객체\3. 낙원력 트래커 매니저</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Core\Text_Encoding.ixx">
       <Filter>1. 코어\1. 기반\7. 매니저\1. 최상위\3. 인코딩</Filter>
     </ClCompile>
-    <ClCompile Include="Source\App\Singleton.ixx">
+    <ClCompile Include="Source\Core\Singleton.ixx">
       <Filter>1. 코어\1. 기반\7. 매니저\1. 최상위\2. 싱글톤</Filter>
     </ClCompile>
     <ClCompile Include="Source\Core\Text_Encoding.cpp">
+      <Filter>1. 코어\1. 기반\7. 매니저\1. 최상위\3. 인코딩</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Core\Text_Tools.cpp">
+      <Filter>1. 코어\1. 기반\7. 매니저\1. 최상위\3. 인코딩</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Core\Text_Tools.ixx">
       <Filter>1. 코어\1. 기반\7. 매니저\1. 최상위\3. 인코딩</Filter>
     </ClCompile>
     <ClCompile Include="Source\App\Application.ixx">
@@ -1069,6 +1114,9 @@
     <ClCompile Include="Source\Views\Gem_Finder_View.cpp">
       <Filter>4. 뷰\6. 보석검색기</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Views\Gem_Finder_View_Layout.cpp">
+      <Filter>4. 뷰\6. 보석검색기</Filter>
+    </ClCompile>
     <ClCompile Include="Source\App\main.cpp">
       <Filter>소스 파일</Filter>
     </ClCompile>
@@ -1114,6 +1162,12 @@
     <ClCompile Include="Source\Services\JSON_Growth_Data_Repository.cpp">
       <Filter>3. 서비스\1. JSON\4. 성장</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Services\JSON_Helper.cpp">
+      <Filter>3. 서비스\1. JSON\4. 성장</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Services\JSON_Helper.ixx">
+      <Filter>3. 서비스\1. JSON\4. 성장</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Services\Growth_Calculation_Service.ixx">
       <Filter>3. 서비스\9. 성장\1. 계산</Filter>
     </ClCompile>
@@ -1130,6 +1184,9 @@
       <Filter>4. 뷰\7. 낙원력트래커</Filter>
     </ClCompile>
     <ClCompile Include="Source\Views\Tracker_View.cpp">
+      <Filter>4. 뷰\7. 낙원력트래커</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Views\Tracker_View_Layout.cpp">
       <Filter>4. 뷰\7. 낙원력트래커</Filter>
     </ClCompile>
     <ClCompile Include="Source\Models\Market_Item.ixx">
@@ -1231,6 +1288,9 @@
     <ClCompile Include="Source\Views\Ark_Gem_Finder_View.cpp">
       <Filter>4. 뷰\11. 젬검색기</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Views\Ark_Gem_Finder_View_Layout.cpp">
+      <Filter>4. 뷰\11. 젬검색기</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Views\Ark_Gem_Finder_Manager.ixx">
       <Filter>1. 코어\1. 기반\7. 매니저\2. 객체\7. 젬 시세 검색기 매니저</Filter>
     </ClCompile>
@@ -1243,10 +1303,10 @@
     <ClCompile Include="Source\Views\Finder_Format.cpp">
       <Filter>4. 뷰\16. 검색기 공용</Filter>
     </ClCompile>
-    <ClCompile Include="Source\Views\Finder_View_Base.ixx">
+    <ClCompile Include="Source\UI\Finder_View_Base.ixx">
       <Filter>4. 뷰\16. 검색기 공용</Filter>
     </ClCompile>
-    <ClCompile Include="Source\Views\Finder_View_Base.cpp">
+    <ClCompile Include="Source\UI\Finder_View_Base.cpp">
       <Filter>4. 뷰\16. 검색기 공용</Filter>
     </ClCompile>
     <ClCompile Include="Source\Views\Market_Finder_View_Base.ixx">
@@ -1363,12 +1423,6 @@
     <ClCompile Include="Source\Models\Combat_Coefficient_Data.cpp">
       <Filter>2. 모델\1. 데이터\11. 전투력</Filter>
     </ClCompile>
-    <ClCompile Include="Source\Models\Combat_Supporter_Data.ixx">
-      <Filter>2. 모델\1. 데이터\11. 전투력</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\Models\Combat_Supporter_Data.cpp">
-      <Filter>2. 모델\1. 데이터\11. 전투력</Filter>
-    </ClCompile>
     <ClCompile Include="Source\Models\Combat_Extra_State.ixx">
       <Filter>2. 모델\1. 데이터\11. 전투력</Filter>
     </ClCompile>
@@ -1399,10 +1453,19 @@
     <ClCompile Include="Source\Views\Combat_Phase_Editor.cpp">
       <Filter>4. 뷰\13. 전투력시뮬레이터</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Views\Combat_Phase_Editor_Setup.cpp">
+      <Filter>4. 뷰\13. 전투력시뮬레이터</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Services\Armory_Parser.ixx">
       <Filter>3. 서비스\15. 전투력\1. 전투정보실</Filter>
     </ClCompile>
     <ClCompile Include="Source\Services\Armory_Parser.cpp">
+      <Filter>3. 서비스\15. 전투력\1. 전투정보실</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Services\Armory_Parser_Gear.cpp">
+      <Filter>3. 서비스\15. 전투력\1. 전투정보실</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Services\Armory_Parser_Text.cpp">
       <Filter>3. 서비스\15. 전투력\1. 전투정보실</Filter>
     </ClCompile>
     <ClCompile Include="Source\Services\Combat_Simulator_Store.ixx">
@@ -1414,7 +1477,16 @@
     <ClCompile Include="Source\Views\Combat_Simulator_View.ixx">
       <Filter>4. 뷰\13. 전투력시뮬레이터</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Views\View_Common.ixx">
+      <Filter>4. 뷰\13. 전투력시뮬레이터</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Views\Combat_Simulator_View.cpp">
+      <Filter>4. 뷰\13. 전투력시뮬레이터</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Views\Combat_Simulator_View_Layout.cpp">
+      <Filter>4. 뷰\13. 전투력시뮬레이터</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Views\View_Common.cpp">
       <Filter>4. 뷰\13. 전투력시뮬레이터</Filter>
     </ClCompile>
     <ClCompile Include="Source\Views\Combat_Simulator_View_Gear.cpp">
@@ -1465,6 +1537,9 @@
     <ClCompile Include="Source\Vision\Buff_Detector.cpp">
       <Filter>3. 서비스\17. 화면인식\4. 인식기</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Vision\Buff_Detector_Text.cpp">
+      <Filter>3. 서비스\17. 화면인식\4. 인식기</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Overlay\Buff_Panel.ixx">
       <Filter>4. 뷰\15. 오버레이\4. 버프</Filter>
     </ClCompile>
@@ -1499,6 +1574,12 @@
       <Filter>3. 서비스\17. 화면인식\4. 인식기</Filter>
     </ClCompile>
     <ClCompile Include="Source\Vision\Character_Detector.cpp">
+      <Filter>3. 서비스\17. 화면인식\4. 인식기</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Vision\Character_Detector_Info_Window.cpp">
+      <Filter>3. 서비스\17. 화면인식\4. 인식기</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Vision\Character_Detector_Parse.cpp">
       <Filter>3. 서비스\17. 화면인식\4. 인식기</Filter>
     </ClCompile>
     <ClCompile Include="Source\Overlay\Overlay_Placeholder_Tool.ixx">
@@ -1627,6 +1708,9 @@
     <ClCompile Include="Source\Overlay\Overlay_Setup_View.cpp">
       <Filter>4. 뷰\15. 오버레이\10. 인식</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Overlay\Overlay_Setup_View_Display.cpp">
+      <Filter>4. 뷰\15. 오버레이\10. 인식</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Overlay\Overlay_Window.ixx">
       <Filter>4. 뷰\15. 오버레이\9. 윈도우</Filter>
     </ClCompile>
@@ -1661,6 +1745,9 @@
       <Filter>4. 뷰\14. 마력주입계산기</Filter>
     </ClCompile>
     <ClCompile Include="Source\Views\Infusion_Calculator_View.cpp">
+      <Filter>4. 뷰\14. 마력주입계산기</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Views\Infusion_Calculator_View_Layout.cpp">
       <Filter>4. 뷰\14. 마력주입계산기</Filter>
     </ClCompile>
     <ClCompile Include="Source\Views\Infusion_Calculator_View_Combination.cpp">

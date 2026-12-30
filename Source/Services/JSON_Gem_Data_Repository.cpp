@@ -7,6 +7,7 @@ import LostArkMultiTool.Models.GemData;
 import LostArkMultiTool.Models.PriceAlarm;
 import LostArkMultiTool.Models.RefreshSettings;
 import LostArkMultiTool.Services.JSONFileStore;
+import LostArkMultiTool.Services.JSONHelper;   // 구조 확인 · 숫자 읽기 도우미 (저장소 공용)
 import LostArkMultiTool.Services.JSONValue;
 
 namespace LostArkMultiTool::Services
@@ -27,39 +28,15 @@ namespace LostArkMultiTool::Services
         constexpr std::string_view KEY_AUTO_REFRESH{ "IsAutoRefreshEnabled" };
 
         constexpr std::string_view STRUCTURE_ERROR_MESSAGE{ "보석 저장 파일 구조가 올바르지 않습니다." };
+        constexpr JSONStrictReader READER{ STRUCTURE_ERROR_MESSAGE };   // 구조가 어긋나면 위 문구로 예외
 
         // ===== 읽기: JSONValue 트리 → 모델 (구조가 어긋나면 예외 → JSONFileStore가 손상으로 처리) =====
-        [[noreturn]] void ThrowStructureError()
-        {
-            throw std::runtime_error{ std::string{ STRUCTURE_ERROR_MESSAGE } };
-        }
-
-        bool IsNullOrMissing(const JSONValue& value) noexcept
-        {
-            return value.GetType() == JSONType::NULL_VALUE;
-        }
-
-        void RequireType(const JSONValue& value, JSONType expected)
-        {
-            if (value.GetType() != expected) ThrowStructureError();
-        }
-
-        // 숫자 멤버 (없거나 null이면 기본값, 숫자가 아니면 구조 오류)
-        double ReadNumber(const JSONValue& object, std::string_view key, double fallback)
-        {
-            const JSONValue& value{ object.FindMember(key) };
-            if (IsNullOrMissing(value)) return fallback;
-
-            RequireType(value, JSONType::NUMBER_VALUE);
-            return value.GetNumber();
-        }
-
         bool ReadBool(const JSONValue& object, std::string_view key, bool fallback)
         {
             const JSONValue& value{ object.FindMember(key) };
             if (IsNullOrMissing(value)) return fallback;
 
-            RequireType(value, JSONType::BOOL_VALUE);
+            READER.RequireType(value, JSONType::BOOL_VALUE);
             return value.GetBool();
         }
 
@@ -68,29 +45,29 @@ namespace LostArkMultiTool::Services
             const JSONValue& value{ object.FindMember(key) };
             if (IsNullOrMissing(value)) return {};
 
-            RequireType(value, JSONType::STRING_VALUE);
+            READER.RequireType(value, JSONType::STRING_VALUE);
             return value.GetString();
         }
 
         std::int64_t ToPrice(const JSONValue& value)
         {
-            RequireType(value, JSONType::NUMBER_VALUE);
+            READER.RequireType(value, JSONType::NUMBER_VALUE);
             return std::llround(value.GetNumber());
         }
 
         void ReadAlarms(const JSONValue& alarmsValue, std::vector<Models::PriceAlarm>& alarms)
         {
             if (IsNullOrMissing(alarmsValue)) return;
-            RequireType(alarmsValue, JSONType::ARRAY_VALUE);
+            READER.RequireType(alarmsValue, JSONType::ARRAY_VALUE);
 
             for (const JSONValue& alarmValue : alarmsValue.GetItems())
             {
                 if (IsNullOrMissing(alarmValue)) continue;   // null 알림은 건너뜀 (원본 RemoveAll(a is null))
-                RequireType(alarmValue, JSONType::OBJECT_VALUE);
+                READER.RequireType(alarmValue, JSONType::OBJECT_VALUE);
 
                 Models::PriceAlarm alarm{
-                    Models::GemSelection{ ReadString(alarmValue, KEY_TYPE_NAME), static_cast<int>(ReadNumber(alarmValue, KEY_LEVEL, 0.0)) },
-                    std::llround(ReadNumber(alarmValue, KEY_TARGET_PRICE, 0.0)) };
+                    Models::GemSelection{ ReadString(alarmValue, KEY_TYPE_NAME), static_cast<int>(READER.ReadNumber(alarmValue, KEY_LEVEL, 0.0)) },
+                    std::llround(READER.ReadNumber(alarmValue, KEY_TARGET_PRICE, 0.0)) };
                 alarm.SetTriggered(ReadBool(alarmValue, KEY_IS_TRIGGERED, false));
                 alarms.push_back(std::move(alarm));
             }
@@ -99,7 +76,7 @@ namespace LostArkMultiTool::Services
         void ReadLastPrices(const JSONValue& pricesValue, std::map<std::string, std::int64_t>& lastPrices)
         {
             if (IsNullOrMissing(pricesValue)) return;
-            RequireType(pricesValue, JSONType::OBJECT_VALUE);
+            READER.RequireType(pricesValue, JSONType::OBJECT_VALUE);
 
             for (const auto& [gemKey, price] : std::views::zip(pricesValue.GetKeys(), pricesValue.GetValues()))
             {
@@ -110,14 +87,14 @@ namespace LostArkMultiTool::Services
         void ReadHistory(const JSONValue& historyValue, std::map<std::string, std::map<std::string, std::int64_t>>& history)
         {
             if (IsNullOrMissing(historyValue)) return;
-            RequireType(historyValue, JSONType::OBJECT_VALUE);
+            READER.RequireType(historyValue, JSONType::OBJECT_VALUE);
 
             for (const auto& [gemKey, daysValue] : std::views::zip(historyValue.GetKeys(), historyValue.GetValues()))
             {
                 std::map<std::string, std::int64_t>& days{ history[gemKey] };   // null이면 빈 기록 (원본과 같음)
                 if (IsNullOrMissing(daysValue)) continue;
 
-                RequireType(daysValue, JSONType::OBJECT_VALUE);
+                READER.RequireType(daysValue, JSONType::OBJECT_VALUE);
                 for (const auto& [dateKey, price] : std::views::zip(daysValue.GetKeys(), daysValue.GetValues()))
                 {
                     days.insert_or_assign(dateKey, ToPrice(price));
@@ -129,10 +106,10 @@ namespace LostArkMultiTool::Services
         {
             Models::RefreshSettings settings;
             if (IsNullOrMissing(settingsValue)) return settings;
-            RequireType(settingsValue, JSONType::OBJECT_VALUE);
+            READER.RequireType(settingsValue, JSONType::OBJECT_VALUE);
 
-            settings.SetWatchIntervalSeconds(static_cast<int>(ReadNumber(settingsValue, KEY_WATCH_INTERVAL, settings.GetWatchIntervalSeconds())));
-            settings.SetFullIntervalMinutes(static_cast<int>(ReadNumber(settingsValue, KEY_FULL_INTERVAL, settings.GetFullIntervalMinutes())));
+            settings.SetWatchIntervalSeconds(static_cast<int>(READER.ReadNumber(settingsValue, KEY_WATCH_INTERVAL, settings.GetWatchIntervalSeconds())));
+            settings.SetFullIntervalMinutes(static_cast<int>(READER.ReadNumber(settingsValue, KEY_FULL_INTERVAL, settings.GetFullIntervalMinutes())));
             settings.SetAutoRefreshEnabled(ReadBool(settingsValue, KEY_AUTO_REFRESH, settings.IsAutoRefreshEnabled()));
             return settings;
         }
@@ -140,11 +117,6 @@ namespace LostArkMultiTool::Services
         // 루트 → 모델 변환은 JSONGemDataRepository::ReadGemData (검사에서도 부를 수 있게 클래스 정적 함수로 내보냄, 아래 정의)
 
         // ===== 쓰기: 모델 → JSONValue 트리 (키 순서 = 원본 C# 속성 순서) =====
-        JSONValue MakeNumber(std::int64_t value)
-        {
-            return JSONValue::CreateNumber(static_cast<double>(value));
-        }
-
         JSONValue WriteAlarms(const std::vector<Models::PriceAlarm>& alarms)
         {
             std::vector<JSONValue> items;
@@ -199,7 +171,7 @@ namespace LostArkMultiTool::Services
     // 루트 JSON → 모델 (예전 익명 네임스페이스 함수 그대로 옮김, 동작 같음 / 구조가 어긋나면 예외 → JSONFileStore가 손상으로 처리)
     Models::GemData JSONGemDataRepository::ReadGemData(const JSONValue& root)
     {
-        RequireType(root, JSONType::OBJECT_VALUE);   // 루트는 객체여야 함
+        READER.RequireType(root, JSONType::OBJECT_VALUE);   // 루트는 객체여야 함
 
         Models::GemData data;                                                      // 결과 모델
         ReadAlarms(root.FindMember(KEY_ALARMS), data.GetAlarms());                 // 목표가 알림 (1부 겁화 · 작열 알림도 그대로)

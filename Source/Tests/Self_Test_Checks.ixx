@@ -115,6 +115,9 @@ export namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페
     void CheckGemPriceCache(Reporter& reporter);   // 보석 최저가 보관함
     void CheckFormatVersion(Reporter& reporter);   // 저장 파일 형식 번호 (임시 폴더)
     void CheckGoldText(Reporter& reporter);   // 골드 글자
+    void CheckAPIErrorNotice(Reporter& reporter);   // 조회 오류 알림 · API 키 다시 묻기
+    void CheckTextTools(Reporter& reporter);   // 공용 글자 도우미
+    void CheckCommonHelpers(Reporter& reporter);   // JSON 손상 예외 · 변동률 정렬 · 입력 글자
 
     // ===== 가디언 프론티어 보상 (Self_Test_Frontier.cpp) =====
     void CheckFrontierTables(Reporter& reporter);   // 보상표 = 가이드 문서

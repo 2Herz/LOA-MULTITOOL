@@ -43,3 +43,21 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         [[nodiscard]] bool ApplyPolish(std::size_t row, const std::wstring& text, const Core::PhaseCombatState& current, Core::PhaseCombatState& target, std::optional<std::size_t> partIndex) const;  // partIndex = 고른 연마 부위
     };
 }
+
+// 모듈 내부에서만 쓰는 상수 · 함수 (내보내지 않음: 화면 구현 파일들이 함께 씀)
+namespace LostArkMultiTool::Views::CombatPhaseEditorParts
+{
+    inline constexpr std::size_t FIRST_CHOICE_INDEX{ 1 };     // 종류 선택지는 되돌리기 다음 칸부터
+
+    // ===== 선택지 · 행 글자 =====
+    inline constexpr std::wstring_view RESTORE_CHOICE{ L"현재 줄로 되돌리기" };   // 첫 선택지 (현재 줄을 목표 위상 수치로 되돌림)
+    inline constexpr std::wstring_view EMPTY_TEXT{ L"-" };                       // 빈 칸 글자
+
+    // ===== 글자 · 행 만들기 =====
+    // UTF-8 → 화면 글자
+    [[nodiscard]] std::wstring ToWide(std::string_view text);
+    // 읽기 전용 안내 행 만들기
+    [[nodiscard]] CombatListRow MakeInfoRow(std::wstring label, std::wstring current, std::wstring target, bool hasChange);
+    // 구분 제목 행 만들기
+    [[nodiscard]] CombatListRow MakeHeaderRow(std::wstring label, std::wstring current, std::wstring target);
+}

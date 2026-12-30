@@ -86,7 +86,7 @@ export namespace LostArkMultiTool::Views
         // ===== 백그라운드 작업이 끝났을 때 (화면 스레드에서) =====
         void FinishRefresh();
         void FinishRosterSync();
-        void HandleAPIKeyError(const std::string& message);
+        void HandleAPIKeyError(const std::wstring& reason);   // API 키 오류: 자동 갱신 끄기 → 키 재입력 안내
 
         // ===== 화면 갱신 =====
         void LoadCharacterList();

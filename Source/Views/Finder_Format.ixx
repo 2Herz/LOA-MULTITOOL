@@ -14,6 +14,9 @@ export namespace LostArkMultiTool::Views::FinderFormat
     [[nodiscard]] std::wstring FormatRate(double rate);              // 변동률 ("+3.2%" / "-1.5%")
     [[nodiscard]] std::wstring FormatDiffSuffix(std::int64_t diff);  // 직전 갱신 대비 등락 (" (▲123)" / " (▼45)", 0이면 빈 글자)
 
+    [[nodiscard]] std::vector<double> MakeTrend(const std::map<std::string, std::int64_t>& days);   // 일별 최저가 기록 → 추이 선 값 (최근 14일)
+    [[nodiscard]] bool CompareChange(const std::optional<double>& left, const std::optional<double>& right, bool isDescending) noexcept;   // 변동률 정렬 (값이 없는 행은 항상 맨 아래)
+
     [[nodiscard]] const Core::Color& GetTrendColor(double value) noexcept;       // 표 글자색 (▲ 빨강 / ▼ 파랑 / 변화 없음 기본색)
     [[nodiscard]] const Core::Color& GetStatTrendColor(double value) noexcept;   // 통계 카드 작은 글자색 (오르면 청록 · 내리면 분홍 · 그 외 회색)
 }

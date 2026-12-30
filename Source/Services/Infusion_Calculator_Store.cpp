@@ -5,6 +5,7 @@ import LostArkMultiTool.Models.CombatPhaseData;       // 옵션 종류 · 등급
 import LostArkMultiTool.Models.InfusionData;          // 확률표 순서 · 묶음 저장 키
 import LostArkMultiTool.Services.InfusionCalculator;  // 계산 입력 · 범위 맞추기
 import LostArkMultiTool.Services.JSONFileStore;       // JSON 파일 저장소
+import LostArkMultiTool.Services.JSONHelper;          // JSON 숫자 만들기 (저장소 공용)
 import LostArkMultiTool.Services.JSONValue;           // JSON 값
 
 namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
@@ -69,11 +70,6 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
                 if (*kind == kinds[index] || *kind == Data::ToSupportKind(kinds[index])) return index;   // 딜러 · 지원 이름 모두 같은 칸
             }
             return std::nullopt;   // 표에 없는 종류
-        }
-
-        [[nodiscard]] JSONValue MakeNumber(int value)  // 정수 → JSON 숫자
-        {
-            return JSONValue::CreateNumber(static_cast<double>(value));   // 숫자 값
         }
 
         [[nodiscard]] JSONValue MakeString(std::string_view value)  // 글자 → JSON 문자열

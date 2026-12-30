@@ -56,7 +56,6 @@ export namespace LostArkMultiTool::Views
         void RequestRefresh(bool isAuto);
         void SetAutoRefresh(bool isEnabled);
         void FinishRefresh();   // 백그라운드 조회가 끝났을 때 (화면 스레드에서)
-        void HandleAPIKeyError(const std::string& message);
         void ShowAutoError(std::wstring_view title, const std::wstring& message);
 
         // ===== 계산 =====

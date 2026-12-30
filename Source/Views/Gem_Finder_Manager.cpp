@@ -2,7 +2,7 @@
 
 import std;
 import LostArkMultiTool.Core.APPConstants;
-import LostArkMultiTool.Core.APPExceptions;
+import LostArkMultiTool.Core.APIErrorNotice;   // 조회 오류 → 종류 · 안내 문구 · 키 재입력 질문 (탭 공용)
 import LostArkMultiTool.Core.BackgroundTask;
 import LostArkMultiTool.Core.GemDataRepository;
 import LostArkMultiTool.Core.GemPriceCache;   // 보석 최저가 공용 보관함
@@ -44,13 +44,10 @@ namespace LostArkMultiTool::Views
         constexpr std::wstring_view BACKGROUND_STATUS_FORMAT{ L"보석: 알림 보석은 {}초, 전체는 {}분마다 확인해요." };
 
         constexpr std::wstring_view NOTICE_TITLE{ L"알림" };
-        constexpr std::wstring_view ERROR_TITLE{ L"오류" };
         constexpr std::wstring_view LOAD_WARNING_TITLE{ L"저장 파일 안내" };   // 손상 복구 · 이전 위치 기록 가져오기
         constexpr std::wstring_view SAVE_ERROR_TITLE{ L"저장 오류" };
         constexpr std::wstring_view SAVE_ERROR_TEXT{ L"저장에 실패했어요.\n" };
         constexpr std::wstring_view PRICE_SAVE_ERROR_TEXT{ L"시세는 갱신됐지만 파일 저장에 실패했어요.\n" };
-        constexpr std::wstring_view RATE_LIMIT_TITLE{ L"호출 한도" };
-        constexpr std::wstring_view MAINTENANCE_TITLE{ L"API 서버 점검" };
         constexpr std::wstring_view AUTO_REFRESH_FAILED_TITLE{ L"시세 자동 갱신 실패" };
         constexpr std::wstring_view RATE_SHORTAGE_FORMAT{ L"남은 호출이 부족해서 잠시 쉬고 있어요.\n{} 이후 다시 시도해 주세요." };
         constexpr std::wstring_view EMPTY_TARGET_TEXT{ L"목표가를 입력해 주세요." };
@@ -284,7 +281,7 @@ namespace LostArkMultiTool::Views
         m_view->SetRefreshEnabled(true);
         const bool isAuto{ m_isRunningAuto };
         const std::int64_t now{ Core::LocalTime::GetUnixSeconds() };
-        std::optional<std::string> keyError;
+        std::optional<std::wstring> keyError;
 
         try
         {
@@ -308,26 +305,29 @@ namespace LostArkMultiTool::Views
                 if (!isAuto) m_context->m_notifier.ShowToast(std::wstring{ REFRESH_DONE_TEXT }, Core::NoticeKind::NOTICE_SUCCESS);   // 수동 갱신 완료 피드백
             }
         }
-        catch (const Core::APIKeyInvalidException& error)
-        {
-            SetAutoRefresh(false, false);   // 잘못된 키로 계속 재시도하지 않도록 중지 (켜 둔 설정은 유지 → 키를 바꾸면 다시 켜짐)
-            keyError = error.what();
-        }
-        catch (const Core::APIRateLimitException& error)
-        {
-            m_scheduler.PauseForRateLimit(m_context->m_marketAPI.GetRateLimit(), now);
-            if (!isAuto) m_context->m_notifier.ShowMessage(std::wstring{ RATE_LIMIT_TITLE }, ToWideMessage(error.what()), Core::NoticeKind::NOTICE_WARNING, nullptr);
-        }
-        catch (const Core::APIMaintenanceException& error)
-        {
-            m_scheduler.PauseForMaintenance(now);
-            if (isAuto) ShowAutoError(MAINTENANCE_TITLE, ToWideMessage(error.what()));
-            else m_context->m_notifier.ShowMessage(std::wstring{ MAINTENANCE_TITLE }, ToWideMessage(error.what()), Core::NoticeKind::NOTICE_INFO, nullptr);
-        }
         catch (const std::exception& error)
         {
-            if (isAuto) ShowAutoError(AUTO_REFRESH_FAILED_TITLE, ToWideMessage(error.what()));
-            else m_context->m_notifier.ShowMessage(std::wstring{ ERROR_TITLE }, ToWideMessage(error.what()), Core::NoticeKind::NOTICE_ERROR, nullptr);
+            const Core::APIErrorInfo info{ Core::DescribeAPIError(error) };   // 종류 · 제목 · 문구
+            switch (info.m_kind)
+            {
+                case Core::APIErrorKind::API_ERROR_KEY:
+                    SetAutoRefresh(false, false);   // 잘못된 키로 계속 재시도하지 않도록 중지 (켜 둔 설정은 유지 → 키를 바꾸면 다시 켜짐)
+                    keyError = info.m_message;
+                    break;
+                case Core::APIErrorKind::API_ERROR_RATE_LIMIT:
+                    m_scheduler.PauseForRateLimit(m_context->m_marketAPI.GetRateLimit(), now);
+                    if (!isAuto) Core::ShowAPIError(m_context->m_notifier, info);   // 자동 갱신은 알림 없이 상태 줄로만
+                    break;
+                case Core::APIErrorKind::API_ERROR_MAINTENANCE:
+                    m_scheduler.PauseForMaintenance(now);
+                    if (isAuto) ShowAutoError(info.m_title, info.m_message);
+                    else Core::ShowAPIError(m_context->m_notifier, info);
+                    break;
+                case Core::APIErrorKind::API_ERROR_OTHER:
+                    if (isAuto) ShowAutoError(AUTO_REFRESH_FAILED_TITLE, info.m_message);
+                    else Core::ShowAPIError(m_context->m_notifier, info);
+                    break;
+            }
         }
 
         RefreshView();
@@ -336,7 +336,7 @@ namespace LostArkMultiTool::Views
         if (keyError.has_value())
         {
             m_isFullRefreshPending = false;
-            HandleAPIKeyError(*keyError);
+            Core::AskAPIKeyAgain(*m_context, *keyError);
             return;
         }
 

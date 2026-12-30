@@ -104,6 +104,9 @@ namespace LostArkMultiTool::Core::SelfTest
             CheckGemPriceCache(reporter);                        // 보석 최저가 보관함
             CheckFormatVersion(reporter);                        // 저장 파일 형식 번호 (임시 폴더)
             CheckGoldText(reporter);                             // 골드 글자
+            CheckAPIErrorNotice(reporter);                       // 조회 오류 알림
+            CheckTextTools(reporter);                            // 공용 글자 도우미
+            CheckCommonHelpers(reporter);                        // JSON · 정렬 · 입력 글자
             CheckMovedTabLayouts(reporter);                      // 옮긴 탭 배치
             CheckSetupCardText(reporter);                        // 각인 · 아크 그리드 카드 글자 잘림
             CheckPolishCellText(reporter);                       // 장비 표 연마 칸 글자 잘림

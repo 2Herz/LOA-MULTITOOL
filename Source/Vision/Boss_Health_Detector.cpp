@@ -30,6 +30,116 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         constexpr double LINES_RIGHT_RATIO{ 0.645 };    // 줄 수 영역 오른쪽
         constexpr double LINES_HEIGHT_FACTOR{ 1.0 };    // 체력 글자 줄 위아래로 더 볼 높이 (줄 높이 배수)
         constexpr std::array<int, 3> LINES_OCR_SCALES{ 2, 3, 4 };   // 줄 수는 작아서 키워 읽음 (작은 그림은 배율에 따라 읽히다 말다 해서 차례로 시도)
+
+        // 숫자 뒤 막대 색 (흰 글자 · 검은 테두리를 뺀 픽셀 평균, 막대 픽셀이 없으면 nullopt)
+        [[nodiscard]] std::optional<std::array<std::uint8_t, 3>> ReadBarColor(const FrameImage& frame, const PixelRect& textBounds)   // 막대 색 평균
+        {
+            constexpr int TEXT_LEVEL{ 150 };                                    // 이 값 이상이면 흰 글자
+            constexpr int OUTLINE_LEVEL{ 60 };                                  // 이 값 미만이면 글자 테두리 · 그림자
+            constexpr int RGB_COUNT{ 3 };                                       // 채널 수
+            constexpr int CHANNEL_RED{ 2 };                                     // BGRA 빨강
+            constexpr int CHANNEL_GREEN{ 1 };                                   // BGRA 초록
+            constexpr int CHANNEL_BLUE{ 0 };                                    // BGRA 파랑
+            const PixelRect bounds = ClampRect(textBounds, frame.GetWidth(), frame.GetHeight());   // 숫자 줄
+            std::array<std::int64_t, RGB_COUNT> sum{};                          // 합
+            std::int64_t count = 0;                                             // 픽셀 수
+            const auto pixels = frame.GetPixels();                              // BGRA
+            for (int y = bounds.m_y; y < bounds.GetBottom(); ++y)
+                for (int x = bounds.m_x; x < bounds.GetRight(); ++x)
+                {
+                    const std::size_t offset = (static_cast<std::size_t>(y) * frame.GetWidth() + x) * FrameImage::BYTES_PER_PIXEL;
+                    const int red = pixels[offset + CHANNEL_RED];               // 빨강
+                    const int green = pixels[offset + CHANNEL_GREEN];           // 초록
+                    const int blue = pixels[offset + CHANNEL_BLUE];             // 파랑
+                    if (std::min({ red, green, blue }) >= TEXT_LEVEL || std::max({ red, green, blue }) < OUTLINE_LEVEL) continue;   // 글자 · 테두리
+                    sum[0] += red; sum[1] += green; sum[2] += blue;             // 막대 색
+                    ++count;
+                }
+            if (count == 0) return std::nullopt;                                // 막대 픽셀 없음
+            return std::array<std::uint8_t, RGB_COUNT>{ static_cast<std::uint8_t>(sum[0] / count),
+                static_cast<std::uint8_t>(sum[1] / count), static_cast<std::uint8_t>(sum[2] / count) };   // 평균
+        }
+
+        // 막대 색 열을 이웃 열 가운데 값으로 다듬기 (한두 열 튄 색만 사라짐)
+        void SmoothBarColumns(std::vector<BarColumn>& columns)   // 열 다듬기
+        {
+            const std::vector<BarColumn> raw = columns;           // 다듬기 전
+            const auto median = [&raw](std::size_t center, bool isTop, std::size_t channel) -> std::uint8_t   // 이웃 열 가운데 값
+                {
+                    std::array<std::uint8_t, MEDIAN_RADIUS * 2 + 1> values{};    // 이웃 값
+                    for (std::size_t offset = 0; offset < values.size(); ++offset)
+                    {
+                        const std::size_t index = std::clamp(center + offset, MEDIAN_RADIUS, raw.size() - 1 + MEDIAN_RADIUS) - MEDIAN_RADIUS;   // 끝은 끝 열로
+                        values[offset] = isTop ? raw[index].m_top[channel] : raw[index].m_bottom[channel];
+                    }
+                    std::ranges::nth_element(values, values.begin() + MEDIAN_RADIUS);  // 가운데 값
+                    return values[MEDIAN_RADIUS];
+                };
+            for (std::size_t column = 0; column < raw.size(); ++column)         // 열마다 (경계는 그대로 · 한두 열 튄 색만 사라짐)
+                for (std::size_t channel = 0; channel < raw[column].m_top.size(); ++channel)
+                {
+                    columns[column].m_top[channel] = median(column, true, channel);
+                    columns[column].m_bottom[channel] = median(column, false, channel);
+                }
+        }
+
+        // 숫자 바로 위 · 아래 막대 색 (열마다, 오버레이가 숫자 자리에 막대를 그대로 다시 그리게)
+        [[nodiscard]] std::vector<BarColumn> ReadBarColumns(const FrameImage& frame, const PixelRect& bounds)   // 열마다 막대 색 (bounds = 숫자 줄)
+        {
+            constexpr int CHANNEL_RED{ 2 };                                     // BGRA 빨강
+            constexpr int CHANNEL_GREEN{ 1 };                                   // BGRA 초록
+            constexpr int CHANNEL_BLUE{ 0 };                                    // BGRA 파랑
+            constexpr int TEXT_LEVEL{ 150 };                                    // 세 채널이 모두 이 이상이면 흰 글자 (막대가 아님)
+            constexpr int OUTLINE_LEVEL{ 60 };                                  // 세 채널이 모두 이 미만이면 글자 검은 테두리 · 그림자 (막대가 아님)
+            std::vector<BarColumn> columns;                                     // 열마다 위 · 아래 막대 색
+            const auto pixels = frame.GetPixels();                              // BGRA
+            const int topY = std::clamp(bounds.m_y - BossHealthDetector::SHADE_MARGIN, 0, frame.GetHeight() - 1);          // 숫자 바로 위 줄
+            const int bottomY = std::clamp(bounds.GetBottom() + BossHealthDetector::SHADE_MARGIN - 1, 0, frame.GetHeight() - 1);   // 숫자 바로 아래 줄
+            const auto readPixel = [&](int x, int y, const std::array<std::uint8_t, 3>& fallback) -> std::array<std::uint8_t, 3>   // 한 칸 (흰 글자가 걸리면 옆 열 색)
+                {
+                    const std::size_t at = (static_cast<std::size_t>(y) * frame.GetWidth() + x) * FrameImage::BYTES_PER_PIXEL;   // 위치
+                    const std::array<std::uint8_t, 3> color{ pixels[at + CHANNEL_RED], pixels[at + CHANNEL_GREEN], pixels[at + CHANNEL_BLUE] };   // R · G · B
+                    return std::ranges::min(color) >= TEXT_LEVEL || std::ranges::max(color) < OUTLINE_LEVEL ? fallback : color;   // 글자 · 테두리 조각이면 옆 열
+                };
+            BarColumn previous{};                                               // 옆 열 (처음엔 검정)
+            for (int x = bounds.m_x - BossHealthDetector::COLUMN_EXTRA; x < bounds.GetRight() + BossHealthDetector::COLUMN_EXTRA; ++x)   // 열마다
+            {
+                const int column = std::clamp(x, 0, frame.GetWidth() - 1);      // 프레임 안
+                previous = BarColumn{ readPixel(column, topY, previous.m_top), readPixel(column, bottomY, previous.m_bottom) };   // 위 · 아래
+                columns.push_back(previous);                      // 기록
+            }
+            SmoothBarColumns(columns);                                          // 다듬기
+            return columns;                                                     // 열 색
+        }
+
+        // 줄 수 영역(체력바 오른쪽)만 키워서 다시 읽기 (못 읽으면 nullopt)
+        [[nodiscard]] std::optional<int> ReadLinesAgain(const FrameImage& frame, const TextRecognizer& text, const PixelRect& textLine)   // 줄 수 다시 읽기 (textLine = 체력 글자 줄)
+        {
+            const int extra = static_cast<int>(textLine.m_height * LINES_HEIGHT_FACTOR);   // 위아래 여유
+            const int left = static_cast<int>(frame.GetWidth() * LINES_LEFT_RATIO);       // 왼쪽
+            const PixelRect linesArea = ClampRect(PixelRect{ left, textLine.m_y - extra,
+                static_cast<int>(frame.GetWidth() * LINES_RIGHT_RATIO) - left, textLine.m_height + extra * 2 }, frame.GetWidth(), frame.GetHeight());   // 줄 수 영역
+            const FrameImage linesMask = linesArea.m_width > 0 && linesArea.m_height > 0 ? BossHealthDetector::MakeTextMask(frame.Crop(linesArea)) : FrameImage{};   // 흰 글자만
+            for (int scale : LINES_OCR_SCALES)                                  // 배율마다 (읽히면 멈춤)
+            {
+                if (linesMask.IsEmpty()) break;                                 // 영역 없음
+                if (const auto linesText = text.Recognize(linesMask, scale))     // 키워서 OCR
+                {
+                    for (const TextLine& line : linesText->m_lines)             // 줄마다
+                    {
+                        for (std::wstring_view mark : LINE_MARKS)               // X 표시
+                        {
+                            const std::size_t markAt = line.m_text.find(mark);  // 표시 위치
+                            if (markAt == std::wstring::npos) continue;          // 없음
+                            const auto count = BossHealthDetector::ParseDigits(std::wstring_view{ line.m_text }.substr(markAt + mark.size()));   // 뒤 숫자
+                            if (count && *count > 0 && *count <= MAX_LINES) return static_cast<int>(*count);    // 줄 수
+                            break;                                              // 표시 하나만
+                        }
+                    }
+                }
+            }
+            return std::nullopt;                                                // 못 읽음
+        }
     }
 
     PixelRect BossHealthDetector::GetBarArea(int frameWidth, int frameHeight) noexcept
@@ -165,104 +275,12 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
             reading->m_textBounds->m_x += area.m_x - MASK_PADDING;
             reading->m_textBounds->m_y += area.m_y - MASK_PADDING;
         }
-        if (reading->m_textBounds)                                              // 숫자 뒤 막대 색 (흰 글자 · 검은 테두리를 뺀 픽셀 평균)
+        if (reading->m_textBounds)                                              // 숫자 자리의 막대 색
         {
-            constexpr int TEXT_LEVEL{ 150 };                                    // 이 값 이상이면 흰 글자
-            constexpr int OUTLINE_LEVEL{ 60 };                                  // 이 값 미만이면 글자 테두리 · 그림자
-            constexpr int RGB_COUNT{ 3 };                                       // 채널 수
-            constexpr int CHANNEL_RED{ 2 };                                     // BGRA 빨강
-            constexpr int CHANNEL_GREEN{ 1 };                                   // BGRA 초록
-            constexpr int CHANNEL_BLUE{ 0 };                                    // BGRA 파랑
-            const PixelRect bounds = ClampRect(*reading->m_textBounds, frame.GetWidth(), frame.GetHeight());   // 숫자 줄
-            std::array<std::int64_t, RGB_COUNT> sum{};                          // 합
-            std::int64_t count = 0;                                             // 픽셀 수
-            const auto pixels = frame.GetPixels();                              // BGRA
-            for (int y = bounds.m_y; y < bounds.GetBottom(); ++y)
-                for (int x = bounds.m_x; x < bounds.GetRight(); ++x)
-                {
-                    const std::size_t offset = (static_cast<std::size_t>(y) * frame.GetWidth() + x) * FrameImage::BYTES_PER_PIXEL;
-                    const int red = pixels[offset + CHANNEL_RED];               // 빨강
-                    const int green = pixels[offset + CHANNEL_GREEN];           // 초록
-                    const int blue = pixels[offset + CHANNEL_BLUE];             // 파랑
-                    if (std::min({ red, green, blue }) >= TEXT_LEVEL || std::max({ red, green, blue }) < OUTLINE_LEVEL) continue;   // 글자 · 테두리
-                    sum[0] += red; sum[1] += green; sum[2] += blue;             // 막대 색
-                    ++count;
-                }
-            if (count > 0)
-                reading->m_barColor = std::array<std::uint8_t, RGB_COUNT>{ static_cast<std::uint8_t>(sum[0] / count),
-                    static_cast<std::uint8_t>(sum[1] / count), static_cast<std::uint8_t>(sum[2] / count) };   // 평균
+            reading->m_barColor = ReadBarColor(frame, *reading->m_textBounds);  // 평균 색
+            reading->m_barColumns = ReadBarColumns(frame, *reading->m_textBounds);   // 열마다 위 · 아래 색
         }
-        if (reading->m_textBounds)                                              // 숫자 바로 위 · 아래 막대 색 (열마다, 오버레이가 숫자 자리에 막대를 그대로 다시 그리게)
-        {
-            constexpr int CHANNEL_RED{ 2 };                                     // BGRA 빨강
-            constexpr int CHANNEL_GREEN{ 1 };                                   // BGRA 초록
-            constexpr int CHANNEL_BLUE{ 0 };                                    // BGRA 파랑
-            constexpr int TEXT_LEVEL{ 150 };                                    // 세 채널이 모두 이 이상이면 흰 글자 (막대가 아님)
-            constexpr int OUTLINE_LEVEL{ 60 };                                  // 세 채널이 모두 이 미만이면 글자 검은 테두리 · 그림자 (막대가 아님)
-            const PixelRect& bounds = *reading->m_textBounds;                   // 숫자 줄
-            const auto pixels = frame.GetPixels();                              // BGRA
-            const int topY = std::clamp(bounds.m_y - SHADE_MARGIN, 0, frame.GetHeight() - 1);          // 숫자 바로 위 줄
-            const int bottomY = std::clamp(bounds.GetBottom() + SHADE_MARGIN - 1, 0, frame.GetHeight() - 1);   // 숫자 바로 아래 줄
-            const auto readPixel = [&](int x, int y, const std::array<std::uint8_t, 3>& fallback) -> std::array<std::uint8_t, 3>   // 한 칸 (흰 글자가 걸리면 옆 열 색)
-                {
-                    const std::size_t at = (static_cast<std::size_t>(y) * frame.GetWidth() + x) * FrameImage::BYTES_PER_PIXEL;   // 위치
-                    const std::array<std::uint8_t, 3> color{ pixels[at + CHANNEL_RED], pixels[at + CHANNEL_GREEN], pixels[at + CHANNEL_BLUE] };   // R · G · B
-                    return std::ranges::min(color) >= TEXT_LEVEL || std::ranges::max(color) < OUTLINE_LEVEL ? fallback : color;   // 글자 · 테두리 조각이면 옆 열
-                };
-            BarColumn previous{};                                               // 옆 열 (처음엔 검정)
-            for (int x = bounds.m_x - COLUMN_EXTRA; x < bounds.GetRight() + COLUMN_EXTRA; ++x)   // 열마다
-            {
-                const int column = std::clamp(x, 0, frame.GetWidth() - 1);      // 프레임 안
-                previous = BarColumn{ readPixel(column, topY, previous.m_top), readPixel(column, bottomY, previous.m_bottom) };   // 위 · 아래
-                reading->m_barColumns.push_back(previous);                      // 기록
-            }
-            const std::vector<BarColumn> raw = reading->m_barColumns;           // 다듬기 전
-            const auto median = [&raw](std::size_t center, bool isTop, std::size_t channel) -> std::uint8_t   // 이웃 열 가운데 값
-                {
-                    std::array<std::uint8_t, MEDIAN_RADIUS * 2 + 1> values{};    // 이웃 값
-                    for (std::size_t offset = 0; offset < values.size(); ++offset)
-                    {
-                        const std::size_t index = std::clamp(center + offset, MEDIAN_RADIUS, raw.size() - 1 + MEDIAN_RADIUS) - MEDIAN_RADIUS;   // 끝은 끝 열로
-                        values[offset] = isTop ? raw[index].m_top[channel] : raw[index].m_bottom[channel];
-                    }
-                    std::ranges::nth_element(values, values.begin() + MEDIAN_RADIUS);  // 가운데 값
-                    return values[MEDIAN_RADIUS];
-                };
-            for (std::size_t column = 0; column < raw.size(); ++column)         // 열마다 (경계는 그대로 · 한두 열 튄 색만 사라짐)
-                for (std::size_t channel = 0; channel < raw[column].m_top.size(); ++channel)
-                {
-                    reading->m_barColumns[column].m_top[channel] = median(column, true, channel);
-                    reading->m_barColumns[column].m_bottom[channel] = median(column, false, channel);
-                }
-        }
-        if (!reading->m_lines && reading->m_textBounds)                         // 줄 수를 못 읽음 → 오른쪽만 3배로 다시
-        {
-            const PixelRect& textLine = *reading->m_textBounds;                 // 체력 글자 줄
-            const int extra = static_cast<int>(textLine.m_height * LINES_HEIGHT_FACTOR);   // 위아래 여유
-            const int left = static_cast<int>(frame.GetWidth() * LINES_LEFT_RATIO);       // 왼쪽
-            const PixelRect linesArea = ClampRect(PixelRect{ left, textLine.m_y - extra,
-                static_cast<int>(frame.GetWidth() * LINES_RIGHT_RATIO) - left, textLine.m_height + extra * 2 }, frame.GetWidth(), frame.GetHeight());   // 줄 수 영역
-            const FrameImage linesMask = linesArea.m_width > 0 && linesArea.m_height > 0 ? MakeTextMask(frame.Crop(linesArea)) : FrameImage{};   // 흰 글자만
-            for (int scale : LINES_OCR_SCALES)                                  // 배율마다 (읽히면 멈춤)
-            {
-                if (linesMask.IsEmpty() || reading->m_lines) break;             // 영역 없음 · 이미 읽음
-                if (const auto linesText = text.Recognize(linesMask, scale))     // 키워서 OCR
-                {
-                    for (const TextLine& line : linesText->m_lines)             // 줄마다
-                    {
-                        for (std::wstring_view mark : LINE_MARKS)               // X 표시
-                        {
-                            const std::size_t markAt = line.m_text.find(mark);  // 표시 위치
-                            if (markAt == std::wstring::npos) continue;          // 없음
-                            const auto count = ParseDigits(std::wstring_view{ line.m_text }.substr(markAt + mark.size()));   // 뒤 숫자
-                            if (count && *count > 0 && *count <= MAX_LINES) reading->m_lines = static_cast<int>(*count);    // 줄 수
-                            break;                                              // 표시 하나만
-                        }
-                        if (reading->m_lines) break;                            // 찾음
-                    }
-                }
-            }
-        }
+        if (!reading->m_lines && reading->m_textBounds) reading->m_lines = ReadLinesAgain(frame, text, *reading->m_textBounds);   // 줄 수를 못 읽음 → 오른쪽만 키워서 다시
         return reading;                                                         // 체력 (+ 줄 수)
     }
 

@@ -8,17 +8,15 @@ import LostArkMultiTool.Views.Theme;  // 테마(색 · 글꼴 크기) 모듈 가
 import LostArkMultiTool.Views.UI.ComboBox;  // 선택 상자 부품 가져오기
 import LostArkMultiTool.Views.UI.Grid;  // 표 부품 가져오기
 import LostArkMultiTool.Views.UI.Label;  // 글자 상자 부품 가져오기
+import LostArkMultiTool.Views.ViewCommon;   // 열 번호 (화면 공용)
 
 namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 {
     namespace  // 파일 내부 전용 상수 · 보조 함수 영역 시작
     {
-        constexpr std::wstring_view GRADE_DEFAULT_HINT{ L"표에서 장비 행을 고르면 여기서 목표 등급을 정할 수 있어요. 등급을 올리는 비용은 골드당 순위에 넣지 않아요." };  // 행을 고르기 전 안내
+        using ViewCommon::ToColumn;           // 열 열거값 → 열 번호
 
-        [[nodiscard]] constexpr std::size_t ToGearColumn(CombatGearColumn column) noexcept  // 장비 열 → 열 번호 변환
-        {
-            return static_cast<std::size_t>(column);  // 열거형 값을 번호로 변환
-        }
+        constexpr std::wstring_view GRADE_DEFAULT_HINT{ L"표에서 장비 행을 고르면 여기서 목표 등급을 정할 수 있어요. 등급을 올리는 비용은 골드당 순위에 넣지 않아요." };  // 행을 고르기 전 안내
     }
 
     void CombatSimulatorView::SetOnGearGradeSelected(std::function<void(std::size_t row, std::size_t gradeIndex)> onGearGradeSelected)  // 장비 목표 등급 선택 알림 연결
@@ -54,9 +52,9 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             const CombatGearRow& gear{ rows[row] };  // 이번 행의 장비
             const auto setCell{ [this, row](CombatGearColumn column, const std::wstring& text, const UI::GridCellStyle& style, bool isEditable)  // 칸 하나를 채우는 람다
             {
-                m_gearGrid.SetCellText(row, ToGearColumn(column), text);  // 칸 글자 설정
-                m_gearGrid.SetCellStyle(row, ToGearColumn(column), style);  // 칸 모양 설정
-                m_gearGrid.SetCellEditable(row, ToGearColumn(column), isEditable);  // 칸 편집 가능 여부 설정
+                m_gearGrid.SetCellText(row, ToColumn(column), text);  // 칸 글자 설정
+                m_gearGrid.SetCellStyle(row, ToColumn(column), style);  // 칸 모양 설정
+                m_gearGrid.SetCellEditable(row, ToColumn(column), isEditable);  // 칸 편집 가능 여부 설정
             } };
 
             const auto makeTargetStyle{ [](bool hasChange)  // 목표 칸 모양 (바뀌었으면 강조색 · 굵게)
@@ -70,7 +68,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             setCell(CombatGearColumn::COLUMN_CURRENT_ADVANCED, gear.m_currentAdvanced, readonlyStyle, false);  // 2부 현재 위상 칸
             setCell(CombatGearColumn::COLUMN_TARGET_ENHANCEMENT, gear.m_targetEnhancement, gear.m_isTargetEditable ? makeTargetStyle(gear.m_hasChange) : lockedStyle, gear.m_isTargetEditable);  // 2부 목표 칸 (위 8행 = 재련, 마력 주입 부위 = 위상)
             setCell(CombatGearColumn::COLUMN_TARGET_ADVANCED, gear.m_targetAdvanced, gear.m_isTargetAdvancedEditable ? makeTargetStyle(gear.m_hasAdvancedChange) : readonlyStyle, gear.m_isTargetAdvancedEditable);  // 2부 목표 연마 칸 (잠긴 부위는 읽기 전용 모양)
-            m_gearGrid.SetCellEditText(row, ToGearColumn(CombatGearColumn::COLUMN_TARGET_ADVANCED), gear.m_targetAdvancedEdit);  // 편집할 때는 목표 숫자만 ("3 → 5" 칸 → "5")
+            m_gearGrid.SetCellEditText(row, ToColumn(CombatGearColumn::COLUMN_TARGET_ADVANCED), gear.m_targetAdvancedEdit);  // 편집할 때는 목표 숫자만 ("3 → 5" 칸 → "5")
         }
         SyncGearGrade();  // 고른 행의 선택지 · 안내도 새 내용으로
     }

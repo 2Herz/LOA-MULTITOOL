@@ -21,7 +21,8 @@ import sys
 # ===== 경로 =====
 PROJECT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # tools 폴더의 상위 = 프로젝트 폴더
 DEFAULT_INPUT = os.path.join(PROJECT_DIR, 'data', 'CombatCoefficients.json')
-DEFAULT_OUTPUT = os.path.join(PROJECT_DIR, 'Source', 'Models', 'Combat_Coefficient_Data.cpp')
+# v1.27.0부터 앱이 1부 계수 표를 쓰지 않음 → 소스를 덮어쓰지 않게 빌드 폴더에 만듦 (옛 자료 확인용)
+DEFAULT_OUTPUT = os.path.join(PROJECT_DIR, 'x64', 'Combat_Coefficient_Data_Phase1.cpp')
 DEFAULT_CSV = os.path.join(os.path.expanduser('~'), 'Desktop', '장비', '장비데이터', '장비_재련정보.csv')
 
 # ===== 장비 재련 정보 CSV =====

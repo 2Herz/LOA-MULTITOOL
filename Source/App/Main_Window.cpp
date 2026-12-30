@@ -23,7 +23,7 @@ import LostArkMultiTool.Core.Renderer;
 import LostArkMultiTool.Views.MainWindowClipboard;   // 클립보드 읽기 · 쓰기
 import LostArkMultiTool.Views.MainWindowIME;         // 한글 입력기(IME) 조합 · 위치
 import LostArkMultiTool.Views.MainWindowIcon;        // 프로그램 아이콘 (창 · 트레이 · 메뉴 로고)
-import LostArkMultiTool.Views.MainWindowInput;       // 가상 키 · 마우스 좌표 변환
+import LostArkMultiTool.Views.MainWindowInput;       // 가상 키 변환 · 마우스 메시지 처리
 import LostArkMultiTool.Views.MainWindowTray;        // 트레이 아이콘 · 풍선 알림 · 메뉴
 
 // Win32 메인 창: 창 만들기 · 메시지 루프 · 메시지 처리(입력 → 화면 코드) · Core::Platform 연결
@@ -47,9 +47,6 @@ namespace LostArkMultiTool::Views
         constexpr int EXIT_CODE_ERROR{ 1 };
 
         // ===== 입력 =====
-        constexpr int SINGLE_CLICK_COUNT{ 1 };
-        constexpr int DOUBLE_CLICK_COUNT{ 2 };
-        constexpr float WHEEL_NOTCH{ static_cast<float>(WHEEL_DELTA) };   // 휠 한 칸 = 120
         constexpr wchar_t FIRST_PRINTABLE_CHARACTER{ L' ' };             // 0x20 미만은 제어 문자 (Ctrl+A = 0x01, Backspace = 0x08 등)
         constexpr wchar_t DELETE_CHARACTER{ 0x7F };                       // Ctrl+Backspace가 만드는 제어 문자
 
@@ -69,9 +66,7 @@ namespace LostArkMultiTool::Views
             return static_cast<int>(std::lround(static_cast<float>(dip) * dpi / DEFAULT_DPI));
         }
 
-        // 마우스 좌표 · 가상 키 변환 (Main_Window_Input.cpp, 아래 메시지 처리에서 이름 그대로 씀)
-        using MainWindowInput::GetMouseX;
-        using MainWindowInput::GetMouseY;
+        // 가상 키 변환 (Main_Window_Input.cpp, 아래 메시지 처리에서 이름 그대로 씀)
         using MainWindowInput::TranslateKey;
 
         // ===== RAII 도우미 (얻은 자원은 범위를 벗어나면 자동으로 돌려줌) =====
@@ -137,14 +132,16 @@ namespace LostArkMultiTool::Views
         static LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
         LRESULT HandleMessage(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
 
+        // 메시지 종류별 처리 (처리했으면 반환값, 아니면 값 없음 → HandleMessage가 DefWindowProcW 호출)
+        [[nodiscard]] std::optional<LRESULT> HandleWindowMessage(HWND window, UINT message, WPARAM wParam, LPARAM lParam);     // 크기 · 트레이 · 배율 · 커서 · 닫기
+        [[nodiscard]] std::optional<LRESULT> HandleMouseMessage(HWND window, UINT message, WPARAM wParam, LPARAM lParam);      // 마우스
+        [[nodiscard]] std::optional<LRESULT> HandleKeyboardMessage(HWND window, UINT message, WPARAM wParam, LPARAM lParam);   // 키 · 글자 · 한글 조합
+
         void Emit(const Core::InputEvent& event);
-        void EmitMouseButton(LPARAM lParam, Core::MouseButton button, bool isPressed, int clickCount);
         void HandleComposition(LPARAM flags);
 
-        [[nodiscard]] float ToDIP(int pixels) const noexcept;
         [[nodiscard]] LONG ToPixels(float dip) const noexcept;
         void RethrowPendingException();
-        void TrackMouseLeave();
 
         // ===== 트레이 (등록 · 풍선 · 메뉴는 MainWindowTray) =====
         void AddTrayIcon();
@@ -159,11 +156,8 @@ namespace LostArkMultiTool::Views
         HWND m_handle{};
         float m_dpi{ DEFAULT_DPI };
         bool m_isMinimized{};
-        bool m_isTrackingMouse{};
-        bool m_isLeftButtonDown{};
         bool m_isIMEEnabled{ true };             // 창을 만들면 기본으로 켜져 있음 → 생성 직후 끔
-        float m_lastMouseX{};
-        float m_lastMouseY{};
+        MainWindowInput::MouseMessageHandler m_mouse;   // 마우스 메시지 처리 (누름 · 나감 추적 · 마지막 좌표)
         int m_exitCode{ EXIT_CODE_NORMAL };
         Core::CursorShape m_cursor{ Core::CursorShape::CURSOR_ARROW };
         std::array<HCURSOR, CURSOR_SHAPE_COUNT> m_cursors{};   // 시스템 공용 커서 (해제할 필요 없음)
@@ -458,6 +452,16 @@ namespace LostArkMultiTool::Views
             return 0;
         }
 
+        // 종류별로 처리하고, 어느 쪽도 처리하지 않았으면 기본 처리 (메시지 종류가 서로 겹치지 않아 순서는 결과에 영향 없음)
+        if (const std::optional<LRESULT> result{ HandleWindowMessage(window, message, wParam, lParam) }; result.has_value()) return *result;     // 크기 · 트레이 · 배율 · 커서 · 닫기
+        if (const std::optional<LRESULT> result{ HandleMouseMessage(window, message, wParam, lParam) }; result.has_value()) return *result;      // 마우스
+        if (const std::optional<LRESULT> result{ HandleKeyboardMessage(window, message, wParam, lParam) }; result.has_value()) return *result;   // 키 · 글자 · 한글 조합
+        return ::DefWindowProcW(window, message, wParam, lParam);
+    }
+
+    // 창 상태: 크기 · 트레이 · 배율 · 최소 크기 · 커서 · 배경 · 닫기 (값이 없으면 기본 처리)
+    std::optional<LRESULT> MainWindow::Impl::HandleWindowMessage(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
+    {
         switch (message)
         {
             case WM_SIZE:
@@ -506,63 +510,37 @@ namespace LostArkMultiTool::Views
                 }
                 break;
 
-            case WM_MOUSEMOVE:
-                TrackMouseLeave();
-                m_lastMouseX = ToDIP(GetMouseX(lParam));
-                m_lastMouseY = ToDIP(GetMouseY(lParam));
-                Emit(Core::MouseMoveEvent{ m_lastMouseX, m_lastMouseY });
+            case WM_ERASEBKGND:
+                return 1;   // 배경은 DX11이 그리므로 지우지 않음 (깜빡임 방지)
+
+            case WM_DESTROY:
+                RemoveTrayIcon();
+                ::PostQuitMessage(EXIT_CODE_NORMAL);
                 return 0;
 
-            case WM_MOUSELEAVE:
-                m_isTrackingMouse = false;
-                Emit(Core::MouseLeaveEvent{});
-                return 0;
+            case WM_NCDESTROY:
+                // 창이 완전히 사라짐 → 소멸자에서 다시 없애지 않도록 연결을 끊음
+                ::SetWindowLongPtrW(window, GWLP_USERDATA, 0);
+                m_handle = nullptr;
+                break;
 
-            case WM_LBUTTONDOWN:
-            case WM_LBUTTONDBLCLK:
-                // 누른 채 창 밖으로 끌어도 뗄 때까지 메시지를 받도록 마우스를 붙잡음 (입력칸 드래그 선택 등)
-                m_isLeftButtonDown = true;
-                ::SetCapture(window);
-                EmitMouseButton(lParam, Core::MouseButton::MOUSE_BUTTON_LEFT, true,
-                    message == WM_LBUTTONDBLCLK ? DOUBLE_CLICK_COUNT : SINGLE_CLICK_COUNT);
-                return 0;
+            default:
+                break;
+        }
+        return std::nullopt;   // 기본 처리(DefWindowProcW)로 넘김
+    }
 
-            case WM_LBUTTONUP:
-                if (m_isLeftButtonDown)
-                {
-                    m_isLeftButtonDown = false;   // ReleaseCapture가 부르는 WM_CAPTURECHANGED에서 한 번 더 보내지 않게 먼저 내림
-                    EmitMouseButton(lParam, Core::MouseButton::MOUSE_BUTTON_LEFT, false, SINGLE_CLICK_COUNT);
-                }
-                ::ReleaseCapture();
-                return 0;
+    // 마우스: 이동 · 버튼 · 휠 (상태와 처리는 Main_Window_Input.cpp, 값이 없으면 기본 처리)
+    std::optional<LRESULT> MainWindow::Impl::HandleMouseMessage(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
+    {
+        return m_mouse.Handle(window, message, wParam, lParam, m_dpi, [this](const Core::InputEvent& event) { Emit(event); });   // 만든 입력은 화면으로 보냄
+    }
 
-            case WM_CAPTURECHANGED:
-                // 누른 상태에서 다른 창이 마우스를 가져감 (Alt+Tab 등) → 누름 상태가 남지 않게 뗀 것으로 처리
-                if (m_isLeftButtonDown && reinterpret_cast<HWND>(lParam) != window)
-                {
-                    m_isLeftButtonDown = false;
-                    Emit(Core::MouseButtonEvent{ m_lastMouseX, m_lastMouseY, Core::MouseButton::MOUSE_BUTTON_LEFT, false, SINGLE_CLICK_COUNT });
-                }
-                return 0;
-
-            case WM_RBUTTONDOWN:
-                EmitMouseButton(lParam, Core::MouseButton::MOUSE_BUTTON_RIGHT, true, SINGLE_CLICK_COUNT);
-                return 0;
-
-            case WM_RBUTTONUP:
-                EmitMouseButton(lParam, Core::MouseButton::MOUSE_BUTTON_RIGHT, false, SINGLE_CLICK_COUNT);
-                return 0;
-
-            case WM_MOUSEWHEEL:
-            {
-                // 휠 메시지의 좌표는 화면 기준 → 창 안쪽 기준으로 바꿈
-                POINT point{ GetMouseX(lParam), GetMouseY(lParam) };
-                ::ScreenToClient(window, &point);
-                const float notches{ static_cast<float>(GET_WHEEL_DELTA_WPARAM(wParam)) / WHEEL_NOTCH };
-                Emit(Core::MouseWheelEvent{ ToDIP(point.x), ToDIP(point.y), notches });
-                return 0;
-            }
-
+    // 키보드: 키 · 글자 · 한글 조합(IME) (값이 없으면 기본 처리)
+    std::optional<LRESULT> MainWindow::Impl::HandleKeyboardMessage(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
+    {
+        switch (message)
+        {
             case WM_KEYDOWN:
             {
                 const Core::Key key{ TranslateKey(wParam) };
@@ -582,7 +560,7 @@ namespace LostArkMultiTool::Views
                     Emit(Core::KeyEvent{ key, ::GetKeyState(VK_CONTROL) < 0, ::GetKeyState(VK_SHIFT) < 0, true });   // Alt 눌림
                     return 0;
                 }
-                return ::DefWindowProcW(window, message, wParam, lParam);   // 시스템 메뉴 · Alt+F4
+                break;   // 시스템 메뉴 · Alt+F4 (기본 처리)
             }
 
             case WM_CHAR:
@@ -612,24 +590,10 @@ namespace LostArkMultiTool::Views
                 Emit(Core::CompositionEvent{});
                 return 0;
 
-            case WM_ERASEBKGND:
-                return 1;   // 배경은 DX11이 그리므로 지우지 않음 (깜빡임 방지)
-
-            case WM_DESTROY:
-                RemoveTrayIcon();
-                ::PostQuitMessage(EXIT_CODE_NORMAL);
-                return 0;
-
-            case WM_NCDESTROY:
-                // 창이 완전히 사라짐 → 소멸자에서 다시 없애지 않도록 연결을 끊음
-                ::SetWindowLongPtrW(window, GWLP_USERDATA, 0);
-                m_handle = nullptr;
-                break;
-
             default:
                 break;
         }
-        return ::DefWindowProcW(window, message, wParam, lParam);
+        return std::nullopt;   // 기본 처리(DefWindowProcW)로 넘김
     }
 
     void MainWindow::Impl::Emit(const Core::InputEvent& event)
@@ -637,23 +601,11 @@ namespace LostArkMultiTool::Views
         m_handler.OnInput(event);
     }
 
-    void MainWindow::Impl::EmitMouseButton(LPARAM lParam, Core::MouseButton button, bool isPressed, int clickCount)
-    {
-        m_lastMouseX = ToDIP(GetMouseX(lParam));
-        m_lastMouseY = ToDIP(GetMouseY(lParam));
-        Emit(Core::MouseButtonEvent{ m_lastMouseX, m_lastMouseY, button, isPressed, clickCount });
-    }
-
     // 한글 조합: 확정된 글자 → TextInputEvent, 조합 중인 글자 → CompositionEvent
     // (다음 글자를 치기 시작하면 "확정 + 새 조합"이 메시지 하나로 함께 옴 → 확정을 먼저 보냄, 읽기는 Main_Window_IME.cpp)
     void MainWindow::Impl::HandleComposition(LPARAM flags)
     {
         MainWindowIME::ReadComposition(m_handle, flags, [this](const Core::InputEvent& event) { Emit(event); });   // 읽은 순서대로 화면으로 보냄
-    }
-
-    float MainWindow::Impl::ToDIP(int pixels) const noexcept
-    {
-        return static_cast<float>(pixels) * DEFAULT_DPI / m_dpi;
     }
 
     LONG MainWindow::Impl::ToPixels(float dip) const noexcept
@@ -664,18 +616,6 @@ namespace LostArkMultiTool::Views
     void MainWindow::Impl::RethrowPendingException()
     {
         if (m_pendingException) std::rethrow_exception(std::exchange(m_pendingException, nullptr));
-    }
-
-    // 마우스가 창 밖으로 나갈 때 WM_MOUSELEAVE를 한 번 받도록 등록 (탭 · 버튼 강조 해제용)
-    void MainWindow::Impl::TrackMouseLeave()
-    {
-        if (m_isTrackingMouse) return;
-
-        TRACKMOUSEEVENT trackInfo{};
-        trackInfo.cbSize = sizeof(TRACKMOUSEEVENT);
-        trackInfo.dwFlags = TME_LEAVE;
-        trackInfo.hwndTrack = m_handle;
-        m_isTrackingMouse = (::TrackMouseEvent(&trackInfo) != FALSE);
     }
 
     // ===== 공개 인터페이스 (구현은 Impl에 위임) =====

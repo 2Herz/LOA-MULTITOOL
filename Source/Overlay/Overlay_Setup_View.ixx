@@ -12,6 +12,13 @@ import LostArkMultiTool.Views.UI.CheckBox;  // 체크 상자 부품 가져오기
 import LostArkMultiTool.Views.UI.ComboBox;  // 펼침 목록 부품 가져오기
 import LostArkMultiTool.Views.UI.Slider;  // 값 막대 부품 가져오기
 
+// 두 구현 파일(Overlay_Setup_View.cpp · Overlay_Setup_View_Display.cpp)이 함께 쓰는 글자 (내보내지 않음 → 이 모듈 안에서만 보임)
+namespace LostArkMultiTool::Views::OverlaySetupText
+{
+    inline constexpr std::wstring_view NONE_TEXT{ L"-" };                      // 값이 없음
+    inline constexpr std::wstring_view SHORTCUT_EDIT_KEY{ L"Ctrl+Shift+I" };   // 조작 모드 (단축키 카드 · KPI에 보임)
+}
+
 // 오버레이 · 인식 설정 탭 화면 (세 쪽)
 // - 현재 캐릭터: 자동 인식 켜기 · 현재 캐릭터 정보 · 직접 고르기 · 정보 갱신 · 기억한 이름표/글자 초기화
 // - UI 구성: 오버레이 켜기 · 잠금/편집(조작 모드) · 패널 바탕 진하기 · 요소별 표시 · 투명도 · 기본 위치로

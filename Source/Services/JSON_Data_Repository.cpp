@@ -7,6 +7,7 @@ import LostArkMultiTool.Models.Character;
 import LostArkMultiTool.Models.ItemData;
 import LostArkMultiTool.Models.UserData;
 import LostArkMultiTool.Services.JSONFileStore;
+import LostArkMultiTool.Services.JSONHelper;   // 구조 확인 · 숫자 읽기 도우미 (저장소 공용)
 import LostArkMultiTool.Services.JSONValue;
 
 namespace LostArkMultiTool::Services
@@ -25,39 +26,14 @@ namespace LostArkMultiTool::Services
         constexpr std::string_view KEY_PREVIOUS_BOTTOM_QTY{ "PrevBottomQty" };
 
         constexpr std::string_view STRUCTURE_ERROR_MESSAGE{ "저장 파일 구조가 올바르지 않습니다." };
+        constexpr JSONStrictReader READER{ STRUCTURE_ERROR_MESSAGE };   // 구조가 어긋나면 위 문구로 예외
 
         // ===== 읽기: JSONValue 트리 → 모델 (구조가 어긋나면 예외 → JSONFileStore가 손상으로 처리) =====
-        [[noreturn]] void ThrowStructureError()
-        {
-            throw std::runtime_error{ std::string{ STRUCTURE_ERROR_MESSAGE } };
-        }
-
-        // 없는 키도 FindMember가 null을 돌려주므로 "없음"과 "null"은 같은 취급 (원본 C# 기본값과 같음)
-        bool IsNullOrMissing(const JSONValue& value) noexcept
-        {
-            return value.GetType() == JSONType::NULL_VALUE;
-        }
-
-        void RequireType(const JSONValue& value, JSONType expected)
-        {
-            if (value.GetType() != expected) ThrowStructureError();
-        }
-
-        // 숫자 멤버 읽기 (없거나 null이면 기본값, 숫자가 아니면 구조 오류)
-        double ReadNumberMember(const JSONValue& object, std::string_view key, double fallback)
-        {
-            const JSONValue& value{ object.FindMember(key) };
-            if (IsNullOrMissing(value)) return fallback;
-
-            RequireType(value, JSONType::NUMBER_VALUE);
-            return value.GetNumber();
-        }
-
         std::optional<std::string> ReadNullableString(const JSONValue& value)
         {
             if (IsNullOrMissing(value)) return std::nullopt;
 
-            RequireType(value, JSONType::STRING_VALUE);
+            READER.RequireType(value, JSONType::STRING_VALUE);
             return value.GetString();
         }
 
@@ -66,13 +42,13 @@ namespace LostArkMultiTool::Services
             Models::ItemData item;
             if (IsNullOrMissing(itemValue)) return item;   // null 재료는 빈 값 (원본 EnsureMaterials와 같은 결과)
 
-            RequireType(itemValue, JSONType::OBJECT_VALUE);
-            item.SetTopQty(ReadNumberMember(itemValue, KEY_TOP_QTY, item.GetTopQty()));
-            item.SetBottomQty(ReadNumberMember(itemValue, KEY_BOTTOM_QTY, item.GetBottomQty()));
+            READER.RequireType(itemValue, JSONType::OBJECT_VALUE);
+            item.SetTopQty(READER.ReadNumber(itemValue, KEY_TOP_QTY, item.GetTopQty()));
+            item.SetBottomQty(READER.ReadNumber(itemValue, KEY_BOTTOM_QTY, item.GetBottomQty()));
 
             // 직전 수량이 없는 옛 파일은 지금 수량 그대로 (증감 0으로 시작)
-            item.SetPreviousTopQty(ReadNumberMember(itemValue, KEY_PREVIOUS_TOP_QTY, item.GetTopQty()));
-            item.SetPreviousBottomQty(ReadNumberMember(itemValue, KEY_PREVIOUS_BOTTOM_QTY, item.GetBottomQty()));
+            item.SetPreviousTopQty(READER.ReadNumber(itemValue, KEY_PREVIOUS_TOP_QTY, item.GetTopQty()));
+            item.SetPreviousBottomQty(READER.ReadNumber(itemValue, KEY_PREVIOUS_BOTTOM_QTY, item.GetBottomQty()));
             return item;
         }
 
@@ -93,7 +69,7 @@ namespace LostArkMultiTool::Services
             std::unordered_map<std::string, Models::ItemData> materials;
             if (IsNullOrMissing(materialsValue)) return materials;
 
-            RequireType(materialsValue, JSONType::OBJECT_VALUE);
+            READER.RequireType(materialsValue, JSONType::OBJECT_VALUE);
             for (const auto& [key, value] : std::views::zip(materialsValue.GetKeys(), materialsValue.GetValues()))
             {
                 Models::ItemData item{ ReadItem(value) };                                                     // 저장된 그대로 읽기
@@ -109,9 +85,9 @@ namespace LostArkMultiTool::Services
             Models::Character character;   // 생성자가 전체 재료 키를 채움
             if (IsNullOrMissing(characterValue)) return character;   // null 캐릭터는 새 캐릭터로 (원본과 같음)
 
-            RequireType(characterValue, JSONType::OBJECT_VALUE);
+            READER.RequireType(characterValue, JSONType::OBJECT_VALUE);
             character.SetClassName(ReadNullableString(characterValue.FindMember(KEY_CLASS_NAME)));
-            character.SetItemLevel(ReadNumberMember(characterValue, KEY_ITEM_LEVEL, character.GetItemLevel()));
+            character.SetItemLevel(READER.ReadNumber(characterValue, KEY_ITEM_LEVEL, character.GetItemLevel()));
             character.SetMaterials(ReadMaterials(characterValue.FindMember(KEY_MATERIALS)));   // 빠진 재료 키는 SetMaterials가 채움
             return character;
         }
@@ -217,13 +193,13 @@ namespace LostArkMultiTool::Services
     // 루트 JSON → 모델 (예전 익명 네임스페이스 함수 그대로 옮김, 동작 같음 / 구조가 어긋나면 예외 → JSONFileStore가 손상으로 처리)
     Models::UserData JSONDataRepository::ReadUserData(const JSONValue& root)
     {
-        RequireType(root, JSONType::OBJECT_VALUE);   // 루트는 객체여야 함
+        READER.RequireType(root, JSONType::OBJECT_VALUE);   // 루트는 객체여야 함
 
         std::unordered_map<std::string, Models::Character> characters;     // 이름 → 캐릭터
         const JSONValue& charactersValue{ root.FindMember(KEY_CHARACTERS) };   // "Characters" 묶음
         if (!IsNullOrMissing(charactersValue))                              // 있으면 읽음 (없거나 null이면 빈 목록)
         {
-            RequireType(charactersValue, JSONType::OBJECT_VALUE);           // 캐릭터 묶음은 객체
+            READER.RequireType(charactersValue, JSONType::OBJECT_VALUE);           // 캐릭터 묶음은 객체
             for (const auto& [name, value] : std::views::zip(charactersValue.GetKeys(), charactersValue.GetValues()))   // 캐릭터마다
             {
                 characters.insert_or_assign(name, ReadCharacter(value));     // 캐릭터 읽기 (재료 키 포함)
@@ -234,10 +210,10 @@ namespace LostArkMultiTool::Services
         const JSONValue& historyValue{ root.FindMember(KEY_HISTORY) };      // "History" 묶음
         if (!IsNullOrMissing(historyValue))                                 // 있으면 읽음
         {
-            RequireType(historyValue, JSONType::OBJECT_VALUE);              // 기록 묶음은 객체
+            READER.RequireType(historyValue, JSONType::OBJECT_VALUE);              // 기록 묶음은 객체
             for (const auto& [date, value] : std::views::zip(historyValue.GetKeys(), historyValue.GetValues()))   // 날짜마다
             {
-                RequireType(value, JSONType::NUMBER_VALUE);                 // 자산은 숫자
+                READER.RequireType(value, JSONType::NUMBER_VALUE);                 // 자산은 숫자
                 history.insert_or_assign(date, value.GetNumber());          // 기록 저장
             }
         }

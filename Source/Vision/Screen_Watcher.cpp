@@ -83,6 +83,22 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         constexpr std::string_view UNSUPPORTED_TEXT{ "이 윈도우는 창 캡처를 지원하지 않아요 (윈도우 10 1903 이상 필요)" };   // 미지원 안내
         constexpr std::string_view NO_OCR_TEXT{ "윈도우 한국어 OCR이 없어요 (설정 → 시간 및 언어 → 언어에서 한국어 설치)" };   // OCR 없음 안내
         constexpr std::string_view NO_FRAME_TEXT{ "게임 화면을 받지 못했어요 (최소화돼 있거나 화면이 멈춰 있어요)" };          // 한 장 캡처 실패 안내
+
+        // 읽은 캐릭터 → 알릴 결과 (이름을 찾았으면 이름 · 찾은 곳 · 레벨까지 채움)
+        [[nodiscard]] ScanResult MakeResult(const CharacterReading& reading)   // 결과 만들기
+        {
+            ScanResult result;                                            // 결과
+            result.m_capturedAt = std::chrono::system_clock::now();       // 시각
+            if (reading.m_signal == CharacterSignal::SIGNAL_NAME)                                                      // 이름을 찾았으면 내용 채우기
+            {
+                result.m_screenName = std::string{ CharacterDetector::SCREEN_NAME };        // 캐릭터
+                result.m_characterName = Core::TextEncoding::WideToUTF8(reading.m_name);    // 이름 (UTF-8)
+                result.m_values.push_back(ScanValue{ std::string{ CharacterDetector::SOURCE_VALUE_KEY }, static_cast<std::int64_t>(reading.m_source) });   // 찾은 곳
+                if (reading.m_itemLevel) result.m_values.push_back(ScanValue{ std::string{ CharacterDetector::ITEM_LEVEL_VALUE_KEY },   // 레벨을 읽었으면 값 추가
+                    std::llround(*reading.m_itemLevel * CharacterDetector::ITEM_LEVEL_SCALE) });     // 정보 창 아이템 레벨 (× 100)
+            }
+            return result;                                                         // 결과
+        }
     }
 
     // ===== ScanResult =====
@@ -173,16 +189,7 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         const CharacterReading reading = detector.Detect(frame, text, isFullScanAllowed, isVerifyRequired);   // 로딩 · 이름표 (+ 가끔 화면 전체)
         const bool isName = reading.m_signal == CharacterSignal::SIGNAL_NAME;                          // 이름을 찾음
         const bool isInfo = isName && reading.m_source == CharacterSource::SOURCE_INFO_WINDOW;         // 정보 창에서 찾음
-        ScanResult characterResult;                                            // 결과
-        characterResult.m_capturedAt = std::chrono::system_clock::now();       // 시각
-        if (isName)                                                            // 이름을 찾았으면 내용 채우기
-        {
-            characterResult.m_screenName = std::string{ CharacterDetector::SCREEN_NAME };        // 캐릭터
-            characterResult.m_characterName = Core::TextEncoding::WideToUTF8(reading.m_name);    // 이름 (UTF-8)
-            characterResult.m_values.push_back(ScanValue{ std::string{ CharacterDetector::SOURCE_VALUE_KEY }, static_cast<std::int64_t>(reading.m_source) });   // 찾은 곳
-            if (reading.m_itemLevel) characterResult.m_values.push_back(ScanValue{ std::string{ CharacterDetector::ITEM_LEVEL_VALUE_KEY },   // 레벨을 읽었으면 값 추가
-                std::llround(*reading.m_itemLevel * CharacterDetector::ITEM_LEVEL_SCALE) });     // 정보 창 아이템 레벨 (× 100)
-        }
+        ScanResult characterResult = MakeResult(reading);                      // 결과 (이름을 찾았으면 내용까지)
         const bool isKnownName = isName && characterResult.m_characterName == m_lastName;        // 이미 확정한 캐릭터
         const bool isInfoRepeated = m_lastInfo && isKnownName && (!reading.m_itemLevel || m_lastInfo->HasSameContent(characterResult));   // 이미 반영한 정보 창 내용 (레벨을 못 읽은 것도 새 내용 아님)
         const bool isInfoNew = isInfo && !isInfoRepeated;                      // 새 캐릭터 · 새 레벨 → 바로 한 번 더 읽어 확정
@@ -198,37 +205,8 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
                 m_isScreenChecked = true;                                // 확인함 → 이제 이름표 이름을 바로 씀
             }
         }
-        if (reading.m_signal == CharacterSignal::SIGNAL_LOADING)       // 로딩 화면 → 캐릭터가 바뀌었을 수 있음
-        {
-            m_nextScan = now + CHARACTER_LOADING_INTERVAL;// 로딩 중엔 자주 확인
-            m_confirmer = ScanConfirmer{};                      // 확정 기록 지움 (로딩 뒤 같은 캐릭터도 다시 확정)
-            m_lastName.clear();                                 // 확정 이름도 지움
-            m_arbiter.Reset();                                  // 우선순위도 처음부터
-            m_lastInfo.reset();                                 // 정보 창 내용도 지움
-            m_isLobby = false;                                           // 로딩 = 선택 화면에서 접속함 (또는 지역 이동)
-            m_isScreenChecked = false;                                   // 로딩 뒤 첫 화면 전체 OCR까지 이름표 이름 보류
-            if (!m_wasLoading)                                           // 이번 로딩에서 처음 봄
-            {
-                characterResult.m_screenName = std::string{ CharacterDetector::LOADING_SCREEN_NAME };   // 로딩 알림
-                results.push_back(std::move(characterResult));       // 바로 알림 (확정 기다리지 않음)
-            }
-            m_wasLoading = true;                                         // 기록
-        }
-        else if (reading.m_signal == CharacterSignal::SIGNAL_LOBBY)    // 캐릭터 선택 화면 → 아직 접속 전
-        {
-            m_confirmer = ScanConfirmer{};                      // 확정 기록 지움 (접속한 뒤 다시 확정)
-            m_lastName.clear();                                 // 확정 이름도 지움
-            m_arbiter.Reset();                                  // 우선순위도 처음부터
-            m_lastInfo.reset();                                 // 정보 창 내용도 지움
-            m_isScreenChecked = false;                                   // 다시 화면 전체로 확인해야 함
-            m_wasLoading = false;                                        // 다음 로딩(접속)은 다시 알림
-            if (!m_isLobby)                                              // 선택 화면에 막 들어옴
-            {
-                characterResult.m_screenName = std::string{ CharacterDetector::LOADING_SCREEN_NAME };   // 로딩 알림 재사용 (화면 쪽은 현재 캐릭터를 비움)
-                results.push_back(std::move(characterResult));       // 바로 알림 (확정 기다리지 않음)
-            }
-            m_isLobby = true;                                            // 기록 (로딩 · 게임 화면을 볼 때까지 이름 무시)
-        }
+        if (reading.m_signal == CharacterSignal::SIGNAL_LOADING) EnterLoading(now, std::move(characterResult), results);   // 로딩 화면 → 캐릭터가 바뀌었을 수 있음
+        else if (reading.m_signal == CharacterSignal::SIGNAL_LOBBY) EnterLobby(std::move(characterResult), results);        // 캐릭터 선택 화면 → 아직 접속 전
         else if (isName && (m_isLobby || !m_isScreenChecked))   // 선택 화면 중이거나 아직 확인 전에 찾은 이름 → 무시
         {
             m_confirmer.Reset(CharacterDetector::SCREEN_NAME);  // 캐릭터 연속 횟수 초기화 (선택 화면 슬롯 이름이 확정되지 않게)
@@ -252,21 +230,58 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
             else if (isInfoNew) m_nextScan = now;                        // 정보 창 내용이 새로움 → 기다리지 않고 바로 한 번 더 읽어 확정
             else if (isKnownName) m_nextScan = now + interval * STEADY_INTERVAL_FACTOR;   // 같은 캐릭터면 천천히
         }
-        else                                                           // 못 찾음 → 연속 횟수만 초기화 (지금 캐릭터는 유지)
-        {
-            m_confirmer.Reset(CharacterDetector::SCREEN_NAME);  // 캐릭터 연속 횟수 초기화
-            if (!m_isLobby && (!reading.m_unknownName.empty() || reading.m_hasUnknownPlate))   // 이름을 못 맞춤 → 직접 고를 때 별칭 · 모양으로 쓰도록 알림 (선택 화면 글자는 별칭 후보로 안 씀)
-            {
-                characterResult.m_screenName = std::string{ CharacterDetector::UNKNOWN_SCREEN_NAME };   // 못 맞춘 이름
-                characterResult.m_characterName = Core::TextEncoding::WideToUTF8(reading.m_unknownName);   // 읽은 글자
-                if (auto confirmed = m_confirmer.Feed(characterResult))   // 두 번 연속 같으면
-                {
-                    results.push_back(std::move(*confirmed));        // 결과에 추가
-                }
-            }
-        }
+        else ReportMissing(reading, std::move(characterResult), results);   // 못 찾음 → 연속 횟수만 초기화 (지금 캐릭터는 유지)
         if (reading.m_signal != CharacterSignal::SIGNAL_LOADING) m_plateBounds = reading.m_plateBounds;   // 이름표 위치 (없으면 지움)
         return results;                                                        // 결과
+    }
+
+    void CharacterTracker::ForgetConfirmed()   // 확정 기록 지우기
+    {
+        m_confirmer = ScanConfirmer{};   // 연속 횟수 · 확정 내용
+        m_lastName.clear();              // 확정 이름도 지움
+        m_arbiter.Reset();               // 우선순위도 처음부터
+        m_lastInfo.reset();              // 정보 창 내용도 지움
+    }
+
+    void CharacterTracker::EnterLoading(std::chrono::steady_clock::time_point now, ScanResult result, std::vector<ScanResult>& results)   // 로딩 화면을 봄
+    {
+        m_nextScan = now + CHARACTER_LOADING_INTERVAL;// 로딩 중엔 자주 확인
+        ForgetConfirmed();                                           // 확정 기록 지움 (로딩 뒤 같은 캐릭터도 다시 확정)
+        m_isLobby = false;                                           // 로딩 = 선택 화면에서 접속함 (또는 지역 이동)
+        m_isScreenChecked = false;                                   // 로딩 뒤 첫 화면 전체 OCR까지 이름표 이름 보류
+        if (!m_wasLoading)                                           // 이번 로딩에서 처음 봄
+        {
+            result.m_screenName = std::string{ CharacterDetector::LOADING_SCREEN_NAME };   // 로딩 알림
+            results.push_back(std::move(result));       // 바로 알림 (확정 기다리지 않음)
+        }
+        m_wasLoading = true;                                         // 기록
+    }
+
+    void CharacterTracker::EnterLobby(ScanResult result, std::vector<ScanResult>& results)   // 캐릭터 선택 화면을 봄
+    {
+        ForgetConfirmed();                                           // 확정 기록 지움 (접속한 뒤 다시 확정)
+        m_isScreenChecked = false;                                   // 다시 화면 전체로 확인해야 함
+        m_wasLoading = false;                                        // 다음 로딩(접속)은 다시 알림
+        if (!m_isLobby)                                              // 선택 화면에 막 들어옴
+        {
+            result.m_screenName = std::string{ CharacterDetector::LOADING_SCREEN_NAME };   // 로딩 알림 재사용 (화면 쪽은 현재 캐릭터를 비움)
+            results.push_back(std::move(result));       // 바로 알림 (확정 기다리지 않음)
+        }
+        m_isLobby = true;                                            // 기록 (로딩 · 게임 화면을 볼 때까지 이름 무시)
+    }
+
+    void CharacterTracker::ReportMissing(const CharacterReading& reading, ScanResult result, std::vector<ScanResult>& results)   // 이름을 못 찾음
+    {
+        m_confirmer.Reset(CharacterDetector::SCREEN_NAME);  // 캐릭터 연속 횟수 초기화
+        if (!m_isLobby && (!reading.m_unknownName.empty() || reading.m_hasUnknownPlate))   // 이름을 못 맞춤 → 직접 고를 때 별칭 · 모양으로 쓰도록 알림 (선택 화면 글자는 별칭 후보로 안 씀)
+        {
+            result.m_screenName = std::string{ CharacterDetector::UNKNOWN_SCREEN_NAME };   // 못 맞춘 이름
+            result.m_characterName = Core::TextEncoding::WideToUTF8(reading.m_unknownName);   // 읽은 글자
+            if (auto confirmed = m_confirmer.Feed(result))   // 두 번 연속 같으면
+            {
+                results.push_back(std::move(*confirmed));        // 결과에 추가
+            }
+        }
     }
 
     // ===== ScreenWatcher =====
@@ -456,6 +471,38 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         m_status.m_message = std::move(message);  // 안내
     }
 
+    // 감시 스레드가 주기 사이에 이어 쓰는 값 (감시 스레드 전용이라 잠금 없음, 감시가 다시 시작되면 새로 만듦)
+    struct ScreenWatcher::WatchState
+    {
+        const TextRecognizer& m_text;   // 글자 인식기 (Run이 가짐)
+        ScreenCaptureService m_capture;                                                                      // 캡처 서비스 (이 스레드 전용)
+        CharacterTracker m_characterTracker;                                                                 // 현재 캐릭터 판단 (로딩 · 선택 화면 · 정보 창 · 이름표)
+        std::optional<CharacterDetector> m_characterDetector;                                                // 현재 캐릭터 인식기 (이름을 받으면 만듦)
+        std::uint64_t m_characterNamesVersion{};                                                             // 받은 이름 버전
+        std::chrono::steady_clock::time_point m_nextPreview{ std::chrono::steady_clock::now() };             // 다음 미리 보기 그림 시각
+        std::chrono::steady_clock::time_point m_nextBossScan{ std::chrono::steady_clock::now() };            // 다음 보스 체력 읽기 시각
+        std::chrono::steady_clock::time_point m_nextCombatScan{ std::chrono::steady_clock::now() };          // 다음 전투 분석기 읽기 시각
+        std::chrono::steady_clock::time_point m_nextBuffScan{ std::chrono::steady_clock::now() };            // 다음 버프 · 디버프 읽기 시각
+        BossHealthTracker m_bossTracker;                                                                     // 보스 체력 투표 (오인식 걸러내기)
+        RegionChangeDetector m_bossChange;                                                                   // 보스 체력바 영역 변경 감지
+        std::optional<BossHealthReading> m_lastBossReading;                                                  // 그 영역에서 마지막으로 읽은 값 (같은 화면이면 다시 씀)
+        RegionChangeDetector m_combatChange;                                                                 // 전투 분석기 영역 변경 감지
+        std::optional<CombatReading> m_lastCombatReading;                                                    // 마지막으로 읽은 전투 분석기
+        std::optional<PixelRect> m_combatStrip;                                                              // 전투 분석기 머리글 · 값 띠 (찾으면 다음부터 그 띠만 읽음)
+        std::chrono::steady_clock::time_point m_lastBossSeen{ std::chrono::steady_clock::now() };            // 마지막으로 체력바를 읽은 시각
+        std::chrono::steady_clock::time_point m_nextTimerScan{ std::chrono::steady_clock::now() };           // 다음 타이머 읽기 시각
+        std::chrono::steady_clock::time_point m_nextNameScan{ std::chrono::steady_clock::now() };            // 다음 보스 이름 읽기 시각
+        std::optional<BossTimerReading> m_lastTimer;                                                         // 마지막으로 읽은 화면 타이머
+        std::chrono::steady_clock::time_point m_lastTimerAt{ std::chrono::steady_clock::now() };             // 그 시각
+        std::optional<std::int64_t> m_fightMaximum;                                                          // 지금 싸우는 보스의 최대 체력 (바뀌면 새 전투)
+        std::chrono::steady_clock::time_point m_fightStart{ std::chrono::steady_clock::now() };              // 그 보스를 처음 본 시각 (표로 광폭화 남은 시간 계산)
+        std::optional<int> m_enrageFromName;                                                                 // 보스 이름으로 찾은 광폭화 시간 (초)
+        std::optional<int> m_raidSize;                                                                       // 지금 콘텐츠 인원 (4 · 8)
+        std::chrono::steady_clock::time_point m_nextRaidScan{ std::chrono::steady_clock::now() };            // 다음 인원 확인 시각
+        std::uint64_t m_previewVersion{};                                                                    // 미리 보기 그림 버전
+        std::optional<GameWindowInfo> m_gameWindow;                                                          // 지난번에 찾은 게임 창
+    };
+
     void ScreenWatcher::Run(std::stop_token stopToken)
     {
         const VisionApartment apartment;                                           // 이 스레드의 WinRT · DPI 준비
@@ -473,179 +520,174 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
             m_isRunning = false;                                                   // 끝
             return;                                                                // 스레드 종료
         }
-        ScreenCaptureService capture;                                              // 캡처 서비스 (이 스레드 전용)
-        CharacterTracker characterTracker;                                         // 현재 캐릭터 판단 (로딩 · 선택 화면 · 정보 창 · 이름표)
-        std::optional<CharacterDetector> characterDetector;                        // 현재 캐릭터 인식기 (이름을 받으면 만듦)
-        std::uint64_t characterNamesVersion = 0;                                   // 받은 이름 버전
-        auto nextPreview = std::chrono::steady_clock::now();                       // 다음 미리 보기 그림 시각
-        auto nextBossScan = std::chrono::steady_clock::now();                      // 다음 보스 체력 읽기 시각
-        auto nextCombatScan = std::chrono::steady_clock::now();                    // 다음 전투 분석기 읽기 시각
-        auto nextBuffScan = std::chrono::steady_clock::now();                      // 다음 버프 · 디버프 읽기 시각
-        BossHealthTracker bossTracker;                                             // 보스 체력 투표 (오인식 걸러내기)
-        RegionChangeDetector bossChange;                                               // 보스 체력바 영역 변경 감지
-        std::optional<BossHealthReading> lastBossReading;                          // 그 영역에서 마지막으로 읽은 값 (같은 화면이면 다시 씀)
-        RegionChangeDetector combatChange;                                             // 전투 분석기 영역 변경 감지
-        std::optional<CombatReading> lastCombatReading;                            // 마지막으로 읽은 전투 분석기
-        std::optional<PixelRect> combatStrip;                                      // 전투 분석기 머리글 · 값 띠 (찾으면 다음부터 그 띠만 읽음)
-        auto lastBossSeen = std::chrono::steady_clock::now();                      // 마지막으로 체력바를 읽은 시각
-        auto nextTimerScan = std::chrono::steady_clock::now();                     // 다음 타이머 읽기 시각
-        auto nextNameScan = std::chrono::steady_clock::now();                      // 다음 보스 이름 읽기 시각
-        std::optional<BossTimerReading> lastTimer;                                 // 마지막으로 읽은 화면 타이머
-        auto lastTimerAt = std::chrono::steady_clock::now();                       // 그 시각
-        std::optional<std::int64_t> fightMaximum;                                  // 지금 싸우는 보스의 최대 체력 (바뀌면 새 전투)
-        auto fightStart = std::chrono::steady_clock::now();                        // 그 보스를 처음 본 시각 (표로 광폭화 남은 시간 계산)
-        std::optional<int> enrageFromName;                                         // 보스 이름으로 찾은 광폭화 시간 (초)
-        std::optional<int> raidSize;                                               // 지금 콘텐츠 인원 (4 · 8)
-        auto nextRaidScan = std::chrono::steady_clock::now();                      // 다음 인원 확인 시각
-        std::uint64_t previewVersion = 0;                                          // 미리 보기 그림 버전
-        std::optional<GameWindowInfo> gameWindow;                                  // 지난번에 찾은 게임 창
+        WatchState state{ text };                                                  // 이 스레드 전용 상태 (캡처 서비스 · 다음 읽기 시각 · 마지막 값)
 
         while (!stopToken.stop_requested())                                        // 멈춤 요청 전까지
         {
             const std::chrono::milliseconds interval{ m_intervalMs.load() };       // 이번 주기
 
-            std::optional<GameWindowInfo> info = gameWindow ? GameWindowFinder::Refresh(*gameWindow) : std::nullopt;   // 지난 창 확인
-            if (!info) info = GameWindowFinder::Find();                            // 없으면 새로 찾기
-
-            if (!info)                                                             // 게임이 없음
-            {
-                gameWindow.reset();                                                // 기록 지움
-                capture.Stop();                                                    // 캡처 정리
-                SetStatus(WatcherState::WATCHER_NO_GAME, std::string{ NO_GAME_TEXT });   // 안내
-            }
-            else if (!info->m_isForeground || info->m_isMinimized)                 // 게임이 뒤에 있거나 최소화
-            {
-                gameWindow = info;                                                 // 창 기록
-                capture.Stop();                                                    // 쉬는 동안 캡처도 멈춤 (자원 절약)
-                SetStatus(WatcherState::WATCHER_BACKGROUND, std::string{ BACKGROUND_TEXT });   // 쉬는 중
-            }
-            else if (gameWindow = info; !capture.Start(info->m_handle))            // 캡처 시작 실패
-            {
-                SetStatus(WatcherState::WATCHER_ERROR, capture.GetLastError());    // 오류 안내 (다음 주기에 다시)
-            }
-            else                                                                   // 감시 중
-            {
-                SetStatus(WatcherState::WATCHER_WATCHING, std::string{ WATCHING_TEXT });   // 안내
-
-                const auto planNow = std::chrono::steady_clock::now();             // 이번 주기에 할 일이 있는지 보는 시각
-                const bool isFrameNeeded = (m_isPreviewEnabled && planNow >= nextPreview)   // 미리 보기
-                    || (m_isBossScanEnabled && planNow >= nextBossScan)                 // 보스 체력
-                    || (m_isCombatScanEnabled && planNow >= nextCombatScan)             // 전투 분석기
-                    || (m_isBuffScanEnabled && planNow >= nextBuffScan)                 // 버프 · 디버프
-                    || (m_isCharacterScanEnabled && characterTracker.IsDue(planNow));      // 캐릭터 확인
-                auto frame = capture.TakeLatestFrame(isFrameNeeded);               // 최신 프레임 (할 일이 없으면 쌓인 프레임만 비우고 복사 안 함)
-                if (frame)                                                         // 받았으면
-                {
-                    const std::scoped_lock lock{ m_mutex };                        // 상태 보호
-                    m_status.m_lastFrameAt = std::chrono::system_clock::now();     // 마지막 프레임 시각
-                    m_diagnostics.m_frameWidth = frame->GetWidth();                // 프레임 크기
-                    m_diagnostics.m_frameHeight = frame->GetHeight();
-                }
-                if (frame && m_isPreviewEnabled && std::chrono::steady_clock::now() >= nextPreview)   // 미리 보기 그림 (설정 탭이 보일 때만)
-                {
-                    nextPreview = std::chrono::steady_clock::now() + PREVIEW_INTERVAL;   // 다음 시각
-                    auto preview = MakePreview(*frame, ++previewVersion);          // 줄인 그림 (잠금 밖에서 만듦)
-                    const std::scoped_lock lock{ m_mutex };                        // 보호
-                    m_diagnostics.m_preview = std::move(preview);                  // 교체
-                }
-
-                const auto steadyNow = std::chrono::steady_clock::now();           // 지금 (캐릭터 확인 주기용)
-                if (frame && m_isBossScanEnabled && steadyNow >= nextBossScan)     // 보스 체력 (커서와 상관없이)
-                {
-                    nextBossScan = steadyNow + BOSS_SCAN_INTERVAL;                 // 다음 시각
-                    const bool isSameBoss = bossChange.IsSame(*frame, BossHealthDetector::GetBarArea(frame->GetWidth(), frame->GetHeight()));   // 지난번과 같은 화면
-                    if (!isSameBoss) lastBossReading = BossHealthDetector::Detect(*frame, text);   // 바뀌었을 때만 OCR
-                    if (const auto& boss = lastBossReading)                        // 체력바 (같은 화면이면 지난 값)
-                    {
-                        lastBossSeen = steadyNow;                                  // 봤음
-                        if (const auto confirmed = bossTracker.Feed(*boss))        // 투표로 믿을 만한 값만
-                        {
-                            if (fightMaximum != confirmed->m_maximum)              // 새 보스 · 관문
-                            {
-                                fightMaximum = confirmed->m_maximum;               // 기록
-                                fightStart = steadyNow;                            // 전투 시작
-                                enrageFromName.reset();                            // 이름 표 다시
-                                nextNameScan = steadyNow;
-                                raidSize.reset();                                  // 인원 다시
-                                nextRaidScan = steadyNow;
-                            }
-                            if (steadyNow >= nextTimerScan)                        // 화면 타이머 (1초마다)
-                            {
-                                nextTimerScan = steadyNow + BOSS_TIMER_INTERVAL;
-                                if (const auto timer = BossTimerDetector::Detect(*frame, text)) { lastTimer = timer; lastTimerAt = steadyNow; }   // 읽음
-                            }
-                            const bool isTimerFresh = lastTimer && steadyNow - lastTimerAt <= BOSS_TIMER_KEEP;   // 최근에 읽은 타이머
-                            if (!isTimerFresh && !enrageFromName && confirmed->m_textBounds && steadyNow >= nextNameScan)   // 타이머가 안 보임 → 보스 이름으로 표 찾기
-                            {
-                                nextNameScan = steadyNow + BOSS_NAME_INTERVAL;
-                                enrageFromName = BossTimerDetector::ReadEnrageFromName(*frame, text, *confirmed->m_textBounds);
-                            }
-                            if (!raidSize && steadyNow >= nextRaidScan)            // 인원 (가디언 토벌 · 보스 이름, 알 때까지 가끔)
-                            {
-                                nextRaidScan = steadyNow + BOSS_NAME_INTERVAL;
-                                raidSize = BossTimerDetector::DetectRaidSize(*frame, text, confirmed->m_textBounds);
-                            }
-                            BossHealthSample sample{ *confirmed, steadyNow };      // 기록할 값
-                            sample.m_raidSize = raidSize;                          // 인원
-                            if (isTimerFresh)                                      // 화면 타이머에서 지난 시간만큼 줄임
-                            {
-                                sample.m_timeLeft = std::max(0.0, lastTimer->m_seconds - std::chrono::duration<double>(steadyNow - lastTimerAt).count());
-                                sample.m_isEnrage = lastTimer->m_isEnrage;
-                            }
-                            else if (enrageFromName)                               // 표의 광폭화 시간 - 싸운 시간
-                            {
-                                sample.m_timeLeft = std::max(0.0, *enrageFromName - std::chrono::duration<double>(steadyNow - fightStart).count());
-                                sample.m_isEnrage = true;
-                            }
-                            const std::scoped_lock lock{ m_mutex };                // 보호
-                            m_bossHealth = std::move(sample);                      // 기록
-                        }
-                    }
-                    else if (steadyNow - lastBossSeen > BOSS_KEEP_DURATION) bossTracker.Reset();   // 보스가 사라짐 → 투표 새로
-                }
-                if (frame && m_isCombatScanEnabled && steadyNow >= nextCombatScan) // 전투 분석기 (커서와 상관없이)
-                {
-                    nextCombatScan = steadyNow + COMBAT_SCAN_INTERVAL;             // 다음 시각
-                    const bool isSameCombat = combatChange.IsSame(*frame, CombatAnalyzerDetector::GetArea(frame->GetWidth(), frame->GetHeight()));   // 지난번과 같은 화면
-                    if (!isSameCombat) lastCombatReading = CombatAnalyzerDetector::Detect(*frame, text, &combatStrip);   // 바뀌었을 때만 OCR (찾은 띠만)
-                    if (const auto& combat = lastCombatReading)                    // 피해량 · DPS (같은 화면이면 지난 값)
-                    {
-                        const std::scoped_lock lock{ m_mutex };                    // 보호
-                        m_combatStats = CombatSample{ *combat, steadyNow };        // 기록
-                    }
-                }
-                if (frame && m_isBuffScanEnabled && steadyNow >= nextBuffScan)     // 버프 · 디버프 (커서와 상관없이, OCR 없는 픽셀 계산)
-                {
-                    nextBuffScan = steadyNow + BUFF_SCAN_INTERVAL;                 // 다음 시각
-                    BuffReading buffs = BuffDetector::Detect(*frame);              // 읽기 (잠금 밖에서)
-                    const std::scoped_lock lock{ m_mutex };                        // 보호
-                    m_buffs = BuffSample{ std::move(buffs), steadyNow };           // 기록 (아무것도 없으면 빈 목록 = 버프 끝남)
-                }
-                if (frame && m_isCharacterScanEnabled && characterTracker.IsDue(steadyNow))   // 캐릭터 확인할 때 (커서와 상관없이)
-                {
-                    const std::chrono::milliseconds characterInterval{ m_characterIntervalMs.load() };   // 설정한 간격
-                    {
-                        const std::scoped_lock lock{ m_mutex };                    // 이름 보호
-                        if (!characterDetector || characterNamesVersion != m_characterNamesVersion)   // 이름이 바뀌었으면
-                        {
-                            characterDetector.emplace(m_characterNames, m_characterAliases, m_nameplateMemory, m_characterLevels);   // 인식기 다시 만들기 (이름 · 별칭 복사, 기억은 공유)
-                            characterNamesVersion = m_characterNamesVersion;       // 버전 기록
-                        }
-                    }
-                    const auto scanStart = std::chrono::steady_clock::now();      // 처리 시간 재기
-                    std::vector<ScanResult> characterResults = characterTracker.Step(*characterDetector, *frame, text, steadyNow, characterInterval);   // 읽고 판단 (잠금 밖에서)
-                    const std::scoped_lock lock{ m_mutex };                        // 큐 · 진단 보호
-                    const double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - scanStart).count() * MILLISECONDS_PER_SECOND;   // 밀리초
-                    m_diagnostics.m_characterScanMs = Average(m_diagnostics.m_characterScanMs, elapsed);   // 평균
-                    m_diagnostics.m_nameplate = characterTracker.GetPlateBounds(); // 이름표 위치
-                    std::ranges::move(characterResults, std::back_inserter(m_results));   // 큐에 추가
-                }
-            }
+            if (PrepareGame(state)) ScanFrame(state);                              // 게임이 맨 앞이고 캡처 중이면 차례가 온 인식만
 
             std::unique_lock lock{ m_mutex };                                      // 대기용 잠금
             m_wakeUp.wait_for(lock, stopToken, interval, [] { return false; });    // 주기만큼 쉬기 (멈춤 요청이면 바로 깸)
         }
         m_isRunning = false;   // 감시 끝
+    }
+
+    bool ScreenWatcher::PrepareGame(WatchState& state)   // 게임 창 · 캡처 준비
+    {
+        std::optional<GameWindowInfo> info = state.m_gameWindow ? GameWindowFinder::Refresh(*state.m_gameWindow) : std::nullopt;   // 지난 창 확인
+        if (!info) info = GameWindowFinder::Find();                            // 없으면 새로 찾기
+
+        if (!info)                                                             // 게임이 없음
+        {
+            state.m_gameWindow.reset();                                                // 기록 지움
+            state.m_capture.Stop();                                                    // 캡처 정리
+            SetStatus(WatcherState::WATCHER_NO_GAME, std::string{ NO_GAME_TEXT });   // 안내
+        }
+        else if (!info->m_isForeground || info->m_isMinimized)                 // 게임이 뒤에 있거나 최소화
+        {
+            state.m_gameWindow = info;                                                 // 창 기록
+            state.m_capture.Stop();                                                    // 쉬는 동안 캡처도 멈춤 (자원 절약)
+            SetStatus(WatcherState::WATCHER_BACKGROUND, std::string{ BACKGROUND_TEXT });   // 쉬는 중
+        }
+        else if (state.m_gameWindow = info; !state.m_capture.Start(info->m_handle))            // 캡처 시작 실패
+        {
+            SetStatus(WatcherState::WATCHER_ERROR, state.m_capture.GetLastError());    // 오류 안내 (다음 주기에 다시)
+        }
+        else                                                                   // 감시 중
+        {
+            SetStatus(WatcherState::WATCHER_WATCHING, std::string{ WATCHING_TEXT });   // 안내
+            return true;                                                       // 프레임을 받아도 됨
+        }
+        return false;                                                          // 이번 주기는 쉼
+    }
+
+    void ScreenWatcher::ScanFrame(WatchState& state)   // 프레임 한 장 받아 차례가 온 인식 하기
+    {
+        const auto planNow = std::chrono::steady_clock::now();             // 이번 주기에 할 일이 있는지 보는 시각
+        const bool isFrameNeeded = (m_isPreviewEnabled && planNow >= state.m_nextPreview)   // 미리 보기
+            || (m_isBossScanEnabled && planNow >= state.m_nextBossScan)                 // 보스 체력
+            || (m_isCombatScanEnabled && planNow >= state.m_nextCombatScan)             // 전투 분석기
+            || (m_isBuffScanEnabled && planNow >= state.m_nextBuffScan)                 // 버프 · 디버프
+            || (m_isCharacterScanEnabled && state.m_characterTracker.IsDue(planNow));      // 캐릭터 확인
+        auto frame = state.m_capture.TakeLatestFrame(isFrameNeeded);               // 최신 프레임 (할 일이 없으면 쌓인 프레임만 비우고 복사 안 함)
+        if (!frame) return;                                                    // 새 프레임 없음 · 할 일 없음
+        {
+            const std::scoped_lock lock{ m_mutex };                        // 상태 보호
+            m_status.m_lastFrameAt = std::chrono::system_clock::now();     // 마지막 프레임 시각
+            m_diagnostics.m_frameWidth = frame->GetWidth();                // 프레임 크기
+            m_diagnostics.m_frameHeight = frame->GetHeight();
+        }
+        if (m_isPreviewEnabled && std::chrono::steady_clock::now() >= state.m_nextPreview) UpdatePreview(state, *frame);   // 미리 보기 그림 (설정 탭이 보일 때만)
+
+        const auto steadyNow = std::chrono::steady_clock::now();               // 지금 (캐릭터 확인 주기용)
+        if (m_isBossScanEnabled && steadyNow >= state.m_nextBossScan) ScanBoss(state, *frame, steadyNow);           // 보스 체력 (커서와 상관없이)
+        if (m_isCombatScanEnabled && steadyNow >= state.m_nextCombatScan) ScanCombat(state, *frame, steadyNow);     // 전투 분석기 (커서와 상관없이)
+        if (m_isBuffScanEnabled && steadyNow >= state.m_nextBuffScan) ScanBuffs(state, *frame, steadyNow);          // 버프 · 디버프 (커서와 상관없이, OCR 없는 픽셀 계산)
+        if (m_isCharacterScanEnabled && state.m_characterTracker.IsDue(steadyNow)) ScanCharacter(state, *frame, steadyNow);   // 캐릭터 확인할 때 (커서와 상관없이)
+    }
+
+    void ScreenWatcher::UpdatePreview(WatchState& state, const FrameImage& frame)   // 미리 보기 그림 만들기
+    {
+        state.m_nextPreview = std::chrono::steady_clock::now() + PREVIEW_INTERVAL;   // 다음 시각
+        auto preview = MakePreview(frame, ++state.m_previewVersion);          // 줄인 그림 (잠금 밖에서 만듦)
+        const std::scoped_lock lock{ m_mutex };                        // 보호
+        m_diagnostics.m_preview = std::move(preview);                  // 교체
+    }
+
+    void ScreenWatcher::ScanBoss(WatchState& state, const FrameImage& frame, std::chrono::steady_clock::time_point steadyNow)   // 보스 체력 · 남은 시간 · 인원 읽기
+    {
+        state.m_nextBossScan = steadyNow + BOSS_SCAN_INTERVAL;                 // 다음 시각
+        const bool isSameBoss = state.m_bossChange.IsSame(frame, BossHealthDetector::GetBarArea(frame.GetWidth(), frame.GetHeight()));   // 지난번과 같은 화면
+        if (!isSameBoss) state.m_lastBossReading = BossHealthDetector::Detect(frame, state.m_text);   // 바뀌었을 때만 OCR
+        if (const auto& boss = state.m_lastBossReading)                        // 체력바 (같은 화면이면 지난 값)
+        {
+            state.m_lastBossSeen = steadyNow;                                  // 봤음
+            if (const auto confirmed = state.m_bossTracker.Feed(*boss))        // 투표로 믿을 만한 값만
+            {
+                if (state.m_fightMaximum != confirmed->m_maximum)              // 새 보스 · 관문
+                {
+                    state.m_fightMaximum = confirmed->m_maximum;               // 기록
+                    state.m_fightStart = steadyNow;                            // 전투 시작
+                    state.m_enrageFromName.reset();                            // 이름 표 다시
+                    state.m_nextNameScan = steadyNow;
+                    state.m_raidSize.reset();                                  // 인원 다시
+                    state.m_nextRaidScan = steadyNow;
+                }
+                if (steadyNow >= state.m_nextTimerScan)                        // 화면 타이머 (1초마다)
+                {
+                    state.m_nextTimerScan = steadyNow + BOSS_TIMER_INTERVAL;
+                    if (const auto timer = BossTimerDetector::Detect(frame, state.m_text)) { state.m_lastTimer = timer; state.m_lastTimerAt = steadyNow; }   // 읽음
+                }
+                const bool isTimerFresh = state.m_lastTimer && steadyNow - state.m_lastTimerAt <= BOSS_TIMER_KEEP;   // 최근에 읽은 타이머
+                if (!isTimerFresh && !state.m_enrageFromName && confirmed->m_textBounds && steadyNow >= state.m_nextNameScan)   // 타이머가 안 보임 → 보스 이름으로 표 찾기
+                {
+                    state.m_nextNameScan = steadyNow + BOSS_NAME_INTERVAL;
+                    state.m_enrageFromName = BossTimerDetector::ReadEnrageFromName(frame, state.m_text, *confirmed->m_textBounds);
+                }
+                if (!state.m_raidSize && steadyNow >= state.m_nextRaidScan)            // 인원 (가디언 토벌 · 보스 이름, 알 때까지 가끔)
+                {
+                    state.m_nextRaidScan = steadyNow + BOSS_NAME_INTERVAL;
+                    state.m_raidSize = BossTimerDetector::DetectRaidSize(frame, state.m_text, confirmed->m_textBounds);
+                }
+                BossHealthSample sample{ *confirmed, steadyNow };      // 기록할 값
+                sample.m_raidSize = state.m_raidSize;                          // 인원
+                if (isTimerFresh)                                      // 화면 타이머에서 지난 시간만큼 줄임
+                {
+                    sample.m_timeLeft = std::max(0.0, state.m_lastTimer->m_seconds - std::chrono::duration<double>(steadyNow - state.m_lastTimerAt).count());
+                    sample.m_isEnrage = state.m_lastTimer->m_isEnrage;
+                }
+                else if (state.m_enrageFromName)                               // 표의 광폭화 시간 - 싸운 시간
+                {
+                    sample.m_timeLeft = std::max(0.0, *state.m_enrageFromName - std::chrono::duration<double>(steadyNow - state.m_fightStart).count());
+                    sample.m_isEnrage = true;
+                }
+                const std::scoped_lock lock{ m_mutex };                // 보호
+                m_bossHealth = std::move(sample);                      // 기록
+            }
+        }
+        else if (steadyNow - state.m_lastBossSeen > BOSS_KEEP_DURATION) state.m_bossTracker.Reset();   // 보스가 사라짐 → 투표 새로
+    }
+
+    void ScreenWatcher::ScanCombat(WatchState& state, const FrameImage& frame, std::chrono::steady_clock::time_point steadyNow)   // 전투 분석기 읽기
+    {
+        state.m_nextCombatScan = steadyNow + COMBAT_SCAN_INTERVAL;             // 다음 시각
+        const bool isSameCombat = state.m_combatChange.IsSame(frame, CombatAnalyzerDetector::GetArea(frame.GetWidth(), frame.GetHeight()));   // 지난번과 같은 화면
+        if (!isSameCombat) state.m_lastCombatReading = CombatAnalyzerDetector::Detect(frame, state.m_text, &state.m_combatStrip);   // 바뀌었을 때만 OCR (찾은 띠만)
+        if (const auto& combat = state.m_lastCombatReading)                    // 피해량 · DPS (같은 화면이면 지난 값)
+        {
+            const std::scoped_lock lock{ m_mutex };                    // 보호
+            m_combatStats = CombatSample{ *combat, steadyNow };        // 기록
+        }
+    }
+
+    void ScreenWatcher::ScanBuffs(WatchState& state, const FrameImage& frame, std::chrono::steady_clock::time_point steadyNow)   // 버프 · 디버프 읽기
+    {
+        state.m_nextBuffScan = steadyNow + BUFF_SCAN_INTERVAL;                 // 다음 시각
+        BuffReading buffs = BuffDetector::Detect(frame);              // 읽기 (잠금 밖에서)
+        const std::scoped_lock lock{ m_mutex };                        // 보호
+        m_buffs = BuffSample{ std::move(buffs), steadyNow };           // 기록 (아무것도 없으면 빈 목록 = 버프 끝남)
+    }
+
+    void ScreenWatcher::ScanCharacter(WatchState& state, const FrameImage& frame, std::chrono::steady_clock::time_point steadyNow)   // 현재 캐릭터 확인
+    {
+        const std::chrono::milliseconds characterInterval{ m_characterIntervalMs.load() };   // 설정한 간격
+        {
+            const std::scoped_lock lock{ m_mutex };                    // 이름 보호
+            if (!state.m_characterDetector || state.m_characterNamesVersion != m_characterNamesVersion)   // 이름이 바뀌었으면
+            {
+                state.m_characterDetector.emplace(m_characterNames, m_characterAliases, m_nameplateMemory, m_characterLevels);   // 인식기 다시 만들기 (이름 · 별칭 복사, 기억은 공유)
+                state.m_characterNamesVersion = m_characterNamesVersion;       // 버전 기록
+            }
+        }
+        const auto scanStart = std::chrono::steady_clock::now();      // 처리 시간 재기
+        std::vector<ScanResult> characterResults = state.m_characterTracker.Step(*state.m_characterDetector, frame, state.m_text, steadyNow, characterInterval);   // 읽고 판단 (잠금 밖에서)
+        const std::scoped_lock lock{ m_mutex };                        // 큐 · 진단 보호
+        const double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - scanStart).count() * MILLISECONDS_PER_SECOND;   // 밀리초
+        m_diagnostics.m_characterScanMs = Average(m_diagnostics.m_characterScanMs, elapsed);   // 평균
+        m_diagnostics.m_nameplate = state.m_characterTracker.GetPlateBounds(); // 이름표 위치
+        std::ranges::move(characterResults, std::back_inserter(m_results));   // 큐에 추가
     }
 
     std::optional<FrameImage> ScreenWatcher::CaptureOnce(std::chrono::milliseconds timeout, std::string& error)

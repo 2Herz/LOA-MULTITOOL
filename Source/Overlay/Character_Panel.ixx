@@ -35,6 +35,11 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         [[nodiscard]] Core::RectF GetRowRect(const Core::RectF& content, std::size_t row) const noexcept;   // 고르기 목록 한 줄 (0 = 첫 후보 줄)
         [[nodiscard]] std::size_t GetVisibleRowCount() const noexcept;                         // 고르기 목록에 보일 줄 수
         [[nodiscard]] bool CanRefresh() const noexcept;                                        // [갱신]을 보일 때인지
+        static void DrawNote(Core::Renderer& renderer, std::wstring_view text, const Core::RectF& rect, const Core::Color& color);   // 상태 줄 한 줄 (길면 줄여서 다 보이게)
+        void RenderPicker(Core::Renderer& renderer, const Core::RectF& content, const Core::RectF& firstRow) const;                  // 고르기 목록
+        [[nodiscard]] bool RenderUnknownState(Core::Renderer& renderer, const Core::RectF& content, const Core::RectF& firstRow, const Core::RectF& noteRow) const;   // 이름을 모를 때: 상태 + 할 일 (그렸으면 true)
+        void RenderIdentity(Core::Renderer& renderer, const Core::RectF& content, const Core::RectF& firstRow) const;                // 이름 + 직업 · 레벨
+        void RenderStatusLine(Core::Renderer& renderer, const Core::RectF& content, const Core::RectF& noteRow, bool isInteractive) const;   // 상태 줄: 경고 · 갱신 중 · 알아본 방법
         void UpdateHeight();                                                                   // 내용에 맞춘 높이 (고르기가 끝나면 고르기 전 높이로)
 
         std::function<CurrentCharacterSummary()> m_provider;   // 요약 함수 (화면 인식 매니저)

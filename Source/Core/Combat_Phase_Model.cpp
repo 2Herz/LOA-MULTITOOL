@@ -348,6 +348,130 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
             if (level < Data::MIN_GEM_LEVEL) return 0.0;  // 보석 없음 · 잘못된 레벨은 0
             return GEM_RATES[static_cast<std::size_t>(std::min(level, Data::MAX_GEM_LEVEL))];  // 레벨 = 칸 번호 (최고 레벨을 넘으면 최고 레벨로 맞춤)
         }
+
+        // 마력 주입 한 줄을 종류에 맞는 합에 더함 (계산하는 줄만 부름, skillEffect = 전투력에 들어가는 스킬 % 합)
+        void AddEnchantLine(const PhaseSlot& slot, const PhaseEnchantLine& line, bool isSupporter, PhaseMeasure& measure, double& skillEffect)
+        {
+            switch (*line.m_kind)  // 종류별로 더할 곳
+            {
+                case Data::EnchantKind::KIND_SKILL_POWER:   // 스킬 위력 (딜러만 여기까지 옴)
+                    measure.m_skillPowerPercent += line.m_value;  // 스킬 위력 % 합
+                    skillEffect += GetSkillLineEffect(slot, line.m_value, true, isSupporter);  // 전투력에 들어가는 %
+                    break;  // 다음 줄로
+                case Data::EnchantKind::KIND_SKILL_DAMAGE:  // 스킬 피해 (딜러만 여기까지 옴)
+                    measure.m_skillDamagePercent += line.m_value;  // 스킬 피해 % 합
+                    skillEffect += GetSkillLineEffect(slot, line.m_value, false, isSupporter);  // 전투력에 들어가는 %
+                    break;  // 다음 줄로
+                case Data::EnchantKind::KIND_SKILL_POWER_SUPPORT:   // 스킬 위력 지원 (서포터만 여기까지 옴)
+                    measure.m_supportPowerPercent += line.m_value;  // 스킬 위력 지원 % 합
+                    skillEffect += GetSkillLineEffect(slot, line.m_value, true, isSupporter);  // 전투력에 들어가는 %
+                    break;  // 다음 줄로
+                case Data::EnchantKind::KIND_SKILL_DAMAGE_SUPPORT:  // 스킬 피해 지원 (서포터만 여기까지 옴)
+                    measure.m_supportDamagePercent += line.m_value;  // 스킬 피해 지원 % 합
+                    skillEffect += GetSkillLineEffect(slot, line.m_value, false, isSupporter);  // 전투력에 들어가는 %
+                    break;
+                case Data::EnchantKind::KIND_BASE_ATTACK:   // 기본 공격력
+                    measure.m_flatBaseAttack += line.m_value;  // 기본 공격력 합
+                    break;
+                case Data::EnchantKind::KIND_MAIN_STAT:     // 힘 / 민첩 / 지능
+                    measure.m_mainStat += line.m_value;  // 주스탯 합
+                    break;
+                default:  // 그 밖의 종류는 IsEnchantLineCounted에서 이미 걸러짐
+                    break;
+            }
+        }
+
+        // 마력 주입: 위상 기본 효과 % + 계산하는 줄(역할에 맞는 스킬 줄 · 기본 공격력 · 힘민지) → 전투력에 들어가는 스킬 % 합
+        [[nodiscard]] double MeasureEnchants(const PhaseCombatState& state, PhaseMeasure& measure)
+        {
+            double skillEffect{};  // 전투력에 들어가는 스킬 % 합 (줄마다 버림)
+            for (const PhaseSlot& slot : state.m_slots)  // 슬롯마다
+            {
+                measure.m_baseAttackPercent += Data::GetPhaseBaseAttackPercent(slot.m_group, slot.m_phase);  // 위상 기본 효과 기본 공격력 %
+                for (const PhaseEnchantLine& line : slot.m_lines)  // 줄마다
+                {
+                    if (!IsEnchantLineCounted(line, state.m_isSupporter)) continue;  // 계산 제외 줄은 건너뜀 (역할에 안 맞는 스킬 줄 포함)
+                    AddEnchantLine(slot, line, state.m_isSupporter, measure, skillEffect);  // 종류에 맞는 합에 더함
+                }
+            }
+            return skillEffect;  // 스킬 % 합 반환
+        }
+
+        // 연마 한 줄을 종류에 맞는 합에 더함 (계산하는 줄만 부름)
+        void AddPolishLine(const PhasePolishLine& line, PhaseMeasure& measure, double& firstSpecial, double& secondSpecial)
+        {
+            switch (*line.m_kind)  // 종류별로 더할 곳
+            {
+                case Data::PolishKind::KIND_WEAPON_ATTACK_PERCENT:  // 무기 공격력 %
+                    measure.m_weaponAttackPercent += line.m_value;  // 무기 공격력 % 합
+                    break;
+                case Data::PolishKind::KIND_BASE_ATTACK:  // 기본 공격력
+                    measure.m_flatBaseAttack += line.m_value;  // 기본 공격력 합
+                    break;
+                case Data::PolishKind::KIND_MAIN_STAT:  // 힘 · 민첩 · 지능
+                    measure.m_mainStat += line.m_value;  // 주스탯 합
+                    break;
+                case Data::PolishKind::KIND_SPECIAL:  // 특수 효과 (역할에 맞는 것만 여기까지 옴)
+                    measure.m_polishSpecial += line.m_value;  // 특수 효과 점수 합
+                    (Data::IsPolishSecondSpecial(line.m_name) ? secondSpecial : firstSpecial) += line.m_value;  // 숙련도 · 성흔 / 극대화 · 가호 · 그 밖
+                    break;  // 다음 줄로
+                default:  // 그 밖의 종류는 IsPolishLineCounted에서 이미 걸러짐
+                    break;
+            }
+        }
+
+        // 연마: 목표 단계로 늘어난 기본 효과 + 무기 공격력 % · 기본 공격력 · 힘민지 줄 · 역할에 맞는 특수 효과 줄 → 기본 효과 무기 공격력 합
+        [[nodiscard]] double MeasurePolish(const PhaseCombatState& state, PhaseMeasure& measure)
+        {
+            double firstSpecial{};    // 극대화 · 가호 점수 합
+            double secondSpecial{};   // 숙련도 · 성흔 점수 합
+            double baseWeaponAttack{ state.m_baseWeaponAttack };  // 기본 효과 무기 공격력 합 (연마 단계 증가분을 더해 감)
+            for (const PhasePolishPart& part : state.m_polishParts)  // 부위마다
+            {
+                (part.m_group == Data::PolishGroup::GROUP_WEAPON ? baseWeaponAttack : measure.m_mainStat) += part.m_effectIncrease;  // 증가분은 묶음에 맞는 합에 더함 (현재 단계 · 등급이면 0)
+                for (std::size_t lineIndex{}; lineIndex < part.m_lines.size(); ++lineIndex)  // 줄마다
+                {
+                    const PhasePolishLine& line{ part.m_lines[lineIndex] };  // 연마 줄
+                    if (line.m_isAverage)  // 아직 안 연 줄이면 공식 확률 평균을 더함
+                    {
+                        const Data::PolishAverage average{ Data::GetPolishAverage(part.m_group, Data::IsPolishSpecialLine(lineIndex)) };  // 줄 위치에 맞는 평균
+                        measure.m_weaponAttackPercent += average.m_weaponPercent;  // 무기 공격력 % 합
+                        measure.m_flatBaseAttack += average.m_baseAttack;  // 기본 공격력 합
+                        measure.m_mainStat += average.m_mainStat;  // 주스탯 합
+                        measure.m_polishSpecial += average.m_special;  // 특수 효과 점수 합
+                        (Data::IsPolishSecondSpecial(Data::GetPolishSpecialName(part.m_type, state.m_isSupporter)) ? secondSpecial : firstSpecial) += average.m_special;  // 부위에 맞는 특수 효과
+                        continue;  // 다음 줄로
+                    }
+                    if (!IsPolishLineCounted(line, state.m_isSupporter)) continue;  // 계산 제외 줄은 건너뜀 (역할에 안 맞는 특수 효과 포함)
+                    AddPolishLine(line, measure, firstSpecial, secondSpecial);  // 종류에 맞는 합에 더함
+                }
+            }
+
+            measure.m_polishSpecialFactor = (NO_CHANGE_RATIO + POLISH_SPECIAL_RATE * firstSpecial) * (NO_CHANGE_RATIO + POLISH_SPECIAL_RATE * secondSpecial);  // 연마 특수 요소 (특수 효과가 없으면 1)
+            return baseWeaponAttack;  // 연마 단계까지 더한 무기 공격력 합 반환
+        }
+
+        // 보석: 모든 칸의 기본 공격력 % + 칸별 몫 합 → 피해 · 가속 요소
+        void MeasureGems(const PhaseCombatState& state, PhaseMeasure& measure)
+        {
+            double damageSum{};       // 피해 칸 (1 + 피해량 %) 합 (참고용 평균)
+            std::size_t damageCount{};   // 피해 칸 보석 수
+            double damageRate{};      // 피해 칸 몫 합
+            double hasteRate{};       // 가속 칸 몫 합
+            for (std::size_t index{}; index < state.m_gemLevels.size(); ++index)  // 보석마다
+            {
+                const int level{ state.m_gemLevels[index] };  // 보석 레벨
+                measure.m_baseAttackPercent += Data::GetGemBaseAttackPercent(level);  // 슬롯 공용 기본 공격력 %
+                const bool isDamage{ index < state.m_gemSlots.size() && state.m_gemSlots[index] == PhaseGemSlot::GEM_DAMAGE };  // 피해 칸인지
+                (isDamage ? damageRate : hasteRate) += GetGemRate(level);  // 칸에 맞는 합에 더함
+                if (!isDamage) continue;  // 가속 칸이면 다음 보석 (아래는 피해 칸 참고용 평균)
+                damageSum += ToRate(Data::GetGemDamagePercent(level));  // 참고용 평균에 더함
+                ++damageCount;  // 피해 칸 수 증가
+            }
+            if (damageCount > 0) measure.m_gemDamageMean = damageSum / static_cast<double>(damageCount);  // 피해 칸 평균 (없으면 1 그대로, 참고용)
+            measure.m_gemDamageFactor = NO_CHANGE_RATIO + damageRate;  // 보석 피해 요소 (피해 칸이 없으면 1)
+            measure.m_gemHasteFactor = (measure.m_gemDamageFactor + hasteRate) / measure.m_gemDamageFactor;  // 보석 가속 요소: 두 요소를 곱하면 1 + 모든 보석 몫의 합 (피해 요소는 1 이상)
+        }
     }
 
     PhaseCombatState BuildPhaseState(const Models::CharacterArmory& armory)  // 무기고 → 2부 계산 입력
@@ -426,87 +550,8 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
         measure.m_flatBaseAttack = state.m_orbFlatAttack;  // 기본 공격력은 시즌 5 보주 값에서 시작
         measure.m_mainStat = state.m_baseMainStat;  // 주스탯은 기본 효과 합에서 시작
 
-        // 마력 주입: 위상 기본 효과 % + 계산하는 줄(역할에 맞는 스킬 줄 · 기본 공격력 · 힘민지)
-        double skillEffect{};  // 전투력에 들어가는 스킬 % 합 (줄마다 버림)
-        for (const PhaseSlot& slot : state.m_slots)  // 슬롯마다
-        {
-            measure.m_baseAttackPercent += Data::GetPhaseBaseAttackPercent(slot.m_group, slot.m_phase);  // 위상 기본 효과 기본 공격력 %
-            for (const PhaseEnchantLine& line : slot.m_lines)  // 줄마다
-            {
-                if (!IsEnchantLineCounted(line, state.m_isSupporter)) continue;  // 계산 제외 줄은 건너뜀 (역할에 안 맞는 스킬 줄 포함)
-                switch (*line.m_kind)  // 종류별로 더할 곳
-                {
-                    case Data::EnchantKind::KIND_SKILL_POWER:   // 스킬 위력 (딜러만 여기까지 옴)
-                        measure.m_skillPowerPercent += line.m_value;  // 스킬 위력 % 합
-                        skillEffect += GetSkillLineEffect(slot, line.m_value, true, state.m_isSupporter);  // 전투력에 들어가는 %
-                        break;  // 다음 줄로
-                    case Data::EnchantKind::KIND_SKILL_DAMAGE:  // 스킬 피해 (딜러만 여기까지 옴)
-                        measure.m_skillDamagePercent += line.m_value;  // 스킬 피해 % 합
-                        skillEffect += GetSkillLineEffect(slot, line.m_value, false, state.m_isSupporter);  // 전투력에 들어가는 %
-                        break;  // 다음 줄로
-                    case Data::EnchantKind::KIND_SKILL_POWER_SUPPORT:   // 스킬 위력 지원 (서포터만 여기까지 옴)
-                        measure.m_supportPowerPercent += line.m_value;  // 스킬 위력 지원 % 합
-                        skillEffect += GetSkillLineEffect(slot, line.m_value, true, state.m_isSupporter);  // 전투력에 들어가는 %
-                        break;  // 다음 줄로
-                    case Data::EnchantKind::KIND_SKILL_DAMAGE_SUPPORT:  // 스킬 피해 지원 (서포터만 여기까지 옴)
-                        measure.m_supportDamagePercent += line.m_value;  // 스킬 피해 지원 % 합
-                        skillEffect += GetSkillLineEffect(slot, line.m_value, false, state.m_isSupporter);  // 전투력에 들어가는 %
-                        break;
-                    case Data::EnchantKind::KIND_BASE_ATTACK:   // 기본 공격력
-                        measure.m_flatBaseAttack += line.m_value;  // 기본 공격력 합
-                        break;
-                    case Data::EnchantKind::KIND_MAIN_STAT:     // 힘 / 민첩 / 지능
-                        measure.m_mainStat += line.m_value;  // 주스탯 합
-                        break;
-                    default:  // 그 밖의 종류는 IsEnchantLineCounted에서 이미 걸러짐
-                        break;
-                }
-            }
-        }
-
-        // 연마: 목표 단계로 늘어난 기본 효과 + 무기 공격력 % · 기본 공격력 · 힘민지 줄 · 역할에 맞는 특수 효과 줄
-        double firstSpecial{};    // 극대화 · 가호 점수 합
-        double secondSpecial{};   // 숙련도 · 성흔 점수 합
-        double baseWeaponAttack{ state.m_baseWeaponAttack };  // 기본 효과 무기 공격력 합 (연마 단계 증가분을 더해 감)
-        for (const PhasePolishPart& part : state.m_polishParts)  // 부위마다
-        {
-            (part.m_group == Data::PolishGroup::GROUP_WEAPON ? baseWeaponAttack : measure.m_mainStat) += part.m_effectIncrease;  // 증가분은 묶음에 맞는 합에 더함 (현재 단계 · 등급이면 0)
-            for (std::size_t lineIndex{}; lineIndex < part.m_lines.size(); ++lineIndex)  // 줄마다
-            {
-                const PhasePolishLine& line{ part.m_lines[lineIndex] };  // 연마 줄
-                if (line.m_isAverage)  // 아직 안 연 줄이면 공식 확률 평균을 더함
-                {
-                    const Data::PolishAverage average{ Data::GetPolishAverage(part.m_group, Data::IsPolishSpecialLine(lineIndex)) };  // 줄 위치에 맞는 평균
-                    measure.m_weaponAttackPercent += average.m_weaponPercent;  // 무기 공격력 % 합
-                    measure.m_flatBaseAttack += average.m_baseAttack;  // 기본 공격력 합
-                    measure.m_mainStat += average.m_mainStat;  // 주스탯 합
-                    measure.m_polishSpecial += average.m_special;  // 특수 효과 점수 합
-                    (Data::IsPolishSecondSpecial(Data::GetPolishSpecialName(part.m_type, state.m_isSupporter)) ? secondSpecial : firstSpecial) += average.m_special;  // 부위에 맞는 특수 효과
-                    continue;  // 다음 줄로
-                }
-                if (!IsPolishLineCounted(line, state.m_isSupporter)) continue;  // 계산 제외 줄은 건너뜀 (역할에 안 맞는 특수 효과 포함)
-                switch (*line.m_kind)  // 종류별로 더할 곳
-                {
-                    case Data::PolishKind::KIND_WEAPON_ATTACK_PERCENT:  // 무기 공격력 %
-                        measure.m_weaponAttackPercent += line.m_value;  // 무기 공격력 % 합
-                        break;
-                    case Data::PolishKind::KIND_BASE_ATTACK:  // 기본 공격력
-                        measure.m_flatBaseAttack += line.m_value;  // 기본 공격력 합
-                        break;
-                    case Data::PolishKind::KIND_MAIN_STAT:  // 힘 · 민첩 · 지능
-                        measure.m_mainStat += line.m_value;  // 주스탯 합
-                        break;
-                    case Data::PolishKind::KIND_SPECIAL:  // 특수 효과 (역할에 맞는 것만 여기까지 옴)
-                        measure.m_polishSpecial += line.m_value;  // 특수 효과 점수 합
-                        (Data::IsPolishSecondSpecial(line.m_name) ? secondSpecial : firstSpecial) += line.m_value;  // 숙련도 · 성흔 / 극대화 · 가호 · 그 밖
-                        break;  // 다음 줄로
-                    default:  // 그 밖의 종류는 IsPolishLineCounted에서 이미 걸러짐
-                        break;
-                }
-            }
-        }
-
-        measure.m_polishSpecialFactor = (NO_CHANGE_RATIO + POLISH_SPECIAL_RATE * firstSpecial) * (NO_CHANGE_RATIO + POLISH_SPECIAL_RATE * secondSpecial);  // 연마 특수 요소 (특수 효과가 없으면 1)
+        const double skillEffect{ MeasureEnchants(state, measure) };  // 마력 주입 (전투력에 들어가는 스킬 % 합, 줄마다 버림)
+        const double baseWeaponAttack{ MeasurePolish(state, measure) };  // 연마 (기본 효과 무기 공격력 합)
 
         // 엘라: 에스더 무기면 엘라 단계의 배율을 곱함 (에스더가 아닌 등급은 0단계 = 1배)
         for (const PhasePolishPart& part : state.m_polishParts)  // 부위마다
@@ -518,24 +563,7 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
         for (const PhaseRefinePart& part : state.m_refineParts) measure.m_amplify += part.m_amplify;  // 부위마다 더함
         measure.m_amplifyFactor = NO_CHANGE_RATIO + measure.m_amplify / AMPLIFY_DIVISOR;  // 공격 증폭력 요소
 
-        // 보석: 모든 칸의 기본 공격력 % + 칸별 몫 합
-        double damageSum{};       // 피해 칸 (1 + 피해량 %) 합 (참고용 평균)
-        std::size_t damageCount{};   // 피해 칸 보석 수
-        double damageRate{};      // 피해 칸 몫 합
-        double hasteRate{};       // 가속 칸 몫 합
-        for (std::size_t index{}; index < state.m_gemLevels.size(); ++index)  // 보석마다
-        {
-            const int level{ state.m_gemLevels[index] };  // 보석 레벨
-            measure.m_baseAttackPercent += Data::GetGemBaseAttackPercent(level);  // 슬롯 공용 기본 공격력 %
-            const bool isDamage{ index < state.m_gemSlots.size() && state.m_gemSlots[index] == PhaseGemSlot::GEM_DAMAGE };  // 피해 칸인지
-            (isDamage ? damageRate : hasteRate) += GetGemRate(level);  // 칸에 맞는 합에 더함
-            if (!isDamage) continue;  // 가속 칸이면 다음 보석 (아래는 피해 칸 참고용 평균)
-            damageSum += ToRate(Data::GetGemDamagePercent(level));  // 참고용 평균에 더함
-            ++damageCount;  // 피해 칸 수 증가
-        }
-        if (damageCount > 0) measure.m_gemDamageMean = damageSum / static_cast<double>(damageCount);  // 피해 칸 평균 (없으면 1 그대로, 참고용)
-        measure.m_gemDamageFactor = NO_CHANGE_RATIO + damageRate;  // 보석 피해 요소 (피해 칸이 없으면 1)
-        measure.m_gemHasteFactor = (measure.m_gemDamageFactor + hasteRate) / measure.m_gemDamageFactor;  // 보석 가속 요소: 두 요소를 곱하면 1 + 모든 보석 몫의 합 (피해 요소는 1 이상)
+        MeasureGems(state, measure);  // 보석
 
         // 스킬 요소
         measure.m_supportPercent = measure.m_supportPowerPercent + measure.m_supportDamagePercent;  // 지원 % 합 (참고용)

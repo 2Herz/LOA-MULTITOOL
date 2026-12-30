@@ -2,7 +2,7 @@ module LostArkMultiTool.Views.ArkGemFinderManager;
 
 import std;
 import LostArkMultiTool.Core.APPConstants;
-import LostArkMultiTool.Core.APPExceptions;
+import LostArkMultiTool.Core.APIErrorNotice;   // 조회 오류 → 종류 · 안내 문구 · 키 재입력 질문 (탭 공용)
 import LostArkMultiTool.Core.BackgroundTask;
 import LostArkMultiTool.Core.BoundGemRepository;
 import LostArkMultiTool.Core.LocalTime;
@@ -13,6 +13,7 @@ import LostArkMultiTool.Core.Platform;
 import LostArkMultiTool.Core.PriceHistoryRepository;
 import LostArkMultiTool.Core.ArkGemPriceService;
 import LostArkMultiTool.Core.TextEncoding;
+import LostArkMultiTool.Core.TextTools;   // 공백 정리 · 화면 문구 · 날짜 글자 (탭 공용)
 import LostArkMultiTool.Core.ToolContext;
 import LostArkMultiTool.Models.BoundGemData;
 import LostArkMultiTool.Models.BoundGemRosterData;
@@ -53,7 +54,6 @@ namespace LostArkMultiTool::Views
         constexpr std::wstring_view PRICE_CHART_TITLE_FORMAT{ L"{} 최저가 추이" };               // 시세 그래프 제목 (젬 이름)
         constexpr std::wstring_view PRICE_CHART_EMPTY_FORMAT{ L"{} — 아직 기록이 없어요" };      // 고른 젬에 기록이 없을 때
         constexpr std::wstring_view PRICE_CHART_HINT_TEXT{ L"젬 표에서 행을 고르면 일별 최저가 그래프가 보여요" };   // 아직 아무것도 고르지 않았을 때
-        constexpr std::wstring_view IGNORED_CHARACTERS{ L" \t" };   // 이름을 비교할 때 무시하는 글자
 
         // 공통 조회 흐름에 넘길 젬 검색기 글자 (트레이 안내 · 조회 중 · 자동 갱신 실패 · 완료 토스트)
         constexpr MarketFinderTexts FINDER_TEXTS{ L"젬", L"질서 · 혼돈의 젬 시세 조회 중...", L"젬 시세 자동 갱신 실패", L"젬 시세를 갱신했어요." };
@@ -69,45 +69,11 @@ namespace LostArkMultiTool::Views
         constexpr std::wstring_view ROSTER_ERROR_TEXT{ L"오류 발생: " };
         constexpr std::wstring_view ROSTER_DONE_FORMAT{ L"총 {}개의 캐릭터 연동 완료!" };
         constexpr std::wstring_view UNASSIGNED_MOVED_FORMAT{ L"예전에 입력한 귀속 젬 수량을 {}에게 옮겼어요." };
-        constexpr std::wstring_view TRIM_CHARACTERS{ L" 　" };   // 일반 공백 · 전각 공백
 
         // ===== 그래프 =====
         constexpr std::wstring_view CHART_TITLE_FORMAT{ L"원정대 귀속 젬 가치 {} G" };   // 가치 그래프 카드 제목 (가장 최근 값)
         constexpr std::wstring_view CHART_EMPTY_TEXT{ L"아직 기록이 없어요 · [시세 갱신] 후 기록돼요" };
         constexpr int AMOUNT_DECIMALS{ 0 };
-        constexpr std::size_t DATE_KEY_LENGTH{ 10 };   // "yyyy-MM-dd"
-        constexpr std::size_t MONTH_OFFSET{ 5 };
-        constexpr std::size_t DAY_OFFSET{ 8 };
-        constexpr std::size_t TWO_DIGITS{ 2 };
-
-        // 저장 키 "yyyy-MM-dd" → 그래프 글자 "MM/dd" (형식이 다르면 그대로)
-        [[nodiscard]] std::wstring ToChartDateLabel(const std::string& dateKey)
-        {
-            const std::wstring wideKey{ Core::TextEncoding::UTF8ToWide(dateKey) };
-            if (wideKey.size() != DATE_KEY_LENGTH) return wideKey;
-            return wideKey.substr(MONTH_OFFSET, TWO_DIGITS) + L"/" + wideKey.substr(DAY_OFFSET, TWO_DIGITS);
-        }
-
-        [[nodiscard]] std::wstring_view TrimSpaces(std::wstring_view text) noexcept
-        {
-            const std::size_t first{ text.find_first_not_of(TRIM_CHARACTERS) };
-            if (first == std::wstring_view::npos) return {};
-
-            const std::size_t last{ text.find_last_not_of(TRIM_CHARACTERS) };
-            return text.substr(first, last - first + 1);
-        }
-
-        // 띄어쓰기를 뺀 이름 ("질서의 젬 : 안정" → "질서의젬:안정")
-        [[nodiscard]] std::wstring RemoveSpaces(std::wstring_view text)
-        {
-            std::wstring compact;
-            compact.reserve(text.size());
-            for (const wchar_t character : text)
-            {
-                if (!IGNORED_CHARACTERS.contains(character)) compact.push_back(character);
-            }
-            return compact;
-        }
 
         // 계산기 단가 = 현재 최저가 · 최근 거래가 · 전일 평균가 중 0보다 큰 가장 낮은 값 (모두 없으면 0)
         // 고급 젬처럼 거래가 드문 품목은 한 번의 비싼 거래(예: 99,999)가 최근 거래가 · 전일 평균가로 그대로 남으므로
@@ -339,7 +305,7 @@ namespace LostArkMultiTool::Views
         BoundGemKindTotal chaosTotal;   // 원정대 혼돈 합 (KPI)
         for (std::size_t gemIndex{}; gemIndex < Models::BoundGemData::GEM_COUNT; ++gemIndex)
         {
-            const std::wstring gemName{ RemoveSpaces(Core::TextEncoding::UTF8ToWide(Models::BoundGemData::GEM_NAMES[gemIndex])) };
+            const std::wstring gemName{ Core::TextTools::RemoveSpaces(Core::TextEncoding::UTF8ToWide(Models::BoundGemData::GEM_NAMES[gemIndex])) };
             BoundGemRow& row{ rows.emplace_back() };
             BoundGemKindTotal& kindTotal{ Models::BoundGemData::GEM_NAMES[gemIndex].starts_with(Core::APPConstants::ORDER_GEM_KEYWORD) ? orderTotal : chaosTotal };   // 이 젬의 분류
 
@@ -348,7 +314,7 @@ namespace LostArkMultiTool::Views
                 const auto quote{ std::ranges::find_if(quotes, [&gemName, gradeIndex](const Models::ArkGemQuote& candidate)
                 {
                     return candidate.m_item.m_gradeName == Models::BoundGemData::GRADE_NAMES[gradeIndex]
-                        && RemoveSpaces(ToWideMessage(candidate.m_item.m_name.c_str())) == gemName;
+                        && Core::TextTools::RemoveSpaces(ToWideMessage(candidate.m_item.m_name.c_str())) == gemName;
                 }) };
 
                 const double unitPrice{ quote != quotes.end() ? GetUnitPrice(quote->m_item) : 0.0 };
@@ -389,7 +355,7 @@ namespace LostArkMultiTool::Views
         const std::map<std::string, double>& history{ m_boundGemRepository->GetData().GetHistory() };
         std::vector<UI::ChartPoint> points;
         points.reserve(history.size());
-        for (const auto& [dateKey, value] : history) points.push_back(UI::ChartPoint{ ToChartDateLabel(dateKey), value });
+        for (const auto& [dateKey, value] : history) points.push_back(UI::ChartPoint{ Core::TextTools::ToChartDateLabel(dateKey), value });
 
         if (points.empty())
         {
@@ -403,7 +369,7 @@ namespace LostArkMultiTool::Views
     // 대표 캐릭터 이름으로 원정대 목록 받기 (귀속재료 계산기와 같은 방식)
     void ArkGemFinderManager::SyncRoster(const std::wstring& mainCharacterName)
     {
-        const std::wstring_view trimmedName{ TrimSpaces(mainCharacterName) };
+        const std::wstring_view trimmedName{ Core::TextTools::TrimSpaces(mainCharacterName) };
         if (trimmedName.empty())
         {
             m_context->m_notifier.ShowMessage(std::wstring{ NOTICE_TITLE }, std::wstring{ EMPTY_NAME_TEXT }, Core::NoticeKind::NOTICE_INFO, nullptr);
@@ -426,15 +392,11 @@ namespace LostArkMultiTool::Views
         {
             roster = m_rosterTask.TakeResult();
         }
-        catch (const Core::APIKeyInvalidException& error)
-        {
-            HandleAPIKeyError(error.what());
-            return;
-        }
         catch (const std::exception& error)
         {
-            m_context->m_notifier.ShowMessage(std::wstring{ ERROR_TITLE }, std::wstring{ ROSTER_ERROR_TEXT } + ToWideMessage(error.what()),
-                Core::NoticeKind::NOTICE_ERROR, nullptr);
+            const Core::APIErrorInfo info{ Core::DescribeAPIError(error) };   // 종류 · 문구
+            if (info.m_kind == Core::APIErrorKind::API_ERROR_KEY) Core::AskAPIKeyAgain(*m_context, info.m_message);   // 키 재입력 질문
+            else m_context->m_notifier.ShowMessage(std::wstring{ ERROR_TITLE }, std::wstring{ ROSTER_ERROR_TEXT } + info.m_message, Core::NoticeKind::NOTICE_ERROR, nullptr);   // 한도 · 점검도 이 탭은 같은 제목
             return;
         }
 

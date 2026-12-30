@@ -3,12 +3,12 @@ module LostArkMultiTool.Views.AccessoryFinderView;
 import std;
 import LostArkMultiTool.Core.APPConstants;
 import LostArkMultiTool.Core.Input;
-import LostArkMultiTool.Core.NumberFormat;
 import LostArkMultiTool.Core.Platform;
 import LostArkMultiTool.Core.Renderer;
 import LostArkMultiTool.Core.TextEncoding;
 import LostArkMultiTool.Models.MarketItem;   // 주문서 줄의 거래소 원본 (이름 · 가격 · 남은 거래 횟수)
 import LostArkMultiTool.Services.EnchantScrollSearchService;   // 주문서 부위 · 등급 · 한 페이지 · 카테고리 코드
+import LostArkMultiTool.Views.FinderFormat;     // 금액 글자 (검색기 공용)
 import LostArkMultiTool.Views.FinderViewBase;   // 프레임 전달 공통 바탕
 import LostArkMultiTool.Views.PageLayout;
 import LostArkMultiTool.Views.Theme;
@@ -18,11 +18,16 @@ import LostArkMultiTool.Views.UI.ControlHost;
 import LostArkMultiTool.Views.UI.Grid;
 import LostArkMultiTool.Views.UI.Label;
 import LostArkMultiTool.Views.UI.TextBox;
+import LostArkMultiTool.Views.ViewCommon;   // 목록 항목 · 숫자 칸 글자 (화면 공용)
 
 namespace LostArkMultiTool::Views
 {
     namespace
     {
+        using FinderFormat::FormatAmount;   // 골드 금액 "12,345"
+        using FinderFormat::FormatPrice;    // 0 이하는 "-"
+        using ViewCommon::MakeItems;        // 글자 배열 → 목록 항목
+
         // ===== 검색 조건 선택지 (2부: 마력 주입 주문서) =====
         // 부위 (콤보 상자 0번 = 전체, 1번부터 ScrollPart 순서)
         constexpr std::size_t SCROLL_PART_ITEM_COUNT{ 4 };   // 부위 항목 수 (전체 + 3부위)
@@ -61,7 +66,6 @@ namespace LostArkMultiTool::Views
         constexpr std::array<std::wstring_view, SCROLL_PART_ITEM_COUNT - 1> SCROLL_PART_NAMES{ L"목걸이", L"귀걸이", L"반지" };   // ScrollPart 순서의 부위 이름
 
         // ===== 표시 형식 =====
-        constexpr int AMOUNT_DECIMALS{ 0 };   // 골드는 정수
         constexpr std::wstring_view EMPTY_TEXT{ L"-" };   // 값 없음
         constexpr std::wstring_view TRADE_COUNT_FORMAT{ L"{}회" };   // "2회"
         constexpr std::wstring_view NO_TRADE_LEFT_TEXT{ L"0회 · 거래 불가" };   // 남은 거래 0회
@@ -126,18 +130,6 @@ namespace LostArkMultiTool::Views
         constexpr Core::TextStyle BAR_TEXT_STYLE{ Theme::FONT_SIZE_NORMAL, Core::FontWeight::NORMAL, Core::TextAlign::LEADING };
         constexpr Core::TextStyle PAGE_TEXT_STYLE{ Theme::FONT_SIZE_NORMAL, Core::FontWeight::NORMAL, Core::TextAlign::TRAILING };   // 페이지 글자 (이전 버튼 쪽으로 붙임)
 
-        [[nodiscard]] std::wstring FormatAmount(std::int64_t value)
-        {
-            return Core::NumberFormat::FormatNumber(static_cast<double>(value), AMOUNT_DECIMALS);
-        }
-
-        // 고정 선택지를 콤보 상자 항목으로
-        template <std::size_t Count>
-        [[nodiscard]] std::vector<std::wstring> ToItems(const std::array<std::wstring_view, Count>& texts)
-        {
-            return std::vector<std::wstring>(texts.begin(), texts.end());
-        }
-
         [[nodiscard]] std::vector<std::wstring> MakeQualityItems()
         {
             std::vector<std::wstring> items;
@@ -173,13 +165,6 @@ namespace LostArkMultiTool::Views
             return items;   // 항목
         }
 
-        // 가격 칸 글자 (0 이하 = 매물 · 거래 없음 → "-")
-        [[nodiscard]] std::wstring FormatPrice(double price)
-        {
-            if (price <= 0.0) return std::wstring{ EMPTY_TEXT };                             // 없음
-            return Core::NumberFormat::FormatNumber(price, AMOUNT_DECIMALS);                // "1,234"
-        }
-
         // 남은 거래 횟수 글자 (2회 · 1회 · 0회 거래 불가, 정보 없음 = "-")
         [[nodiscard]] std::wstring FormatTradeCount(const std::optional<int>& count)
         {
@@ -207,29 +192,7 @@ namespace LostArkMultiTool::Views
         , m_nextButton{ m_host.Emplace<UI::Button>(std::wstring{ NEXT_TEXT }, UI::ButtonStyle::BUTTON_SECONDARY, nullptr) }
         , m_statusText{ INITIAL_STATUS_TEXT }
     {
-        // 고정 선택지 (첫 항목이 기본: 부위 전체 · 등급 전체)
-        m_categoryBox.SetOnCard(false);                        // 카드 밖 입력 줄 색
-        m_categoryBox.SetItems(ToItems(SCROLL_PART_ITEMS));   // 전체 · 목걸이 · 귀걸이 · 반지
-        m_categoryBox.SetSelectedIndex(ALL_ITEM_INDEX);        // 기본 전체
-        m_categoryBox.SetOnSelectionChanged([this]             // 부위를 바꾸면 매니저가 목록을 다시 거름
-        {
-            if (const auto onCategoryChanged{ m_onCategoryChanged }) onCategoryChanged();
-        });
-        m_gradeBox.SetOnCard(false);                           // 카드 밖 입력 줄 색
-        m_gradeBox.SetItems(MakeGradeItems());                 // 전체 등급 · 1 ~ 6등급
-        m_gradeBox.SetSelectedIndex(ALL_ITEM_INDEX);           // 기본 전체 등급
-        m_gradeBox.SetOnSelectionChanged([this]                // 등급을 바꿔도 같은 알림 (다시 거름)
-        {
-            if (const auto onCategoryChanged{ m_onCategoryChanged }) onCategoryChanged();
-        });
-        m_roleBox.SetItems(ToItems(ROLE_ITEMS));   // 딜러 · 서포터
-        m_roleBox.SetSelectedIndex(0);   // 기본 딜러
-        m_roleBox.SetOnSelectionChanged([this]   // 역할이 바뀌면 부위가 바뀐 것처럼 유효옵션을 다시 고름
-        {
-            if (const auto onCategoryChanged{ m_onCategoryChanged }) onCategoryChanged();   // 유효옵션 목록 갱신 알림
-        });
-        m_qualityBox.SetItems(MakeQualityItems());
-        m_qualityBox.SetSelectedIndex(0);
+        SetupChoices();   // 부위 · 등급 · 역할 · 품질 목록
 
         // 2부부터 쓰지 않는 예전 악세 검색 부품은 숨김 (그리지 않고 Tab 이동 · 마우스도 받지 않음)
         for (UI::Control* hidden : std::initializer_list<UI::Control*>{ &m_roleLabel, &m_roleBox, &m_qualityLabel, &m_qualityBox,
@@ -246,7 +209,7 @@ namespace LostArkMultiTool::Views
         // 주스탯 칸: 숫자만 (영문 · 숫자 입력), Enter로 바로 검색
         m_mainStatBox.SetMaxLength(MAIN_STAT_MAX_LENGTH);
         m_mainStatBox.SetIMEAllowed(false);
-        m_mainStatBox.SetInputFilter([](wchar_t character) { return character >= L'0' && character <= L'9'; });   // 숫자만 받음
+        m_mainStatBox.SetInputFilter(ViewCommon::IsDigitCharacter);   // 숫자만 받음
         m_mainStatBox.SetOnSubmit([this]
         {
             if (!m_isBusy) if (const auto onSearch{ m_onSearch }) onSearch();   // 조회 중이 아니면 검색
@@ -272,6 +235,34 @@ namespace LostArkMultiTool::Views
     }
 
     AccessoryFinderView::~AccessoryFinderView() = default;
+
+    // 고르는 목록 준비: 부위 · 등급 · 역할 · 품질 (생성자에서 한 번)
+    void AccessoryFinderView::SetupChoices()
+    {
+        // 고정 선택지 (첫 항목이 기본: 부위 전체 · 등급 전체)
+        m_categoryBox.SetOnCard(false);                        // 카드 밖 입력 줄 색
+        m_categoryBox.SetItems(MakeItems(SCROLL_PART_ITEMS));   // 전체 · 목걸이 · 귀걸이 · 반지
+        m_categoryBox.SetSelectedIndex(ALL_ITEM_INDEX);        // 기본 전체
+        m_categoryBox.SetOnSelectionChanged([this]             // 부위를 바꾸면 매니저가 목록을 다시 거름
+        {
+            if (const auto onCategoryChanged{ m_onCategoryChanged }) onCategoryChanged();
+        });
+        m_gradeBox.SetOnCard(false);                           // 카드 밖 입력 줄 색
+        m_gradeBox.SetItems(MakeGradeItems());                 // 전체 등급 · 1 ~ 6등급
+        m_gradeBox.SetSelectedIndex(ALL_ITEM_INDEX);           // 기본 전체 등급
+        m_gradeBox.SetOnSelectionChanged([this]                // 등급을 바꿔도 같은 알림 (다시 거름)
+        {
+            if (const auto onCategoryChanged{ m_onCategoryChanged }) onCategoryChanged();
+        });
+        m_roleBox.SetItems(MakeItems(ROLE_ITEMS));   // 딜러 · 서포터
+        m_roleBox.SetSelectedIndex(0);   // 기본 딜러
+        m_roleBox.SetOnSelectionChanged([this]   // 역할이 바뀌면 부위가 바뀐 것처럼 유효옵션을 다시 고름
+        {
+            if (const auto onCategoryChanged{ m_onCategoryChanged }) onCategoryChanged();   // 유효옵션 목록 갱신 알림
+        });
+        m_qualityBox.SetItems(MakeQualityItems());
+        m_qualityBox.SetSelectedIndex(0);
+    }
 
     std::array<AccessoryFinderView::OptionSlot, Core::APPConstants::MAX_ACCESSORY_OPTION_FILTERS> AccessoryFinderView::MakeOptionSlots()
     {
@@ -456,7 +447,7 @@ namespace LostArkMultiTool::Views
     {
         if (m_stats.m_lowestPrice.has_value())   // 살 수 있는 주문서가 하나라도 있음
         {
-            return PageLayout::HeroCard{ std::wstring{ HERO_LABEL }, std::format(PRICE_FORMAT, FormatAmount(*m_stats.m_lowestPrice)), m_stats.m_lowestName };   // 최저가 + 그 주문서 이름
+            return PageLayout::HeroCard{ std::wstring{ HERO_LABEL }, std::format(PRICE_FORMAT, FormatAmount(static_cast<double>(*m_stats.m_lowestPrice))), m_stats.m_lowestName };   // 최저가 + 그 주문서 이름
         }
         const bool isSearched{ m_hasSearched && !m_stats.m_needsSearch };   // 고른 부위를 조회했는지
         return PageLayout::HeroCard{ std::wstring{ HERO_LABEL }, std::wstring{ isSearched ? HERO_NO_LISTING : HERO_EMPTY_VALUE },   // 매물 없음 또는 아직 조회 전
@@ -473,7 +464,7 @@ namespace LostArkMultiTool::Views
         std::vector<PageLayout::KpiItem> items;                           // 결과
         items.push_back(PageLayout::KpiItem{ std::wstring{ KPI_COUNT_LABEL }, hasCount ? std::format(KPI_COUNT_FORMAT, FormatAmount(m_totalCount)) : emptyText,   // 조건에 맞는 주문서 수
             hasCount ? std::wstring{ KPI_COUNT_SUB } : std::wstring{} });   // 아래 설명 (찾은 수가 "-"면 비움)
-        items.push_back(PageLayout::KpiItem{ std::wstring{ KPI_AVERAGE_LABEL }, hasAverage ? std::format(PRICE_FORMAT, FormatAmount(*m_stats.m_averagePrice)) : emptyText,   // 살 수 있는 주문서의 평균 최저가
+        items.push_back(PageLayout::KpiItem{ std::wstring{ KPI_AVERAGE_LABEL }, hasAverage ? std::format(PRICE_FORMAT, FormatAmount(static_cast<double>(*m_stats.m_averagePrice))) : emptyText,   // 살 수 있는 주문서의 평균 최저가
             hasAverage ? std::format(KPI_AVERAGE_SUB_FORMAT, m_stats.m_listedCount) : std::wstring{} });   // 아래에 평균에 넣은 주문서 수
         items.push_back(PageLayout::KpiItem{ std::wstring{ KPI_TIME_LABEL }, m_searchedAtText.empty() ? emptyText : m_searchedAtText, std::wstring{} });   // 검색을 마친 시각
         return items;

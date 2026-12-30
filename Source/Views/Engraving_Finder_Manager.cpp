@@ -7,6 +7,7 @@ import LostArkMultiTool.Core.Notifier;
 import LostArkMultiTool.Core.MarketAPI;
 import LostArkMultiTool.Core.Platform;
 import LostArkMultiTool.Core.PriceHistoryRepository;
+import LostArkMultiTool.Core.TextTools;   // 공백 정리 · 화면 문구 · 날짜 글자 (탭 공용)
 import LostArkMultiTool.Core.ToolContext;
 import LostArkMultiTool.Models.EngravingQuote;
 import LostArkMultiTool.Models.MarketItem;
@@ -37,45 +38,9 @@ namespace LostArkMultiTool::Views
         constexpr std::wstring_view CHART_TITLE_FORMAT{ L"{} 최저가 추이" };               // 그래프 제목 (각인서 이름)
         constexpr std::wstring_view CHART_EMPTY_FORMAT{ L"{} — 아직 기록이 없어요" };      // 고른 각인서에 기록이 없을 때
         constexpr std::wstring_view CHART_HINT_TEXT{ L"표에서 각인서를 고르면 일별 최저가 그래프가 보여요" };   // 아직 아무것도 고르지 않았을 때
-        constexpr std::wstring_view SEARCH_IGNORED_CHARACTERS{ L" \t" };   // 검색할 때 무시하는 글자 (띄어쓰기 차이)
-        constexpr std::size_t TREND_DAY_COUNT{ 14 };                                     // 추이 선에 쓰는 최근 기록 일수
 
         // 공통 조회 흐름에 넘길 유각 검색기 글자 (트레이 안내 · 조회 중 · 자동 갱신 실패 · 완료 토스트)
         constexpr MarketFinderTexts FINDER_TEXTS{ L"유각", L"유물 각인서 시세 조회 중...", L"유각 시세 자동 갱신 실패", L"유각 시세를 갱신했어요." };
-
-        // 일별 최저가 기록 → 추이 선 값 (날짜순 마지막 TREND_DAY_COUNT일)
-        [[nodiscard]] std::vector<double> MakeTrend(const std::map<std::string, std::int64_t>& days)
-        {
-            std::vector<double> trend;                                         // 결과
-            const std::size_t skip{ days.size() > TREND_DAY_COUNT ? days.size() - TREND_DAY_COUNT : 0 };   // 오래된 날은 건너뜀
-            std::size_t index{};                                               // 지금까지 본 날 수
-            for (const auto& [dateKey, price] : days)
-            {
-                if (index++ < skip) continue;
-                trend.push_back(static_cast<double>(price));
-            }
-            return trend;
-        }
-
-        // 띄어쓰기를 뺀 글자 ("아드 레날린" → "아드레날린", 검색어 · 이름 비교용)
-        [[nodiscard]] std::wstring RemoveSpaces(std::wstring_view text)
-        {
-            std::wstring compact;
-            compact.reserve(text.size());
-            for (const wchar_t character : text)
-            {
-                if (!SEARCH_IGNORED_CHARACTERS.contains(character)) compact.push_back(character);
-            }
-            return compact;
-        }
-
-        // 변동률이 없는 행은 정렬 방향과 상관없이 맨 아래로
-        [[nodiscard]] bool CompareChange(const EngravingRow& left, const EngravingRow& right, bool isDescending) noexcept
-        {
-            if (left.m_dayChangeRate.has_value() != right.m_dayChangeRate.has_value()) return left.m_dayChangeRate.has_value();
-            if (!left.m_dayChangeRate.has_value()) return false;
-            return isDescending ? *left.m_dayChangeRate > *right.m_dayChangeRate : *left.m_dayChangeRate < *right.m_dayChangeRate;
-        }
 
         // 매물이 없는(0) 행은 정렬 방향과 상관없이 맨 아래로
         [[nodiscard]] bool ComparePrice(const EngravingRow& left, const EngravingRow& right, bool isDescending) noexcept
@@ -97,8 +62,8 @@ namespace LostArkMultiTool::Views
                 switch (order)
                 {
                     case EngravingSortOrder::SORT_PRICE_ASC:   return ComparePrice(left, right, false);
-                    case EngravingSortOrder::SORT_CHANGE_DESC: return CompareChange(left, right, true);
-                    case EngravingSortOrder::SORT_CHANGE_ASC:  return CompareChange(left, right, false);
+                    case EngravingSortOrder::SORT_CHANGE_DESC: return FinderFormat::CompareChange(left.m_dayChangeRate, right.m_dayChangeRate, true);
+                    case EngravingSortOrder::SORT_CHANGE_ASC:  return FinderFormat::CompareChange(left.m_dayChangeRate, right.m_dayChangeRate, false);
                     default:                                   return ComparePrice(left, right, true);
                 }
             });
@@ -241,7 +206,7 @@ namespace LostArkMultiTool::Views
         if (!m_view) return;
 
         const std::vector<Models::EngravingQuote>& quotes{ m_service->GetQuotes() };
-        const std::wstring keyword{ RemoveSpaces(m_view->GetSearchText()) };
+        const std::wstring keyword{ Core::TextTools::RemoveSpaces(m_view->GetSearchText()) };
         const Models::PriceHistory& history{ m_historyRepository->GetHistory() };   // 기록 · 즐겨찾기
         const bool isFavoriteOnly{ m_view->IsFavoriteOnly() };                      // 즐겨찾기만 보기
 
@@ -253,11 +218,11 @@ namespace LostArkMultiTool::Views
             if (isFavoriteOnly && !isFavorite) continue;                            // 즐겨찾기만 보기면 나머지는 숨김
 
             std::wstring name{ ToWideMessage(quote.GetName().c_str()) };
-            if (!keyword.empty() && !RemoveSpaces(name).contains(keyword)) continue;
+            if (!keyword.empty() && !Core::TextTools::RemoveSpaces(name).contains(keyword)) continue;
 
             rows.push_back(EngravingRow{ std::move(name), quote.GetCurrentMinPrice(), quote.GetDiff(),
                 quote.GetYesterdayAvgPrice(), quote.GetRecentPrice(), quote.GetDayChangeRate(), quote.GetName(),
-                MakeTrend(history.GetDays(quote.GetName())), isFavorite });   // 추이 선 = 일별 최저가 기록
+                FinderFormat::MakeTrend(history.GetDays(quote.GetName())), isFavorite });   // 추이 선 = 일별 최저가 기록
         }
 
         SortRows(rows, m_view->GetSortOrder());

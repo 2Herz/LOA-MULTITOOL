@@ -228,6 +228,11 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
             std::wstring m_footer;    // 아래 안내 줄 (비면 없음)
         };
 
+        // ===== 부품 준비 (생성자에서 한 번) =====
+        void SetupLists();         // 부위 종류 · 등급 · 줄 수 · 변성 목록
+        void SetupNumberBoxes();   // 부위 수 · 위상 · 경험치 · 제어기 칸
+        void SetupTables();        // 결과 표 · 시세 갱신 버튼
+
         // ===== 배치 =====
         [[nodiscard]] float PlacePage(Core::RectF area, float viewHeight) override;   // 전체 놓기 → 마지막 내용의 아래쪽 y
         void PlaceInputs(Core::RectF& area);       // 입력 줄 (area는 쓴 만큼 줄어듦)
@@ -326,4 +331,30 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         std::function<void()> m_onLineInputChanged;            // 줄별 옵션 · 수치 변경 알림
         std::function<void(std::size_t)> m_onGradeRowSelected; // 등급 조합 행 선택 알림
     };
+}
+
+// 모듈 내부에서만 쓰는 상수 · 함수 (내보내지 않음: 화면 구현 파일들이 함께 씀)
+namespace LostArkMultiTool::Views::InfusionCalculatorViewParts
+{
+    // ===== 표 =====
+    // 열 너비 = 그 열에 나올 수 있는 가장 긴 글자(머리글 13 · 칸 14 DIP, 맑은 고딕) + 칸 여백 20 + 반올림 1 (카드가 더 넓으면 같은 비율로 늘어남)
+    inline constexpr std::array<float, 7> PHASE_WEIGHTS{ 116.0f, 152.0f, 92.0f, 79.0f, 72.0f, 64.0f, 79.0f };   // 위상 표 ("이미 목표 위상" 94 · "20,000 (남은 19,000)" 130 · 머리글 70 · 57 · "4,009.0" 48 · "1,121" 40 · "누적 평균" 57)
+    inline constexpr float COST_NAME_WEIGHT{ 172.0f };           // 비용 표 항목 열 ("마력 제어기 (거래 불가)" 굵게 151)
+    inline constexpr float COST_VALUE_WEIGHT{ 160.0f };          // 비용 표 값 열: 수동 2열 ("평균 4,009.0번째 주입" 139)
+    inline constexpr float COST_GROUP_VALUE_WEIGHT{ 116.0f };    // 비용 표 값 열: 캐릭터 3열 ("999,999,999 G" 굵게 95 · "659,590,497개" 94)
+    inline constexpr std::size_t COST_GROUP_VALUE_COUNT{ 3 };    // 캐릭터 값 열 수 (보구 · 장신구 · 합계)
+    inline constexpr std::array<float, 9> PART_WEIGHTS{ 64.0f, 105.0f, 76.0f, 328.0f, 64.0f, 98.0f, 99.0f, 100.0f, 100.0f };   // 부위 표 (칩 "포함" 62 · "장신구 합 (6)" 84 · "10 → 11" 54 · 서포터 옵션 3줄 307 · 칩 "달성" 62 · "1,234.5만회" 76 · "1,234.5만 G" 77 · "9,999,999개" 78)
+    inline constexpr float PART_WRAPPED_LINES_WEIGHT{ 124.0f };   // 지금 마력 주입 열: 한 칸에 세 줄로 나눌 때 ("스피지원 최하급" 103)
+    inline constexpr std::size_t PART_LINES_COLUMN{ 3 };    // 부위 표 지금 3줄 열
+    inline constexpr std::array<float, 4> VALUE_WEIGHTS{ 205.0f, 83.0f, 83.0f, 83.0f };                // 수치 표 ("위상 기본 효과 (기본 공격력)" 굵게 184 · "+10.70%" 굵게 59, 합 454 → 아래 안내 434도 카드 470에 들어감)
+
+    // 지금 3줄 열을 세 줄로 나눈 부위 표 열 너비
+    [[nodiscard]] constexpr std::array<float, 9> GetWrappedPartWeights() noexcept
+    {
+        std::array<float, 9> weights{ PART_WEIGHTS };                      // 원래 너비
+        weights[PART_LINES_COLUMN] = PART_WRAPPED_LINES_WEIGHT;            // 3줄 열만 좁게
+        return weights;   // 좁은 열 너비
+    }
+
+    inline constexpr std::array<float, 9> PART_WRAPPED_WEIGHTS{ GetWrappedPartWeights() };   // 부위 표 좁은 열 너비
 }

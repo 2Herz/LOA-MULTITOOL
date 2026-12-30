@@ -2,7 +2,7 @@ module LostArkMultiTool.Views.MarketFinderManagerBase;
 
 import std;                                          // std::format · std::optional
 import LostArkMultiTool.Core.APPConstants;           // 자동 갱신 주기
-import LostArkMultiTool.Core.APPExceptions;          // API 키 · 호출 한도 · 점검 예외
+import LostArkMultiTool.Core.APIErrorNotice;         // 조회 오류 → 종류 · 안내 문구 · 키 재입력 질문
 import LostArkMultiTool.Core.BackgroundTask;         // 백그라운드 조회
 import LostArkMultiTool.Core.IntervalTimer;          // 자동 갱신 주기
 import LostArkMultiTool.Core.LocalTime;              // 지금 시각 · 시계 글자
@@ -11,7 +11,6 @@ import LostArkMultiTool.Core.Notifier;               // 알림 · 토스트
 import LostArkMultiTool.Core.ToolContext;            // 공용 서비스 묶음
 import LostArkMultiTool.Models.MarketItem;           // 거래소 시세 한 품목
 import LostArkMultiTool.Models.RateLimitState;       // 남은 호출 수
-import LostArkMultiTool.Views.FinderFormat;          // 예외 메시지 → 화면 문구
 import LostArkMultiTool.Views.FinderManagerBase;     // 검색기 매니저 공통 바탕
 import LostArkMultiTool.Views.FinderViewBase;        // 검색기 화면 공통 바탕
 import LostArkMultiTool.Views.MarketFinderViewBase;  // 갱신 버튼 · 자동 갱신 체크가 있는 화면 바탕
@@ -20,14 +19,9 @@ namespace LostArkMultiTool::Views
 {
     namespace
     {
-        using FinderFormat::ToWideMessage;   // 예외 메시지 → 화면 문구
-
         // ===== 문구 (젬 · 유각 · 강화책 공통) =====
         constexpr std::wstring_view BACKGROUND_STATUS_FORMAT{ L"{}: {}분마다 시세를 자동으로 갱신해요." };   // 트레이 안내 ("유각: 5분마다 …")
         constexpr std::wstring_view NOTICE_TITLE{ L"알림" };
-        constexpr std::wstring_view ERROR_TITLE{ L"오류" };
-        constexpr std::wstring_view RATE_LIMIT_TITLE{ L"호출 한도" };
-        constexpr std::wstring_view MAINTENANCE_TITLE{ L"API 서버 점검" };
         constexpr std::wstring_view RATE_SHORTAGE_FORMAT{ L"남은 호출이 부족해서 이번 시세 갱신은 건너뛰었어요.\n{} 이후 다시 시도해 주세요." };
     }
 
@@ -157,7 +151,7 @@ namespace LostArkMultiTool::Views
         MarketFinderViewBase* view{ GetMarketView() };   // 결과를 보여 줄 화면
         view->SetRefreshEnabled(true);
         const bool isAuto{ m_isRunningAuto };
-        std::optional<std::string> keyError;   // API 키 오류 메시지 (조회가 끝난 뒤 안내)
+        std::optional<std::wstring> keyError;   // API 키 오류 메시지 (조회가 끝난 뒤 안내)
         bool isApplied{};                      // 시세를 정상으로 받았는지
 
         try
@@ -167,31 +161,22 @@ namespace LostArkMultiTool::Views
             OnQuotesApplied();                         // 반영 직후 할 일 (유각: 일별 최저가 기록)
             isApplied = true;
         }
-        catch (const Core::APIKeyInvalidException& error)
-        {
-            if (view->IsAutoRefreshChecked()) SetAutoRefresh(false);   // 잘못된 키로 계속 재시도하지 않도록 중지 (사용자 설정은 기억)
-            keyError = error.what();
-        }
-        catch (const Core::APIRateLimitException& error)
-        {
-            if (isAuto) ShowAutoError(RATE_LIMIT_TITLE, ToWideMessage(error.what()));
-            else m_context->m_notifier.ShowMessage(std::wstring{ RATE_LIMIT_TITLE }, ToWideMessage(error.what()), Core::NoticeKind::NOTICE_WARNING, nullptr);
-        }
-        catch (const Core::APIMaintenanceException& error)
-        {
-            if (isAuto) ShowAutoError(MAINTENANCE_TITLE, ToWideMessage(error.what()));
-            else m_context->m_notifier.ShowMessage(std::wstring{ MAINTENANCE_TITLE }, ToWideMessage(error.what()), Core::NoticeKind::NOTICE_INFO, nullptr);
-        }
         catch (const std::exception& error)
         {
-            if (isAuto) ShowAutoError(m_texts.m_autoFailedTitle, ToWideMessage(error.what()));
-            else m_context->m_notifier.ShowMessage(std::wstring{ ERROR_TITLE }, ToWideMessage(error.what()), Core::NoticeKind::NOTICE_ERROR, nullptr);
+            const Core::APIErrorInfo info{ Core::DescribeAPIError(error) };   // 종류 · 제목 · 문구
+            if (info.m_kind == Core::APIErrorKind::API_ERROR_KEY)
+            {
+                if (view->IsAutoRefreshChecked()) SetAutoRefresh(false);   // 잘못된 키로 계속 재시도하지 않도록 중지 (사용자 설정은 기억)
+                keyError = info.m_message;
+            }
+            else if (isAuto) ShowAutoError(info.m_kind == Core::APIErrorKind::API_ERROR_OTHER ? m_texts.m_autoFailedTitle : info.m_title, info.m_message);   // 토스트 (그 밖의 오류는 검색기마다 다른 제목)
+            else Core::ShowAPIError(m_context->m_notifier, info);          // 직접 누른 갱신은 대화상자
         }
 
         RefreshQuotes(isApplied);   // 표 · 상태 다시 채우기 (실패해도 이전 시세 · 상태 글자를 되돌림)
         if (isApplied && !isAuto) m_context->m_notifier.ShowToast(std::wstring{ m_texts.m_refreshDoneText }, Core::NoticeKind::NOTICE_SUCCESS);   // 완료 토스트
 
         // 조회가 끝난 뒤에 키 재입력 안내
-        if (keyError.has_value()) HandleAPIKeyError(*keyError);
+        if (keyError.has_value()) Core::AskAPIKeyAgain(*m_context, *keyError);
     }
 }

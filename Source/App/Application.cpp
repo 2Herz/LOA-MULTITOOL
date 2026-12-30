@@ -20,6 +20,7 @@ import LostArkMultiTool.Core.Notifier;
 import LostArkMultiTool.Core.Renderer;
 import LostArkMultiTool.Core.ServerConfigChecker;
 import LostArkMultiTool.Core.TextEncoding;
+import LostArkMultiTool.Core.TextTools;   // 예외 메시지 → 화면 문구
 import LostArkMultiTool.Core.ToolContext;
 import LostArkMultiTool.Core.ToolManager;
 import LostArkMultiTool.Models.ServerConfig;
@@ -92,7 +93,6 @@ namespace LostArkMultiTool::Views
         constexpr std::wstring_view KEY_SAVE_ERROR_TITLE{ L"API 키 저장 실패" };
         constexpr std::wstring_view KEY_SAVE_ERROR_TEXT{ L"API 키를 저장하지 못했어요!\n" };
         constexpr std::wstring_view KEY_SAVED_TEXT{ L"API 키를 저장했어요!" };
-        constexpr std::wstring_view UNKNOWN_ERROR_TEXT{ L"(알 수 없는 오류)" };
 
         // ===== 트레이 문구 (원격 설정 문구는 Application_Server_Check.cpp) =====
         constexpr std::wstring_view TRAY_HIDDEN_TITLE{ L"로스트아크 멀티툴 백그라운드 실행 중" };
@@ -119,19 +119,6 @@ namespace LostArkMultiTool::Views
         [[nodiscard]] double TicksToSeconds(Clock::rep elapsedTicks) noexcept
         {
             return static_cast<double>(elapsedTicks) / CLOCK_TICKS_PER_SECOND;
-        }
-
-        // 예외 메시지(UTF-8) → 화면 문구(UTF-16), 변환할 수 없으면 기본 문구
-        [[nodiscard]] std::wstring ToWideMessage(const char* message)
-        {
-            try
-            {
-                return Core::TextEncoding::UTF8ToWide(message);
-            }
-            catch (const std::exception&)
-            {
-                return std::wstring{ UNKNOWN_ERROR_TEXT };
-            }
         }
     }
 
@@ -456,7 +443,7 @@ namespace LostArkMultiTool::Views
         }
         catch (const std::exception& error)
         {
-            m_notifier->ShowMessage(std::wstring{ KEY_SAVE_ERROR_TITLE }, std::wstring{ KEY_SAVE_ERROR_TEXT } + ToWideMessage(error.what()),
+            m_notifier->ShowMessage(std::wstring{ KEY_SAVE_ERROR_TITLE }, std::wstring{ KEY_SAVE_ERROR_TEXT } + Core::TextTools::ToWideMessage(error.what()),
                 Core::NoticeKind::NOTICE_ERROR, nullptr);
             return false;
         }

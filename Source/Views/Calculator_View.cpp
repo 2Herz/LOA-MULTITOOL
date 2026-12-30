@@ -15,6 +15,7 @@ import LostArkMultiTool.Views.UI.ControlHost;
 import LostArkMultiTool.Views.UI.Grid;
 import LostArkMultiTool.Views.UI.LineChart;
 import LostArkMultiTool.Views.UI.TextBox;
+import LostArkMultiTool.Views.ViewCommon;   // 수량 칸 글자 (화면 공용)
 
 namespace LostArkMultiTool::Views
 {
@@ -119,12 +120,6 @@ namespace LostArkMultiTool::Views
         } };   // 최소 합 828 (간격 3개 포함) → 본문 너비 884에서도 한 줄
 
         constexpr Core::TextStyle STATUS_STYLE{ Theme::FONT_SIZE_SMALL, Core::FontWeight::NORMAL, Core::TextAlign::LEADING };   // 동기화 상태
-
-        // 수량 칸에 받을 글자 (숫자 · 콤마 · 소수점)
-        [[nodiscard]] bool IsQuantityCharacter(wchar_t character) noexcept
-        {
-            return (character >= L'0' && character <= L'9') || character == L',' || character == L'.';
-        }
 
         // 재료 번호가 표에 있는 재료인지 (1 ~ 7)
         [[nodiscard]] bool IsMaterialIndex(std::size_t materialIndex) noexcept
@@ -436,7 +431,7 @@ namespace LostArkMultiTool::Views
             ApplyQuantityStyle(materialIndex);                                      // 편집 칸 색
         }
 
-        m_grid.SetEditInput(false, IsQuantityCharacter);   // 숫자 칸: IME 끔 (한/영 상태와 상관없이 숫자 입력)
+        m_grid.SetEditInput(false, ViewCommon::IsDecimalCharacter);   // 숫자 칸: IME 끔 (한/영 상태와 상관없이 숫자 입력)
         m_grid.SetOnCellEdited([this](std::size_t row, std::size_t column, const std::wstring& text) { HandleCellEdited(row, column, text); });   // 편집 확정 알림
     }
 

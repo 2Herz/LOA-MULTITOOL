@@ -8,13 +8,14 @@ import std;  // 표준 라이브러리 모듈 가져오기
 import LostArkMultiTool.Core.APIFormatMonitor;  // API 형식 변경 신고 가져오기
 import LostArkMultiTool.Models.CombatPhaseData;  // 2부 수치 데이터 (보주 Type)
 import LostArkMultiTool.Models.CharacterArmory;  // 캐릭터 무기고 모델 가져오기
-import LostArkMultiTool.Models.CombatCoefficientData;  // 계수 데이터 모듈 가져오기
+import LostArkMultiTool.Models.CombatCoefficientData;  // 서포터 칭호 판별 가져오기
 import LostArkMultiTool.Models.CombatExtraState;  // 추가 장착 상태 모델 가져오기
-import LostArkMultiTool.Models.CombatSupporterData;  // 서포터 계수 (칭호 판별) 가져오기
 import LostArkMultiTool.Services.JSONValue;  // JSON 값 모듈 가져오기
 
 namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
 {
+    using namespace ArmoryText;  // 모듈 안에서만 쓰는 툴팁 글자 도구 (Armory_Parser_Text.cpp · Armory_Parser_Gear.cpp)
+
     namespace  // 파일 내부 전용 상수 · 보조 함수 영역 시작
     {
         // ===== 응답 JSON 키 =====
@@ -52,49 +53,24 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
         constexpr std::string_view KEY_HASTE_GEM{ "HasteGem" };           // 스킬의 가속 슬롯 보석 키
         constexpr std::string_view KEY_ENHANCE_LEVEL{ "EnhanceLevel" };   // 장비 슬롯 재련 단계 키 (V11, 장신구 · 팔찌 · 인장 · 성물은 0)
         constexpr std::string_view KEY_ENCHANT_LEVEL{ "EnchantLevel" };   // 장비 마력 주입 위상 키 (V11, 장신구 · 팔찌 · 인장 · 성물)
-        constexpr std::string_view POLISH_STAGE_MARKER{ "[연마]" };        // 툴팁 "[연마] 2단계" (연마 단계는 툴팁에서만 읽힘, EnhanceTier는 연마가 아님)
-        constexpr std::string_view ENCHANT_MARKER{ "[마력 주입]" };        // 툴팁 "[마력 주입] 위상 1단계" (EnchantLevel 칸이 없을 때 대신 읽음)
-        constexpr std::string_view ENCHANT_PHASE_TEXT{ "위상" };           // 마력 주입 줄의 위상 글자
         constexpr std::string_view GEM_SHARED_EFFECT_HEADER{ "슬롯 공용 효과" };   // 보석 툴팁의 공용 효과 상자 제목 ("기본 공격력 0.8% 증가")
         constexpr std::string_view GEM_BASE_ATTACK_TEXT{ "기본 공격력" };          // 보석 공용 효과 줄의 글자
         constexpr std::string_view GEM_BOUND_TEXT{ "거래 불가" };                  // 귀속 보석 툴팁의 거래 줄 글자 (거래 가능한 보석은 "거래가능")
-        constexpr std::string_view ITEM_LEVEL_TIER_MARKER{ "(티어" };              // V11 장비 툴팁 "아이템 레벨 1785 (티어 4)"의 티어 표시 (예전 "아이템 티어 4"가 없을 때)
         constexpr std::string_view ENCHANT_EFFECT_HEADER{ "마력 주입 효과" };      // V11 툴팁의 마력 주입 효과 줄 상자 제목 (인장처럼 위상 기본 효과와 상자가 나뉘어도 같은 제목)
         constexpr std::string_view PHASE_BASE_HEADER{ "위상 기본 효과" };          // V11 툴팁의 위상 기본 효과 상자 제목 (위상 2 이상, 본문 "기본 공격력 +0.70%")
         constexpr std::string_view PHASE_BASE_ATTACK_TEXT{ "기본 공격력" };        // 위상 기본 효과 줄의 효과 이름
         constexpr std::string_view BASE_EFFECT_PERCENT_TEXT{ "장비 기본 효과" };   // V11 추가 효과 줄의 효과 이름 (기본 효과 숫자에 곱하는 %, 숫자 자체에는 안 들어 있음)
-        constexpr std::string_view ATTACK_AMPLIFY_MARKER{ "공격 증폭력" };         // V11 슬롯 재련 효과 "공격 증폭력 +1830" (허리띠는 "+609 · 생명 활성력 +350")
-        constexpr std::string_view EFFECT_VALUE_SEPARATOR{ " +" };                 // 효과 줄의 이름과 수치 사이 글자 ("스킬 피해 +0.37%")
-        constexpr char DECIMAL_POINT{ '.' };                                       // 수치의 소수점 글자
         constexpr std::string_view KEY_STATS{ "Stats" };                           // 프로필 능력치 목록 키 (V11: 치명 · 특화 · 신속 · 기량 · 최대 생명력 · 공격력)
         constexpr std::string_view KEY_STAT_VALUE{ "Value" };                      // 능력치 값 키 (V11은 문자열 "1475")
-        constexpr std::string_view FIXED_DAMAGE_MARKER{ "의 고정 피해" };          // 보주 효과의 고정 피해 표시 글자 (숫자가 바로 앞에 있음)
-        constexpr std::string_view PARADISE_POWER_MARKER{ "달성 최대 낙원력" };   // 보주 효과의 낙원력 표시 글자 (앞 = 시즌, 콜론 뒤 = 값)
-        constexpr char VALUE_COLON{ ':' };                                         // 낙원력 값 앞의 글자
         constexpr std::string_view BELT_TYPE{ "허리띠" };                          // V11 허리띠 장비 Type (Belt)
         constexpr std::string_view SIGIL_TYPE{ "인장" };                           // V11 인장 장비 Type (Sigil)
         constexpr std::string_view RELIC_TYPE{ "성물" };                           // V11 성물 장비 Type (Holy Relic, 보구 아님)
 
         // ===== 툴팁 글자 =====
-        constexpr std::string_view ADVANCED_MARKER{ "[상급 재련]" };  // 상급 재련 표시 글자
-        constexpr std::string_view ITEM_LEVEL_MARKER{ "아이템 레벨" };  // 장비 아이템 레벨 표시 글자 (툴팁 제목 줄)
-        constexpr std::string_view ITEM_TIER_MARKER{ "아이템 티어" };   // 장신구 · 팔찌 · 스톤 티어 표시 글자
-        constexpr std::string_view ELA_STAGE_MARKER{ "엘라 부여" };     // 에스더 무기 엘라 단계 표시 글자
-        constexpr std::string_view BASIC_EFFECT_MARKER{ "기본 효과" };  // 기본 효과 구간 표시 글자
-        constexpr std::string_view EFFECT_WORD{ "효과" };                        // 다음 묶음 제목 ("추가 효과" 등) = 기본 효과 구간 끝
-        constexpr std::array<std::string_view, 3> MAIN_STAT_MARKERS{ "힘 +", "민첩 +", "지능 +" };  // 주스탯 표시 글자 (힘 · 민첩 · 지능)
-        constexpr std::string_view WEAPON_ATTACK_MARKER{ "무기 공격력 +" };  // 무기 공격력 표시 글자
-        constexpr std::string_view BRACELET_TYPE{ "팔찌" };  // 팔찌 장비 종류 이름
         constexpr std::array<std::string_view, 4> GEM_KINDS{ "겁화", "작열", "멸화", "홍염" };   // 보석 이름에서 찾는 종류 글자                      // 주스탯이 기본 효과 밖에 있는 장비 Type
         constexpr std::string_view QUALITY_TEXT_PATTERN{ R"("qualityValue"\s*:\s*(-?\d+))" };   // 툴팁을 JSON으로 읽지 못했을 때
-        constexpr char TAG_OPEN{ '<' };  // 태그 시작 글자
-        constexpr char TAG_CLOSE{ '>' };  // 태그 끝 글자
-        constexpr char TEXT_SEPARATOR{ '\n' };  // 줄 구분 글자
         constexpr char PLUS_SIGN{ '+' };  // 덧셈 기호
-        constexpr char DIGIT_SEPARATOR{ ',' };  // 숫자 천 단위 구분 글자
-        constexpr std::string_view SKIPPED_BEFORE_NUMBER{ " \t+" };  // 숫자 앞에서 건너뛸 글자들
         constexpr int NO_QUALITY{ -1 };                                          // API: 품질이 없는 장비
-        constexpr int DECIMAL_BASE{ 10 };  // 숫자 변환 기준 (10진수)
         constexpr std::size_t QUALITY_GROUP{ 1 };                                // 정규식의 품질 숫자 묶음
 
         constexpr std::string_view NOT_FOUND_MESSAGE{ "캐릭터를 찾을 수 없어요. 이름을 다시 확인해 주세요." };  // 캐릭터를 찾지 못했을 때 안내 문구
@@ -154,53 +130,12 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
             return node.is_array() ? node : EMPTY_ARRAY;                   // 배열일 때만 원소
         }
 
-        // "1,764.17" · "1764.17" → 숫자 (쉼표는 무시, 읽을 수 없으면 nullopt)
-        [[nodiscard]] std::optional<double> ParseDecimal(std::string_view text)
-        {
-            std::string cleaned;  // 쉼표 · 공백을 지운 글자
-            cleaned.reserve(text.size());  // 입력 길이만큼 메모리 미리 확보
-            for (const char character : text)  // 글자를 하나씩 순회
-            {
-                if (character != DIGIT_SEPARATOR && character != ' ') cleaned.push_back(character);  // 구분 글자가 아니면 보관
-            }
-            if (cleaned.empty()) return std::nullopt;  // 비었으면 값 없음
-
-            double value{};  // 변환 결과
-            const auto [end, error]{ std::from_chars(cleaned.data(), cleaned.data() + cleaned.size(), value) };  // 숫자로 변환 (끝 위치와 오류 코드 반환)
-            if (error != std::errc{} || end != cleaned.data() + cleaned.size()) return std::nullopt;  // 오류가 있거나 끝까지 읽지 못했으면 값 없음
-            return value;  // 변환한 값 반환
-        }
-
         // 문자열 또는 숫자로 오는 값 → 숫자 (없거나 읽을 수 없으면 nullopt)
         [[nodiscard]] std::optional<double> ReadFlexibleNumber(const OrderedJSON& value)
         {
             if (value.is_number()) return GetNumber(value);  // 숫자 형식이면 숫자 그대로 반환
             if (value.is_string()) return ParseDecimal(GetString(value));  // 문자열 형식이면 숫자로 변환
             return std::nullopt;  // 그 밖의 형식은 값 없음
-        }
-
-        // <...> 태그를 지운 글자 (태그 자리는 공백 하나 → "+123<BR>힘" 같은 글자가 붙지 않게)
-        [[nodiscard]] std::string StripTags(std::string_view text)
-        {
-            std::string stripped;  // 태그를 지운 글자
-            stripped.reserve(text.size());  // 입력 길이만큼 메모리 미리 확보
-            bool isInTag{};  // 태그 안에 있는지 표시
-            for (const char character : text)  // 글자를 하나씩 순회
-            {
-                if (character == TAG_OPEN)  // 태그 시작이면
-                {
-                    isInTag = true;  // 태그 안으로 들어감
-                    continue;  // 글자는 버리고 다음으로
-                }
-                if (character == TAG_CLOSE && isInTag)  // 태그 끝이고 태그 안이면
-                {
-                    isInTag = false;  // 태그 밖으로 나옴
-                    stripped.push_back(' ');  // 태그 자리는 공백 하나로 대체
-                    continue;  // 다음으로
-                }
-                if (!isInTag) stripped.push_back(character);  // 태그 밖의 글자만 보관
-            }
-            return stripped;  // 태그를 지운 글자 반환
         }
 
         // 툴팁 JSON 트리의 글자를 순서대로 이어 붙임 (키 순서 = 툴팁 표시 순서) + qualityValue 찾기
@@ -229,69 +164,6 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
                 }
             }
             // 그 밖의 형식(숫자 · 불리언 · null)은 무시
-        }
-
-        // 표시 위치 뒤의 첫 정수 (공백 · '+'는 건너뜀, 쉼표는 무시, 숫자가 없으면 nullopt)
-        [[nodiscard]] std::optional<long long> ReadNumberAt(std::string_view text, std::size_t position)
-        {
-            while (position < text.size() && SKIPPED_BEFORE_NUMBER.contains(text[position])) ++position;  // 숫자 앞의 공백 · 덧셈 기호 건너뜀
-
-            long long value{};  // 읽은 값
-            bool hasDigit{};  // 숫자를 하나라도 읽었는지
-            for (; position < text.size(); ++position)  // 위치부터 끝까지 순회
-            {
-                const char character{ text[position] };  // 현재 글자
-                if (character == DIGIT_SEPARATOR && hasDigit) continue;  // 천 단위 구분 글자는 건너뜀
-                if (character < '0' || character > '9') break;  // 숫자가 아니면 읽기 끝
-                value = value * DECIMAL_BASE + (character - '0');  // 자리 올림하며 값 누적
-                hasDigit = true;  // 숫자 읽음 표시
-            }
-            if (!hasDigit) return std::nullopt;  // 숫자가 없으면 값 없음
-            return value;  // 읽은 값 반환
-        }
-
-        // 위치 바로 앞에 붙은 정수 (공백은 건너뜀, 쉼표는 무시, 숫자가 없으면 nullopt)
-        [[nodiscard]] std::optional<long long> ReadNumberBefore(std::string_view text, std::size_t end)
-        {
-            end = std::min(end, text.size());  // 글자 끝을 넘지 않게 맞춤 (경계 검사)
-            while (end > 0 && text[end - 1] == ' ') --end;  // 숫자 뒤의 공백 건너뜀 (태그 자리)
-            std::size_t begin{ end };  // 숫자 시작 위치
-            while (begin > 0 && ((text[begin - 1] >= '0' && text[begin - 1] <= '9') || text[begin - 1] == DIGIT_SEPARATOR)) --begin;  // 숫자 · 쉼표가 이어지는 만큼 앞으로
-            while (begin < end && text[begin] == DIGIT_SEPARATOR) ++begin;  // 문장의 쉼표가 숫자 앞에 붙었으면 뺌
-            return ReadNumberAt(text.substr(0, end), begin);  // 그 자리의 정수 읽기
-        }
-
-        // 보주 효과: 고정 피해 · 시즌 최대 낙원력 (없는 값은 0 그대로)
-        void ReadOrbEffect(std::string_view text, Models::GearItem& item)
-        {
-            if (const std::size_t damage{ text.find(FIXED_DAMAGE_MARKER) }; damage != std::string_view::npos)  // "…의 고정 피해"가 있으면 (시즌 3 · 4 보주)
-            {
-                item.m_fixedDamage = static_cast<double>(ReadNumberBefore(text, damage).value_or(0));  // 앞의 숫자 = 고정 피해
-            }
-            const std::size_t power{ text.find(PARADISE_POWER_MARKER) };  // "달성 최대 낙원력" 위치
-            if (power == std::string_view::npos) return;  // 없으면 끝
-            item.m_paradiseSeason = static_cast<int>(ReadNumberBefore(text, power).value_or(0));  // "시즌5 달성…" → 5
-            const std::size_t colon{ text.find(VALUE_COLON, power) };  // 값 앞의 콜론
-            if (colon != std::string_view::npos) item.m_paradisePower = static_cast<double>(ReadNumberAt(text, colon + 1).value_or(0));  // 콜론 뒤의 낙원력
-        }
-
-        // 표시 글자 뒤의 숫자 (표시가 없으면 nullopt)
-        [[nodiscard]] std::optional<long long> ReadNumberAfter(std::string_view text, std::string_view marker, std::size_t from, std::size_t until)
-        {
-            const std::size_t found{ text.find(marker, from) };  // 표식 위치 찾기
-            if (found == std::string_view::npos || found >= until) return std::nullopt;  // 표식이 없거나 범위 밖이면 값 없음
-            return ReadNumberAt(text, found + marker.size());  // 표식 뒤의 숫자 읽기
-        }
-
-        // 기본 효과 구간 [시작, 끝) (없으면 nullopt)
-        [[nodiscard]] std::optional<std::pair<std::size_t, std::size_t>> FindBasicEffect(std::string_view text)
-        {
-            const std::size_t begin{ text.find(BASIC_EFFECT_MARKER) };  // 기본 효과 시작 위치 찾기
-            if (begin == std::string_view::npos) return std::nullopt;  // 없으면 값 없음
-
-            const std::size_t contentBegin{ begin + BASIC_EFFECT_MARKER.size() };  // 내용 시작 위치
-            const std::size_t end{ text.find(EFFECT_WORD, contentBegin) };  // 내용 끝 위치 (다음 "효과" 글자)
-            return std::pair{ contentBegin, end == std::string_view::npos ? text.size() : end };  // 끝이 없으면 글자 끝까지로 범위 반환
         }
 
         // 이름 앞 "+N" → 일반 재련 단계 (없으면 0)
@@ -332,18 +204,7 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
         constexpr std::string_view VAMBRACE_EXTRA_HEADER{ "추가 효과" };      // 완갑 한계 해방 추가 효과 상자 제목
         constexpr std::string_view VAMBRACE_BASE_ATTACK_TEXT{ "기본 공격력" };   // 추가 효과 줄 "기본 공격력 +2.00%"
         constexpr char PLUS_CHARACTER{ '+' };                                  // 수치 앞 덧셈 기호
-        constexpr char PERCENT_CHARACTER{ '%' };                               // 수치 뒤 퍼센트 기호
         constexpr std::string_view POLISH_HEADER{ "연마 효과" };              // 악세서리 옵션 상자 제목
-        constexpr std::string_view BRACELET_HEADER{ "팔찌 효과" };            // 팔찌 스탯 · 옵션 상자 제목
-        constexpr std::string_view BRACELET_LOCKED_MARK{ "bracelet_locked" };       // 고정 줄 (스탯 · 고정 옵션)
-        constexpr std::string_view BRACELET_CHANGEABLE_MARK{ "bracelet_changeable" };   // 바꿀 수 있는 옵션 줄의 시작
-        constexpr std::string_view LEVEL_MARK{ "Lv." };  // 레벨 표시 글자
-        constexpr char BRACKET_OPEN{ '[' };  // 대괄호 시작 글자
-        constexpr char BRACKET_CLOSE{ ']' };  // 대괄호 끝 글자
-        constexpr char BREAK_TAG_FIRST{ 'b' };  // 줄바꿈 태그 첫 글자
-        constexpr char BREAK_TAG_SECOND{ 'r' };  // 줄바꿈 태그 둘째 글자
-        constexpr char SPACE_CHARACTER{ ' ' };  // 공백 글자
-        constexpr std::string_view STAT_NUMBER_PREFIX{ "+" };  // 스탯 수치 앞 기호
 
         constexpr std::array<std::string_view, Models::AVATAR_SLOT_COUNT> AVATAR_SLOT_NAMES{ "무기 아바타", "머리 아바타", "상의 아바타", "하의 아바타" };  // 아바타 부위 이름 표
         constexpr std::string_view AVATAR_LEGENDARY{ "전설" };  // 전설 아바타 등급 이름
@@ -355,37 +216,8 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
         constexpr std::array<std::string_view, Models::PASSIVE_TREE_COUNT> PASSIVE_TREE_NAMES{ "진화", "깨달음", "도약" };  // 아크 패시브 트리 이름 표
         constexpr std::size_t PASSIVE_RANK_INDEX{ 0 };      // "6랭크 27레벨"에서 첫 번째 숫자
         constexpr std::size_t PASSIVE_LEVEL_INDEX{ 1 };     // 두 번째 숫자
-        constexpr int EMPTY_TREE_RANK{ 0 };                 // 설명이 빈 트리(랭크 미달성)의 랭크 (lopec 해석)
-        constexpr int EMPTY_TREE_LEVEL{ 1 };                // 설명이 빈 트리의 레벨 (lopec 해석)
-
-        // ASCII 대소문자를 가리지 않고 같은 글자인지 (태그 이름 비교용)
-        [[nodiscard]] bool EqualsIgnoreCase(char first, char second) noexcept
-        {  // 대소문자 구분 없이 글자 비교
-            return std::tolower(static_cast<unsigned char>(first)) == std::tolower(static_cast<unsigned char>(second));  // 소문자로 바꿔 비교
-        }
-
-        // HTML 글자를 <br> 기준으로 줄 나누기 (대소문자 무시, 태그는 그대로 남김)
-        [[nodiscard]] std::vector<std::string> SplitBreaks(std::string_view html)
-        {  // 줄바꿈 태그로 나눈 줄 목록
-            std::vector<std::string> lines;  // 나눈 줄 목록
-            std::string current;  // 현재 줄
-            for (std::size_t position{}; position < html.size();)  // 글자를 하나씩 순회 (위치는 안에서 증가)
-            {
-                const bool isBreak{ html[position] == TAG_OPEN && position + 2 < html.size()  // 줄바꿈 태그 시작인지 확인
-                    && EqualsIgnoreCase(html[position + 1], BREAK_TAG_FIRST) && EqualsIgnoreCase(html[position + 2], BREAK_TAG_SECOND) };
-                const std::size_t close{ isBreak ? html.find(TAG_CLOSE, position) : std::string_view::npos };  // 태그 끝 위치 (줄바꿈 태그일 때만)
-                if (close != std::string_view::npos)  // 줄바꿈 태그이면
-                {
-                    lines.push_back(std::move(current));  // 현재 줄 확정
-                    current.clear();  // 현재 줄 비움
-                    position = close + 1;  // 태그 뒤로 위치 이동
-                    continue;  // 다음으로
-                }
-                current.push_back(html[position++]);  // 일반 글자는 현재 줄에 추가
-            }
-            lines.push_back(std::move(current));  // 마지막 줄 확정
-            return lines;  // 줄 목록 반환
-        }
+        constexpr int EMPTY_TREE_RANK{ 0 };                 // 설명이 빈 트리(랭크 미달성)의 랭크
+        constexpr int EMPTY_TREE_LEVEL{ 1 };                // 설명이 빈 트리의 레벨
 
         // 툴팁 JSON 트리에서 제목에 header가 들어 있는 상자의 본문 글자 찾기 (없으면 nullptr)
         [[nodiscard]] const std::string* FindPartBody(const OrderedJSON& node, std::string_view header)
@@ -408,163 +240,6 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
                 }
             }
             return nullptr;  // 찾지 못함
-        }
-
-        // 한 줄 HTML → 태그를 지우고 공백을 정리한 글자
-        [[nodiscard]] std::string CleanLine(std::string_view htmlLine)
-        {  // 태그를 지우고 공백을 정리한 줄 반환
-            return Models::NormalizeSpaces(StripTags(htmlLine));
-        }
-
-        // V11 효과 상자 본문(HTML) → 효과 줄들 ("스킬 피해 +0.37%" · "힘 / 민첩 / 지능 +4250", 수치를 못 읽은 줄은 건너뜀, 상자가 없으면 빈 목록)
-        [[nodiscard]] std::vector<Models::GearEffectLine> ReadEffectLines(const std::string* body)
-        {
-            std::vector<Models::GearEffectLine> lines;  // 읽은 효과 줄 목록
-            if (body == nullptr) return lines;  // 상자가 없으면 빈 목록 반환
-            for (const std::string& htmlLine : SplitBreaks(*body))  // <br> 기준으로 나눈 줄마다
-            {
-                const std::string text{ CleanLine(htmlLine) };  // 태그 · 겹친 공백을 지운 줄
-                const std::size_t separator{ text.rfind(EFFECT_VALUE_SEPARATOR) };  // 이름과 수치 사이 " +" (마지막 것)
-                if (separator == std::string::npos || separator == 0) continue;  // 수치가 없는 줄 · 이름이 없는 줄은 건너뜀
-                const std::string_view rest{ std::string_view{ text }.substr(separator + EFFECT_VALUE_SEPARATOR.size()) };  // "+" 뒤 글자 (뒤에 "(번뜩임)" 같은 글자가 붙어도 앞의 수치만 읽음)
-                std::size_t numberLength{};  // 수치 글자 길이 (숫자 · 소수점 · 쉼표)
-                while (numberLength < rest.size() && ((rest[numberLength] >= '0' && rest[numberLength] <= '9') || rest[numberLength] == DECIMAL_POINT || rest[numberLength] == DIGIT_SEPARATOR)) ++numberLength;  // 수치 글자 끝까지
-                if (numberLength == 0) continue;  // 수치가 없으면 건너뜀
-                const bool isPercent{ numberLength < rest.size() && rest[numberLength] == PERCENT_CHARACTER };  // 수치 바로 뒤가 '%'면 퍼센트
-                const std::optional<double> value{ ParseDecimal(rest.substr(0, numberLength)) };  // 쉼표를 무시하고 숫자로 변환
-                if (!value.has_value()) continue;  // 숫자가 아니면 건너뜀
-                lines.push_back(Models::GearEffectLine{ text.substr(0, separator), *value, isPercent });  // 이름 · 수치 · 퍼센트 여부로 줄 추가
-            }
-            return lines;  // 효과 줄 목록 반환
-        }
-
-        // 글자 속 "[이름] ... Lv.N" 모음 (스톤 각인 · 아크 그리드 젬 효과), Lv.이 따라오지 않는 대괄호는 건너뜀
-        [[nodiscard]] std::vector<std::pair<std::string, int>> FindLevelTags(std::string_view text)
-        {  // 태그 목록
-            std::vector<std::pair<std::string, int>> tags;  // 대괄호 시작을 차례로 찾음
-            for (std::size_t open{ text.find(BRACKET_OPEN) }; open != std::string_view::npos; open = text.find(BRACKET_OPEN, open + 1))
-            {
-                const std::size_t close{ text.find(BRACKET_CLOSE, open) };  // 짝이 되는 대괄호 끝
-                if (close == std::string_view::npos) break;  // 짝이 없으면 끝
-
-                std::size_t position{ close + 1 };  // 대괄호 뒤 위치
-                while (position < text.size() && (text[position] == SPACE_CHARACTER || text[position] == TEXT_SEPARATOR)) ++position;  // 공백 · 줄 구분 글자 건너뜀
-                if (!text.substr(position).starts_with(LEVEL_MARK)) continue;  // "Lv."이 이어지지 않으면 건너뜀
-
-                const std::optional<long long> level{ ReadNumberAt(text, position + LEVEL_MARK.size()) };  // 레벨 숫자 읽기
-                if (!level.has_value()) continue;  // 숫자가 없으면 건너뜀
-                tags.emplace_back(Models::NormalizeSpaces(text.substr(open + 1, close - open - 1)), static_cast<int>(*level));  // 대괄호 안 이름과 레벨을 목록에 추가
-            }
-            return tags;  // 태그 목록 반환
-        }
-
-        // 글자 속 정수들을 순서대로 ("6랭크 27레벨" → 6, 27)
-        [[nodiscard]] std::vector<int> ExtractIntegers(std::string_view text)
-        {  // 숫자 목록
-            std::vector<int> numbers;  // 글자를 순회
-            for (std::size_t position{}; position < text.size();)
-            {
-                if (text[position] < '0' || text[position] > '9')  // 숫자가 아니면
-                {
-                    ++position;  // 다음 글자로
-                    continue;
-                }
-                int value{};  // 현재 숫자
-                for (; position < text.size() && text[position] >= '0' && text[position] <= '9'; ++position) value = value * DECIMAL_BASE + (text[position] - '0');  // 연속된 숫자를 읽어 값 누적
-                numbers.push_back(value);  // 숫자 목록에 추가
-            }
-            return numbers;  // 숫자 목록 반환
-        }
-
-        // 팔찌 스탯 줄 읽기 ("신속 +119" → 신속, 119, 스탯 종류가 아니면 nullopt)
-        [[nodiscard]] std::optional<Models::BraceletStat> ParseBraceletStat(std::string_view text)
-        {
-            const std::size_t space{ text.find(SPACE_CHARACTER) };  // 첫 공백 위치
-            if (space == std::string_view::npos) return std::nullopt;  // 공백이 없으면 값 없음
-
-            const std::string_view type{ text.substr(0, space) };  // 스탯 종류 글자
-            const std::span<const std::string_view> types{ Models::CombatCoefficientData::GetBraceletStatTypes() };  // 허용되는 팔찌 스탯 종류 목록
-            if (Models::IsNone(type) || std::ranges::find(types, type) == types.end()) return std::nullopt;  // 종류가 없음이거나 목록에 없으면 값 없음
-
-            const std::string_view rest{ text.substr(space + 1) };  // 종류 뒤 나머지 글자
-            if (!rest.starts_with(STAT_NUMBER_PREFIX)) return std::nullopt;  // "+" 기호가 없으면 값 없음
-            const std::optional<long long> value{ ReadNumberAt(rest, 0) };  // 수치 읽기
-            if (!value.has_value()) return std::nullopt;  // 수치가 없으면 값 없음
-            return Models::BraceletStat{ std::string{ type }, static_cast<int>(*value) };  // 종류와 수치로 팔찌 스탯 반환
-        }
-
-        // 악세서리: 연마 효과 상자의 줄들 → 옵션 문구
-        void ParseAccessoryOptions(const OrderedJSON& tooltip, Models::AccessoryState& accessory)
-        {
-            const std::string* body{ FindPartBody(tooltip, POLISH_HEADER) };  // 연마 효과 부위 내용 찾기
-            if (body == nullptr) return;  // 없으면 중단
-
-            std::size_t index{};  // 옵션 칸 번호
-            for (const std::string& line : SplitBreaks(*body))  // 줄바꿈 태그로 나눈 줄을 순회
-            {
-                const std::string text{ CleanLine(line) };  // 태그를 지운 줄
-                if (text.empty()) continue;  // 빈 줄이면 건너뜀
-                if (index >= Models::ACCESSORY_OPTION_COUNT) break;  // 옵션 칸이 가득 차면 중단
-                accessory.m_options[index++] = text;  // 줄 글자를 옵션으로 기록
-            }
-        }
-
-        // 팔찌: 고정 줄(스탯 · 고정 옵션)과 바꿀 수 있는 옵션 줄 → 스탯 4개 · 옵션 4개
-        // 옵션 하나가 문장 여러 줄이면 아이콘이 없는 다음 줄들을 앞 옵션에 이어 붙임
-        void ParseBracelet(const OrderedJSON& tooltip, Models::ExtraState& extra)  // 팔찌 효과 해석
-        {
-            const std::string* body{ FindPartBody(tooltip, BRACELET_HEADER) };  // 팔찌 효과 부위 내용 찾기
-            if (body == nullptr) return;  // 없으면 중단
-
-            const bool hasMarks{ body->contains(BRACELET_LOCKED_MARK) || body->contains(BRACELET_CHANGEABLE_MARK) };  // 잠금 · 변경 가능 표식이 있는지
-            std::size_t statIndex{};  // 스탯 줄 번호
-            std::size_t optionIndex{};  // 옵션 줄 번호
-            std::string option;  // 이어 붙이는 중인 옵션 글자
-            bool isInOption{};  // 옵션을 쓰는 중인지
-
-            const auto flushOption{ [&]  // 쌓인 옵션을 확정하는 람다
-            {
-                if (isInOption && optionIndex < Models::BRACELET_OPTION_COUNT) extra.m_braceletOptions[optionIndex++] = Models::RemoveSpaces(option);  // 옵션 중이고 칸이 남아 있으면 공백을 지워 기록
-                option.clear();  // 옵션 글자 비움
-                isInOption = false;  // 옵션 중 표시 해제
-            } };
-
-            for (const std::string& line : SplitBreaks(*body))  // 줄을 순회
-            {
-                const std::string text{ CleanLine(line) };  // 태그를 지운 줄
-                if (text.empty()) continue;  // 빈 줄이면 건너뜀
-
-                const bool isLocked{ line.contains(BRACELET_LOCKED_MARK) };  // 잠금 표식 줄인지
-                const bool isChangeable{ line.contains(BRACELET_CHANGEABLE_MARK) };  // 변경 가능 표식 줄인지
-                if (hasMarks && !isLocked && !isChangeable)  // 표식이 있는 팔찌에서 표식 없는 줄이면
-                {
-                    if (isInOption) option += SPACE_CHARACTER + text;   // 앞 옵션의 다음 문장
-                    continue;  // 이어지는 줄이므로 다음으로
-                }
-
-                flushOption();  // 이전 옵션 확정
-                if (!isChangeable)  // 변경 가능 줄이 아니면
-                {
-                    if (const std::optional<Models::BraceletStat> stat{ ParseBraceletStat(text) }; stat.has_value())  // 스탯 줄로 해석 시도
-                    {
-                        if (statIndex < Models::BRACELET_STAT_COUNT) extra.m_braceletStats[statIndex++] = *stat;  // 스탯 칸이 남아 있으면 기록
-                        continue;  // 다음 줄로
-                    }
-                }
-                option = text;  // 새 옵션 시작
-                isInOption = true;  // 옵션 중 표시
-            }
-            flushOption();  // 마지막 옵션 확정
-        }
-
-        // 스톤: 툴팁 글자의 "[각인] Lv.N" 앞 두 줄 (세 번째는 감소 각인)
-        void ParseStone(std::string_view strippedText, Models::ExtraState& extra)  // 어빌리티 스톤 해석
-        {
-            const std::vector<std::pair<std::string, int>> tags{ FindLevelTags(strippedText) };  // "[이름] Lv.N" 태그 목록
-            for (std::size_t index{}; index < Models::STONE_LINE_COUNT && index < tags.size(); ++index)  // 스톤 줄 수만큼 순회
-            {
-                extra.m_stone[index] = Models::StoneLine{ tags[index].first, tags[index].second };  // 이름과 레벨로 스톤 줄 기록
-            }
         }
 
         // 아크 그리드 코어 등급 글자 → 열거형 (모르면 영웅)
@@ -614,6 +289,16 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
             return ReadTooltipText(ParseTooltip(tooltip));  // 해석 후 위 함수로 처리
         }
 
+        // V11 효과 상자 읽기 (해석한 툴팁 트리에서 마력 주입 효과 줄 · 연마 효과 줄 · 위상 기본 효과)
+        void ReadGearEffects(const OrderedJSON& tree, Models::GearItem& item)
+        {
+            item.m_enchantLines = ReadEffectLines(FindPartBody(tree, ENCHANT_EFFECT_HEADER));  // "마력 주입 효과" 상자의 줄들 (보통 3줄)
+            item.m_polishLines = ReadEffectLines(FindPartBody(tree, POLISH_STAGE_MARKER));     // "[연마] N단계" 상자 본문 줄들 (유물은 본문이 비어 빈 목록)
+            for (const Models::GearEffectLine& line : ReadEffectLines(FindPartBody(tree, PHASE_BASE_HEADER)))  // "위상 기본 효과" 상자의 줄들
+                if (line.m_isPercent && line.m_name == PHASE_BASE_ATTACK_TEXT) item.m_phaseBaseAttackPercent = line.m_value;  // "기본 공격력 +0.70%" → 0.70
+            for (const Models::GearEffectLine& line : ReadEffectLines(FindPartBody(tree, VAMBRACE_EXTRA_HEADER))) if (line.m_isPercent && line.m_name == BASE_EFFECT_PERCENT_TEXT) item.m_baseEffectPercent = line.m_value;  // "추가 효과" 상자(모든 부위가 같은 제목)의 "장비 기본 효과 +3.00%" → 3.00
+        }
+
         // 해석한 툴팁 트리에서 재련 · 품질 · 능력치 읽기 (ParseGearTooltip 본문, 실패 상태면 원문 + 정규식 품질)
         void ReadGearTooltip(const TooltipTree& tree, std::string_view tooltip, bool isWeapon, Models::GearItem& item)
         {
@@ -645,67 +330,11 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
             item.m_quality = quality;  // 품질 기록
 
             const std::string text{ StripTags(joined) };  // 태그를 지운 글자
-            item.m_advancedEnhancement = static_cast<int>(ReadNumberAfter(text, ADVANCED_MARKER, 0, text.size()).value_or(0));  // 상급 재련 단계 읽기
-            item.m_itemLevel = static_cast<int>(ReadNumberAfter(text, ITEM_LEVEL_MARKER, 0, text.size()).value_or(0));  // 아이템 레벨 읽기 (제목 줄이 먼저 나옴)
-            item.m_tier = static_cast<int>(ReadNumberAfter(text, ITEM_TIER_MARKER, 0, text.size()).value_or(0));  // 아이템 티어 읽기 (장비 부위는 없음)
-            if (item.m_tier <= 0) item.m_tier = static_cast<int>(ReadNumberAfter(text, ITEM_LEVEL_TIER_MARKER, 0, text.size()).value_or(0));  // V11: "아이템 레벨 1785 (티어 4)"에서 티어 읽기 (없으면 0)
-            item.m_elaStage = static_cast<int>(ReadNumberAfter(text, ELA_STAGE_MARKER, 0, text.size()).value_or(0));  // 에스더 엘라 단계 읽기 (없으면 0)
-            item.m_polishStage = static_cast<int>(ReadNumberAfter(text, POLISH_STAGE_MARKER, 0, text.size()).value_or(0));  // 연마 단계 "[연마] 2단계" (없으면 0)
-            if (const std::size_t enchant{ text.find(ENCHANT_MARKER) }; enchant != std::string::npos)  // "[마력 주입]" 줄이 있으면 (API 칸이 없을 때 대신 쓸 값)
-            {
-                item.m_enchantLevel = static_cast<int>(ReadNumberAfter(text, ENCHANT_PHASE_TEXT, enchant, text.size()).value_or(0));  // "위상 1단계" → 1 (API EnchantLevel이 있으면 뒤에서 덮어씀)
-            }
-            item.m_attackAmplify = static_cast<double>(ReadNumberAfter(text, ATTACK_AMPLIFY_MARKER, 0, text.size()).value_or(0));  // V11 슬롯 재련 효과 "공격 증폭력 +1830" (없으면 0)
-
-            if (item.m_type == Models::CombatPhaseData::ORB_TYPE) ReadOrbEffect(text, item);  // 보주면 고정 피해 · 낙원력 읽기
+            ReadGearStages(text, item);  // 단계 · 아이템 레벨 · 공격 증폭력 · 보주 효과 읽기
 
             // V11 효과 상자: 마력 주입 효과 줄 · 연마 효과 줄 · 위상 기본 효과 (트리로 읽은 툴팁만, 상자가 없으면 빈 목록 · 0)
-            if (tree.has_value())  // 툴팁을 JSON 트리로 읽었으면
-            {
-                item.m_enchantLines = ReadEffectLines(FindPartBody(*tree, ENCHANT_EFFECT_HEADER));  // "마력 주입 효과" 상자의 줄들 (보통 3줄)
-                item.m_polishLines = ReadEffectLines(FindPartBody(*tree, POLISH_STAGE_MARKER));     // "[연마] N단계" 상자 본문 줄들 (유물은 본문이 비어 빈 목록)
-                for (const Models::GearEffectLine& line : ReadEffectLines(FindPartBody(*tree, PHASE_BASE_HEADER)))  // "위상 기본 효과" 상자의 줄들
-                    if (line.m_isPercent && line.m_name == PHASE_BASE_ATTACK_TEXT) item.m_phaseBaseAttackPercent = line.m_value;  // "기본 공격력 +0.70%" → 0.70
-                for (const Models::GearEffectLine& line : ReadEffectLines(FindPartBody(*tree, VAMBRACE_EXTRA_HEADER))) if (line.m_isPercent && line.m_name == BASE_EFFECT_PERCENT_TEXT) item.m_baseEffectPercent = line.m_value;  // "추가 효과" 상자(모든 부위가 같은 제목)의 "장비 기본 효과 +3.00%" → 3.00
-            }
-
-            // 주스탯: 기본 효과 구간에서 힘 · 민첩 · 지능 중 처음 나오는 것
-            if (const auto basic{ FindBasicEffect(text) }; basic.has_value())  // 기본 효과 구간을 찾으면
-            {
-                std::size_t firstPosition{ std::string::npos };  // 가장 앞선 표식 위치
-                for (const std::string_view marker : MAIN_STAT_MARKERS)  // 주스탯 표식(힘 · 민첩 · 지능)을 순회
-                {
-                    const std::size_t found{ text.find(marker, basic->first) };  // 구간 안에서 표식 찾기
-                    if (found < basic->second && found < firstPosition)  // 더 앞선 표식이면
-                    {
-                        firstPosition = found;  // 위치 갱신
-                        item.m_mainStat = static_cast<double>(ReadNumberAt(text, found + marker.size()).value_or(0));  // 주스탯 기록
-                    }
-                }
-                // 무기 공격력: 기본 효과 구간 안에서만 읽음 (V11은 무기뿐 아니라 완갑 · 인장 · 성물 기본 효과에도 "무기 공격력 +N"이 있음, 다른 장비는 줄이 없어 0)
-                item.m_weaponAttack = static_cast<double>(ReadNumberAfter(text, WEAPON_ATTACK_MARKER, basic->first, basic->second).value_or(0));  // 기본 효과의 무기 공격력 기록
-            }
-
-            // 팔찌(1부 형식): 주스탯이 기본 효과가 아니라 "팔찌 효과" 묶음에 "힘 +12345"처럼 나옴 → 툴팁 전체의 힘 · 민첩 · 지능 줄을 모두 더함
-            // V11 팔찌는 "팔찌 효과" 묶음이 없고 기본 효과에 힘 · 민첩 · 지능 세 줄이 모두 나옴 → 전체를 더하면 3배(+ 마력 주입 줄)가 되므로 기본 효과 값을 그대로 씀
-            if (item.m_type == BRACELET_TYPE && text.contains(BRACELET_HEADER))  // 1부 형식 팔찌이면
-            {
-                double braceletStat{};  // 팔찌 주스탯 합계
-                for (const std::string_view marker : MAIN_STAT_MARKERS)  // 주스탯 표식을 순회
-                {
-                    for (std::size_t found{ text.find(marker) }; found != std::string::npos; found = text.find(marker, found + marker.size()))  // 툴팁 전체에서 표식이 나오는 곳마다
-                    {
-                        braceletStat += static_cast<double>(ReadNumberAt(text, found + marker.size()).value_or(0));  // 수치를 합산
-                    }
-                }
-                item.m_mainStat = braceletStat;  // 합계 기록
-            }
-
-            // 기본 효과 구간을 못 찾은 무기는 툴팁 전체에서 무기 공격력 찾기
-            if (isWeapon && item.m_weaponAttack <= 0.0)  // 무기 공격력을 못 읽었으면
-            {
-                item.m_weaponAttack = static_cast<double>(ReadNumberAfter(text, WEAPON_ATTACK_MARKER, 0, text.size()).value_or(0));  // 툴팁 전체에서 무기 공격력 다시 찾기
-            }
+            if (tree.has_value()) ReadGearEffects(*tree, item);  // 툴팁을 JSON 트리로 읽었으면 효과 상자 읽기
+            ReadGearStats(text, isWeapon, item);  // 주스탯 · 무기 공격력 읽기
         }
 
         // 장비 한 개의 악세서리 · 팔찌 · 스톤 · 완갑 정보를 extra에 반영 (earringCount · ringCount = 지금까지 읽은 귀걸이 · 반지 수)
@@ -716,7 +345,7 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
                 extra.m_vambraceLevel = item.m_enhancement;  // 완갑 재련 단계 기록
                 extra.m_vambraceGrade = Models::CombatExtra::ParseVambraceGrade(item.m_grade);  // 완갑 등급 기록 (영웅 · 전설 · 유물 · 고대, 모르면 없음)
 
-                // 한계 해방 추가 효과 "추가 효과 … 기본 공격력 +2.00%" (없으면 등급 표로 추정하도록 비워 둠)
+                // 한계 해방 추가 효과 "추가 효과 … 기본 공격력 +2.00%" (없으면 비워 둠)
                 const std::string text{ ReadTooltipText(tooltip) };  // 태그를 지운 툴팁 글자
                 const std::size_t header{ text.find(VAMBRACE_EXTRA_HEADER) };  // 추가 효과 상자 위치
                 if (header == std::string::npos) return;  // 추가 효과가 없으면 처리 끝
@@ -739,11 +368,11 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
             {
                 Models::AccessoryState& accessory{ extra.m_accessories[*accessorySlot] };  // 해당 슬롯 참조
                 accessory.m_mainStat = item.m_mainStat;  // 주스탯 기록
-                ParseAccessoryOptions(ReadTooltipTree(tooltip), accessory);  // 연마 효과 옵션 해석
+                ParseAccessoryOptions(FindPartBody(ReadTooltipTree(tooltip), POLISH_HEADER), accessory);  // 연마 효과 옵션 해석
             }
             else if (item.m_type == BRACELET_TYPE)  // 팔찌이면
             {
-                ParseBracelet(ReadTooltipTree(tooltip), extra);  // 팔찌 효과 해석
+                ParseBracelet(FindPartBody(ReadTooltipTree(tooltip), BRACELET_HEADER), extra);  // 팔찌 효과 해석
             }
             else if (item.m_type == STONE_TYPE)  // 어빌리티 스톤이면
             {
@@ -810,7 +439,7 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
                 lowestRank = std::min(lowestRank.value_or(rank), rank);  // 가장 낮은 랭크 갱신
             }
             if (lowestRank.has_value()) extra.m_passive.m_rank = *lowestRank;  // 랭크가 있으면 기록
-            const bool isSupporter{ Models::CombatSupporterData::IsSupporterTitle(GetString(FindMember(arkPassive, KEY_TITLE))) };  // 칭호가 서포터 칭호인지
+            const bool isSupporter{ Models::CombatCoefficientData::IsSupporterTitle(GetString(FindMember(arkPassive, KEY_TITLE))) };  // 칭호가 서포터 칭호인지
             extra.m_role = isSupporter ? Models::CombatRole::ROLE_SUPPORTER : Models::CombatRole::ROLE_DEALER;  // 역할 기록
         }
 
@@ -939,22 +568,19 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
             armory.m_gemBaseAttackRate = baseAttackPercent / PERCENT_DIVISOR;   // 퍼센트 → 비율 (8.8% → 0.088)
         }
 
-        // 무기고 응답 트리 해석 (없는 캐릭터면 runtime_error, 두 공개 ParseArmory가 함께 씀)
-        [[nodiscard]] Models::CharacterArmory ParseArmoryDocument(const OrderedJSON& root)  // 무기고 응답 해석
+        // 꼭 있어야 할 묶음이 없으면 형식 변경으로 신고 (찾은 캐릭터의 응답만)
+        void ReportMissingParts(const OrderedJSON& root, const OrderedJSON& profile)
         {
-            // 없는 이름은 200 + null (또는 프로필 null)
-            const OrderedJSON& profile{ FindMember(root, KEY_PROFILE) };  // 프로필 노드
-            if (!root.is_object() || !profile.is_object())  // 응답이나 프로필이 객체가 아니면
-            {
-                throw std::runtime_error{ std::string{ NOT_FOUND_MESSAGE } };  // 캐릭터를 찾을 수 없다는 오류
-            }
             // 캐릭터를 찾은 응답인데 꼭 있어야 할 묶음이 없으면 형식 변경으로 신고 (값이 조용히 0이 되지 않게)
             if (FindMember(profile, KEY_COMBAT_POWER).is_null())  // 전투력 필드가 사라짐 (없거나 null)
                 Core::APIFormatMonitor::Report("무기고", "ArmoryProfile.CombatPower 없음");  // 신고 (실행 중 한 번)
             if (!FindMember(root, KEY_EQUIPMENT).is_array())  // 장비 목록이 배열이 아님
                 Core::APIFormatMonitor::Report("무기고", "ArmoryEquipment 배열 없음");  // 신고
+        }
 
-            Models::CharacterArmory armory;  // 해석 결과
+        // 프로필: 이름 · 직업 · 평균 아이템 레벨 · 전투력 · 능력치
+        void ParseProfile(const OrderedJSON& profile, Models::CharacterArmory& armory)
+        {
             armory.m_characterName = GetString(FindMember(profile, KEY_CHARACTER_NAME));  // 캐릭터 이름
             armory.m_className = GetString(FindMember(profile, KEY_CHARACTER_CLASS_NAME));  // 직업 이름
             armory.m_itemAvgLevel = ReadFlexibleNumber(FindMember(profile, KEY_ITEM_AVG_LEVEL)).value_or(0.0);  // 평균 아이템 레벨
@@ -969,55 +595,62 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
                 if (statType.empty() || !statValue.has_value()) continue;  // 이름이 없거나 값을 못 읽으면 건너뜀
                 armory.m_stats.push_back(Models::CharacterStat{ statType, *statValue });  // 응답 순서대로 기록
             }
+        }
 
-            // 장비: 모든 항목의 주스탯을 더하고(S0), 시뮬레이터 부위만 따로 보관
-            std::size_t earringCount{};  // 귀걸이 개수
-            std::size_t ringCount{};  // 반지 개수
-            for (const OrderedJSON& entry : GetItems(FindMember(root, KEY_EQUIPMENT)))  // 장비 목록을 순회
+        // 장신구 · 팔찌 · 스톤 장비 정보 (2부 이관 계산용 등급 · 품질 · 티어, 슬롯 번호는 ParseEquipmentExtra와 같은 규칙)
+        void KeepSpecialItem(const Models::GearItem& item, std::size_t earringIndex, bool isEarringRead, std::size_t ringIndex, bool isRingRead, Models::CharacterArmory& armory)  // 번호 = 이 장비를 읽기 전 개수, 여부 = 이 장비가 칸을 받았는지
+        {
+            if (item.m_type == ACCESSORY_TYPE_NECKLACE) armory.m_accessoryItems[ACCESSORY_NECKLACE_SLOT] = item;  // 목걸이
+            else if (item.m_type == ACCESSORY_TYPE_EARRING && isEarringRead) armory.m_accessoryItems[ACCESSORY_FIRST_EARRING_SLOT + earringIndex] = item;  // 귀걸이 (순서대로)
+            else if (item.m_type == ACCESSORY_TYPE_RING && isRingRead) armory.m_accessoryItems[ACCESSORY_FIRST_RING_SLOT + ringIndex] = item;  // 반지 (순서대로)
+            else if (item.m_type == BRACELET_TYPE && !armory.m_braceletItem.has_value()) armory.m_braceletItem = item;  // 팔찌
+            else if (item.m_type == STONE_TYPE && !armory.m_stoneItem.has_value()) armory.m_stoneItem = item;  // 어빌리티 스톤
+            else if (item.m_type == VAMBRACE_TYPE && !armory.m_vambraceItem.has_value()) armory.m_vambraceItem = item;  // 완갑 (2부 무기 공격력 · 연마)
+            else if (item.m_type == BELT_TYPE && !armory.m_beltItem.has_value()) armory.m_beltItem = item;  // 허리띠 (V11 신규)
+            else if (item.m_type == SIGIL_TYPE && !armory.m_sigilItem.has_value()) armory.m_sigilItem = item;  // 인장 (V11 신규)
+            else if (item.m_type == Models::CombatPhaseData::ORB_TYPE && !armory.m_orbItem.has_value()) armory.m_orbItem = item;  // 보주 (전투력 점수 · 기본 공격력)
+            else if (item.m_type == RELIC_TYPE && !armory.m_relicItem.has_value()) armory.m_relicItem = item;  // 성물 (V11 신규)
+        }
+
+        // 장비 항목 하나: 능력치 · 단계를 읽어 부위별 칸에 넣음 (earringCount · ringCount = 지금까지 읽은 귀걸이 · 반지 수)
+        void ParseEquipment(const OrderedJSON& entry, Models::CharacterArmory& armory, std::size_t& earringCount, std::size_t& ringCount)
+        {
+            Models::GearItem item;  // 장비 하나
+            item.m_type = GetString(FindMember(entry, KEY_TYPE));  // 종류
+            item.m_name = GetString(FindMember(entry, KEY_NAME));  // 이름
+            item.m_grade = GetString(FindMember(entry, KEY_GRADE));  // 등급
+            item.m_enhancement = ReadEnhancement(item.m_name);  // 재련 단계 (V10: 이름 앞 +N)
+            // V11(12/23): 이름 앞 "+N"이 없어짐 → EnhanceLevel(슬롯 재련 단계)로 채움 (이름에 +N이 있으면 예전 뜻(에스더 진화 단계 등) 그대로)
+            if (const OrderedJSON& enhanceLevel{ FindMember(entry, KEY_ENHANCE_LEVEL) }; !item.m_name.starts_with(PLUS_SIGN) && enhanceLevel.is_number())  // +N 없음 + 숫자 칸 있음
             {
-                Models::GearItem item;  // 장비 하나
-                item.m_type = GetString(FindMember(entry, KEY_TYPE));  // 종류
-                item.m_name = GetString(FindMember(entry, KEY_NAME));  // 이름
-                item.m_grade = GetString(FindMember(entry, KEY_GRADE));  // 등급
-                item.m_enhancement = ReadEnhancement(item.m_name);  // 재련 단계 (V10: 이름 앞 +N)
-                // V11(12/23): 이름 앞 "+N"이 없어짐 → EnhanceLevel(슬롯 재련 단계)로 채움 (이름에 +N이 있으면 예전 뜻(에스더 진화 단계 등) 그대로)
-                if (const OrderedJSON& enhanceLevel{ FindMember(entry, KEY_ENHANCE_LEVEL) }; !item.m_name.starts_with(PLUS_SIGN) && enhanceLevel.is_number())  // +N 없음 + 숫자 칸 있음
-                {
-                    item.m_enhancement = std::max(0, static_cast<int>(GetNumber(enhanceLevel)));   // 슬롯 재련 단계 (음수는 0)
-                }
-
-                const std::optional<Models::GearPart> part{ Models::FindGearPart(item.m_type) };  // 전투력 시뮬레이터 대상 부위
-                const std::string& tooltipText{ GetString(FindMember(entry, KEY_TOOLTIP)) };  // 장비 툴팁 글자 (JSON 문자열)
-                const TooltipTree tooltipTree{ ParseTooltip(tooltipText) };  // 툴팁은 장비마다 한 번만 해석 (실패 상태도 아래에서 함께 씀)
-                ReadGearTooltip(tooltipTree, tooltipText, part == Models::GearPart::PART_WEAPON, item);  // 툴팁에서 재련 · 품질 · 능력치 · 연마 읽기
-                if (const OrderedJSON& enchantLevel{ FindMember(entry, KEY_ENCHANT_LEVEL) }; enchantLevel.is_number())  // V11 마력 주입 위상 칸
-                {
-                    item.m_enchantLevel = std::max(0, static_cast<int>(GetNumber(enchantLevel)));   // API 값이 툴팁보다 우선 (음수는 0)
-                }
-                armory.m_totalMainStat += item.m_mainStat;  // 주스탯 합계에 더함
-
-                // 악세서리 · 팔찌 · 스톤 · 완갑은 따로 정리
-                const std::size_t earringsBefore{ earringCount };  // 이 장비를 읽기 전 귀걸이 수 (슬롯 번호 계산용)
-                const std::size_t ringsBefore{ ringCount };        // 이 장비를 읽기 전 반지 수
-                ParseEquipmentExtra(item, tooltipTree, armory.m_extra, earringCount, ringCount);  // 악세서리 · 팔찌 · 스톤 · 완갑 정보 읽기 (같은 트리 재사용)
-
-                // 장신구 · 팔찌 · 스톤 장비 정보 (2부 이관 계산용 등급 · 품질 · 티어, 슬롯 번호는 ParseEquipmentExtra와 같은 규칙)
-                if (item.m_type == ACCESSORY_TYPE_NECKLACE) armory.m_accessoryItems[ACCESSORY_NECKLACE_SLOT] = item;  // 목걸이
-                else if (item.m_type == ACCESSORY_TYPE_EARRING && earringCount > earringsBefore) armory.m_accessoryItems[ACCESSORY_FIRST_EARRING_SLOT + earringsBefore] = item;  // 귀걸이 (순서대로)
-                else if (item.m_type == ACCESSORY_TYPE_RING && ringCount > ringsBefore) armory.m_accessoryItems[ACCESSORY_FIRST_RING_SLOT + ringsBefore] = item;  // 반지 (순서대로)
-                else if (item.m_type == BRACELET_TYPE && !armory.m_braceletItem.has_value()) armory.m_braceletItem = item;  // 팔찌
-                else if (item.m_type == STONE_TYPE && !armory.m_stoneItem.has_value()) armory.m_stoneItem = item;  // 어빌리티 스톤
-                else if (item.m_type == VAMBRACE_TYPE && !armory.m_vambraceItem.has_value()) armory.m_vambraceItem = item;  // 완갑 (2부 무기 공격력 · 연마)
-                else if (item.m_type == BELT_TYPE && !armory.m_beltItem.has_value()) armory.m_beltItem = item;  // 허리띠 (V11 신규)
-                else if (item.m_type == SIGIL_TYPE && !armory.m_sigilItem.has_value()) armory.m_sigilItem = item;  // 인장 (V11 신규)
-                else if (item.m_type == Models::CombatPhaseData::ORB_TYPE && !armory.m_orbItem.has_value()) armory.m_orbItem = item;  // 보주 (전투력 점수 · 기본 공격력)
-                else if (item.m_type == RELIC_TYPE && !armory.m_relicItem.has_value()) armory.m_relicItem = item;  // 성물 (V11 신규)
-
-                if (!part.has_value()) continue;  // 대상 부위가 아니면 다음으로
-                std::optional<Models::GearItem>& slot{ armory.m_gears[Models::ToGearIndex(*part)] };  // 부위 칸 참조
-                if (!slot.has_value()) slot = std::move(item);   // 같은 부위가 두 번 오면 첫 항목
+                item.m_enhancement = std::max(0, static_cast<int>(GetNumber(enhanceLevel)));   // 슬롯 재련 단계 (음수는 0)
             }
 
+            const std::optional<Models::GearPart> part{ Models::FindGearPart(item.m_type) };  // 전투력 시뮬레이터 대상 부위
+            const std::string& tooltipText{ GetString(FindMember(entry, KEY_TOOLTIP)) };  // 장비 툴팁 글자 (JSON 문자열)
+            const TooltipTree tooltipTree{ ParseTooltip(tooltipText) };  // 툴팁은 장비마다 한 번만 해석 (실패 상태도 아래에서 함께 씀)
+            ReadGearTooltip(tooltipTree, tooltipText, part == Models::GearPart::PART_WEAPON, item);  // 툴팁에서 재련 · 품질 · 능력치 · 연마 읽기
+            if (const OrderedJSON& enchantLevel{ FindMember(entry, KEY_ENCHANT_LEVEL) }; enchantLevel.is_number())  // V11 마력 주입 위상 칸
+            {
+                item.m_enchantLevel = std::max(0, static_cast<int>(GetNumber(enchantLevel)));   // API 값이 툴팁보다 우선 (음수는 0)
+            }
+            armory.m_totalMainStat += item.m_mainStat;  // 주스탯 합계에 더함
+
+            // 악세서리 · 팔찌 · 스톤 · 완갑은 따로 정리
+            const std::size_t earringsBefore{ earringCount };  // 이 장비를 읽기 전 귀걸이 수 (슬롯 번호 계산용)
+            const std::size_t ringsBefore{ ringCount };        // 이 장비를 읽기 전 반지 수
+            ParseEquipmentExtra(item, tooltipTree, armory.m_extra, earringCount, ringCount);  // 악세서리 · 팔찌 · 스톤 · 완갑 정보 읽기 (같은 트리 재사용)
+
+            KeepSpecialItem(item, earringsBefore, earringCount > earringsBefore, ringsBefore, ringCount > ringsBefore, armory);  // 장신구 · 팔찌 · 스톤 · 2부 부위 장비 정보 보관
+
+            if (!part.has_value()) return;  // 대상 부위가 아니면 끝
+            std::optional<Models::GearItem>& slot{ armory.m_gears[Models::ToGearIndex(*part)] };  // 부위 칸 참조
+            if (!slot.has_value()) slot = std::move(item);   // 같은 부위가 두 번 오면 첫 항목
+        }
+
+        // V10 보석 (ArmoryGem): 레벨 · 귀속 · 종류 · 기본 공격력 총합 (묶음이 없으면 빈 목록 · 0)
+        void ParseGems(const OrderedJSON& root, Models::CharacterArmory& armory)
+        {
             // 보석 (없으면 빈 목록)
             for (const OrderedJSON& gem : GetItems(FindMember(FindMember(root, KEY_GEM), KEY_GEMS)))  // 보석 목록을 순회
             {
@@ -1051,6 +684,31 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
                 const std::size_t colon{ gemEffectText.find(':', marker) };  // 콜론 위치
                 if (colon != std::string::npos) armory.m_gemBaseAttackRate = ParseDecimal(std::string_view{ gemEffectText }.substr(colon + 1, gemEffectText.find('%', colon) - colon - 1)).value_or(0.0) / PERCENT_DIVISOR;  // 퍼센트 값을 비율로 변환해 기록
             }
+        }
+
+        // 무기고 응답 트리 해석 (없는 캐릭터면 runtime_error, 두 공개 ParseArmory가 함께 씀)
+        [[nodiscard]] Models::CharacterArmory ParseArmoryDocument(const OrderedJSON& root)  // 무기고 응답 해석
+        {
+            // 없는 이름은 200 + null (또는 프로필 null)
+            const OrderedJSON& profile{ FindMember(root, KEY_PROFILE) };  // 프로필 노드
+            if (!root.is_object() || !profile.is_object())  // 응답이나 프로필이 객체가 아니면
+            {
+                throw std::runtime_error{ std::string{ NOT_FOUND_MESSAGE } };  // 캐릭터를 찾을 수 없다는 오류
+            }
+            ReportMissingParts(root, profile);  // 빠진 묶음 신고
+
+            Models::CharacterArmory armory;  // 해석 결과
+            ParseProfile(profile, armory);  // 프로필 해석
+
+            // 장비: 모든 항목의 주스탯을 더하고(S0), 시뮬레이터 부위만 따로 보관
+            std::size_t earringCount{};  // 귀걸이 개수
+            std::size_t ringCount{};  // 반지 개수
+            for (const OrderedJSON& entry : GetItems(FindMember(root, KEY_EQUIPMENT)))  // 장비 목록을 순회
+            {
+                ParseEquipment(entry, armory, earringCount, ringCount);  // 장비 하나 해석
+            }
+
+            ParseGems(root, armory);  // V10 보석 해석
 
             // V11(12/23): 최상위 ArmoryGem이 없어짐 → 스킬별 DamageGem · HasteGem에서 보석 · 기본 공격력 합을 읽음 (V10 응답은 위 경로 그대로)
             if (!FindMember(root, KEY_GEM).is_object()) ParseSkillGems(root, armory);  // V11 보석 해석

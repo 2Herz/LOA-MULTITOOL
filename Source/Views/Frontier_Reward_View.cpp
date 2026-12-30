@@ -10,6 +10,7 @@ import LostArkMultiTool.Views.UI.Button;       // 버튼
 import LostArkMultiTool.Views.UI.ComboBox;     // 선택 상자
 import LostArkMultiTool.Views.UI.Grid;         // 표
 import LostArkMultiTool.Views.UI.TextBox;      // 입력칸
+import LostArkMultiTool.Views.ViewCommon;   // 단계 칸 글자 (화면 공용)
 
 namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 {
@@ -97,12 +98,6 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             return columns;                        // 표에 넘김
         }
 
-        // 단계 칸에 받을 글자 (숫자만)
-        [[nodiscard]] bool IsStageCharacter(wchar_t character) noexcept  // 단계 칸에 받을 글자 (숫자만)
-        {
-            return character >= L'0' && character <= L'9';  // 0 ~ 9
-        }
-
         // 총합 카드 높이 (비어 있어도 안내 자리 확보 + 아래 설명 줄)
         [[nodiscard]] float GetTotalCardHeight(std::size_t rowCount) noexcept  // 총합 카드 높이 (비어 있어도 안내 자리 확보 + 아래 설명 줄)
         {
@@ -137,7 +132,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         });  // 동작 연결 끝
 
         m_grid.SetRowHeight(ROW_HEIGHT);                 // 두 줄 칸
-        m_grid.SetEditInput(false, IsStageCharacter);    // 숫자만 (IME 끔)
+        m_grid.SetEditInput(false, ViewCommon::IsDigitCharacter);    // 숫자만 (IME 끔)
         m_grid.SetOnCellEdited([this](std::size_t row, std::size_t column, const std::wstring& text)  // 칸 편집을 확정했을 때
         {
             if (column != COL_STAGE) return;                                               // 단계 칸만 편집됨

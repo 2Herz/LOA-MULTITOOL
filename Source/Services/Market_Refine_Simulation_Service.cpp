@@ -115,6 +115,95 @@ namespace LostArkMultiTool::Services
             }
             return JSONValue::CreateObject(std::move(keys), std::move(values));
         }
+
+        // 저장 파일에서 읽은 값 묶음 (끝까지 읽은 뒤에만 모델에 반영)
+        struct LoadedSimulation
+        {
+            Models::RefineRequest m_request;                 // 읽은 슬롯 입력
+            Models::RefineCostTable m_costTable{};           // 읽은 고친 1회 비용
+            Models::RefinePrices m_prices;                   // 읽은 가격 · 귀속
+            bool m_hasPrices{};                              // 가격을 읽었는지
+            std::optional<std::int64_t> m_lastUpdated;       // 읽은 갱신 시각
+            std::wstring m_characterName;                    // 읽은 캐릭터 이름
+            Models::MaterialAmounts m_holdings{};            // 읽은 보유 수량
+            std::vector<std::string> m_preservedKeys;        // 보존할 최상위 키
+            std::vector<JSONValue> m_preservedValues;        // 보존할 값
+            std::vector<std::string> m_preservedSlotKeys;    // 보존할 SlotRefine 안의 키
+            std::vector<JSONValue> m_preservedSlotValues;    // 보존할 SlotRefine 안의 값
+        };
+
+        // 읽지 않는 키 모으기 (다시 저장할 때 그대로 씀)
+        void ReadPreserved(const JSONValue& root, const JSONValue& slotRefine, LoadedSimulation& loaded)
+        {
+            // 최상위: CharacterName · SlotRefine 말고는 읽지 않고 보존 (1부 TargetMode · Starts · Prices · Holdings 등)
+            const std::vector<std::string>& rootKeys{ root.GetKeys() };      // 최상위 키
+            const std::vector<JSONValue>& rootValues{ root.GetValues() };    // 최상위 값
+            for (std::size_t index{}; index < std::min(rootKeys.size(), rootValues.size()); ++index)   // 경계 검사
+            {
+                if (rootKeys[index] == KEY_CHARACTER_NAME || rootKeys[index] == KEY_SLOT_REFINE) continue;   // 2부에서 다시 쓰는 키
+                loaded.m_preservedKeys.push_back(rootKeys[index]);       // 키 그대로
+                loaded.m_preservedValues.push_back(rootValues[index]);   // 값 그대로
+            }
+
+            const std::vector<std::string>& slotKeys{ slotRefine.GetKeys() };      // 2부 묶음의 키
+            const std::vector<JSONValue>& slotValues{ slotRefine.GetValues() };    // 2부 묶음의 값
+            for (std::size_t index{}; index < std::min(slotKeys.size(), slotValues.size()); ++index)   // 경계 검사
+            {
+                if (std::ranges::contains(KNOWN_SLOT_KEYS, std::string_view{ slotKeys[index] })) continue;   // 아래에서 읽고 다시 쓰는 키
+                loaded.m_preservedSlotKeys.push_back(slotKeys[index]);       // 키 그대로 (예전 구간별 비용 등)
+                loaded.m_preservedSlotValues.push_back(slotValues[index]);   // 값 그대로
+            }
+        }
+
+        // 슬롯별 현재 · 목표 · 선택 재료 (request = 기본값에서 시작)
+        void ReadSlots(const JSONValue& slotRefine, Models::RefineRequest& request)
+        {
+            for (const JSONValue& entry : slotRefine.FindMember(KEY_SLOTS).GetItems())   // 슬롯 목록
+            {
+                const auto found{ std::ranges::find(SLOT_NAMES, entry.FindMember(KEY_SLOT).GetString()) };   // 슬롯 이름 찾기
+                if (found == SLOT_NAMES.end()) continue;   // 모르는 슬롯은 건너뜀
+                Models::RefineSlotSetting setting;   // 읽은 입력
+                const JSONValue& selected{ entry.FindMember(KEY_SELECTED) };   // 선택 칸 (없으면 기본 = 선택)
+                setting.m_isSelected = selected.GetType() == JSONType::BOOL_VALUE ? selected.GetBool() : true;
+                setting.m_start = ClampStage(entry.FindMember(KEY_START).GetNumber());   // 현재 단계
+                setting.m_target = std::max(setting.m_start, ClampStage(entry.FindMember(KEY_TARGET).GetNumber()));   // 목표 단계 (현재보다 낮으면 현재로)
+                setting.m_useSupport = entry.FindMember(KEY_SUPPORT).GetBool();   // 선택 재료
+                request.m_slots[static_cast<std::size_t>(std::distance(SLOT_NAMES.begin(), found))] = setting;
+            }
+        }
+
+        // 고친 단계별 1회 비용
+        void ReadStageCosts(const JSONValue& slotRefine, Models::RefineCostTable& costTable)
+        {
+            for (const JSONValue& entry : slotRefine.FindMember(KEY_STAGE_COSTS).GetItems())   // 고친 1회 비용 목록
+            {
+                const auto kindFound{ std::ranges::find(KIND_NAMES, entry.FindMember(KEY_KIND).GetString()) };   // 종류 이름 찾기
+                const JSONValue& from{ entry.FindMember(KEY_FROM) };   // 시작 단계 칸
+                if (kindFound == KIND_NAMES.end() || from.GetType() != JSONType::NUMBER_VALUE) continue;   // 모르는 종류 · 단계 없음
+                const double fromStage{ from.GetNumber() };   // 시작 단계
+                if (!(fromStage >= RefineData::MIN_STAGE && fromStage < RefineData::MAX_STAGE)) continue;   // 범위 밖
+                Models::RefineCostOverride& cost{ costTable[static_cast<std::size_t>(std::distance(KIND_NAMES.begin(), kindFound))][RefineData::ToStageIndex(static_cast<int>(fromStage))] };   // 채울 칸
+                for (std::size_t field{}; field < Models::REFINE_COST_FIELD_COUNT; ++field)   // 항목마다
+                {
+                    const JSONValue& amount{ entry.FindMember(COST_FIELD_KEYS[field]) };   // 고친 값 (없으면 기본값)
+                    if (amount.GetType() == JSONType::NUMBER_VALUE) cost.m_amounts[field] = std::clamp(amount.GetNumber(), 0.0, MAX_ATTEMPT_AMOUNT);   // 범위 안으로
+                }
+            }
+        }
+
+        // 재료 가격 · 귀속 · 보유 수량 · 갱신 시각
+        void ReadMaterials(const JSONValue& slotRefine, LoadedSimulation& loaded)
+        {
+            loaded.m_hasPrices = ReadMaterialObject(slotRefine.FindMember(KEY_PRICES), MAX_MATERIAL_PRICE, SKIP_GOLD, loaded.m_prices.m_prices);   // 2부 재료 가격만
+            for (const JSONValue& name : slotRefine.FindMember(KEY_BOUND).GetItems())   // 귀속 목록
+            {
+                if (const std::optional<RefineMaterial> material{ FindMaterial(name.GetString()) }) loaded.m_prices.m_isBound[RefineData::ToIndex(*material)] = true;
+            }
+            ReadMaterialObject(slotRefine.FindMember(KEY_HOLDINGS), MAX_HOLDING_AMOUNT, INCLUDE_GOLD, loaded.m_holdings);   // 보유 수량
+
+            const double updated{ slotRefine.FindMember(KEY_LAST_UPDATED).GetNumber() };   // 갱신 시각
+            if (updated > 0.0) loaded.m_lastUpdated = static_cast<std::int64_t>(updated);
+        }
     }
 
     // 기본 저장 파일
@@ -135,110 +224,39 @@ namespace LostArkMultiTool::Services
     void MarketRefineSimulationService::Load()
     {
         // 변환이 끝까지 성공한 파일만 반영 (실패하면 백업으로 다시 시도, 둘 다 없으면 기본값)
-        std::optional<Models::RefineRequest> loadedRequest;   // 읽은 슬롯 입력
-        Models::RefineCostTable costTable{};                  // 읽은 고친 1회 비용
-        Models::RefinePrices prices{ m_prices };              // 읽은 가격 · 귀속
-        bool hasPrices{};                                     // 가격을 읽었는지
-        std::optional<std::int64_t> lastUpdated;              // 읽은 갱신 시각
-        std::wstring characterName;                           // 읽은 캐릭터 이름
-        Models::MaterialAmounts holdings{};                   // 읽은 보유 수량
-        std::vector<std::string> preservedKeys;               // 보존할 최상위 키
-        std::vector<JSONValue> preservedValues;               // 보존할 값
-        std::vector<std::string> preservedSlotKeys;           // 보존할 SlotRefine 안의 키
-        std::vector<JSONValue> preservedSlotValues;           // 보존할 SlotRefine 안의 값
+        std::optional<LoadedSimulation> loaded;   // 끝까지 읽은 값
 
         JSONLoadResult result{ m_fileStore.Load([&](const JSONValue& root)
         {
             if (root.GetType() != JSONType::OBJECT_VALUE) throw std::runtime_error{ "재련 시뮬레이터 저장 파일 형식이 올바르지 않습니다." };
 
-            // 최상위: CharacterName · SlotRefine 말고는 읽지 않고 보존 (1부 TargetMode · Starts · Prices · Holdings 등)
-            preservedKeys.clear();     // 손상 파일 → 백업으로 다시 읽을 때를 위해 앞 시도 값을 비움
-            preservedValues.clear();
-            preservedSlotKeys.clear();   // 2부 묶음의 보존 키도 비움
-            preservedSlotValues.clear();   // 2부 묶음의 보존 값도 비움
-            costTable = Models::RefineCostTable{};   // 1회 비용 초기화
-            prices = m_prices;                       // 가격 · 귀속 초기화
-            holdings = Models::MaterialAmounts{};    // 보유 초기화
-            lastUpdated.reset();                     // 갱신 시각 초기화
-            const std::vector<std::string>& rootKeys{ root.GetKeys() };      // 최상위 키
-            const std::vector<JSONValue>& rootValues{ root.GetValues() };    // 최상위 값
-            for (std::size_t index{}; index < std::min(rootKeys.size(), rootValues.size()); ++index)   // 경계 검사
-            {
-                if (rootKeys[index] == KEY_CHARACTER_NAME || rootKeys[index] == KEY_SLOT_REFINE) continue;   // 2부에서 다시 쓰는 키
-                preservedKeys.push_back(rootKeys[index]);       // 키 그대로
-                preservedValues.push_back(rootValues[index]);   // 값 그대로
-            }
-
-            characterName = Core::TextEncoding::UTF8ToWide(root.FindMember(KEY_CHARACTER_NAME).GetString());   // 없으면 빈 글자
+            LoadedSimulation reading;       // 이번에 읽는 값 (손상 파일 → 백업으로 다시 읽을 때 앞 시도 값이 섞이지 않음)
+            reading.m_request = m_request;   // 기본값에서 시작
+            reading.m_prices = m_prices;     // 가격 · 귀속도 기본값에서 시작
+            reading.m_characterName = Core::TextEncoding::UTF8ToWide(root.FindMember(KEY_CHARACTER_NAME).GetString());   // 없으면 빈 글자
 
             const JSONValue& slotRefine{ root.FindMember(KEY_SLOT_REFINE) };   // 2부 묶음 (없으면 null → 아래는 모두 기본값)
-            const std::vector<std::string>& slotKeys{ slotRefine.GetKeys() };      // 2부 묶음의 키
-            const std::vector<JSONValue>& slotValues{ slotRefine.GetValues() };    // 2부 묶음의 값
-            for (std::size_t index{}; index < std::min(slotKeys.size(), slotValues.size()); ++index)   // 경계 검사
-            {
-                if (std::ranges::contains(KNOWN_SLOT_KEYS, std::string_view{ slotKeys[index] })) continue;   // 아래에서 읽고 다시 쓰는 키
-                preservedSlotKeys.push_back(slotKeys[index]);       // 키 그대로 (예전 구간별 비용 등)
-                preservedSlotValues.push_back(slotValues[index]);   // 값 그대로
-            }
-
-            Models::RefineRequest request{ m_request };   // 기본값에서 시작
-            for (const JSONValue& entry : slotRefine.FindMember(KEY_SLOTS).GetItems())   // 슬롯 목록
-            {
-                const auto found{ std::ranges::find(SLOT_NAMES, entry.FindMember(KEY_SLOT).GetString()) };   // 슬롯 이름 찾기
-                if (found == SLOT_NAMES.end()) continue;   // 모르는 슬롯은 건너뜀
-                Models::RefineSlotSetting setting;   // 읽은 입력
-                const JSONValue& selected{ entry.FindMember(KEY_SELECTED) };   // 선택 칸 (없으면 기본 = 선택)
-                setting.m_isSelected = selected.GetType() == JSONType::BOOL_VALUE ? selected.GetBool() : true;
-                setting.m_start = ClampStage(entry.FindMember(KEY_START).GetNumber());   // 현재 단계
-                setting.m_target = std::max(setting.m_start, ClampStage(entry.FindMember(KEY_TARGET).GetNumber()));   // 목표 단계 (현재보다 낮으면 현재로)
-                setting.m_useSupport = entry.FindMember(KEY_SUPPORT).GetBool();   // 선택 재료
-                request.m_slots[static_cast<std::size_t>(std::distance(SLOT_NAMES.begin(), found))] = setting;
-            }
-
-            for (const JSONValue& entry : slotRefine.FindMember(KEY_STAGE_COSTS).GetItems())   // 고친 1회 비용 목록
-            {
-                const auto kindFound{ std::ranges::find(KIND_NAMES, entry.FindMember(KEY_KIND).GetString()) };   // 종류 이름 찾기
-                const JSONValue& from{ entry.FindMember(KEY_FROM) };   // 시작 단계 칸
-                if (kindFound == KIND_NAMES.end() || from.GetType() != JSONType::NUMBER_VALUE) continue;   // 모르는 종류 · 단계 없음
-                const double fromStage{ from.GetNumber() };   // 시작 단계
-                if (!(fromStage >= RefineData::MIN_STAGE && fromStage < RefineData::MAX_STAGE)) continue;   // 범위 밖
-                Models::RefineCostOverride& cost{ costTable[static_cast<std::size_t>(std::distance(KIND_NAMES.begin(), kindFound))][RefineData::ToStageIndex(static_cast<int>(fromStage))] };   // 채울 칸
-                for (std::size_t field{}; field < Models::REFINE_COST_FIELD_COUNT; ++field)   // 항목마다
-                {
-                    const JSONValue& amount{ entry.FindMember(COST_FIELD_KEYS[field]) };   // 고친 값 (없으면 기본값)
-                    if (amount.GetType() == JSONType::NUMBER_VALUE) cost.m_amounts[field] = std::clamp(amount.GetNumber(), 0.0, MAX_ATTEMPT_AMOUNT);   // 범위 안으로
-                }
-            }
-
-            Models::MaterialAmounts loadedPrices{ prices.m_prices };   // 가격 읽기용
-            hasPrices = ReadMaterialObject(slotRefine.FindMember(KEY_PRICES), MAX_MATERIAL_PRICE, SKIP_GOLD, loadedPrices);   // 2부 재료 가격만
-            prices.m_prices = loadedPrices;
-            for (const JSONValue& name : slotRefine.FindMember(KEY_BOUND).GetItems())   // 귀속 목록
-            {
-                if (const std::optional<RefineMaterial> material{ FindMaterial(name.GetString()) }) prices.m_isBound[RefineData::ToIndex(*material)] = true;
-            }
-            ReadMaterialObject(slotRefine.FindMember(KEY_HOLDINGS), MAX_HOLDING_AMOUNT, INCLUDE_GOLD, holdings);   // 보유 수량
-
-            const double updated{ slotRefine.FindMember(KEY_LAST_UPDATED).GetNumber() };   // 갱신 시각
-            if (updated > 0.0) lastUpdated = static_cast<std::int64_t>(updated);
-
-            loadedRequest = request;
+            ReadPreserved(root, slotRefine, reading);              // 보존할 키
+            ReadSlots(slotRefine, reading.m_request);              // 슬롯 입력
+            ReadStageCosts(slotRefine, reading.m_costTable);       // 고친 1회 비용
+            ReadMaterials(slotRefine, reading);                    // 가격 · 귀속 · 보유 · 갱신 시각
+            loaded = std::move(reading);                           // 끝까지 읽었으면 확정
         }) };
 
         m_loadWarning = std::move(result.m_warning);
-        if (!loadedRequest.has_value()) return;   // 읽지 못했으면 기본값
+        if (!loaded.has_value()) return;   // 읽지 못했으면 기본값
 
-        m_request = *loadedRequest;
-        m_costTable = costTable;
-        m_prices = prices;
-        m_hasPrices = hasPrices;
-        m_lastUpdated = lastUpdated;
-        m_characterName = std::move(characterName);
-        m_holdings = holdings;
-        m_preservedKeys = std::move(preservedKeys);       // 1부 키는 다시 저장할 때 그대로 씀
-        m_preservedValues = std::move(preservedValues);
-        m_preservedSlotKeys = std::move(preservedSlotKeys);       // SlotRefine 안의 모르는 키도 그대로 씀
-        m_preservedSlotValues = std::move(preservedSlotValues);   // 위 키의 값
+        m_request = loaded->m_request;
+        m_costTable = loaded->m_costTable;
+        m_prices = loaded->m_prices;
+        m_hasPrices = loaded->m_hasPrices;
+        m_lastUpdated = loaded->m_lastUpdated;
+        m_characterName = std::move(loaded->m_characterName);
+        m_holdings = loaded->m_holdings;
+        m_preservedKeys = std::move(loaded->m_preservedKeys);       // 1부 키는 다시 저장할 때 그대로 씀
+        m_preservedValues = std::move(loaded->m_preservedValues);
+        m_preservedSlotKeys = std::move(loaded->m_preservedSlotKeys);       // SlotRefine 안의 모르는 키도 그대로 씀
+        m_preservedSlotValues = std::move(loaded->m_preservedSlotValues);   // 위 키의 값
     }
 
     const Models::RefineRequest& MarketRefineSimulationService::GetRequest() const noexcept

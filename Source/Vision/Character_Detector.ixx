@@ -14,6 +14,7 @@ import LostArkMultiTool.Vision.TextRecognizer;  // 글자 인식 가져오기
 // 5) 캐릭터 선택 화면: 아래쪽 "게임시작" · "서버 선택" 같은 버튼 글자 → 아직 접속 전이라 캐릭터를 정하지 않음 (화면 전체 OCR, 정보 창 · 이름표보다 먼저)
 // - 이름 비교는 한글 자모(초성 · 중성 · 종성) 단위 → "숡"을 "숙"으로 읽는 OCR 실수는 한 글자 차이로 봄
 // - 직접 고른 캐릭터(별칭): OCR이 늘 다르게 읽는 이름은 "읽은 글자 → 캐릭터" 짝으로 기억해 정확히 같으면 바로 알아봄
+// 구현 파일: Character_Detector.cpp(이름 비교 · 로딩/선택 화면 · Detect), _Parse.cpp(화면 전체 글자 해석), _Info_Window.cpp(2부 정보 창)
 // 커서 위치와 상관없이 감시 스레드가 몇 초마다 화면 전체를 한 번 OCR해서 부름
 export namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 내보내기 시작
 {
@@ -90,6 +91,15 @@ export namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 �
         [[nodiscard]] static bool IsLobbyScreen(const TextResult& text, int frameHeight);                   // 캐릭터 선택 화면인지 (아래쪽 버튼 글자 두 개 이상)
 
     private:
+        // 1부 정보 창 ("Lv." 줄 바로 위 이름)을 찾아 reading에 채움, 원정대 이름이면 true (안 맞으면 읽은 글자만 별칭 후보로)
+        [[nodiscard]] bool ReadInfoWindow(const TextResult& text, int frameHeight, CharacterReading& reading) const;   // 1부 정보 창
+        // 화면 가운데 근처의 이름표 글자에서 원정대 이름을 찾아 reading에 채움 (못 찾으면 그대로)
+        void ReadPlateWords(const TextResult& text, int frameWidth, int frameHeight, const FrameImage* frame, CharacterReading& reading) const;   // 이름표 글자
+        // 내 이름표만 잘라 확대해 읽기, 원정대 이름이 아니면 nullopt + reading에 별칭 후보 · 모르는 이름표 표시 (모양은 기억 대기)
+        [[nodiscard]] std::optional<CharacterReading> ReadPlate(const FrameImage& frame, const TextRecognizer& text, const NameplateBlob& blob, CharacterReading& reading) const;   // 이름표 OCR
+        // 화면 전체 OCR로 선택 화면 · 정보 창 · 이름표 순서로 정하기, 못 정하면 nullopt + reading에 별칭 후보 (plateReading: 이름표로 먼저 찾은 이름)
+        [[nodiscard]] std::optional<CharacterReading> ReadWholeScreen(const FrameImage& frame, const TextRecognizer& text, const std::optional<NameplateBlob>& blob,
+            const std::optional<CharacterReading>& plateReading, CharacterReading& reading) const;   // 화면 전체
         // 2부 정보 창 읽기 (제목 위치 기준), 원정대 이름이 아니면 nullopt + unknownName에 읽은 글자
         [[nodiscard]] std::optional<CharacterReading> ReadPart2Window(const FrameImage& frame, const TextRecognizer& text, const PixelRect& title, std::wstring& unknownName) const;   // 2부 정보 창
         // 읽은 글자들과 비슷한 이름 중 저장된 레벨이 화면 레벨과 맞는 단 하나의 캐릭터 번호 (없거나 둘 이상이면 nullopt)
@@ -101,4 +111,26 @@ export namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 �
         std::vector<CharacterAlias> m_aliases;      // 별칭 (읽은 글자는 띄어쓰기 없이)
         std::shared_ptr<NameplateMemory> m_memory;  // 이름표 모양 기억 (화면 스레드와 함께 씀, 잠금은 기억이 함)
     };
+}
+
+// 구현 파일들이 함께 쓰는 상수 · 도우미 (내보내지 않음 → 이 모듈 안에서만 보임)
+namespace LostArkMultiTool::Vision::CharacterDetail
+{
+    inline constexpr std::size_t MIN_NAME_LENGTH{ 2 };                    // 이름 글자 수 하한 (별칭 후보)
+    inline constexpr std::size_t MAX_NAME_LENGTH{ 12 };                   // 이름 글자 수 상한 (별칭 후보)
+    inline constexpr std::size_t SHORT_NAME_MAX_DISTANCE{ 1 };            // 짧은 이름 허용 자모 거리
+    inline constexpr int BRIGHTNESS_CHANNELS{ 3 };                        // 밝기 평균에 쓰는 채널 수
+    inline constexpr double HALF{ 0.5 };                                  // 절반
+
+    [[nodiscard]] inline double CenterX(const PixelRect& rect) noexcept { return rect.m_x + rect.m_width * HALF; }   // 사각형 가운데 X
+    [[nodiscard]] inline double CenterY(const PixelRect& rect) noexcept { return rect.m_y + rect.m_height * HALF; }   // 사각형 가운데 Y
+
+    // 글자 → 비교 토큰 (한글은 초성 · 중성 · 종성 세 개, 영문은 소문자, 나머지는 그대로)
+    [[nodiscard]] std::vector<int> Tokenize(std::wstring_view text);   // 자모 토큰
+    // 이름표에서 읽은 글자가 맞춘 이름 하나에만 가까운지 (다른 원정대 이름도 비슷하게 가까우면 false → 이름표만으로 정하지 않음)
+    [[nodiscard]] bool IsClearName(std::span<const std::wstring> names, std::wstring_view matched, std::wstring_view read);   // 확실한 이름인지
+    // 2부 정보 창의 "장착 아이템 레벨" 제목 위치 (옆 글자가 한 줄로 합쳐져도 제목 단어들만 골라냄, 없으면 nullopt)
+    [[nodiscard]] std::optional<PixelRect> FindPart2Title(const TextResult& text);   // 제목 찾기
+    // 창고 창이 열려 있는지 (창고 창 제목 줄이 보이는지)
+    [[nodiscard]] bool IsStorageOpen(const TextResult& text);   // 창고 창 확인
 }

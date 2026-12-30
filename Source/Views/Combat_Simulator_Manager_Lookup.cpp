@@ -3,14 +3,14 @@ module LostArkMultiTool.Views.CombatSimulatorManager;  // 전투력 시뮬레이
 // 전투력 시뮬레이터 매니저 중 캐릭터 조회: 무기고 조회 시작 · 결과 · 오류 처리 · 현재 상태와 목표 만들기 · 다른 탭의 조회 결과 반영
 
 import std;  // 표준 라이브러리 모듈 가져오기
-import LostArkMultiTool.Core.APPExceptions;  // 앱 예외 모듈 가져오기
+import LostArkMultiTool.Core.APIErrorNotice;  // 조회 오류 → 종류 · 안내 문구 · 키 재입력 질문 (탭 공용)
 import LostArkMultiTool.Core.CharacterArmoryStore;  // 캐릭터 무기고 공용 저장소 가져오기
 import LostArkMultiTool.Core.CombatPhaseModel;  // 2부 전투력 상대 모델 가져오기
 import LostArkMultiTool.Core.LocalTime;  // 현지 시간 모듈 가져오기
 import LostArkMultiTool.Core.MarketAPI;  // 시장 API 모듈 가져오기
 import LostArkMultiTool.Core.Notifier;  // 알림 모듈 가져오기
-import LostArkMultiTool.Core.Platform;  // 플랫폼 모듈 가져오기
 import LostArkMultiTool.Core.TextEncoding;  // 글자 인코딩 모듈 가져오기
+import LostArkMultiTool.Core.TextTools;  // 공백 정리 (탭 공용) 가져오기
 import LostArkMultiTool.Core.ToolContext;  // 도구 문맥 모듈 가져오기
 import LostArkMultiTool.Models.CharacterArmory;  // 캐릭터 무기고 모델 가져오기
 import LostArkMultiTool.Models.RateLimitState;  // 호출 한도 상태 모델 가져오기
@@ -28,30 +28,15 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view SEARCHING_FORMAT{ L"'{}' 무기고 조회 중..." };  // 조회 중 서식
         constexpr std::wstring_view SEARCH_DONE_FORMAT{ L"'{}' 조회를 마쳤어요." };  // 조회 완료 토스트 서식
         constexpr std::wstring_view NOTICE_TITLE{ L"알림" };  // 알림 제목
-        constexpr std::wstring_view ERROR_TITLE{ L"오류" };  // 오류 제목
-        constexpr std::wstring_view RATE_LIMIT_TITLE{ L"호출 한도" };  // 호출 한도 제목
-        constexpr std::wstring_view MAINTENANCE_TITLE{ L"API 서버 점검" };  // API 서버 점검 제목
         constexpr std::wstring_view RATE_SHORTAGE_FORMAT{ L"남은 호출이 부족해서 이번 조회는 건너뛰었어요.\n{} 이후 다시 시도해 주세요." };  // 호출 한도 부족 안내 서식
-        constexpr std::wstring_view API_KEY_ERROR_TITLE{ L"API 키 오류" };  // API 키 오류 제목
-        constexpr std::wstring_view API_KEY_RETRY_TEXT{ L"\n\nAPI 키를 다시 입력할까요?" };  // API 키 재입력 질문
         constexpr std::wstring_view EMPTY_NAME_TEXT{ L"캐릭터 이름을 입력해 주세요." };  // 이름 입력 요청 안내
-        constexpr std::wstring_view TRIM_CHARACTERS{ L" 　" };   // 일반 공백 · 전각 공백
-
-        [[nodiscard]] std::wstring_view TrimSpaces(std::wstring_view text) noexcept  // 양 끝 공백 제거
-        {
-            const std::size_t first{ text.find_first_not_of(TRIM_CHARACTERS) };  // 첫 번째 공백 아닌 글자 위치
-            if (first == std::wstring_view::npos) return {};  // 전부 공백이면 빈 글자 반환
-
-            const std::size_t last{ text.find_last_not_of(TRIM_CHARACTERS) };  // 마지막 공백 아닌 글자 위치
-            return text.substr(first, last - first + 1);  // 공백을 뺀 부분 반환
-        }
     }
 
     // ===================== 조회 =====================
 
     void CombatSimulatorManager::RequestSearch(const std::wstring& characterName)
     {
-        const std::wstring_view trimmedName{ TrimSpaces(characterName) };  // 양 끝 공백을 뺀 이름
+        const std::wstring_view trimmedName{ Core::TextTools::TrimSpaces(characterName) };  // 양 끝 공백을 뺀 이름
         if (trimmedName.empty())  // 이름이 비어 있으면
         {
             m_context->m_notifier.ShowMessage(std::wstring{ NOTICE_TITLE }, std::wstring{ EMPTY_NAME_TEXT }, Core::NoticeKind::NOTICE_INFO, nullptr);  // 이름 입력 안내 알림 표시
@@ -80,7 +65,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
     void CombatSimulatorManager::FinishSearch()
     {
         m_view->SetSearchBusy(false);  // 조회 중 표시 해제
-        std::optional<std::string> keyError;  // API 키 오류 메시지 보관
+        std::optional<std::wstring> keyError;  // API 키 오류 메시지 보관
 
         try  // 조회 결과 적용 시도
         {
@@ -88,48 +73,18 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             RequestGemPrices(false);  // 순위에 필요한 보석 시세 (10분 안에 받은 레벨은 다시 부르지 않음)
             if (m_armory != nullptr) m_context->m_notifier.ShowToast(std::format(SEARCH_DONE_FORMAT, ToCombatText(m_armory->m_characterName)), Core::NoticeKind::NOTICE_SUCCESS);  // 조회 완료 토스트
         }
-        catch (const Core::APIKeyInvalidException& error)  // API 키 오류
+        catch (const std::exception& error)  // 키 오류 · 호출 한도 · 점검 · 없는 캐릭터 등
         {
-            keyError = error.what();  // 키 오류 메시지 보관
-            m_searchError = ToCombatText(error.what());  // 상태 줄에 표시할 오류 보관
-        }
-        catch (const Core::APIRateLimitException& error)  // 호출 한도 초과 오류
-        {
-            m_searchError = ToCombatText(error.what());  // 상태 줄에 표시할 오류 보관
-            m_context->m_notifier.ShowMessage(std::wstring{ RATE_LIMIT_TITLE }, *m_searchError, Core::NoticeKind::NOTICE_WARNING, nullptr);  // 경고 알림 표시
-        }
-        catch (const Core::APIMaintenanceException& error)  // 서버 점검 오류
-        {
-            m_searchError = ToCombatText(error.what());  // 상태 줄에 표시할 오류 보관
-            m_context->m_notifier.ShowMessage(std::wstring{ MAINTENANCE_TITLE }, *m_searchError, Core::NoticeKind::NOTICE_INFO, nullptr);  // 안내 알림 표시
-        }
-        catch (const std::exception& error)  // 그 밖의 오류
-        {
-            m_searchError = ToCombatText(error.what());   // 없는 캐릭터 · 통신 오류 등
-            m_context->m_notifier.ShowMessage(std::wstring{ ERROR_TITLE }, *m_searchError, Core::NoticeKind::NOTICE_ERROR, nullptr);  // 오류 알림 표시
+            const Core::APIErrorInfo info{ Core::DescribeAPIError(error) };  // 종류 · 제목 · 문구
+            m_searchError = info.m_message;  // 상태 줄에 표시할 오류 보관
+            if (info.m_kind == Core::APIErrorKind::API_ERROR_KEY) keyError = info.m_message;  // 화면 갱신 뒤에 재입력 질문
+            else Core::ShowAPIError(m_context->m_notifier, info);  // 종류에 맞는 대화상자
         }
 
         RefreshAll();  // 화면 전체 갱신
 
         // 조회가 끝난 뒤에 키 재입력 안내
-        if (keyError.has_value()) HandleAPIKeyError(*keyError);  // 키 오류였으면 화면 갱신 뒤에 재입력 질문
-    }
-
-    // API 키 오류(401): 창이 보이면 다시 입력할지 묻고, 숨어 있으면 풍선 알림 (다른 탭과 같음)
-    void CombatSimulatorManager::HandleAPIKeyError(const std::string& message)
-    {
-        const std::wstring reason{ ToCombatText(message) };  // 오류 이유 글자
-        if (!m_context->m_platform.IsWindowShown())  // 창이 숨겨져 있으면
-        {
-            m_context->m_notifier.ShowToast(reason, Core::NoticeKind::NOTICE_ERROR);  // 토스트 알림으로 오류 표시
-            return;  // 질문하지 않고 종료
-        }
-
-        m_context->m_notifier.AskYesNo(std::wstring{ API_KEY_ERROR_TITLE }, reason + std::wstring{ API_KEY_RETRY_TEXT },  // API 키를 다시 입력할지 질문
-            [openAPIKeyDialog = m_context->m_openAPIKeyDialog](bool isYes)  // 예를 선택하면 API 키 입력창을 열 함수
-        {
-            if (isYes && openAPIKeyDialog) openAPIKeyDialog();  // 예 선택 시 입력창 열기
-        });
+        if (keyError.has_value()) Core::AskAPIKeyAgain(*m_context, *keyError);  // 키 오류였으면 화면 갱신 뒤에 재입력 질문
     }
 
     // 다른 탭에서 조회한 캐릭터 → 이 탭에도 반영 (토스트 · 대화상자 · 파일 저장 없음)

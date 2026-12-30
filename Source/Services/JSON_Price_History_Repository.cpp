@@ -5,6 +5,7 @@ import LostArkMultiTool.Core.APPConstants;
 import LostArkMultiTool.Core.LocalTime;
 import LostArkMultiTool.Models.PriceHistory;
 import LostArkMultiTool.Services.JSONFileStore;
+import LostArkMultiTool.Services.JSONHelper;   // 구조 확인 · 숫자 읽기 도우미 (저장소 공용)
 import LostArkMultiTool.Services.JSONValue;
 
 namespace LostArkMultiTool::Services
@@ -15,29 +16,12 @@ namespace LostArkMultiTool::Services
         constexpr std::string_view KEY_HISTORY{ "History" };
         constexpr std::string_view KEY_FAVORITES{ "Favorites" };   // 즐겨찾기 품목 키 배열 (없으면 빈 즐겨찾기, 이전 파일 호환)
         constexpr std::string_view STRUCTURE_ERROR_MESSAGE{ "시세 기록 저장 파일 구조가 올바르지 않습니다." };
-
-        // 구조가 어긋나면 예외 → JSONFileStore가 손상으로 처리 (백업 복구)
-        [[noreturn]] void ThrowStructureError()
-        {
-            throw std::runtime_error{ std::string{ STRUCTURE_ERROR_MESSAGE } };   // 손상 안내 예외
-        }
-
-        // 값 형식이 기대와 다르면 구조 오류
-        void RequireType(const JSONValue& value, JSONType expected)
-        {
-            if (value.GetType() != expected) ThrowStructureError();
-        }
-
-        // 없거나 null인 값인지
-        bool IsNullOrMissing(const JSONValue& value) noexcept
-        {
-            return value.GetType() == JSONType::NULL_VALUE;
-        }
+        constexpr JSONStrictReader READER{ STRUCTURE_ERROR_MESSAGE };   // 구조가 어긋나면 위 문구로 예외
 
         // ===== 읽기: JSONValue 트리 → 모델 =====
         Models::PriceHistory ReadHistory(const JSONValue& root)
         {
-            RequireType(root, JSONType::OBJECT_VALUE);   // 최상위는 객체여야 함
+            READER.RequireType(root, JSONType::OBJECT_VALUE);   // 최상위는 객체여야 함
 
             Models::PriceHistory history;   // 읽어서 채울 기록
 
@@ -45,28 +29,28 @@ namespace LostArkMultiTool::Services
             const JSONValue& favoritesValue{ root.FindMember(KEY_FAVORITES) };   // "Favorites" 멤버
             if (!IsNullOrMissing(favoritesValue))
             {
-                RequireType(favoritesValue, JSONType::ARRAY_VALUE);              // 배열이어야 함
+                READER.RequireType(favoritesValue, JSONType::ARRAY_VALUE);              // 배열이어야 함
                 for (const JSONValue& favorite : favoritesValue.GetItems())
                 {
-                    RequireType(favorite, JSONType::STRING_VALUE);               // 품목 키는 문자열
+                    READER.RequireType(favorite, JSONType::STRING_VALUE);               // 품목 키는 문자열
                     history.GetFavorites().insert(favorite.GetString());         // 즐겨찾기에 추가
                 }
             }
 
             const JSONValue& historyValue{ root.FindMember(KEY_HISTORY) };   // "History" 멤버
             if (IsNullOrMissing(historyValue)) return history;   // 기록이 없으면 빈 상태
-            RequireType(historyValue, JSONType::OBJECT_VALUE);
+            READER.RequireType(historyValue, JSONType::OBJECT_VALUE);
 
             // 품목마다 날짜별 최저가 읽기
             for (const auto& [itemKey, daysValue] : std::views::zip(historyValue.GetKeys(), historyValue.GetValues()))
             {
                 Models::PriceHistory::DailyPrices& days{ history.GetAll()[itemKey] };   // 이 품목의 일별 기록
                 if (IsNullOrMissing(daysValue)) continue;   // null이면 빈 기록
-                RequireType(daysValue, JSONType::OBJECT_VALUE);
+                READER.RequireType(daysValue, JSONType::OBJECT_VALUE);
 
                 for (const auto& [dateKey, price] : std::views::zip(daysValue.GetKeys(), daysValue.GetValues()))
                 {
-                    RequireType(price, JSONType::NUMBER_VALUE);   // 가격은 숫자여야 함
+                    READER.RequireType(price, JSONType::NUMBER_VALUE);   // 가격은 숫자여야 함
                     days.insert_or_assign(dateKey, std::llround(price.GetNumber()));   // 정수 골드로 보관
                 }
             }

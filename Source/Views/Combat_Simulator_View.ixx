@@ -219,6 +219,11 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
 
         using EfficiencyWidths = std::array<float, EFFICIENCY_COLUMN_COUNT>;  // 순위 표 열 너비 (DIP)
 
+        // ===== 부품 준비 (생성자에서 한 번) =====
+        void SetupGear();  // 장비 표 · 목표 등급
+        void SetupGems();  // 무기 품질 · 보석 표 · 보석 목표
+        void SetupCards(Core::Platform& platform);  // 목록형 카드 부품 만들기 (추가 순서 = Tab 순서)
+
         // ===== 배치 =====
         [[nodiscard]] float PlacePage(Core::RectF area, float viewHeight) override;  // 전체 놓기 → 마지막 내용의 아래쪽 y
         void PlaceInputs(Core::RectF& area);  // 입력 줄 놓기 (area는 쓴 만큼 줄어듦)

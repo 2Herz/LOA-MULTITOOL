@@ -71,6 +71,7 @@ export namespace LostArkMultiTool::Views
         // 연마 효과 칸 부품 만들기 (생성자 초기화 목록에서 호출 → 옵션 · 값 상자가 Tab 순서대로 m_host에 추가됨)
         [[nodiscard]] std::array<OptionSlot, Core::APPConstants::MAX_ACCESSORY_OPTION_FILTERS> MakeOptionSlots();
 
+        void SetupChoices();                                                  // 부위 · 등급 · 역할 · 품질 목록 준비 (생성자에서 한 번)
         [[nodiscard]] float PlacePage(Core::RectF area, float viewHeight) override;   // 입력 줄 · 히어로 · 표 카드 놓기
         void PlaceFooter();                                                   // 표 아래 줄 (페이지 글자 · 이전 · 다음)
         [[nodiscard]] PageLayout::HeroCard BuildHero() const;                 // 가장 싼 주문서

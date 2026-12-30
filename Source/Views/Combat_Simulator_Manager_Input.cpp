@@ -6,6 +6,7 @@ import std;  // 표준 라이브러리 모듈 가져오기
 import LostArkMultiTool.Core.CharacterArmoryStore;  // 캐릭터 무기고 공용 저장소 가져오기
 import LostArkMultiTool.Core.CombatPhaseModel;  // 2부 전투력 상대 모델 가져오기
 import LostArkMultiTool.Core.NumberFormat;  // 숫자 서식 모듈 가져오기
+import LostArkMultiTool.Core.TextTools;  // 공백 정리 (탭 공용) 가져오기
 import LostArkMultiTool.Core.ToolContext;  // 도구 문맥 모듈 가져오기
 import LostArkMultiTool.Models.CharacterArmory;  // 캐릭터 무기고 모델 가져오기
 import LostArkMultiTool.Models.CombatPhaseData;  // 2부 수치 데이터 가져오기 (위상 · 보석 범위)
@@ -26,21 +27,11 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr CombatCard CARD_SETUP{ CombatCard::CARD_ENGRAVING };     // 각인 · 아크 그리드 카드
 
         // ===== 문구 =====
-        constexpr std::wstring_view TRIM_CHARACTERS{ L" 　" };   // 일반 공백 · 전각 공백
-
-        [[nodiscard]] std::wstring_view TrimSpaces(std::wstring_view text) noexcept  // 양 끝 공백 제거
-        {
-            const std::size_t first{ text.find_first_not_of(TRIM_CHARACTERS) };  // 첫 번째 공백 아닌 글자 위치
-            if (first == std::wstring_view::npos) return {};  // 전부 공백이면 빈 글자 반환
-
-            const std::size_t last{ text.find_last_not_of(TRIM_CHARACTERS) };  // 마지막 공백 아닌 글자 위치
-            return text.substr(first, last - first + 1);  // 공백을 뺀 부분 반환
-        }
 
         // 입력 글자 → 정수 (비었으면 nullopt, 쉼표 · 공백은 NumberFormat이 무시)
         [[nodiscard]] std::optional<int> ParseInteger(const std::wstring& text)  // 입력 글자를 정수로 변환
         {
-            if (TrimSpaces(text).empty()) return std::nullopt;  // 비어 있으면 값 없음
+            if (Core::TextTools::TrimSpaces(text).empty()) return std::nullopt;  // 비어 있으면 값 없음
             return static_cast<int>(Core::NumberFormat::ParseNumber(text));  // 숫자로 변환해 반환
         }
 
@@ -48,7 +39,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         [[nodiscard]] std::optional<int> ParseRefineStage(std::wstring_view text, int maxStage) noexcept  // 단계 입력 글자 읽기
         {
             constexpr int DECIMAL_BASE{ 10 };  // 십진수 자리 올림
-            const std::wstring_view trimmed{ TrimSpaces(text) };  // 양 끝 공백을 뺀 글자
+            const std::wstring_view trimmed{ Core::TextTools::TrimSpaces(text) };  // 양 끝 공백을 뺀 글자
             if (trimmed.empty()) return std::nullopt;  // 비어 있으면 값 없음
 
             int stage{};  // 읽은 단계

@@ -66,6 +66,111 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
             return lower >= MIN_YELLOW_CHANNEL && blue + MIN_BLUE_GAP <= lower && std::abs(red - green) <= MAX_RED_GREEN_GAP;   // 연한 노란색
         }
 
+        // 프레임에서 내 이름표 색(연한 노란색) 칸을 보는 도구 (픽셀은 프레임 것을 빌려 봄)
+        struct YellowPixels
+        {
+            std::span<const std::uint8_t> m_pixels;   // 프레임 픽셀 (BGRA)
+            int m_width{};                            // 프레임 가로
+
+            [[nodiscard]] bool At(int x, int y) const noexcept   // 프레임 좌표가 노란 글자인지
+            {
+                return IsOwnNamePixel(m_pixels, (static_cast<std::size_t>(y) * m_width + x) * FrameImage::BYTES_PER_PIXEL);   // 색 확인
+            }
+        };
+
+        // 이어진 글자 덩어리 하나 (칸 번호는 영역 기준)
+        struct LetterRun
+        {
+            int m_start{ -1 };   // 시작 칸 (-1 = 없음)
+            int m_end{ -1 };     // 끝 칸 (포함)
+            int m_pixels{};      // 노란 픽셀 수
+
+            [[nodiscard]] int GetWidth() const noexcept { return m_end - m_start + 1; }   // 가로 칸 수
+        };
+
+        // 줄마다 노란 픽셀 수 → 글자 줄(띠) 나누기
+        [[nodiscard]] std::vector<std::pair<int, int>> FindTextBands(const YellowPixels& yellow, const PixelRect& region)   // 글자 줄 찾기
+        {
+            std::vector<int> rowCounts(static_cast<std::size_t>(region.m_height), 0);                     // 줄별 수
+            for (int y = 0; y < region.m_height; ++y)                                                      // 줄마다
+                for (int x = 0; x < region.m_width; ++x)                                                   // 칸마다
+                    if (yellow.At(region.m_x + x, region.m_y + y)) ++rowCounts[static_cast<std::size_t>(y)];   // 노란 픽셀
+            std::vector<std::pair<int, int>> bands;                                                        // (시작 줄, 끝 줄) 영역 기준
+            for (int y = 0; y < region.m_height; ++y)                                                      // 줄마다
+            {
+                if (rowCounts[static_cast<std::size_t>(y)] < MIN_ROW_PIXELS) continue;                     // 글자 줄 아님
+                if (!bands.empty() && y - bands.back().second <= MAX_ROW_GAP + 1) bands.back().second = y; // 앞 띠에 이어 붙임
+                else bands.emplace_back(y, y);                                                             // 새 띠
+            }
+            return bands;                                                                              // 띠 목록
+        }
+
+        // 띠 안 칸마다 노란 픽셀 수 → 가장 큰 글자 덩어리(이름), 칭호 가장자리의 점들은 따로 떨어짐 (없으면 m_start = -1)
+        [[nodiscard]] LetterRun FindLargestRun(const YellowPixels& yellow, const PixelRect& region, int bandTop, int bandBottom)   // 이름 덩어리 찾기
+        {
+            const int bandHeight = bandBottom - bandTop + 1;                                           // 띠 높이
+            std::vector<int> columnCounts(static_cast<std::size_t>(region.m_width), 0);               // 칸별 수
+            for (int y = bandTop; y <= bandBottom; ++y)                                                // 띠 줄마다
+                for (int x = 0; x < region.m_width; ++x)                                               // 칸마다
+                    if (yellow.At(region.m_x + x, region.m_y + y)) ++columnCounts[static_cast<std::size_t>(x)];
+            const int maxGap = std::max(MIN_LETTER_GAP, static_cast<int>(std::lround(bandHeight * MAX_LETTER_GAP_RATIO)));   // 글자 사이 빈칸 상한
+            int runStart = -1;                                                                         // 덩어리 시작
+            int runEnd = -1;                                                                           // 덩어리 끝
+            int runPixels = 0;                                                                         // 덩어리 픽셀 수
+            LetterRun best;                                                                            // 가장 큰 덩어리
+            const auto closeRun = [&]                                                                  // 덩어리 하나 끝냄
+                {
+                    if (runStart >= 0 && runPixels > best.m_pixels) best = LetterRun{ runStart, runEnd, runPixels };   // 더 큰 덩어리
+                    runStart = -1;
+                    runPixels = 0;
+                };
+            for (int x = 0; x < region.m_width; ++x)                                                   // 칸마다
+            {
+                const int count = columnCounts[static_cast<std::size_t>(x)];                           // 노란 픽셀 수
+                if (count == 0) { if (runStart >= 0 && x - runEnd > maxGap) closeRun(); continue; }   // 빈칸이 길면 덩어리 끝
+                if (runStart < 0) runStart = x;                                                        // 새 덩어리
+                runEnd = x;                                                                            // 끝 갱신
+                runPixels += count;                                                                    // 픽셀 누적
+            }
+            closeRun();                                                                                // 마지막 덩어리
+            return best;                                                                               // 가장 큰 덩어리
+        }
+
+        // 덩어리가 내 이름표다운지 (픽셀 수 · 가로 길이 · 화면 가운데 근처)
+        [[nodiscard]] bool IsNameRun(const LetterRun& run, int bandHeight, int regionX, int frameWidth) noexcept   // 이름 덩어리 확인
+        {
+            const int nameWidth = run.GetWidth();                                                      // 이름 가로
+            if (run.m_pixels < bandHeight * MIN_NAME_PIXELS_RATIO) return false;                       // 글자가 너무 적음 (점 · 잡음)
+            if (nameWidth < bandHeight * MIN_NAME_WIDTH_RATIO || nameWidth > bandHeight * MAX_NAME_WIDTH_RATIO) return false;   // 이름 너비가 아님
+            const double centerX = regionX + run.m_start + nameWidth * HALF;                           // 이름 가운데
+            return !(std::abs(centerX - frameWidth * HALF) > frameWidth * MAX_CENTER_OFFSET_RATIO);    // 내 캐릭터 머리 위인지
+        }
+
+        // 덩어리 안에서 실제 글자가 있는 첫 줄 · 끝 줄 (위아래 여백 자르기, 영역 기준)
+        [[nodiscard]] std::pair<int, int> TrimRows(const YellowPixels& yellow, const PixelRect& region, const LetterRun& run, int bandTop, int bandBottom)   // 위아래 자르기
+        {
+            int top = bandBottom;                                                                      // 글자 첫 줄
+            int bottom = bandTop;                                                                      // 글자 끝 줄
+            for (int y = bandTop; y <= bandBottom; ++y)                                                // 띠 줄마다
+                for (int x = run.m_start; x <= run.m_end; ++x)                                             // 덩어리 칸마다
+                    if (yellow.At(region.m_x + x, region.m_y + y)) { top = std::min(top, y); bottom = std::max(bottom, y); }
+            return { top, bottom };                                                                    // 첫 줄 · 끝 줄
+        }
+
+        // 덩어리 → 이름표 (프레임 기준 위치 · 글자 모양)
+        [[nodiscard]] NameplateBlob MakeBlob(const YellowPixels& yellow, const PixelRect& region, const LetterRun& run, int top, int bottom)   // 이름표 만들기
+        {
+            NameplateBlob blob;                                                                        // 이름표
+            blob.m_bounds = PixelRect{ region.m_x + run.m_start, region.m_y + top, run.GetWidth(), bottom - top + 1 };   // 프레임 기준 위치
+            blob.m_shape.m_width = blob.m_bounds.m_width;                                              // 모양 가로
+            blob.m_shape.m_height = blob.m_bounds.m_height;                                            // 모양 세로
+            blob.m_shape.m_bits.reserve(static_cast<std::size_t>(blob.m_shape.m_width) * blob.m_shape.m_height);   // 자리 확보
+            for (int y = 0; y < blob.m_shape.m_height; ++y)                                            // 줄마다
+                for (int x = 0; x < blob.m_shape.m_width; ++x)                                         // 칸마다
+                    blob.m_shape.m_bits.push_back(yellow.At(blob.m_bounds.m_x + x, blob.m_bounds.m_y + y) ? 1 : 0);   // 글자 픽셀
+            return blob;                                                                               // 이름표
+        }
+
         // 모양 → 16진수 글자 (픽셀 4개씩)
         [[nodiscard]] std::string ToHex(const NameplateShape& shape)
         {
@@ -176,24 +281,8 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
             static_cast<int>(width * (REGION_MAX_X_RATIO - REGION_MIN_X_RATIO)), static_cast<int>(height * (REGION_MAX_Y_RATIO - REGION_MIN_Y_RATIO)) },
             width, height);                                                                            // 찾을 영역
         if (region.m_width <= 0 || region.m_height <= 0) return std::nullopt;                          // 너무 작은 프레임
-        const auto pixels = frame.GetPixels();                                                         // 픽셀
-        const auto isYellow = [&](int x, int y)                                                        // 프레임 좌표가 노란 글자인지
-            {
-                return IsOwnNamePixel(pixels, (static_cast<std::size_t>(y) * width + x) * FrameImage::BYTES_PER_PIXEL);
-            };
-
-        // 1) 줄마다 노란 픽셀 수 → 글자 줄(띠) 나누기
-        std::vector<int> rowCounts(static_cast<std::size_t>(region.m_height), 0);                     // 줄별 수
-        for (int y = 0; y < region.m_height; ++y)                                                      // 줄마다
-            for (int x = 0; x < region.m_width; ++x)                                                   // 칸마다
-                if (isYellow(region.m_x + x, region.m_y + y)) ++rowCounts[static_cast<std::size_t>(y)];   // 노란 픽셀
-        std::vector<std::pair<int, int>> bands;                                                        // (시작 줄, 끝 줄) 영역 기준
-        for (int y = 0; y < region.m_height; ++y)                                                      // 줄마다
-        {
-            if (rowCounts[static_cast<std::size_t>(y)] < MIN_ROW_PIXELS) continue;                     // 글자 줄 아님
-            if (!bands.empty() && y - bands.back().second <= MAX_ROW_GAP + 1) bands.back().second = y; // 앞 띠에 이어 붙임
-            else bands.emplace_back(y, y);                                                             // 새 띠
-        }
+        const YellowPixels yellow{ frame.GetPixels(), width };                                         // 노란 글자 칸 보기
+        const std::vector<std::pair<int, int>> bands = FindTextBands(yellow, region);                  // 1) 글자 줄(띠) 나누기: (시작 줄, 끝 줄) 영역 기준
 
         const int minHeight = std::max(MIN_TEXT_HEIGHT, static_cast<int>(height * MIN_TEXT_HEIGHT_RATIO));   // 글자 높이 하한
         const int maxHeight = std::max(minHeight + 1, static_cast<int>(height * MAX_TEXT_HEIGHT_RATIO));    // 글자 높이 상한
@@ -205,60 +294,13 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
             const int bandHeight = bandBottom - bandTop + 1;                                           // 띠 높이
             if (bandHeight < minHeight || bandHeight > maxHeight) continue;                            // 글자 높이가 아님
 
-            // 2) 띠 안 칸마다 노란 픽셀 수 → 글자 덩어리(이름) 나누기 (칭호 가장자리의 점들은 따로 떨어짐)
-            std::vector<int> columnCounts(static_cast<std::size_t>(region.m_width), 0);               // 칸별 수
-            for (int y = bandTop; y <= bandBottom; ++y)                                                // 띠 줄마다
-                for (int x = 0; x < region.m_width; ++x)                                               // 칸마다
-                    if (isYellow(region.m_x + x, region.m_y + y)) ++columnCounts[static_cast<std::size_t>(x)];
-            const int maxGap = std::max(MIN_LETTER_GAP, static_cast<int>(std::lround(bandHeight * MAX_LETTER_GAP_RATIO)));   // 글자 사이 빈칸 상한
-            int runStart = -1;                                                                         // 덩어리 시작
-            int runEnd = -1;                                                                           // 덩어리 끝
-            int runPixels = 0;                                                                         // 덩어리 픽셀 수
-            int bestStart = -1;                                                                        // 가장 큰 덩어리 시작
-            int bestEnd = -1;                                                                          // 가장 큰 덩어리 끝
-            int bestPixels = 0;                                                                        // 가장 큰 덩어리 픽셀 수
-            const auto closeRun = [&]                                                                  // 덩어리 하나 끝냄
-                {
-                    if (runStart >= 0 && runPixels > bestPixels) { bestStart = runStart; bestEnd = runEnd; bestPixels = runPixels; }
-                    runStart = -1;
-                    runPixels = 0;
-                };
-            for (int x = 0; x < region.m_width; ++x)                                                   // 칸마다
-            {
-                const int count = columnCounts[static_cast<std::size_t>(x)];                           // 노란 픽셀 수
-                if (count == 0) { if (runStart >= 0 && x - runEnd > maxGap) closeRun(); continue; }   // 빈칸이 길면 덩어리 끝
-                if (runStart < 0) runStart = x;                                                        // 새 덩어리
-                runEnd = x;                                                                            // 끝 갱신
-                runPixels += count;                                                                    // 픽셀 누적
-            }
-            closeRun();                                                                                // 마지막 덩어리
-            if (bestStart < 0) continue;                                                               // 덩어리 없음
-
-            const int nameWidth = bestEnd - bestStart + 1;                                             // 이름 가로
-            if (bestPixels < bandHeight * MIN_NAME_PIXELS_RATIO) continue;                             // 글자가 너무 적음 (점 · 잡음)
-            if (nameWidth < bandHeight * MIN_NAME_WIDTH_RATIO || nameWidth > bandHeight * MAX_NAME_WIDTH_RATIO) continue;   // 이름 너비가 아님
-            const double centerX = region.m_x + bestStart + nameWidth * HALF;                          // 이름 가운데
-            if (std::abs(centerX - width * HALF) > width * MAX_CENTER_OFFSET_RATIO) continue;          // 내 캐릭터 머리 위가 아님
-
-            // 3) 이름 덩어리 안에서 실제 글자가 있는 줄만 남기기 (위아래 여백 자르기)
-            int top = bandBottom;                                                                      // 글자 첫 줄
-            int bottom = bandTop;                                                                      // 글자 끝 줄
-            for (int y = bandTop; y <= bandBottom; ++y)                                                // 띠 줄마다
-                for (int x = bestStart; x <= bestEnd; ++x)                                             // 덩어리 칸마다
-                    if (isYellow(region.m_x + x, region.m_y + y)) { top = std::min(top, y); bottom = std::max(bottom, y); }
+            const LetterRun run = FindLargestRun(yellow, region, bandTop, bandBottom);                 // 2) 글자 덩어리(이름) 찾기
+            if (run.m_start < 0 || !IsNameRun(run, bandHeight, region.m_x, width)) continue;           // 덩어리 없음 · 내 이름표가 아님
+            const auto [top, bottom] = TrimRows(yellow, region, run, bandTop, bandBottom);             // 3) 실제 글자가 있는 줄만 남기기
             const double centerY = region.m_y + (top + bottom) * HALF;                                 // 이름 세로 가운데
             const double distance = std::abs(centerY - anchorY);                                       // 기준 높이와의 거리
             if (distance >= bestDistance) continue;                                                    // 더 먼 후보
-
-            NameplateBlob blob;                                                                        // 이름표
-            blob.m_bounds = PixelRect{ region.m_x + bestStart, region.m_y + top, nameWidth, bottom - top + 1 };   // 프레임 기준 위치
-            blob.m_shape.m_width = blob.m_bounds.m_width;                                              // 모양 가로
-            blob.m_shape.m_height = blob.m_bounds.m_height;                                            // 모양 세로
-            blob.m_shape.m_bits.reserve(static_cast<std::size_t>(blob.m_shape.m_width) * blob.m_shape.m_height);   // 자리 확보
-            for (int y = 0; y < blob.m_shape.m_height; ++y)                                            // 줄마다
-                for (int x = 0; x < blob.m_shape.m_width; ++x)                                         // 칸마다
-                    blob.m_shape.m_bits.push_back(isYellow(blob.m_bounds.m_x + x, blob.m_bounds.m_y + y) ? 1 : 0);   // 글자 픽셀
-            best = std::move(blob);                                                                    // 후보 기록
+            best = MakeBlob(yellow, region, run, top, bottom);                                         // 후보 기록
             bestDistance = distance;                                                                   // 거리 기록
         }
         return best;   // 가장 그럴듯한 이름표 (없으면 nullopt)

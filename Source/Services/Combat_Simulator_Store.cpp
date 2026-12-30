@@ -6,6 +6,7 @@ import LostArkMultiTool.Models.CharacterArmory;  // 캐릭터 무기고 모델 �
 import LostArkMultiTool.Models.CombatExtraState;  // 추가 장착 상태 모듈 가져오기
 import LostArkMultiTool.Models.CombatPhaseData;  // 2부 수치 데이터 모듈 가져오기 (위상 · 보석 · 기량 범위)
 import LostArkMultiTool.Services.JSONFileStore;  // JSON 파일 저장소 모듈 가져오기
+import LostArkMultiTool.Services.JSONHelper;  // JSON 숫자 만들기 도우미 모듈 가져오기
 import LostArkMultiTool.Services.JSONValue;  // JSON 값 모듈 가져오기
 
 namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
@@ -34,11 +35,6 @@ namespace LostArkMultiTool::Services  // 서비스 네임스페이스 시작
         {
             if (value.GetType() != JSONType::NUMBER_VALUE) return std::nullopt;  // 숫자 형식이 아니면 값 없음
             return std::clamp(static_cast<int>(value.GetNumber()), MIN_VALUE, maxValue);  // 0 ~ 최대값으로 제한해 반환
-        }
-
-        [[nodiscard]] JSONValue MakeNumber(int value)  // 정수를 JSON 숫자로 만들기
-        {
-            return JSONValue::CreateNumber(static_cast<double>(value));  // JSON 숫자 값 생성
         }
 
         // ===== 추가 시스템(Extra) JSON 키 =====

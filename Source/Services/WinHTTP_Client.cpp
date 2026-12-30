@@ -11,6 +11,7 @@
 module LostArkMultiTool.Services.WinHTTPClient;
 
 import std;
+import LostArkMultiTool.Core.TextTools;   // 양 끝 공백 정리 (공용)
 
 namespace LostArkMultiTool::Services
 {
@@ -140,9 +141,7 @@ namespace LostArkMultiTool::Services
 
         std::wstring_view TrimSpaces(std::wstring_view text) noexcept
         {
-            const std::size_t first{ text.find_first_not_of(HEADER_SPACES) };
-            if (first == std::wstring_view::npos) return {};
-            return text.substr(first, text.find_last_not_of(HEADER_SPACES) - first + 1);
+            return Core::TextTools::TrimSpaces(text, HEADER_SPACES);   // 공용 함수 (헤더는 공백 · 탭만)
         }
     }
 

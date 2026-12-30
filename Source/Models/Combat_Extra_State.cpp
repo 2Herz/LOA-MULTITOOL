@@ -17,28 +17,8 @@ namespace LostArkMultiTool::Models  // 모델 네임스페이스 시작
             return WHITESPACE_CHARACTERS.contains(character);  // 공백 목록에 글자가 포함되는지 검사
         }
 
-        // 팔찌 스탯 줄의 종류가 목록에 있는지 ("힘" 등)
-        [[nodiscard]] bool IsIn(std::span<const std::string_view> list, std::string_view value) noexcept  // 목록에 값이 들어 있는지 검사
-        {
-            return std::ranges::find(list, value) != list.end();  // 값을 찾으면 true
-        }
-
-        // 완갑 재련 단계의 능력치 (범위를 벗어나면 가장 가까운 끝 단계, 표가 없으면 0)
-        [[nodiscard]] const Data::VambraceStep& GetVambraceStats(int level) noexcept  // 완갑 단계 능력치 조회
-        {
-            static constexpr Data::VambraceStep EMPTY_STEP{};  // 표가 없을 때 쓰는 빈 단계 (모두 0)
-            const int clamped{ std::clamp(level, MIN_VALUE, MAX_VAMBRACE_LEVEL) };  // 단계를 0 ~ 최대 완갑 단계로 제한
-            const Data::VambraceStep* step{ Data::FindVambraceStep(clamped) };  // 표에서 단계 찾기
-            return step != nullptr ? *step : EMPTY_STEP;  // 찾았으면 그 단계, 아니면 빈 단계 반환
-        }
-
-        // 완갑 등급의 한계 해방 추가 효과 기본 공격력 비율 (계수 표 순서 = 등급 번호, 표가 모자라면 0)
-        [[nodiscard]] double GetVambraceGradeRate(VambraceGrade grade) noexcept  // 완갑 등급 추가 효과 비율 조회
-        {
-            const std::span<const Data::VambraceGradeBonus> bonuses{ Data::GetVambraceGradeBonuses() };  // 등급별 추가 효과 표
-            const std::size_t index{ static_cast<std::size_t>(grade) };  // 등급 번호
-            return index < bonuses.size() ? bonuses[index].m_rate : 0.0;  // 범위 안이면 그 등급 비율, 아니면 0
-        }
+        // 완갑 등급 이름 (VambraceGrade 순서)
+        constexpr std::array<std::string_view, VAMBRACE_GRADE_COUNT> VAMBRACE_GRADE_NAMES{ "영웅", "전설", "유물", "고대" };  // API 장비 등급 이름
 
         // 상태의 완갑 등급 (사용자가 고른 등급이 단계와 맞으면 그 등급, 아니면 단계의 기본 등급)
         [[nodiscard]] VambraceGrade ResolveVambraceGrade(const ExtraState& state) noexcept  // 상태의 완갑 등급 결정
@@ -86,50 +66,6 @@ namespace LostArkMultiTool::Models  // 모델 네임스페이스 시작
 
     namespace CombatExtra  // 추가 시스템 규칙 네임스페이스 시작
     {
-        double GetMainStatGain(const ExtraState& current, const ExtraState& target)  // 주스탯 증가량 계산
-        {
-            double gain{};  // 증가량 합계
-
-            // 악세서리 기본 효과 주스탯
-            for (std::size_t index{}; index < ACCESSORY_SLOT_COUNT; ++index)  // 악세서리 슬롯 순회
-            {
-                gain += target.m_accessories[index].m_mainStat - current.m_accessories[index].m_mainStat;  // 목표 - 현재 주스탯 차이를 더함
-            }
-
-            // 팔찌 스탯 줄 중 힘 · 민첩 · 지능
-            const auto sumMainStat{ [](const ExtraState& state)  // 상태의 팔찌 스탯 중 주스탯 합을 구하는 람다
-            {
-                double sum{};  // 주스탯 합계
-                for (const BraceletStat& line : state.m_braceletStats)  // 팔찌 스탯 줄 순회
-                {
-                    if (IsIn(Data::GetBraceletMainStatTypes(), line.m_type)) sum += line.m_value;  // 힘 · 민첩 · 지능 종류이면 더함
-                }
-                return sum;  // 합계 반환
-            } };
-            gain += sumMainStat(target) - sumMainStat(current);  // 목표와 현재의 팔찌 주스탯 차이를 더함
-
-            return gain;  // 전체 증가량 반환
-        }
-
-        VambraceGain GetVambraceGain(const ExtraState& current, const ExtraState& target)  // 완갑 재련 변화량 계산
-        {
-            VambraceGain gain;  // 변화량 (기본값은 변화 없음)
-            if (!current.m_vambraceLevel.has_value() || !target.m_vambraceLevel.has_value()) return gain;  // 현재나 목표 완갑이 없으면 변화 없음
-
-            const Data::VambraceStep& from{ GetVambraceStats(*current.m_vambraceLevel) };  // 현재 단계 능력치
-            const Data::VambraceStep& to{ GetVambraceStats(*target.m_vambraceLevel) };  // 목표 단계 능력치
-            gain.m_weaponAttack = to.m_weaponAttack - from.m_weaponAttack;  // 무기 공격력 차이
-            gain.m_mainStat = to.m_mainStat - from.m_mainStat;  // 주스탯 차이
-            gain.m_baseAttack = to.m_baseAttack - from.m_baseAttack;  // 기본 공격력 차이
-
-            // 한계 해방 추가 효과 (현재는 API 툴팁 값을 우선, 목표 등급이 현재와 같으면 현재 비율 그대로)
-            const VambraceGrade fromGrade{ ResolveVambraceGrade(current) };  // 현재 완갑 등급
-            const VambraceGrade toGrade{ ResolveVambraceGrade(target) };  // 목표 완갑 등급
-            gain.m_gradeRateFrom = current.m_vambraceGradeRate.value_or(GetVambraceGradeRate(fromGrade));  // 현재 추가 효과 비율
-            gain.m_gradeRateTo = toGrade == fromGrade ? gain.m_gradeRateFrom : GetVambraceGradeRate(toGrade);  // 목표 추가 효과 비율
-            return gain;  // 변화량 반환
-        }
-
         VambraceGrade GetVambraceGradeForLevel(int level) noexcept  // 재련 단계 → 기본 등급 (해방 전 등급)
         {
             for (std::size_t index{}; index < VAMBRACE_GRADE_COUNT; ++index)  // 낮은 등급부터 확인
@@ -148,10 +84,9 @@ namespace LostArkMultiTool::Models  // 모델 네임스페이스 시작
 
         std::optional<VambraceGrade> ParseVambraceGrade(std::string_view name) noexcept  // 등급 이름 해석
         {
-            const std::span<const Data::VambraceGradeBonus> bonuses{ Data::GetVambraceGradeBonuses() };  // 등급 표 (이름 · 순서)
-            for (std::size_t index{}; index < bonuses.size() && index < VAMBRACE_GRADE_COUNT; ++index)  // 등급 표 순회
+            for (std::size_t index{}; index < VAMBRACE_GRADE_COUNT; ++index)  // 등급 표 순회
             {
-                if (bonuses[index].m_name == name) return static_cast<VambraceGrade>(index);  // 이름이 같으면 그 등급
+                if (VAMBRACE_GRADE_NAMES[index] == name) return static_cast<VambraceGrade>(index);  // 이름이 같으면 그 등급
             }
             return std::nullopt;  // 모르는 이름이면 없음
         }

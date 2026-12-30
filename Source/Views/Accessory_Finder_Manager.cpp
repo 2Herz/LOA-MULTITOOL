@@ -1,7 +1,7 @@
 module LostArkMultiTool.Views.AccessoryFinderManager;
 
 import std;
-import LostArkMultiTool.Core.APPExceptions;
+import LostArkMultiTool.Core.APIErrorNotice;   // 조회 오류 → 종류 · 안내 문구 · 키 재입력 질문 (탭 공용)
 import LostArkMultiTool.Core.BackgroundTask;
 import LostArkMultiTool.Core.LocalTime;
 import LostArkMultiTool.Core.MarketAPI;
@@ -37,9 +37,6 @@ namespace LostArkMultiTool::Views
         constexpr std::wstring_view PAGE_INFO_FORMAT{ L"{} / {} 페이지 (총 {}개)" };        // 페이지 글자
 
         constexpr std::wstring_view NOTICE_TITLE{ L"알림" };
-        constexpr std::wstring_view ERROR_TITLE{ L"오류" };
-        constexpr std::wstring_view RATE_LIMIT_TITLE{ L"호출 한도" };
-        constexpr std::wstring_view MAINTENANCE_TITLE{ L"API 서버 점검" };
         constexpr std::wstring_view RATE_SHORTAGE_FORMAT{ L"남은 호출이 부족해서 이번 검색은 건너뛰었어요.\n{} 이후 다시 시도해 주세요." };
 
         // 받아 둔 목록이 지금 고른 부위를 담고 있는지 (전체로 받았으면 모든 부위, 부위로 받았으면 같은 부위만)
@@ -231,23 +228,9 @@ namespace LostArkMultiTool::Views
     // 상황별 안내 (보석 · 유각 검색기의 수동 조회와 같은 방식)
     void AccessoryFinderManager::ShowRequestError(const std::exception& error)
     {
-        const std::wstring message{ ToWideMessage(error.what()) };
-        if (dynamic_cast<const Core::APIKeyInvalidException*>(&error) != nullptr)
-        {
-            HandleAPIKeyError(error.what());
-        }
-        else if (dynamic_cast<const Core::APIRateLimitException*>(&error) != nullptr)
-        {
-            m_context->m_notifier.ShowMessage(std::wstring{ RATE_LIMIT_TITLE }, message, Core::NoticeKind::NOTICE_WARNING, nullptr);
-        }
-        else if (dynamic_cast<const Core::APIMaintenanceException*>(&error) != nullptr)
-        {
-            m_context->m_notifier.ShowMessage(std::wstring{ MAINTENANCE_TITLE }, message, Core::NoticeKind::NOTICE_INFO, nullptr);
-        }
-        else
-        {
-            m_context->m_notifier.ShowMessage(std::wstring{ ERROR_TITLE }, message, Core::NoticeKind::NOTICE_ERROR, nullptr);
-        }
+        const Core::APIErrorInfo info{ Core::DescribeAPIError(error) };   // 종류 · 제목 · 문구
+        if (info.m_kind == Core::APIErrorKind::API_ERROR_KEY) Core::AskAPIKeyAgain(*m_context, info.m_message);   // 키 재입력 질문
+        else Core::ShowAPIError(m_context->m_notifier, info);                                                     // 그 밖은 대화상자
     }
 
     // "2 / 5 페이지 (총 48개)" + 이전 · 다음 버튼 사용 여부

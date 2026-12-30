@@ -75,6 +75,10 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 
         static LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam);   // 창 메시지 받기
         LRESULT HandleMessage(HWND window, UINT message, WPARAM wParam, LPARAM lParam);                // 메시지 처리
+        // 메시지 종류별 처리 (처리했으면 반환값, 아니면 값 없음 → HandleMessage가 기본 처리)
+        [[nodiscard]] std::optional<LRESULT> HandleWindowMessage(HWND window, UINT message, WPARAM wParam, LPARAM lParam);   // 단축키 · 크기 · 배율 · 커서 · 닫기
+        [[nodiscard]] std::optional<LRESULT> HandleMouseMessage(HWND window, UINT message, WPARAM wParam, LPARAM lParam);    // 마우스
+        [[nodiscard]] std::optional<LRESULT> HandleKeyboardMessage(UINT message, WPARAM wParam);                             // 키 · 글자
         void Emit(const Core::InputEvent& event);                                                      // 입력 알림
         void EmitButton(LPARAM lParam, Core::MouseButton button, bool isPressed, int clickCount);      // 마우스 버튼 알림
         [[nodiscard]] float ToDIP(int pixels) const noexcept;                                          // 픽셀 → DIP
@@ -148,6 +152,14 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 
     LRESULT OverlayWindow::Impl::HandleMessage(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
     {
+        if (const std::optional<LRESULT> result = HandleWindowMessage(window, message, wParam, lParam)) return *result;     // 단축키 · 크기 · 배율 · 커서 · 닫기
+        if (const std::optional<LRESULT> result = HandleMouseMessage(window, message, wParam, lParam)) return *result;      // 마우스
+        if (const std::optional<LRESULT> result = HandleKeyboardMessage(message, wParam)) return *result;                   // 키 · 글자
+        return ::DefWindowProcW(window, message, wParam, lParam);   // 기본 처리
+    }
+
+    std::optional<LRESULT> OverlayWindow::Impl::HandleWindowMessage(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
+    {
         switch (message)
         {
             case WM_HOTKEY:                                                            // 전역 단축키
@@ -165,6 +177,22 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             case WM_SETCURSOR:                                                         // 커서 모양
                 if (LOWORD(lParam) == HTCLIENT) { ::SetCursor(m_cursors[std::to_underlying(m_cursor)]); return TRUE; }
                 break;
+            case WM_ERASEBKGND:                                                        // 배경 지우기 안 함 (합성이 그림)
+                return 1;
+            case WM_CLOSE:                                                             // Alt+F4 등으로 닫지 않음 (숨기기만)
+                ::ShowWindow(window, SW_HIDE);
+                m_isShown = false;
+                return 0;
+            default:
+                break;
+        }
+        return std::nullopt;   // 기본 처리로 넘김
+    }
+
+    std::optional<LRESULT> OverlayWindow::Impl::HandleMouseMessage(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
+    {
+        switch (message)
+        {
             case WM_MOUSEMOVE:                                                         // 마우스 이동
                 if (!m_isTrackingMouse)                                                // 나감 추적 시작
                 {
@@ -213,6 +241,16 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
                 Emit(Core::MouseWheelEvent{ ToDIP(point.x), ToDIP(point.y), static_cast<float>(GET_WHEEL_DELTA_WPARAM(wParam)) / WHEEL_NOTCH });
                 return 0;
             }
+            default:
+                break;
+        }
+        return std::nullopt;   // 기본 처리로 넘김
+    }
+
+    std::optional<LRESULT> OverlayWindow::Impl::HandleKeyboardMessage(UINT message, WPARAM wParam)
+    {
+        switch (message)
+        {
             case WM_KEYDOWN:                                                           // 키 누름
             {
                 const Core::Key key = TranslateKey(wParam);                            // 화면 키
@@ -225,16 +263,10 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
                 if (character >= FIRST_PRINTABLE_CHARACTER && character != DELETE_CHARACTER) Emit(Core::TextInputEvent{ std::wstring(1, character) });
                 return 0;
             }
-            case WM_ERASEBKGND:                                                        // 배경 지우기 안 함 (합성이 그림)
-                return 1;
-            case WM_CLOSE:                                                             // Alt+F4 등으로 닫지 않음 (숨기기만)
-                ::ShowWindow(window, SW_HIDE);
-                m_isShown = false;
-                return 0;
             default:
                 break;
         }
-        return ::DefWindowProcW(window, message, wParam, lParam);   // 기본 처리
+        return std::nullopt;   // 기본 처리로 넘김
     }
 
     void OverlayWindow::Impl::Emit(const Core::InputEvent& event)

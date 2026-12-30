@@ -16,6 +16,7 @@ import LostArkMultiTool.Views.UI.ControlHost;
 import LostArkMultiTool.Views.UI.Grid;
 import LostArkMultiTool.Views.UI.LineChart;
 import LostArkMultiTool.Views.UI.TextBox;
+import LostArkMultiTool.Views.ViewCommon;   // 목록 항목 (화면 공용)
 
 namespace LostArkMultiTool::Views
 {
@@ -149,14 +150,6 @@ namespace LostArkMultiTool::Views
             }
             return columns;
         }
-
-        [[nodiscard]] std::vector<std::wstring> MakeSortItems()
-        {
-            std::vector<std::wstring> items;
-            items.reserve(SORT_ITEMS.size());
-            for (const std::wstring_view item : SORT_ITEMS) items.emplace_back(item);
-            return items;
-        }
     }
 
     EngravingFinderView::EngravingFinderView(Core::Platform& platform)
@@ -187,7 +180,7 @@ namespace LostArkMultiTool::Views
 
         // 정렬: 기본은 가격 높은 순
         m_sortBox.SetOnCard(false);     // 카드 밖 입력 줄 색
-        m_sortBox.SetItems(MakeSortItems());
+        m_sortBox.SetItems(ViewCommon::MakeItems(SORT_ITEMS));   // 정렬 기준
         m_sortBox.SetSelectedIndex(DEFAULT_SORT_INDEX);
         m_sortBox.SetOnSelectionChanged([this] { NotifyFilterChanged(); });
 

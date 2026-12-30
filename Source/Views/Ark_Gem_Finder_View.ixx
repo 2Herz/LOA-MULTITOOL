@@ -170,3 +170,29 @@ export namespace LostArkMultiTool::Views
         std::function<void(bool, std::size_t)> m_onPriceRowSelected;
     };
 }
+
+// 모듈 내부에서만 쓰는 상수 · 함수 (내보내지 않음: 화면 구현 파일들이 함께 씀)
+namespace LostArkMultiTool::Views::ArkGemFinderViewParts
+{
+    // ===== 시세 표 열 =====
+    // 열마다 가장 긴 글자 + 칸 여백 20이 들어가는 너비 (DIP, 남는 너비는 이 비율로 나눔)
+    inline constexpr float NAME_COLUMN_WIDTH{ 130.0f };      // "혼돈의 젬 : 왜곡" 102
+    inline constexpr float KIND_COLUMN_WIDTH{ 72.0f };       // 칩 "질서" 26 + 16
+    inline constexpr float CURRENT_COLUMN_WIDTH{ 150.0f };   // "999,999 (▲99,999)" 126
+    inline constexpr float PRICE_COLUMN_WIDTH{ 92.0f };      // 머리글 "전일 평균가" 70
+    inline constexpr float CHANGE_COLUMN_WIDTH{ 78.0f };     // "+199.9%" 56
+    inline constexpr float TREND_COLUMN_WIDTH{ 84.0f };      // 추이 선 64
+
+    // ===== 귀속 젬 계산기 표 열 (젬 | 등급마다 수량 · 단가 | 합계) =====
+    inline constexpr std::size_t COLUMNS_PER_GRADE{ 2 };      // 수량 · 단가
+    inline constexpr std::size_t TOTAL_ROW{ Models::BoundGemData::GEM_COUNT };   // 고른 대상(캐릭터 · 원정대 전체)의 합계
+    inline constexpr std::size_t ROSTER_TOTAL_ROW{ TOTAL_ROW + 1 };                // 원정대 전체 합계 (항상 표시)
+    inline constexpr std::size_t BOUND_ROW_COUNT{ ROSTER_TOTAL_ROW + 1 };          // 젬 6행 + 합계 행 2개
+    inline constexpr float BOUND_NAME_WIDTH{ 154.0f };    // "★ 원정대 총 가치 ★" 132 + 칸 여백 20
+    inline constexpr float BOUND_CELL_WIDTH{ 78.0f };     // 머리글 "영웅 수량" 57 + 20
+    inline constexpr float BOUND_VALUE_WIDTH{ 94.0f };    // "99,999,999" 73 + 20
+
+    // ===== 글자 =====
+    inline constexpr std::wstring_view AUTO_REFRESH_FORMAT{ L"{}분마다 자동 갱신" };
+    inline constexpr std::wstring_view EMPTY_TEXT{ L"-" };   // 값이 없는 칸
+}

@@ -3,13 +3,13 @@ module LostArkMultiTool.Views.InfusionCalculatorManager;  // 마력 주입 계�
 // 마력 주입 계산기 매니저 중 캐릭터 조회: 무기고 조회 시작 · 부위 목록 만들기 · 서포터 판별 · 부위 선택 복원 · 기록 · 다른 탭의 조회 결과 반영
 
 import std;  // 표준 라이브러리 모듈 가져오기
-import LostArkMultiTool.Core.APPExceptions;   // API 예외 종류 (키 오류 · 호출 한도 · 점검)
+import LostArkMultiTool.Core.APIErrorNotice;   // 조회 오류 → 종류 · 안내 문구 · 키 재입력 질문 (탭 공용)
 import LostArkMultiTool.Core.CharacterArmoryStore;   // 다른 탭과 함께 쓰는 무기고 조회
 import LostArkMultiTool.Core.LocalTime;     // 호출 한도 초기화 시각
 import LostArkMultiTool.Core.MarketAPI;     // 무기고 조회 API (전투력 시뮬레이터와 같은 경로)
 import LostArkMultiTool.Core.Notifier;      // 알림 (저장 오류 · 불러오기 경고)
-import LostArkMultiTool.Core.Platform;      // 플랫폼 (화면 생성)
 import LostArkMultiTool.Core.TextEncoding;  // UTF-8 ↔ 화면 글자
+import LostArkMultiTool.Core.TextTools;     // 공백 정리 (탭 공용)
 import LostArkMultiTool.Core.ToolContext;   // 공용 서비스 묶음
 import LostArkMultiTool.Models.CharacterArmory;   // 캐릭터 무기고 (장신구 · 팔찌 · 인장 · 성물 위상 · 마력 주입 줄)
 import LostArkMultiTool.Models.CombatExtraState;  // 역할 (딜러 · 서포터, 아크 패시브 칭호로 판별된 값)
@@ -32,16 +32,10 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 
         // ===== 캐릭터 조회 (문구는 전투력 시뮬레이터와 같게) =====
         constexpr std::wstring_view NOTICE_TITLE{ L"알림" };                 // 알림 제목
-        constexpr std::wstring_view ERROR_TITLE{ L"오류" };                  // 오류 제목
-        constexpr std::wstring_view RATE_LIMIT_TITLE{ L"호출 한도" };        // 호출 한도 제목
-        constexpr std::wstring_view MAINTENANCE_TITLE{ L"API 서버 점검" };   // API 서버 점검 제목
-        constexpr std::wstring_view API_KEY_ERROR_TITLE{ L"API 키 오류" };   // API 키 오류 제목
-        constexpr std::wstring_view API_KEY_RETRY_TEXT{ L"\n\nAPI 키를 다시 입력할까요?" };   // API 키 재입력 질문
         constexpr std::wstring_view EMPTY_NAME_TEXT{ L"캐릭터 이름을 입력해 주세요." };   // 이름 입력 요청
         constexpr std::wstring_view RATE_SHORTAGE_FORMAT{ L"남은 호출이 부족해서 이번 조회는 건너뛰었어요.\n{} 이후 다시 시도해 주세요." };   // 호출 한도 부족
         constexpr std::wstring_view SEARCHING_FORMAT{ L"'{}' 무기고 조회 중..." };   // 조회 중 상태
         constexpr std::wstring_view SEARCH_DONE_FORMAT{ L"'{}' 조회를 마쳤어요." };   // 조회 완료 토스트
-        constexpr std::wstring_view TRIM_CHARACTERS{ L" 　" };   // 이름 양 끝에서 지울 글자 (일반 · 전각 공백)
 
         // 부위 표 순서 = 보구 2 → 장신구 6 (저장 키 · 무기고 칸)
         enum class ArmorySlot
@@ -60,13 +54,44 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::array<std::string_view, ARMORY_SLOT_COUNT> SLOT_KEYS{ "성물", "인장", "목걸이", "귀걸이 1", "귀걸이 2", "반지 1", "반지 2", "팔찌" };   // 저장 키 · 화면 이름 (UTF-8)
         constexpr std::size_t FIRST_ACCESSORY_SLOT{ static_cast<std::size_t>(ArmorySlot::SLOT_NECKLACE) };   // 장신구 5칸이 시작하는 표 번호
 
-        // 이름 양 끝 공백 제거
-        [[nodiscard]] std::wstring_view TrimSpaces(std::wstring_view text) noexcept
+        // 무기고 → 마력 주입 부위 목록 (보구 2 → 장신구 6 순서, 장착한 부위만)
+        [[nodiscard]] std::vector<InfusionArmoryPart> CollectParts(const Models::CharacterArmory& armory)
         {
-            const std::size_t first{ text.find_first_not_of(TRIM_CHARACTERS) };   // 첫 글자
-            if (first == std::wstring_view::npos) return {};                        // 전부 공백
-            const std::size_t last{ text.find_last_not_of(TRIM_CHARACTERS) };     // 마지막 글자
-            return text.substr(first, last - first + 1);                            // 공백을 뺀 부분
+            // 표 순서대로 무기고 칸 (성물 · 인장 · 장신구 5칸 · 팔찌)
+            std::array<const std::optional<Models::GearItem>*, ARMORY_SLOT_COUNT> items{};   // 부위별 장비 (없으면 nullopt를 가리킴)
+            items[static_cast<std::size_t>(ArmorySlot::SLOT_RELIC)] = &armory.m_relicItem;        // 성물
+            items[static_cast<std::size_t>(ArmorySlot::SLOT_SIGIL)] = &armory.m_sigilItem;        // 인장
+            for (std::size_t index{}; index < armory.m_accessoryItems.size() && FIRST_ACCESSORY_SLOT + index < static_cast<std::size_t>(ArmorySlot::SLOT_BRACELET); ++index)   // 장신구 5칸 (목걸이 · 귀걸이 2 · 반지 2)
+            {
+                items[FIRST_ACCESSORY_SLOT + index] = &armory.m_accessoryItems[index];   // 목걸이 · 귀걸이 1 · 2 · 반지 1 · 2
+            }
+            items[static_cast<std::size_t>(ArmorySlot::SLOT_BRACELET)] = &armory.m_braceletItem;  // 팔찌
+
+            std::vector<InfusionArmoryPart> parts;   // 새 부위 목록
+            for (std::size_t slot{}; slot < ARMORY_SLOT_COUNT; ++slot)   // 표 순서대로
+            {
+                if (items[slot] == nullptr || !items[slot]->has_value()) continue;   // 안 낀 부위는 뺌
+                const Models::GearItem& item{ **items[slot] };   // 장비
+                const std::optional<PhaseData::EnchantGroup> group{ PhaseData::FindEnchantGroup(item.m_type) };   // 보구 / 장신구 (Type으로 판별)
+                if (!group.has_value()) continue;   // 마력 주입 부위가 아니면 뺌
+
+                InfusionArmoryPart part;   // 부위 하나
+                part.m_key = std::string{ SLOT_KEYS[slot] };   // 저장 키
+                part.m_itemName = item.m_name;                 // 아이템 이름
+                part.m_gradeName = item.m_grade;               // 아이템 등급
+                part.m_group = *group;                         // 묶음
+                part.m_phase = item.m_enchantLevel;            // 위상 (0 = 정보 없음)
+                for (const Models::GearEffectLine& effect : item.m_enchantLines)   // 툴팁 마력 주입 줄마다 (전투력 시뮬레이터와 같은 해석)
+                {
+                    Calc::CurrentLine line;   // 줄 하나
+                    line.m_kind = PhaseData::ParseEnchantKind(effect.m_name);   // 이름 → 종류
+                    if (line.m_kind.has_value()) line.m_grade = PhaseData::FindEnchantGrade(*group, *line.m_kind, part.m_phase, effect.m_value);   // 그 위상 표에서 등급 찾기
+                    part.m_lines.push_back(line);   // 줄 추가
+                }
+                part.m_linesText = FormatCurrentLines(part.m_lines);   // 표시 글자
+                parts.push_back(std::move(part));   // 목록에 추가
+            }
+            return parts;   // 장착한 부위
         }
     }
 
@@ -75,7 +100,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
     void InfusionCalculatorManager::RequestLookup(const std::wstring& characterName)
     {
         if (!m_context || !m_view) return;   // 초기화 전
-        const std::wstring_view trimmedName{ TrimSpaces(characterName) };   // 양 끝 공백을 뺀 이름
+        const std::wstring_view trimmedName{ Core::TextTools::TrimSpaces(characterName) };   // 양 끝 공백을 뺀 이름
         if (trimmedName.empty())   // 이름이 비었으면
         {
             m_context->m_notifier.ShowMessage(std::wstring{ NOTICE_TITLE }, std::wstring{ EMPTY_NAME_TEXT }, Core::NoticeKind::NOTICE_INFO, nullptr);   // 이름 입력 안내
@@ -104,52 +129,23 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
     void InfusionCalculatorManager::FinishLookup()
     {
         m_view->SetLookupBusy(false);   // 조회 중 표시 해제
-        std::optional<std::string> keyError;   // API 키 오류 메시지
+        std::optional<std::wstring> keyError;   // API 키 오류 메시지
         try
         {
             const Core::SharedArmory armory{ m_armoryTask.TakeResult() };   // 백그라운드 예외는 여기서 다시 던져짐
             ApplyArmory(*armory, false);   // 부위 목록 · 서포터 · 선택 복원
             m_context->m_notifier.ShowToast(std::format(SEARCH_DONE_FORMAT, ToWideMessage(armory->m_characterName)), Core::NoticeKind::NOTICE_SUCCESS);   // 조회 완료 토스트
         }
-        catch (const Core::APIKeyInvalidException& error)   // API 키 오류
+        catch (const std::exception& error)   // 키 오류 · 호출 한도 · 점검 · 없는 캐릭터 등
         {
-            keyError = error.what();                    // 화면 갱신 뒤에 재입력 질문
-            m_lookupError = ToWideMessage(error.what());   // 조회 줄에 표시
-        }
-        catch (const Core::APIRateLimitException& error)   // 호출 한도 초과
-        {
-            m_lookupError = ToWideMessage(error.what());   // 조회 줄에 표시
-            m_context->m_notifier.ShowMessage(std::wstring{ RATE_LIMIT_TITLE }, *m_lookupError, Core::NoticeKind::NOTICE_WARNING, nullptr);   // 경고
-        }
-        catch (const Core::APIMaintenanceException& error)   // 서버 점검
-        {
-            m_lookupError = ToWideMessage(error.what());   // 조회 줄에 표시
-            m_context->m_notifier.ShowMessage(std::wstring{ MAINTENANCE_TITLE }, *m_lookupError, Core::NoticeKind::NOTICE_INFO, nullptr);   // 안내
-        }
-        catch (const std::exception& error)   // 없는 캐릭터 · 통신 오류 등
-        {
-            m_lookupError = ToWideMessage(error.what());   // 조회 줄에 표시
-            m_context->m_notifier.ShowMessage(std::wstring{ ERROR_TITLE }, *m_lookupError, Core::NoticeKind::NOTICE_ERROR, nullptr);   // 오류
+            const Core::APIErrorInfo info{ Core::DescribeAPIError(error) };   // 종류 · 제목 · 문구
+            m_lookupError = info.m_message;   // 조회 줄에 표시
+            if (info.m_kind == Core::APIErrorKind::API_ERROR_KEY) keyError = info.m_message;   // 화면 갱신 뒤에 재입력 질문
+            else Core::ShowAPIError(m_context->m_notifier, info);   // 종류에 맞는 대화상자
         }
 
         Recalculate();   // 화면 전체 갱신 (실패하면 이전 조회 결과 · 수동 입력 그대로)
-        if (keyError.has_value()) HandleAPIKeyError(*keyError);   // 키 오류면 다시 입력할지 질문
-    }
-
-    // API 키 오류(401): 창이 보이면 다시 입력할지 묻고, 숨어 있으면 토스트 (다른 탭과 같음)
-    void InfusionCalculatorManager::HandleAPIKeyError(const std::string& message)
-    {
-        const std::wstring reason{ ToWideMessage(message) };   // 오류 이유
-        if (!m_context->m_platform.IsWindowShown())   // 창이 숨어 있으면
-        {
-            m_context->m_notifier.ShowToast(reason, Core::NoticeKind::NOTICE_ERROR);   // 토스트만
-            return;
-        }
-        m_context->m_notifier.AskYesNo(std::wstring{ API_KEY_ERROR_TITLE }, reason + std::wstring{ API_KEY_RETRY_TEXT },
-            [openAPIKeyDialog = m_context->m_openAPIKeyDialog](bool isYes)   // 예 → API 키 입력창
-        {
-            if (isYes && openAPIKeyDialog) openAPIKeyDialog();   // 입력창 열기
-        });
+        if (keyError.has_value()) Core::AskAPIKeyAgain(*m_context, *keyError);   // 키 오류면 다시 입력할지 질문
     }
 
     // 다른 탭이 조회한 캐릭터 확인: 캐릭터 기준을 쓰는 중이면 부위까지, 수동 입력 중이면 이름 칸만 (캐릭터 기준을 켜면 그때 반영, API 호출 없음)
@@ -172,40 +168,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
     // 무기고 → 부위 목록 (보구 2 → 장신구 6 순서, 장착한 부위만) · 서포터 자동 판별 · 같은 캐릭터면 저장한 선택 복원
     void InfusionCalculatorManager::ApplyArmory(const Models::CharacterArmory& armory, bool isShared)
     {
-        // 표 순서대로 무기고 칸 (성물 · 인장 · 장신구 5칸 · 팔찌)
-        std::array<const std::optional<Models::GearItem>*, ARMORY_SLOT_COUNT> items{};   // 부위별 장비 (없으면 nullopt를 가리킴)
-        items[static_cast<std::size_t>(ArmorySlot::SLOT_RELIC)] = &armory.m_relicItem;        // 성물
-        items[static_cast<std::size_t>(ArmorySlot::SLOT_SIGIL)] = &armory.m_sigilItem;        // 인장
-        for (std::size_t index{}; index < armory.m_accessoryItems.size() && FIRST_ACCESSORY_SLOT + index < static_cast<std::size_t>(ArmorySlot::SLOT_BRACELET); ++index)   // 장신구 5칸 (목걸이 · 귀걸이 2 · 반지 2)
-        {
-            items[FIRST_ACCESSORY_SLOT + index] = &armory.m_accessoryItems[index];   // 목걸이 · 귀걸이 1 · 2 · 반지 1 · 2
-        }
-        items[static_cast<std::size_t>(ArmorySlot::SLOT_BRACELET)] = &armory.m_braceletItem;  // 팔찌
-
-        std::vector<InfusionArmoryPart> parts;   // 새 부위 목록
-        for (std::size_t slot{}; slot < ARMORY_SLOT_COUNT; ++slot)   // 표 순서대로
-        {
-            if (items[slot] == nullptr || !items[slot]->has_value()) continue;   // 안 낀 부위는 뺌
-            const Models::GearItem& item{ **items[slot] };   // 장비
-            const std::optional<PhaseData::EnchantGroup> group{ PhaseData::FindEnchantGroup(item.m_type) };   // 보구 / 장신구 (Type으로 판별)
-            if (!group.has_value()) continue;   // 마력 주입 부위가 아니면 뺌
-
-            InfusionArmoryPart part;   // 부위 하나
-            part.m_key = std::string{ SLOT_KEYS[slot] };   // 저장 키
-            part.m_itemName = item.m_name;                 // 아이템 이름
-            part.m_gradeName = item.m_grade;               // 아이템 등급
-            part.m_group = *group;                         // 묶음
-            part.m_phase = item.m_enchantLevel;            // 위상 (0 = 정보 없음)
-            for (const Models::GearEffectLine& effect : item.m_enchantLines)   // 툴팁 마력 주입 줄마다 (전투력 시뮬레이터와 같은 해석)
-            {
-                Calc::CurrentLine line;   // 줄 하나
-                line.m_kind = PhaseData::ParseEnchantKind(effect.m_name);   // 이름 → 종류
-                if (line.m_kind.has_value()) line.m_grade = PhaseData::FindEnchantGrade(*group, *line.m_kind, part.m_phase, effect.m_value);   // 그 위상 표에서 등급 찾기
-                part.m_lines.push_back(line);   // 줄 추가
-            }
-            part.m_linesText = FormatCurrentLines(part.m_lines);   // 표시 글자
-            parts.push_back(std::move(part));   // 목록에 추가
-        }
+        std::vector<InfusionArmoryPart> parts{ CollectParts(armory) };   // 새 부위 목록
 
         // 선택 복원: 같은 캐릭터를 다시 조회했고 저장한 선택이 있으면 그대로, 아니면 장착 부위 전부
         Services::InfusionCharacterSettings settings{ m_store->GetCharacter() };   // 저장된 설정

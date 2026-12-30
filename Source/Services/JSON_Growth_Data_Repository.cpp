@@ -8,6 +8,7 @@ import LostArkMultiTool.Models.GrowthData;
 import LostArkMultiTool.Models.Season;
 import LostArkMultiTool.Models.WeeklyRecord;
 import LostArkMultiTool.Services.JSONFileStore;
+import LostArkMultiTool.Services.JSONHelper;   // 구조 확인 · 숫자 읽기 도우미 (저장소 공용)
 import LostArkMultiTool.Services.JSONValue;
 
 namespace LostArkMultiTool::Services
@@ -33,36 +34,12 @@ namespace LostArkMultiTool::Services
         constexpr std::string_view KEY_END_DATE{ "EndDate" };
 
         constexpr std::string_view STRUCTURE_ERROR_MESSAGE{ "낙원력 저장 파일 구조가 올바르지 않습니다." };
+        constexpr JSONStrictReader READER{ STRUCTURE_ERROR_MESSAGE };   // 구조가 어긋나면 위 문구로 예외
 
         // ===== 읽기: JSONValue 트리 → 모델 (구조가 어긋나면 예외 → JSONFileStore가 손상으로 처리) =====
-        [[noreturn]] void ThrowStructureError()
-        {
-            throw std::runtime_error{ std::string{ STRUCTURE_ERROR_MESSAGE } };
-        }
-
-        bool IsNullOrMissing(const JSONValue& value) noexcept
-        {
-            return value.GetType() == JSONType::NULL_VALUE;
-        }
-
-        void RequireType(const JSONValue& value, JSONType expected)
-        {
-            if (value.GetType() != expected) ThrowStructureError();
-        }
-
-        // 숫자 멤버 (없거나 null이면 기본값, 숫자가 아니면 구조 오류)
-        double ReadNumber(const JSONValue& object, std::string_view key, double fallback)
-        {
-            const JSONValue& value{ object.FindMember(key) };
-            if (IsNullOrMissing(value)) return fallback;
-
-            RequireType(value, JSONType::NUMBER_VALUE);
-            return value.GetNumber();
-        }
-
         int ReadInteger(const JSONValue& object, std::string_view key, int fallback)
         {
-            return static_cast<int>(std::lround(ReadNumber(object, key, static_cast<double>(fallback))));
+            return static_cast<int>(std::lround(READER.ReadNumber(object, key, static_cast<double>(fallback))));
         }
 
         // 문자열 또는 숫자로 온 값을 글자로 (원본 object 속성 → ToString과 같음, 없으면 nullopt)
@@ -82,7 +59,7 @@ namespace LostArkMultiTool::Services
                 case JSONType::NULL_VALUE:
                     return std::nullopt;
                 default:
-                    ThrowStructureError();
+                    READER.ThrowStructureError();
             }
         }
 
@@ -90,12 +67,12 @@ namespace LostArkMultiTool::Services
         {
             std::vector<Models::CharacterInfo> characters;
             if (IsNullOrMissing(charactersValue)) return characters;
-            RequireType(charactersValue, JSONType::ARRAY_VALUE);
+            READER.RequireType(charactersValue, JSONType::ARRAY_VALUE);
 
             for (const JSONValue& characterValue : charactersValue.GetItems())
             {
                 if (IsNullOrMissing(characterValue)) continue;   // null 캐릭터는 건너뜀 (원본 RemoveAll(c is null))
-                RequireType(characterValue, JSONType::OBJECT_VALUE);
+                READER.RequireType(characterValue, JSONType::OBJECT_VALUE);
 
                 characters.emplace_back(
                     ReadOptionalText(characterValue, KEY_CHARACTER_NAME).value_or(std::string{}),
@@ -109,16 +86,16 @@ namespace LostArkMultiTool::Services
 
         Models::WeeklyRecord ReadRecord(const JSONValue& recordValue)
         {
-            RequireType(recordValue, JSONType::OBJECT_VALUE);
+            READER.RequireType(recordValue, JSONType::OBJECT_VALUE);
             Models::WeeklyRecord record{ ReadInteger(recordValue, KEY_WEEK_NUMBER, 0) };
 
             const JSONValue& scoresValue{ recordValue.FindMember(KEY_SCORES) };
             if (IsNullOrMissing(scoresValue)) return record;   // "Scores": null → 빈 기록 (원본 field ?? [])
-            RequireType(scoresValue, JSONType::OBJECT_VALUE);
+            READER.RequireType(scoresValue, JSONType::OBJECT_VALUE);
 
             for (const auto& [name, score] : std::views::zip(scoresValue.GetKeys(), scoresValue.GetValues()))
             {
-                RequireType(score, JSONType::NUMBER_VALUE);
+                READER.RequireType(score, JSONType::NUMBER_VALUE);
                 record.SetScore(name, score.GetNumber());   // 0 이하는 미기록으로 걸러짐
             }
             return record;
@@ -128,7 +105,7 @@ namespace LostArkMultiTool::Services
         {
             std::vector<Models::WeeklyRecord> records;
             if (IsNullOrMissing(recordsValue)) return records;
-            RequireType(recordsValue, JSONType::ARRAY_VALUE);
+            READER.RequireType(recordsValue, JSONType::ARRAY_VALUE);
 
             for (const JSONValue& recordValue : recordsValue.GetItems())
             {
@@ -142,12 +119,12 @@ namespace LostArkMultiTool::Services
         {
             std::vector<Models::Season> seasons;
             if (IsNullOrMissing(seasonsValue)) return seasons;
-            RequireType(seasonsValue, JSONType::ARRAY_VALUE);
+            READER.RequireType(seasonsValue, JSONType::ARRAY_VALUE);
 
             for (const JSONValue& seasonValue : seasonsValue.GetItems())
             {
                 if (IsNullOrMissing(seasonValue)) continue;
-                RequireType(seasonValue, JSONType::OBJECT_VALUE);
+                READER.RequireType(seasonValue, JSONType::OBJECT_VALUE);
 
                 Models::Season season{ ReadInteger(seasonValue, KEY_SEASON_NUMBER, 0) };
                 season.SetRecords(ReadRecords(seasonValue.FindMember(KEY_RECORDS)));
@@ -164,7 +141,7 @@ namespace LostArkMultiTool::Services
         // v1(루트에 주차 목록) · v2(시즌별) 모두 읽음 → EnsureValid가 v1을 첫 시즌(시즌 4)으로 옮김
         Models::GrowthData ReadGrowthData(const JSONValue& root)
         {
-            RequireType(root, JSONType::OBJECT_VALUE);
+            READER.RequireType(root, JSONType::OBJECT_VALUE);
 
             Models::GrowthData data;
             data.SetCharacters(ReadCharacters(root.FindMember(KEY_CHARACTERS)));
@@ -175,11 +152,6 @@ namespace LostArkMultiTool::Services
         }
 
         // ===== 쓰기: 모델 → JSONValue 트리 (키 순서 = 원본 C# 속성 순서) =====
-        JSONValue MakeNumber(double value)
-        {
-            return JSONValue::CreateNumber(value);
-        }
-
         JSONValue MakeNullableString(const std::optional<std::string>& text)
         {
             return text.has_value() ? JSONValue::CreateString(*text) : JSONValue{};

@@ -3,6 +3,7 @@ module LostArkMultiTool.Views.InfusionCalculatorFormat;  // 마력 주입 계산
 import std;  // 표준 라이브러리 모듈 가져오기
 import LostArkMultiTool.Core.NumberFormat;        // 천 단위 콤마 · 큰 수 줄이기
 import LostArkMultiTool.Core.TextEncoding;        // UTF-8 ↔ 화면 글자
+import LostArkMultiTool.Core.TextTools;   // 공백 정리 · 화면 문구 · 날짜 글자 (탭 공용)
 import LostArkMultiTool.Models.CombatPhaseData;   // 옵션 이름 · 등급 이름
 import LostArkMultiTool.Models.InfusionData;      // 부위 수 · 옵션 종류 순서
 import LostArkMultiTool.Services.InfusionCalculator;   // 계산 입력
@@ -69,7 +70,6 @@ namespace LostArkMultiTool::Views::InfusionCalculatorFormat  // 글자 형식 �
         constexpr std::wstring_view PLUS_PERCENT_FORMAT{ L"+{}%" };                     // + 붙은 % 수치
 
         // 알림
-        constexpr std::wstring_view UNKNOWN_ERROR_TEXT{ L"(알 수 없는 오류)" };   // 메시지를 바꿀 수 없을 때
 
         // 큰 수를 줄이는 단위 (조만 소수 두 자리, 공용 NumberFormat::FormatCompact에 넘김)
         constexpr int COMPACT_DECIMALS{ 1 };     // "89.5만" · "107.4억"
@@ -105,14 +105,7 @@ namespace LostArkMultiTool::Views::InfusionCalculatorFormat  // 글자 형식 �
     // 예외 메시지(UTF-8) → 화면 문구
     std::wstring ToWideMessage(std::string_view message)
     {
-        try
-        {
-            return Core::TextEncoding::UTF8ToWide(message);   // UTF-8 → 화면 글자
-        }
-        catch (const std::exception&)
-        {
-            return std::wstring{ UNKNOWN_ERROR_TEXT };   // 바꿀 수 없으면 기본 문구
-        }
+        return Core::TextTools::ToWideMessage(message);   // 공용 변환
     }
 
     // 큰 수: "3.90조" · "107.4억" · "89.5만" · 그보다 작으면 decimals 자리

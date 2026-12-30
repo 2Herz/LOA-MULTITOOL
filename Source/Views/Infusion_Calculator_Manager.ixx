@@ -60,7 +60,6 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         void FinishLookup();                                      // 조회가 끝남 (화면 스레드)
         void CheckSharedArmory();                                 // 다른 탭이 조회한 캐릭터 확인 (수동 입력 중이면 이름 칸만)
         void ApplyArmory(const Models::CharacterArmory& armory, bool isShared);  // 무기고 → 부위 목록 · 서포터 · 선택 복원 (isShared면 저장 예약 없음)
-        void HandleAPIKeyError(const std::string& message);       // API 키 오류 (다른 탭과 같은 안내)
         void StoreSelection();                                    // 고른 부위를 저장소에 기록
         [[nodiscard]] bool IsCharacterMode() const noexcept;      // 조회한 캐릭터 기준으로 계산 중인지
 

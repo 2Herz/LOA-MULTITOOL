@@ -10,6 +10,8 @@ import LostArkMultiTool.Vision.FrameImage;  // 캡처 프레임 가져오기
 // 3) 남은 시간: 아이콘 아래 글자 줄에서 밝고 둘레가 어두운 픽셀(글자 + 그림자) 중 글자 색(버프: 초록빛 흰색 · 서폿 노란색)만 남기고
 //    열 단위로 나눠 숫자 · 소수점 · 단위(초 · 분) 글자 모양을 다이스 계수로 비교 (OCR보다 정확 · 빠름, 1080p 기준 크기로 맞춤)
 // 화면 전체를 한 번 훑는 가벼운 픽셀 계산이라 감시 스레드가 짧은 주기로 불러도 됨 (OCR 없음)
+//   Buff_Detector.cpp      : 영역 · 아이콘 찾기 · 종류 · 줄 나누기
+//   Buff_Detector_Text.cpp : 남은 시간 글자 (칸 맞추기 · 글자 나누기)
 // 2부(2026-12-23) 배치: 스킬 바 위 왼쪽에 버프 2줄 — 윗줄 = 다른 캐릭터가 준 버프(서폿 포함), 아랫줄 = 내가 만든 버프 (디버프는 1줄 그대로)
 export namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 내보내기 시작
 {
@@ -72,4 +74,22 @@ export namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 �
         // 프레임 한 장 읽기 (디버프 줄 + 내 버프 줄)
         [[nodiscard]] static BuffReading Detect(const FrameImage& frame);
     };
+}
+
+// 구현 파일 두 개가 함께 쓰는 픽셀 도우미 (내보내지 않음 → 이 모듈 안에서만 보임)
+namespace LostArkMultiTool::Vision::BuffDetail
+{
+    inline constexpr int RGB_CHANNELS{ 3 };   // 템플릿 채널 수
+    inline constexpr double TINY{ 1e-6 };     // 0으로 나누기 방지
+    inline constexpr double HALF{ 0.5 };      // 절반 (가장 가까운 픽셀)
+
+    // 픽셀 R · G · B
+    struct Rgb
+    {
+        int m_red{};     // 빨강
+        int m_green{};   // 초록
+        int m_blue{};    // 파랑
+    };
+
+    [[nodiscard]] Rgb PixelAt(const FrameImage& frame, int x, int y) noexcept;   // 프레임 픽셀 (범위 밖이면 검정)
 }

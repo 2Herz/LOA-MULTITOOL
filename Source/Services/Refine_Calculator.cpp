@@ -117,6 +117,109 @@ namespace LostArkMultiTool::Services::RefineCalculator
                 stageTries[stage] = tries;   // 기록
             }
         }
+
+        // 입력 확인: 목표가 현재보다 낮은 선택 슬롯이 있거나 계산할 슬롯이 없으면 실패 이유를 적고 false
+        [[nodiscard]] bool CheckRequest(const Models::RefineRequest& request, Models::RefineResult& result)
+        {
+            bool hasActive{};   // 계산할 슬롯이 있는지
+            for (const Models::RefineSlotSetting& setting : request.m_slots)   // 슬롯을 차례로
+            {
+                if (!setting.m_isSelected) continue;   // 선택하지 않은 슬롯
+                if (setting.m_target < setting.m_start)   // 낮추기는 안 됨
+                {
+                    result.m_failure = Models::RefineFailure::FAILURE_REGRESSION;   // 실패 이유
+                    return false;
+                }
+                hasActive = hasActive || setting.m_target > setting.m_start;   // 한 단계라도 올리면 계산 대상
+            }
+            if (!hasActive)   // 계산할 슬롯 없음
+            {
+                result.m_failure = Models::RefineFailure::FAILURE_NO_SLOT;   // 실패 이유
+                return false;
+            }
+            return true;   // 계산할 수 있음
+        }
+
+        // 슬롯 하나의 단계별 기대값 · 비용 합 + 시뮬레이션 규칙 (rules에 단계 순서대로 추가)
+        void AccumulateStages(Models::RefineSlot slot, const Models::RefineSlotSetting& setting, const Models::RefineCostTable& costTable, const Models::RefinePrices& prices,   // 입력
+            Models::RefineSlotResult& slotResult, std::vector<StageRule>& rules)   // 결과
+        {
+            for (int fromStage{ setting.m_start }; fromStage < setting.m_target; ++fromStage)   // 현재 → 목표
+            {
+                const std::optional<Models::RefineStageResult> stage{ CalculateStage(slot, fromStage, setting.m_useSupport, costTable, prices) };   // 단계 하나
+                if (!stage.has_value()) continue;   // 표에 없는 단계 (0 ~ 24 밖)
+
+                slotResult.m_expectedTries += stage->m_expectedTries;   // 슬롯 기대 시도
+                slotResult.m_maxTries += stage->m_maxTries;             // 슬롯 장기백
+                slotResult.m_expectedCost += stage->m_expectedCost;     // 슬롯 기대 골드 (보유 반영 전)
+                for (std::size_t index{}; index < RefineData::MATERIAL_COUNT; ++index) slotResult.m_materials[index] += stage->m_expectedMaterials[index];   // 슬롯 기대 재료
+                rules.push_back(StageRule{ stage->m_successRate, RefineData::GetArtisanGain(stage->m_successRate) });   // 시뮬레이션 규칙
+                slotResult.m_stages.push_back(*stage);   // 단계별 상세 목록에 추가
+            }
+        }
+
+        // 몬테카를로 (슬롯 순서 · 시드 고정 → 같은 입력이면 같은 결과): 슬롯별 · 전체 시도 수와 골드 분포를 result에 채움
+        void SimulateDistributions(const std::array<std::vector<StageRule>, Models::REFINE_SLOT_COUNT>& slotRules, const Models::RefinePrices& prices,   // 단계 규칙 · 단가
+            const Models::MaterialAmounts& holdings, Models::RefineResult& result)   // 보유 · 결과
+        {
+            std::mt19937_64 random{ SIMULATION_SEED };   // 난수 엔진
+            std::uniform_int_distribution<int> roll{ 0, RefineData::RATE_SCALE - 1 };   // 0 ~ 9999
+            std::array<std::vector<int>, Models::REFINE_SLOT_COUNT> slotTries{};          // 슬롯별 시도 수 목록
+            std::array<std::vector<double>, Models::REFINE_SLOT_COUNT> slotCosts{};       // 슬롯별 골드 목록
+            std::vector<int> totalTries(static_cast<std::size_t>(SIMULATION_TRIAL_COUNT), 0);   // 전체 시도 수 목록
+            std::vector<double> totalCosts(static_cast<std::size_t>(SIMULATION_TRIAL_COUNT), 0.0);   // 전체 골드 목록
+            std::vector<int> stageTries;   // 1회 시뮬레이션의 단계별 시도 수 (재사용)
+            for (std::size_t slotIndex{}; slotIndex < Models::REFINE_SLOT_COUNT; ++slotIndex)
+            {
+                if (!result.m_slots[slotIndex].m_isActive) continue;   // 대상 아님
+                slotTries[slotIndex].reserve(static_cast<std::size_t>(SIMULATION_TRIAL_COUNT));   // 미리 확보
+                slotCosts[slotIndex].reserve(static_cast<std::size_t>(SIMULATION_TRIAL_COUNT));
+            }
+            for (std::size_t trial{}; trial < static_cast<std::size_t>(SIMULATION_TRIAL_COUNT); ++trial)   // 반복
+            {
+                Models::MaterialAmounts trialMaterials{};   // 이번 시행에서 모든 슬롯이 쓴 재료
+                for (std::size_t slotIndex{}; slotIndex < Models::REFINE_SLOT_COUNT; ++slotIndex)   // 슬롯마다
+                {
+                    if (!result.m_slots[slotIndex].m_isActive) continue;   // 대상 아님
+                    SimulateSlot(slotRules[slotIndex], random, roll, stageTries);   // 1회 진행
+                    const std::vector<Models::RefineStageResult>& stages{ result.m_slots[slotIndex].m_stages };   // 단계별 1회 재료 · 골드 (규칙과 같은 순서)
+                    int tries{};      // 이 슬롯 시도 합
+                    double cost{};    // 이 슬롯 골드 합 (보유 반영 전)
+                    for (std::size_t stage{}; stage < stageTries.size(); ++stage)
+                    {
+                        tries += stageTries[stage];   // 시도 합
+                        const double stageCount{ static_cast<double>(stageTries[stage]) };   // 이 단계 시도 수
+                        cost += stageCount * stages[stage].m_attemptCost;   // 골드 합
+                        for (std::size_t index{}; index < RefineData::MATERIAL_COUNT; ++index) trialMaterials[index] += stageCount * stages[stage].m_attemptMaterials[index];   // 이번 시행의 재료 소모
+                    }
+                    slotTries[slotIndex].push_back(tries);   // 슬롯 목록
+                    slotCosts[slotIndex].push_back(cost);
+                    totalTries[trial] += tries;   // 전체 목록
+                }
+                totalCosts[trial] = GetMaterialCost(GetPurchaseAmounts(trialMaterials, prices, holdings), prices);   // 모든 슬롯 소모 합계에서 보유를 한 번만 뺀 골드
+            }
+            for (std::size_t slotIndex{}; slotIndex < Models::REFINE_SLOT_COUNT; ++slotIndex)   // 슬롯 분포
+            {
+                Models::RefineSlotResult& slotResult{ result.m_slots[slotIndex] };
+                if (!slotResult.m_isActive) continue;   // 대상 아님
+                slotResult.m_distribution = MakeDistribution(std::move(slotTries[slotIndex]), std::move(slotCosts[slotIndex]));   // 보유 반영 전
+            }
+            result.m_distribution = MakeDistribution(std::move(totalTries), std::move(totalCosts));   // 전체 분포 (보유 반영 후)
+            result.m_trialCount = SIMULATION_TRIAL_COUNT;
+        }
+
+        // 보유 재료: 귀속 재료만 기대 소모 합계에서 먼저 쓰고 부족분만 비용 (슬롯마다 빼지 않아 이중으로 빠지지 않음)
+        void ApplyHoldings(const Models::RefinePrices& prices, const Models::MaterialAmounts& holdings, Models::RefineResult& result)
+        {
+            const Models::MaterialAmounts purchases{ GetPurchaseAmounts(result.m_materials, prices, holdings) };   // 비용을 내야 하는 수량
+            for (std::size_t index{}; index < RefineData::MATERIAL_COUNT; ++index)   // 재료마다
+            {
+                result.m_usedHoldings[index] = result.m_materials[index] - purchases[index];   // 보유에서 쓴 수량 (거래 재료는 0)
+            }
+            result.m_holdingSavings = GetMaterialCost(result.m_usedHoldings, prices);   // 줄어든 골드
+            result.m_totalCost = GetMaterialCost(purchases, prices);                    // 재료별 비용의 합
+            result.m_isPriceMissing = HasMissingPrice(purchases, prices);               // 비용이 드는데 시세가 없는 재료
+        }
     }
 
     // 장기백 (정수라 오차 없음: 3% → 실패마다 1.395% → 실패 72번째에 100.44% ≥ 100% → 73번째 시도 확정)
@@ -191,22 +294,7 @@ namespace LostArkMultiTool::Services::RefineCalculator
         Models::RefineResult result;   // 돌려줄 결과
 
         // 1) 입력 확인: 목표가 현재보다 낮은 선택 슬롯 → 실패, 계산할 슬롯이 없으면 실패
-        bool hasActive{};   // 계산할 슬롯이 있는지
-        for (const Models::RefineSlotSetting& setting : request.m_slots)   // 슬롯을 차례로
-        {
-            if (!setting.m_isSelected) continue;   // 선택하지 않은 슬롯
-            if (setting.m_target < setting.m_start)   // 낮추기는 안 됨
-            {
-                result.m_failure = Models::RefineFailure::FAILURE_REGRESSION;   // 실패 이유
-                return result;
-            }
-            hasActive = hasActive || setting.m_target > setting.m_start;   // 한 단계라도 올리면 계산 대상
-        }
-        if (!hasActive)   // 계산할 슬롯 없음
-        {
-            result.m_failure = Models::RefineFailure::FAILURE_NO_SLOT;   // 실패 이유
-            return result;
-        }
+        if (!CheckRequest(request, result)) return result;   // 실패 이유만 담긴 결과
 
         // 2) 단계별 기대값 · 비용 (슬롯마다)
         std::array<std::vector<StageRule>, Models::REFINE_SLOT_COUNT> slotRules{};          // 시뮬레이션용 단계 규칙
@@ -217,18 +305,7 @@ namespace LostArkMultiTool::Services::RefineCalculator
             slotResult.m_isActive = setting.m_isSelected && setting.m_target > setting.m_start;   // 계산 대상 여부
             if (!slotResult.m_isActive) continue;   // 대상이 아니면 건너뜀
 
-            for (int fromStage{ setting.m_start }; fromStage < setting.m_target; ++fromStage)   // 현재 → 목표
-            {
-                const std::optional<Models::RefineStageResult> stage{ CalculateStage(static_cast<Models::RefineSlot>(slotIndex), fromStage, setting.m_useSupport, costTable, prices) };   // 단계 하나
-                if (!stage.has_value()) continue;   // 표에 없는 단계 (0 ~ 24 밖)
-
-                slotResult.m_expectedTries += stage->m_expectedTries;   // 슬롯 기대 시도
-                slotResult.m_maxTries += stage->m_maxTries;             // 슬롯 장기백
-                slotResult.m_expectedCost += stage->m_expectedCost;     // 슬롯 기대 골드 (보유 반영 전)
-                for (std::size_t index{}; index < RefineData::MATERIAL_COUNT; ++index) slotResult.m_materials[index] += stage->m_expectedMaterials[index];   // 슬롯 기대 재료
-                slotRules[slotIndex].push_back(StageRule{ stage->m_successRate, RefineData::GetArtisanGain(stage->m_successRate) });   // 시뮬레이션 규칙
-                slotResult.m_stages.push_back(*stage);   // 단계별 상세 목록에 추가
-            }
+            AccumulateStages(static_cast<Models::RefineSlot>(slotIndex), setting, costTable, prices, slotResult, slotRules[slotIndex]);   // 현재 → 목표 단계 합
 
             result.m_expectedTries += slotResult.m_expectedTries;            // 전체 기대 시도
             result.m_maxTries += slotResult.m_maxTries;                      // 전체 장기백
@@ -236,60 +313,10 @@ namespace LostArkMultiTool::Services::RefineCalculator
         }
 
         // 3) 몬테카를로 (슬롯 순서 · 시드 고정 → 같은 입력이면 같은 결과)
-        std::mt19937_64 random{ SIMULATION_SEED };   // 난수 엔진
-        std::uniform_int_distribution<int> roll{ 0, RefineData::RATE_SCALE - 1 };   // 0 ~ 9999
-        std::array<std::vector<int>, Models::REFINE_SLOT_COUNT> slotTries{};          // 슬롯별 시도 수 목록
-        std::array<std::vector<double>, Models::REFINE_SLOT_COUNT> slotCosts{};       // 슬롯별 골드 목록
-        std::vector<int> totalTries(static_cast<std::size_t>(SIMULATION_TRIAL_COUNT), 0);   // 전체 시도 수 목록
-        std::vector<double> totalCosts(static_cast<std::size_t>(SIMULATION_TRIAL_COUNT), 0.0);   // 전체 골드 목록
-        std::vector<int> stageTries;   // 1회 시뮬레이션의 단계별 시도 수 (재사용)
-        for (std::size_t slotIndex{}; slotIndex < Models::REFINE_SLOT_COUNT; ++slotIndex)
-        {
-            if (!result.m_slots[slotIndex].m_isActive) continue;   // 대상 아님
-            slotTries[slotIndex].reserve(static_cast<std::size_t>(SIMULATION_TRIAL_COUNT));   // 미리 확보
-            slotCosts[slotIndex].reserve(static_cast<std::size_t>(SIMULATION_TRIAL_COUNT));
-        }
-        for (std::size_t trial{}; trial < static_cast<std::size_t>(SIMULATION_TRIAL_COUNT); ++trial)   // 반복
-        {
-            Models::MaterialAmounts trialMaterials{};   // 이번 시행에서 모든 슬롯이 쓴 재료
-            for (std::size_t slotIndex{}; slotIndex < Models::REFINE_SLOT_COUNT; ++slotIndex)   // 슬롯마다
-            {
-                if (!result.m_slots[slotIndex].m_isActive) continue;   // 대상 아님
-                SimulateSlot(slotRules[slotIndex], random, roll, stageTries);   // 1회 진행
-                const std::vector<Models::RefineStageResult>& stages{ result.m_slots[slotIndex].m_stages };   // 단계별 1회 재료 · 골드 (규칙과 같은 순서)
-                int tries{};      // 이 슬롯 시도 합
-                double cost{};    // 이 슬롯 골드 합 (보유 반영 전)
-                for (std::size_t stage{}; stage < stageTries.size(); ++stage)
-                {
-                    tries += stageTries[stage];   // 시도 합
-                    const double stageCount{ static_cast<double>(stageTries[stage]) };   // 이 단계 시도 수
-                    cost += stageCount * stages[stage].m_attemptCost;   // 골드 합
-                    for (std::size_t index{}; index < RefineData::MATERIAL_COUNT; ++index) trialMaterials[index] += stageCount * stages[stage].m_attemptMaterials[index];   // 이번 시행의 재료 소모
-                }
-                slotTries[slotIndex].push_back(tries);   // 슬롯 목록
-                slotCosts[slotIndex].push_back(cost);
-                totalTries[trial] += tries;   // 전체 목록
-            }
-            totalCosts[trial] = GetMaterialCost(GetPurchaseAmounts(trialMaterials, prices, holdings), prices);   // 모든 슬롯 소모 합계에서 보유를 한 번만 뺀 골드
-        }
-        for (std::size_t slotIndex{}; slotIndex < Models::REFINE_SLOT_COUNT; ++slotIndex)   // 슬롯 분포
-        {
-            Models::RefineSlotResult& slotResult{ result.m_slots[slotIndex] };
-            if (!slotResult.m_isActive) continue;   // 대상 아님
-            slotResult.m_distribution = MakeDistribution(std::move(slotTries[slotIndex]), std::move(slotCosts[slotIndex]));   // 보유 반영 전
-        }
-        result.m_distribution = MakeDistribution(std::move(totalTries), std::move(totalCosts));   // 전체 분포 (보유 반영 후)
-        result.m_trialCount = SIMULATION_TRIAL_COUNT;
+        SimulateDistributions(slotRules, prices, holdings, result);
 
         // 4) 보유 재료: 귀속 재료만 기대 소모 합계에서 먼저 쓰고 부족분만 비용 (슬롯마다 빼지 않아 이중으로 빠지지 않음)
-        const Models::MaterialAmounts purchases{ GetPurchaseAmounts(result.m_materials, prices, holdings) };   // 비용을 내야 하는 수량
-        for (std::size_t index{}; index < RefineData::MATERIAL_COUNT; ++index)   // 재료마다
-        {
-            result.m_usedHoldings[index] = result.m_materials[index] - purchases[index];   // 보유에서 쓴 수량 (거래 재료는 0)
-        }
-        result.m_holdingSavings = GetMaterialCost(result.m_usedHoldings, prices);   // 줄어든 골드
-        result.m_totalCost = GetMaterialCost(purchases, prices);                    // 재료별 비용의 합
-        result.m_isPriceMissing = HasMissingPrice(purchases, prices);               // 비용이 드는데 시세가 없는 재료
+        ApplyHoldings(prices, holdings, result);
         return result;
     }
 }

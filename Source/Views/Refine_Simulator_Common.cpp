@@ -4,7 +4,7 @@ module LostArkMultiTool.Views.RefineSimulatorCommon;
 
 import std;
 import LostArkMultiTool.Core.NumberFormat;
-import LostArkMultiTool.Core.TextEncoding;
+import LostArkMultiTool.Core.TextTools;   // 공백 정리 · 화면 문구 · 날짜 글자 (탭 공용)
 import LostArkMultiTool.Models.RefinePlan;
 
 namespace LostArkMultiTool::Views::RefineSimulatorCommon
@@ -18,30 +18,19 @@ namespace LostArkMultiTool::Views::RefineSimulatorCommon
 
         // ===== 문구 =====
         constexpr std::wstring_view GOLD_FORMAT{ L"{} G" };
-        constexpr std::wstring_view UNKNOWN_ERROR_TEXT{ L"(알 수 없는 오류)" };
         constexpr std::wstring_view TRIM_CHARACTERS{ L" \t\r\n" };   // 이름 양 끝에서 지울 글자
     }
 
     // 이름 양 끝 공백 제거
     [[nodiscard]] std::wstring_view TrimSpaces(std::wstring_view text) noexcept
     {
-        const std::size_t first{ text.find_first_not_of(TRIM_CHARACTERS) };   // 첫 번째 공백 아닌 글자 위치
-        if (first == std::wstring_view::npos) return {};   // 전부 공백이면 빈 글자
-        const std::size_t last{ text.find_last_not_of(TRIM_CHARACTERS) };   // 마지막 공백 아닌 글자 위치
-        return text.substr(first, last - first + 1);   // 공백을 뺀 부분
+        return Core::TextTools::TrimSpaces(text, TRIM_CHARACTERS);   // 공용 함수 (지울 글자만 이 탭 것)
     }
 
     // 예외 메시지(UTF-8) → 화면 문구 (변환할 수 없으면 기본 문구)
     [[nodiscard]] std::wstring ToWideMessage(const char* message)
     {
-        try
-        {
-            return Core::TextEncoding::UTF8ToWide(message);
-        }
-        catch (const std::exception&)
-        {
-            return std::wstring{ UNKNOWN_ERROR_TEXT };
-        }
+        return Core::TextTools::ToWideMessage(message);   // 공용 변환
     }
 
     [[nodiscard]] std::wstring FormatGold(double value)

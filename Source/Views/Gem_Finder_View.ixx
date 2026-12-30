@@ -154,6 +154,9 @@ export namespace LostArkMultiTool::Views
         [[nodiscard]] float PlacePage(Core::RectF area, float viewHeight) override;   // 부품 · 카드 놓기 → 내용 아래쪽 y
 
     private:
+        void SetupFilters();                                                       // 갱신 주기 · 검색 · 분류 · 정렬 준비 (생성자에서 한 번)
+        void SetupAlarm(const std::vector<std::wstring>& gemItems);                // 알림 입력칸 · 표 준비 (gemItems = 보석 목록 항목)
+        void SetupChart(const std::vector<std::wstring>& gemItems);                // 그래프 준비 (gemItems = 보석 목록 항목)
         void PlaceInputs(Core::RectF& area);                                       // 입력 줄 · 상태 줄 (쓴 만큼 area가 줄어듦)
         void PlaceAlarmCard(const Core::RectF& card);                              // 알림 카드 안쪽
         void PlaceChartCard(const Core::RectF& card);                              // 그래프 카드 안쪽
@@ -212,4 +215,30 @@ export namespace LostArkMultiTool::Views
         std::function<void()> m_onRemoveAlarm;
         std::function<void()> m_onChartGemChanged;
     };
+}
+
+// 모듈 내부에서만 쓰는 상수 · 함수 (내보내지 않음: 화면 구현 파일들이 함께 씀)
+namespace LostArkMultiTool::Views::GemFinderViewParts
+{
+    // ===== 최저가 표 (행 = 보석 하나, 레벨 × 종류) =====
+
+    // 열 너비 = 가장 긴 글자(맑은 고딕 실측, DIP) + 칸 좌우 여백 20 → 합계가 표 최소 너비
+    inline constexpr float NAME_COLUMN_WEIGHT{ 180.0f };      // 배지 24 + 간격 10 + "12레벨 성휘의 보석" 굵게 124 + 20
+    inline constexpr float TYPE_COLUMN_WEIGHT{ 66.0f };       // "성휘" 28 + 칩 안쪽 여백 16 + 20
+    inline constexpr float CURRENT_COLUMN_WEIGHT{ 187.0f };   // "99,999,999 (▲9,999,999)" 굵게 166 + 20
+    inline constexpr float YESTERDAY_COLUMN_WEIGHT{ 92.0f };  // 머리글 "전일 최저가" 70 + 20
+    inline constexpr float CHANGE_COLUMN_WEIGHT{ 78.0f };     // "+100.0%" 56 + 20
+    inline constexpr float NEXT_COLUMN_WEIGHT{ 104.0f };      // 머리글 "다음 레벨까지" 83 + 20
+    inline constexpr float TREND_COLUMN_WEIGHT{ 84.0f };      // 추이 선 64 + 20
+
+    // ===== 알림 표 =====
+    inline constexpr float ALARM_GEM_WEIGHT{ 98.0f };         // "10레벨 광휘" 77 + 20
+    inline constexpr float ALARM_TARGET_WEIGHT{ 89.0f };      // "99,999,999" 68 + 20
+    inline constexpr float ALARM_CURRENT_WEIGHT{ 91.0f };     // 머리글 "현재 최저가" 70 + 20
+    inline constexpr float ALARM_STATE_WEIGHT{ 68.0f };       // "확인 전" · "범위 밖" 47 + 20
+
+    // ===== 글자 =====
+    inline constexpr std::wstring_view NO_LISTING_TEXT{ L"매물 없음" };
+
+    [[nodiscard]] std::wstring FormatAmount(std::int64_t value);   // 골드 금액 "12,345"
 }
