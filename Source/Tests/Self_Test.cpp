@@ -42,6 +42,10 @@ namespace LostArkMultiTool::Core::SelfTest
             CheckInfusionCalculator(reporter);                   // 마력 주입 계산기
             CheckInfusionCombination(reporter);                  // 마력 주입 조합별 기댓값
             CheckInfusionTransmutePhase(reporter);               // 위상 계산의 변성
+            CheckFrameSignature(reporter);                       // 화면 요약
+            CheckWatcherRestart(reporter);                       // 화면 인식 다시 시작
+            CheckGameWindowRefresh(reporter);                    // 게임 창 다시 확인
+            CheckInfusionParts(reporter);                        // 마력 주입 여러 부위 계산
             CheckInfusionLayout(reporter);                       // 마력 주입 계산기 배치 · 휠 스크롤
             CheckInfusionCostHeader(reporter);                   // 마력 주입 비용 표 첫 행
             CheckGridWheel(reporter);                            // 표 휠

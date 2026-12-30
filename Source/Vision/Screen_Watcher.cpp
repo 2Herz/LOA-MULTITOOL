@@ -1,6 +1,7 @@
 ﻿module LostArkMultiTool.Vision.ScreenWatcher;  // 화면 상시 감시 모듈 구현
 
 import std;  // 표준 라이브러리 모듈 가져오기
+import LostArkMultiTool.Core.AppLogger;  // 감시가 끊긴 원인 기록 가져오기
 import LostArkMultiTool.Core.TextEncoding;  // 이름 UTF-8 바꾸기 가져오기
 import LostArkMultiTool.Vision.BossHealthDetector;  // 보스 체력바 인식기 가져오기
 import LostArkMultiTool.Vision.BossTimerDetector;  // 보스 남은 시간 인식기 가져오기
@@ -17,6 +18,10 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
     {
         constexpr std::chrono::milliseconds MIN_INTERVAL{ 100 };          // 감시 주기 하한 (CPU 보호)
         constexpr std::chrono::milliseconds CAPTURE_POLL_INTERVAL{ 50 };  // 한 장 캡처 때 프레임 확인 간격
+        constexpr std::chrono::milliseconds RESTART_DELAY{ 5000 };        // 오류로 감시가 끊기면 이만큼 쉬고 다시 시작
+        constexpr std::string_view RESTART_TEXT{ "화면 인식에 문제가 생겨 잠시 뒤 다시 시작해요." };   // 감시가 끊긴 동안의 안내
+        constexpr std::string_view UNKNOWN_ERROR_DETAIL{ "알 수 없는 오류" };   // 내용을 알 수 없는 예외
+        constexpr std::string_view RESTART_LOG_FORMAT{ "화면 인식 스레드 오류, 다시 시작: {}" };   // 로그 문구
         constexpr int MIN_REQUIRED_REPEATS{ 1 };                          // 확정 연속 횟수 하한
         constexpr std::chrono::milliseconds MIN_CHARACTER_INTERVAL{ 500 };    // 캐릭터 확인 간격 하한 (CPU 보호)
         constexpr int STEADY_INTERVAL_FACTOR{ 2 };                            // 같은 캐릭터를 계속 확인하는 중이면 간격 × 2 (CPU 절약)
@@ -378,7 +383,44 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         if (m_isRunning) return;                                                      // 이미 감시 중
         if (m_thread.joinable()) m_thread.join();                                     // 끝난 예전 스레드 정리
         m_isRunning = true;                                                           // 감시 중 표시
-        m_thread = std::jthread{ [this](std::stop_token stopToken) { Run(stopToken); } };   // 감시 스레드 시작
+        m_thread = std::jthread{ [this](std::stop_token stopToken)                   // 감시 스레드 시작
+        {
+            std::string lastDetail;                                                   // 마지막으로 기록한 오류 (같은 오류를 되풀이해 적지 않게)
+            RunWithRestart(stopToken, RESTART_DELAY, [this, &stopToken] { Run(stopToken); }, [this, &lastDetail](std::string_view detail)   // 오류가 나면
+            {
+                SetStatus(WatcherState::WATCHER_ERROR, std::string{ RESTART_TEXT });  // 안내
+                if (lastDetail == detail) return;                                     // 이미 기록한 오류
+                lastDetail = detail;                                                  // 기억
+                Core::AppLogger::GetInstance().Error(std::format(RESTART_LOG_FORMAT, detail));   // 원인 기록
+            });
+            m_isRunning = false;                                                      // 감시 끝
+        } };
+    }
+
+    // 예외가 스레드 밖으로 나가면 프로그램 전체가 꺼지므로 여기서 모두 잡음
+    void ScreenWatcher::RunWithRestart(std::stop_token stopToken, std::chrono::milliseconds delay, const std::function<void()>& work,
+        const std::function<void(std::string_view)>& onError)
+    {
+        std::mutex waitMutex;                     // 대기용 잠금
+        std::condition_variable_any waitSignal;   // 멈춤 요청이 오면 바로 깨어남
+        while (!stopToken.stop_requested())       // 멈춤 요청 전까지
+        {
+            try
+            {
+                work();                           // 감시 (정상으로 끝나면 돌아옴)
+                return;                           // 멈춤 요청 · 지원하지 않는 환경 → 다시 시작하지 않음
+            }
+            catch (const std::exception& error)
+            {
+                onError(error.what());            // 원인 알림
+            }
+            catch (...)                           // WinRT 오류 등
+            {
+                onError(UNKNOWN_ERROR_DETAIL);    // 내용은 알 수 없음
+            }
+            std::unique_lock lock{ waitMutex };   // 대기용 잠금
+            waitSignal.wait_for(lock, stopToken, delay, [] { return false; });   // 잠깐 쉬고 다시
+        }
     }
 
     void ScreenWatcher::Stop()
@@ -456,28 +498,28 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         std::optional<int> raidSize;                                               // 지금 콘텐츠 인원 (4 · 8)
         auto nextRaidScan = std::chrono::steady_clock::now();                      // 다음 인원 확인 시각
         std::uint64_t previewVersion = 0;                                          // 미리 보기 그림 버전
-        void* gameWindow = nullptr;                                                // 지난번에 찾은 게임 창
+        std::optional<GameWindowInfo> gameWindow;                                  // 지난번에 찾은 게임 창
 
         while (!stopToken.stop_requested())                                        // 멈춤 요청 전까지
         {
             const std::chrono::milliseconds interval{ m_intervalMs.load() };       // 이번 주기
 
-            std::optional<GameWindowInfo> info = gameWindow ? GameWindowFinder::Refresh(gameWindow) : std::nullopt;   // 지난 창 확인
+            std::optional<GameWindowInfo> info = gameWindow ? GameWindowFinder::Refresh(*gameWindow) : std::nullopt;   // 지난 창 확인
             if (!info) info = GameWindowFinder::Find();                            // 없으면 새로 찾기
 
             if (!info)                                                             // 게임이 없음
             {
-                gameWindow = nullptr;                                              // 기록 지움
+                gameWindow.reset();                                                // 기록 지움
                 capture.Stop();                                                    // 캡처 정리
                 SetStatus(WatcherState::WATCHER_NO_GAME, std::string{ NO_GAME_TEXT });   // 안내
             }
             else if (!info->m_isForeground || info->m_isMinimized)                 // 게임이 뒤에 있거나 최소화
             {
-                gameWindow = info->m_handle;                                       // 창 기록
+                gameWindow = info;                                                 // 창 기록
                 capture.Stop();                                                    // 쉬는 동안 캡처도 멈춤 (자원 절약)
                 SetStatus(WatcherState::WATCHER_BACKGROUND, std::string{ BACKGROUND_TEXT });   // 쉬는 중
             }
-            else if (gameWindow = info->m_handle; !capture.Start(gameWindow))      // 캡처 시작 실패
+            else if (gameWindow = info; !capture.Start(info->m_handle))            // 캡처 시작 실패
             {
                 SetStatus(WatcherState::WATCHER_ERROR, capture.GetLastError());    // 오류 안내 (다음 주기에 다시)
             }
@@ -611,18 +653,23 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         std::optional<FrameImage> result;   // 결과
         std::thread worker{ [&]                                                    // WinRT 아파트를 따로 쓰는 일꾼 스레드
             {
-                const VisionApartment apartment;                                   // 이 스레드의 WinRT · DPI 준비
-                const auto info = GameWindowFinder::Find();                        // 게임 창 찾기
-                if (!info) { error = NO_GAME_TEXT; return; }                       // 게임 없음
-                ScreenCaptureService capture;                                      // 캡처 서비스
-                if (!capture.Start(info->m_handle)) { error = capture.GetLastError(); return; }   // 시작 실패
-                const auto deadline = std::chrono::steady_clock::now() + timeout;  // 기다릴 한계
-                while (std::chrono::steady_clock::now() < deadline)                // 한계까지
+                try                                                                // 예외가 스레드 밖으로 나가면 프로그램이 꺼짐
                 {
-                    if (auto frame = capture.TakeLatestFrame()) { result = std::move(frame); return; }   // 프레임을 받으면 끝
-                    std::this_thread::sleep_for(CAPTURE_POLL_INTERVAL);            // 잠깐 쉬고 다시
+                    const VisionApartment apartment;                                   // 이 스레드의 WinRT · DPI 준비
+                    const auto info = GameWindowFinder::Find();                        // 게임 창 찾기
+                    if (!info) { error = NO_GAME_TEXT; return; }                       // 게임 없음
+                    ScreenCaptureService capture;                                      // 캡처 서비스
+                    if (!capture.Start(info->m_handle)) { error = capture.GetLastError(); return; }   // 시작 실패
+                    const auto deadline = std::chrono::steady_clock::now() + timeout;  // 기다릴 한계
+                    while (std::chrono::steady_clock::now() < deadline)                // 한계까지
+                    {
+                        if (auto frame = capture.TakeLatestFrame()) { result = std::move(frame); return; }   // 프레임을 받으면 끝
+                        std::this_thread::sleep_for(CAPTURE_POLL_INTERVAL);            // 잠깐 쉬고 다시
+                    }
+                    error = NO_FRAME_TEXT;                                             // 시간 초과
                 }
-                error = NO_FRAME_TEXT;                                             // 시간 초과
+                catch (const std::exception& exception) { error = exception.what(); }   // 실패 이유 전달
+                catch (...) { error = UNKNOWN_ERROR_DETAIL; }                      // 내용을 알 수 없는 오류
             } };
         worker.join();   // 일꾼이 끝날 때까지 기다림 (참조 캡처가 안전하도록)
         return result;   // 프레임 (실패하면 nullopt)

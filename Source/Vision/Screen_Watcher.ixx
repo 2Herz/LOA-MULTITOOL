@@ -205,6 +205,10 @@ export namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 �
         // 게임 화면 한 장 캡처 (교정 · 샘플 저장용, 별도 스레드에서 최대 timeout 동안 기다림, 실패하면 nullopt + error)
         [[nodiscard]] static std::optional<FrameImage> CaptureOnce(std::chrono::milliseconds timeout, std::string& error);
 
+        // work를 실행하고, 예외가 나면 onError로 알린 뒤 delay만큼 쉬고 다시 실행 (정상으로 끝나거나 멈춤 요청이 오면 끝, 예외를 밖으로 내보내지 않음)
+        static void RunWithRestart(std::stop_token stopToken, std::chrono::milliseconds delay, const std::function<void()>& work,
+            const std::function<void(std::string_view)>& onError);
+
     private:
         void Run(std::stop_token stopToken);              // 감시 스레드 본문
         void SetStatus(WatcherState state, std::string message);   // 상태 바꾸기 (잠금 안에서)

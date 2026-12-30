@@ -592,6 +592,9 @@
     <ClCompile Include="Source\Tests\Self_Test_Infusion_Combination.cpp">
       <Filter>1. 코어\1. 기반\4. 시간\4. 자체검사</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Tests\Self_Test_Runtime.cpp">
+      <Filter>1. 코어\1. 기반\4. 시간\4. 자체검사</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Tests\Self_Test_Polish.cpp">
       <Filter>1. 코어\1. 기반\4. 시간\4. 자체검사</Filter>
     </ClCompile>
@@ -718,7 +721,13 @@
     <ClCompile Include="Source\Core\Market_API.cpp">
       <Filter>3. 서비스\3. API\2. 거래소</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Core\Frame_Signature.ixx">
+      <Filter>1. 코어\1. 기반\6. 렌더러</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Core\Renderer.ixx">
+      <Filter>1. 코어\1. 기반\6. 렌더러</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Core\Frame_Signature.cpp">
       <Filter>1. 코어\1. 기반\6. 렌더러</Filter>
     </ClCompile>
     <ClCompile Include="Source\Core\Renderer.cpp">

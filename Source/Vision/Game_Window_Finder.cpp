@@ -71,19 +71,37 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
             return info;                                                // 정보
         }
 
-        // 창 하나가 게임 창인지 (게임 프로세스의 창이거나, 제목이 게임 제목으로 시작)
-        [[nodiscard]] bool IsGameWindow(HWND window, std::span<const DWORD> gameProcessIds) noexcept
+        // 창 제목이 게임 제목으로 시작하는지
+        [[nodiscard]] bool HasGameTitle(HWND window) noexcept
         {
-            DWORD processId = 0;                                        // 창을 만든 프로세스 번호
-            ::GetWindowThreadProcessId(window, &processId);             // 번호 읽기 (프로세스를 열지 않음)
-            if (processId == ::GetCurrentProcessId()) return false;    // 내 프로그램 창은 제외
-            if (::GetWindow(window, GW_OWNER) != nullptr) return false;// 다른 창에 딸린 창(대화상자 등) 제외
-            if (std::ranges::contains(gameProcessIds, processId)) return true;   // 게임 프로세스의 창
-
             std::array<wchar_t, TITLE_BUFFER_LENGTH> title{};           // 제목 버퍼
             const int length = ::GetWindowTextW(window, title.data(), static_cast<int>(title.size()));   // 제목 읽기
             const std::wstring_view text{ title.data(), static_cast<std::size_t>(std::max(length, 0)) };  // 제목 글자
             return text.starts_with(GAME_TITLE_PREFIX);                 // 게임 제목으로 시작하는지
+        }
+
+        // 창을 만든 프로세스 번호 (프로세스를 열지 않음, 사라진 창이면 0)
+        [[nodiscard]] DWORD ReadProcessId(HWND window) noexcept
+        {
+            DWORD processId = 0;                                        // 번호
+            ::GetWindowThreadProcessId(window, &processId);             // 읽기
+            return processId;                                           // 창의 프로세스
+        }
+
+        // 창 하나가 게임 창이면 그 정보 (게임 프로세스의 창이거나, 제목이 게임 제목으로 시작)
+        [[nodiscard]] std::optional<GameWindowInfo> ReadGameWindow(HWND window, std::span<const DWORD> gameProcessIds) noexcept
+        {
+            const DWORD processId = ReadProcessId(window);              // 창을 만든 프로세스 번호
+            if (processId == ::GetCurrentProcessId()) return std::nullopt;     // 내 프로그램 창은 제외
+            if (::GetWindow(window, GW_OWNER) != nullptr) return std::nullopt; // 다른 창에 딸린 창(대화상자 등) 제외
+            const bool isGameProcess = std::ranges::contains(gameProcessIds, processId);   // 게임 프로세스의 창인지
+            if (!isGameProcess && !HasGameTitle(window)) return std::nullopt;  // 게임 창이 아님
+
+            auto info = ReadInfo(window);                               // 위치 · 상태
+            if (!info) return std::nullopt;                             // 숨은 창
+            info->m_processId = processId;                              // 다시 확인할 때 비교할 번호
+            info->m_isGameProcess = isGameProcess;                      // 찾은 방법
+            return info;                                                // 게임 창
         }
 
         // EnumWindows에 넘길 검색 상태
@@ -97,9 +115,8 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         BOOL CALLBACK CollectGameWindow(HWND window, LPARAM parameter) noexcept
         {
             auto* state = reinterpret_cast<SearchState*>(parameter);                      // 검색 상태
-            if (!IsGameWindow(window, state->m_gameProcessIds)) return TRUE;              // 게임 창이 아니면 다음
-            const auto info = ReadInfo(window);                                           // 정보
-            if (!info) return TRUE;                                                       // 못 읽으면 다음
+            const auto info = ReadGameWindow(window, state->m_gameProcessIds);            // 게임 창 정보
+            if (!info) return TRUE;                                                       // 게임 창이 아니면 다음
             const auto area = [](const GameWindowInfo& value)                             // 넓이 계산
                 { return static_cast<long long>(value.m_clientArea.m_width) * value.m_clientArea.m_height; };
             if (!state->m_best || area(*info) > area(*state->m_best)) state->m_best = info;   // 더 크면 교체
@@ -114,11 +131,17 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         return state.m_best;                                                               // 가장 큰 게임 창
     }
 
-    std::optional<GameWindowInfo> GameWindowFinder::Refresh(void* handle)
+    std::optional<GameWindowInfo> GameWindowFinder::Refresh(const GameWindowInfo& known)
     {
-        const HWND window = static_cast<HWND>(handle);                    // 핸들 형 변환
-        const auto gameProcessIds = FindGameProcessIds();                 // 게임 프로세스 번호들
-        if (!IsGameWindow(window, gameProcessIds)) return std::nullopt;   // 더 이상 게임 창이 아님
-        return ReadInfo(window);                                          // 최신 정보
+        const HWND window = static_cast<HWND>(known.m_handle);            // 핸들 형 변환
+        const DWORD processId = ReadProcessId(window);                    // 지금 그 창의 프로세스 번호
+        if (processId == 0 || processId != known.m_processId) return std::nullopt;     // 창이 사라졌거나 핸들을 다른 프로그램이 다시 씀
+        if (!known.m_isGameProcess && !HasGameTitle(window)) return std::nullopt;      // 제목으로 찾은 창은 제목이 그대로일 때만
+
+        auto info = ReadInfo(window);                                     // 최신 위치 · 상태
+        if (!info) return std::nullopt;                                   // 숨은 창
+        info->m_processId = known.m_processId;                            // 다음 확인에 쓸 번호
+        info->m_isGameProcess = known.m_isGameProcess;                    // 찾은 방법 그대로
+        return info;                                                      // 최신 정보
     }
 }

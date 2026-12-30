@@ -209,6 +209,19 @@ export namespace LostArkMultiTool::Services::InfusionCalculator  // 마력 주�
     // 부위 하나 계산 (common의 옵션 목표 · 목표 위상 · 변성 · 서포터를 쓰고, 묶음 · 현재 위상은 부위 값, 경험치는 0, 부위 수 1)
     [[nodiscard]] PartPlan CalculatePart(const InfusionRequest& common, Models::CombatPhaseData::EnchantGroup group, int currentPhase, bool isOptionReached, std::optional<double> corePrice);
 
+    // 계산할 부위 하나 (CalculateParts 입력)
+    struct PartTarget
+    {
+        Models::CombatPhaseData::EnchantGroup m_group{};   // 보구 / 장신구
+        int m_currentPhase{};                              // 현재 위상
+        bool m_isOptionReached{};                          // 이미 옵션 목표를 만족
+        [[nodiscard]] bool operator==(const PartTarget&) const = default;   // 셋이 모두 같으면 결과도 같음
+    };
+
+    // 여러 부위 계산 (결과는 parts와 같은 순서, 조건이 같은 부위는 한 번만 계산해 나눠 씀, corePrices = 묶음별 마력핵 시세)
+    [[nodiscard]] std::vector<PartPlan> CalculateParts(const InfusionRequest& common, std::span<const PartTarget> parts,
+        const std::array<std::optional<double>, GROUP_COUNT>& corePrices);
+
     // 선택 부위 합계 (보유 제어기는 common.m_ownedControllers의 묶음별 값)
     [[nodiscard]] PartTotal SumParts(std::span<const PartPlan> parts, const InfusionRequest& common);
 }

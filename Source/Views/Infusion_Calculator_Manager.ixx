@@ -1,6 +1,7 @@
 export module LostArkMultiTool.Views.InfusionCalculatorManager;  // 마력 주입 계산기 매니저 모듈 선언 (내보내기)
 
 import std;  // 표준 라이브러리 모듈 가져오기
+import LostArkMultiTool.Core.BackgroundTask;         // 백그라운드 계산
 import LostArkMultiTool.Core.CharacterArmoryStore;   // 캐릭터 무기고 공용 저장소 (전투력 · 재련 탭과 함께 씀)
 import LostArkMultiTool.Core.Input;        // 입력 모듈 가져오기
 import LostArkMultiTool.Core.Renderer;     // 렌더러 모듈 가져오기
@@ -64,7 +65,9 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         [[nodiscard]] bool IsCharacterMode() const noexcept;      // 조회한 캐릭터 기준으로 계산 중인지
 
         // ===== 계산 · 화면 =====
-        void Recalculate();       // 계산 → 모든 화면 갱신
+        void Recalculate();       // 다시 계산 예약 (백그라운드, 끝나면 모든 화면 갱신)
+        void StartCalculation();  // 지금 입력으로 계산 시작
+        void FinishCalculation(); // 계산 결과를 화면에 반영 (그사이 입력이 바뀌었으면 다시 계산)
         void RefreshPriceState(); // 시세 갱신 중 · 시세 번호 확인 (바뀌면 다시 계산)
         void ShowResults(const std::array<std::optional<double>, Services::InfusionCalculator::GROUP_COUNT>& prices);   // 계산 결과 → 글자(InfusionCalculatorDisplay) → 화면
         void ShowCombinations();  // 줄별 기댓값 · 등급 조합 표 (고른 옵션 · 변성이 그대로면 보관한 결과로 글자만 다시)
@@ -103,6 +106,27 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         Services::InfusionCalculator::InfusionRequest m_request;      // 지금 공통 입력 (범위 안으로 맞춘 값)
         Services::InfusionCalculator::InfusionPlan m_plan;            // 수동 입력 결과 (부위당, 캐릭터 기준이면 옵션 확률 카드에도 씀)
         Services::InfusionCalculator::InfusionCost m_cost;            // 수동 입력 비용 (부위 수 · 시세 반영)
+
+        // 백그라운드 계산에 넘기는 입력 (모두 복사본)
+        struct CalculationInput
+        {
+            Services::InfusionCalculator::InfusionRequest m_request;           // 공통 · 수동 입력
+            std::vector<Services::InfusionCalculator::PartTarget> m_parts;     // 캐릭터 부위 (m_parts와 같은 순서)
+            std::array<std::optional<double>, Services::InfusionCalculator::GROUP_COUNT> m_prices;   // 묶음별 마력핵 시세
+            std::optional<double> m_corePrice;                                 // 수동 부위 종류의 마력핵 시세
+        };
+
+        // 백그라운드 계산 결과
+        struct CalculationOutput
+        {
+            Services::InfusionCalculator::InfusionPlan m_plan;                 // 수동 입력 결과
+            Services::InfusionCalculator::InfusionCost m_cost;                 // 수동 입력 비용
+            std::vector<Services::InfusionCalculator::PartPlan> m_partPlans;   // 부위마다 결과
+            std::array<std::optional<double>, Services::InfusionCalculator::GROUP_COUNT> m_prices;   // 계산에 쓴 시세
+            std::optional<double> m_corePrice;                                 // 계산에 쓴 수동 부위 시세
+        };
+        Core::BackgroundTask<CalculationOutput> m_calculationTask;    // 계산 작업
+        bool m_isCalculationDirty{};                                  // 계산을 시작한 뒤 입력이 또 바뀜
 
         // 고른 옵션들의 등급 조합 보관 (수치 · 시세 · 서포터가 바뀔 때는 다시 계산하지 않음)
         struct CombinationState

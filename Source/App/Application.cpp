@@ -69,6 +69,8 @@ namespace LostArkMultiTool::Views
         constexpr float NO_FADE{ 0.0f };
         constexpr double MAX_FRAME_SECONDS{ 0.1 };      // 창을 끌거나 멈췄다 돌아왔을 때 애니메이션이 튀지 않게
         constexpr int BACKGROUND_TICK_MS{ 250 };        // 트레이에 숨은 동안 백그라운드 작업 · 자동 갱신을 확인하는 간격
+        constexpr int IDLE_TICK_MS{ 33 };               // 메인 창에 바뀐 것이 없을 때 쉬는 간격 (입력이 오면 바로 깨어남)
+        constexpr double FORCE_RENDER_SECONDS{ 1.0 };   // 바뀐 것이 없어도 다시 그리는 간격
         constexpr int OVERLAY_TICK_MS{ 33 };            // 트레이에 숨어 있어도 인게임 오버레이가 보이면 이 간격으로 갱신 (초당 약 30번)
         constexpr std::wstring_view OVERLAY_ON_BUTTON_TEXT{ L"🖥  오버레이 켜짐" };     // 오버레이 켜짐 버튼 글자
         constexpr std::wstring_view OVERLAY_OFF_BUTTON_TEXT{ L"🖥  오버레이 꺼짐" };    // 오버레이 꺼짐 버튼 글자
@@ -227,6 +229,7 @@ namespace LostArkMultiTool::Views
         // 서버 상태부터 확인 (원본 ServerCheckForm) → 점검이면 안내 후 종료, 아니면 API 키 확인 · 업데이트 안내
         StartServerCheck(true);
 
+        bool wasMinimized{};   // 직전까지 트레이에 숨어 있었는지
         Clock::rep previousTicks{ GetClockTicks() };
         while (m_window->ProcessMessages())
         {
@@ -241,13 +244,20 @@ namespace LostArkMultiTool::Views
             {
                 // 메인 창은 그리지 않고 잠깐씩만 깨어남 (메시지가 오면 바로 깨어남 → CPU · GPU 사용 0에 가깝게)
                 // 게임 위 오버레이가 보이면 오버레이만 그리면서 조금 더 자주 깨어남
+                wasMinimized = true;   // 다시 보일 때 한 번은 꼭 그림
                 const bool isOverlayVisible{ m_overlayManager->IsVisible() };
                 if (isOverlayVisible) m_overlayManager->Render();
                 m_window->WaitForMessage(isOverlayVisible ? OVERLAY_TICK_MS : BACKGROUND_TICK_MS);
                 continue;
             }
-            Render();   // EndFrame의 수직 동기화가 프레임 속도를 모니터 주사율로 맞춤
+
+            // 화면이 바뀌었을 때만 그림 (그리면 EndFrame의 수직 동기화가 속도를 모니터 주사율로 맞춤)
+            // 그래도 가끔은 다시 그림: 그래픽 장치를 잃었는지 확인하고 빈 화면이 남지 않게
+            m_sinceRenderSeconds += deltaSeconds;
+            const bool isRendered{ Render(wasMinimized || m_sinceRenderSeconds >= FORCE_RENDER_SECONDS) };
+            wasMinimized = false;
             m_overlayManager->Render();   // 인게임 오버레이 (보일 때만, 초당 20번까지)
+            if (!isRendered && !m_overlayManager->IsEditing()) m_window->WaitForMessage(IDLE_TICK_MS);   // 바뀐 것이 없으면 쉼 (입력이 오면 바로 깨어남)
         }
 
         if (!m_isModal) GetActiveTool().OnDeactivated();   // 대화상자가 열려 있었다면 이미 내려놓은 상태
@@ -260,12 +270,13 @@ namespace LostArkMultiTool::Views
         if (!m_renderer) return;   // 창을 만드는 도중 (렌더러 생성 전)
 
         m_renderer->Resize(pixelWidth, pixelHeight);
-        Render();   // 창 크기를 끄는 동안(메시지 루프가 멈춘 상태)에도 화면이 따라오게
+        Render(true);   // 창 크기를 끄는 동안(메시지 루프가 멈춘 상태)에도 화면이 따라오게
     }
 
     void Application::OnDPIChanged(float dpi)
     {
         if (m_renderer) m_renderer->SetDPI(dpi);
+        m_frameSignature.reset();   // 그리기 대상을 새로 만들었으므로 다시 그림
     }
 
     void Application::OnInput(const Core::InputEvent& event)

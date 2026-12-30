@@ -5,6 +5,7 @@
 
 import std;
 import LostArkMultiTool.Core.APPConstants;
+import LostArkMultiTool.Core.FrameSignature;
 import LostArkMultiTool.Core.Input;
 import LostArkMultiTool.Core.Notifier;
 import LostArkMultiTool.Core.Renderer;
@@ -173,52 +174,65 @@ namespace LostArkMultiTool::Views
         return TOOL_MENU_INFOS[std::min(index, TOOL_COUNT - 1)];   // 범위를 벗어나도 안전하게
     }
 
-    void Application::Render()
+    // 화면이 지난번과 같으면 그리지 않고 false (마지막 화면이 그대로 남아 있음 → 가만히 있을 때 CPU · GPU를 쓰지 않음)
+    bool Application::Render(bool isForced)
     {
-        if (!m_renderer || !m_notifier || !m_renderer->BeginFrame()) return;   // 그릴 준비가 안 됐으면 건너뜀
+        if (!m_renderer || !m_notifier) return false;   // 그릴 준비가 안 됨
 
-        m_renderer->Clear(Theme::BACKGROUND_COLOR);   // 전체 배경
+        Core::FrameSignature signature{ *m_renderer };   // 실제로 그리지 않고 내용만 요약
+        PaintFrame(signature);
+        if (!isForced && m_frameSignature == signature.GetValue()) return false;   // 지난 화면과 같음
+        if (!m_renderer->BeginFrame()) return false;     // 이번에는 그릴 수 없음 (다음 프레임에 다시)
+
+        PaintFrame(*m_renderer);                         // 실제로 그리기
+        m_renderer->EndFrame();                          // 화면에 내보내기
+        m_frameSignature = signature.GetValue();         // 지금 화면 기억
+        m_sinceRenderSeconds = 0.0;                      // 마지막으로 그린 시각부터 다시 셈
+        return true;
+    }
+
+    void Application::PaintFrame(Core::Renderer& renderer)
+    {
+        renderer.Clear(Theme::BACKGROUND_COLOR);   // 전체 배경
 
         // 1) 선택한 탭 내용
         const Core::RectF contentRect{ GetContentRect() };   // 왼쪽 메뉴 · 머리말을 뺀 영역
-        GetVisibleTool().Render(*m_renderer, contentRect);   // 탭 화면 그리기 (미니 모드로 띄운 탭이면 안내만)
+        GetVisibleTool().Render(renderer, contentRect);   // 탭 화면 그리기 (미니 모드로 띄운 탭이면 안내만)
 
         // 2) 페이지 머리말 (큰 제목 · 한 줄 질문)
-        RenderPageHeader();
+        RenderPageHeader(renderer);
 
         // 3) 탭 전환 직후: 머리말 · 내용 위에 배경색을 덮었다가 걷어 냄 (페이드 인)
         if (m_contentFade > NO_FADE)
         {
-            const Core::RectF pageRect{ SIDEBAR_WIDTH, 0.0f, m_renderer->GetWidth(), m_renderer->GetHeight() };   // 머리말 + 내용 영역
-            m_renderer->FillRect(pageRect, Core::WithAlpha(Theme::BACKGROUND_COLOR, m_contentFade));   // 배경색을 점점 투명하게
+            const Core::RectF pageRect{ SIDEBAR_WIDTH, 0.0f, renderer.GetWidth(), renderer.GetHeight() };   // 머리말 + 내용 영역
+            renderer.FillRect(pageRect, Core::WithAlpha(Theme::BACKGROUND_COLOR, m_contentFade));   // 배경색을 점점 투명하게
         }
 
         // 4) 왼쪽 메뉴는 내용 위에 그려서 항상 보이게
-        RenderSidebar();
+        RenderSidebar(renderer);
 
         // 5) 대화상자 · 알림은 맨 위
-        m_notifier->Render(*m_renderer, GetScreenRect());
-
-        m_renderer->EndFrame();   // 화면에 내보내기
+        m_notifier->Render(renderer, GetScreenRect());
     }
 
-    void Application::RenderSidebar()
+    void Application::RenderSidebar(Core::Renderer& renderer)
     {
         static_assert(NAV_TOP + GetNavHeight(MIN_NAV_SIZES, TOOL_COUNT, TOOL_GROUP_COUNT) + BOTTOM_AREA_HEIGHT <= MIN_CLIENT_HEIGHT,   // 가장 좁은 메뉴 + 아래 구역이 창 최소 높이에 들어가는지
             "창 최소 높이에서 메뉴 항목과 아래 버튼이 겹쳐요");   // 도구를 추가하면 여기서 걸림
 
-        const float height{ m_renderer->GetHeight() };   // 창 높이
-        m_renderer->FillRect(Core::RectF{ 0.0f, 0.0f, SIDEBAR_WIDTH, height }, Theme::SIDEBAR_BACK_COLOR);   // 메뉴 바탕
+        const float height{ renderer.GetHeight() };   // 창 높이
+        renderer.FillRect(Core::RectF{ 0.0f, 0.0f, SIDEBAR_WIDTH, height }, Theme::SIDEBAR_BACK_COLOR);   // 메뉴 바탕
 
         // ===== 로고 (프로그램 아이콘 + "LOA KIT") =====
         const Core::RectF logoIcon{ LOGO_ICON_LEFT, LOGO_TOP, LOGO_ICON_LEFT + LOGO_ICON_SIZE, LOGO_TOP + LOGO_ICON_SIZE };   // 아이콘 영역
-        if (m_logoImage) m_renderer->DrawImage(*m_logoImage, logoIcon, LOGO_ICON_OPACITY);   // 프로그램 아이콘
+        if (m_logoImage) renderer.DrawImage(*m_logoImage, logoIcon, LOGO_ICON_OPACITY);   // 프로그램 아이콘
         else                                                                                 // 아이콘을 못 읽으면 글자 로고
         {
-            m_renderer->FillRoundedRect(logoIcon, LOGO_ICON_RADIUS, Theme::ACCENT_COLOR);   // 청록 정사각형
-            m_renderer->DrawString(LOGO_ICON_TEXT, logoIcon, Theme::ACCENT_TEXT_COLOR, LOGO_ICON_STYLE);   // 아이콘 안 글자
+            renderer.FillRoundedRect(logoIcon, LOGO_ICON_RADIUS, Theme::ACCENT_COLOR);   // 청록 정사각형
+            renderer.DrawString(LOGO_ICON_TEXT, logoIcon, Theme::ACCENT_TEXT_COLOR, LOGO_ICON_STYLE);   // 아이콘 안 글자
         }
-        m_renderer->DrawString(LOGO_TITLE_TEXT, Core::RectF{ logoIcon.m_right + LOGO_TEXT_GAP, logoIcon.m_top, SIDEBAR_WIDTH, logoIcon.m_bottom },   // 로고 아이콘 오른쪽 자리
+        renderer.DrawString(LOGO_TITLE_TEXT, Core::RectF{ logoIcon.m_right + LOGO_TEXT_GAP, logoIcon.m_top, SIDEBAR_WIDTH, logoIcon.m_bottom },   // 로고 아이콘 오른쪽 자리
             Theme::HEADER_TEXT_COLOR, LOGO_TITLE_STYLE);   // "LOA KIT"
 
         // ===== 선택 표시 (청록으로 꽉 찬 바탕, m_indicatorPosition을 따라 미끄러지듯 이동, 검색으로 숨었으면 그리지 않음) =====
@@ -228,14 +242,14 @@ namespace LostArkMultiTool::Views
         const float indicatorTop{ GetIndicatorTop() };   // 선택 표시 위쪽
         if (isActiveVisible)
         {
-            m_renderer->FillRoundedRect(Core::RectF{ firstRect.m_left, indicatorTop, firstRect.m_right, indicatorTop + itemHeight },   // 미끄러지는 위치에 항목과 같은 크기로
+            renderer.FillRoundedRect(Core::RectF{ firstRect.m_left, indicatorTop, firstRect.m_right, indicatorTop + itemHeight },   // 미끄러지는 위치에 항목과 같은 크기로
                 Theme::CORNER_RADIUS, Theme::ACCENT_COLOR);   // 청록 바탕
         }
 
         // 검색 결과가 없으면 안내 (해결 방법: Esc로 검색어 지우기)
         if (m_visibleTools.empty())
         {
-            m_renderer->DrawString(TOOL_SEARCH_EMPTY_TEXT, Core::RectF{ firstRect.m_left + NAV_LABEL_INSET, firstRect.m_top, firstRect.m_right, firstRect.m_bottom },   // 첫 항목이 있던 자리에 안내
+            renderer.DrawString(TOOL_SEARCH_EMPTY_TEXT, Core::RectF{ firstRect.m_left + NAV_LABEL_INSET, firstRect.m_top, firstRect.m_right, firstRect.m_bottom },   // 첫 항목이 있던 자리에 안내
                 Theme::MUTED_TEXT_COLOR, INACTIVE_TAB_STYLE);   // 회색 안내
         }
 
@@ -250,7 +264,7 @@ namespace LostArkMultiTool::Views
 
             if (IsGroupStart(position))   // 묶음 첫 항목 위에 묶음 이름
             {
-                m_renderer->DrawString(GROUP_NAMES[info.m_group], Core::RectF{ tabRect.m_left + NAV_LABEL_INSET, tabRect.m_top - labelHeight, tabRect.m_right, tabRect.m_top },   // 첫 항목 바로 위 이름 줄
+                renderer.DrawString(GROUP_NAMES[info.m_group], Core::RectF{ tabRect.m_left + NAV_LABEL_INSET, tabRect.m_top - labelHeight, tabRect.m_right, tabRect.m_top },   // 첫 항목 바로 위 이름 줄
                     Theme::MUTED_TEXT_COLOR, GROUP_NAME_STYLE);   // 회색 묶음 이름
             }
 
@@ -258,43 +272,43 @@ namespace LostArkMultiTool::Views
             const bool isCovered{ isActiveVisible && std::abs(indicatorTop - tabRect.m_top) < itemHeight * HALF };
             if (!isCovered && m_hoverIndex == index)   // 선택 표시가 덮은 항목은 마우스를 올려도 그대로
             {
-                m_renderer->FillRoundedRect(tabRect, Theme::CORNER_RADIUS, Core::WithAlpha(Theme::ACCENT_COLOR, Theme::NAV_HOVER_ALPHA));   // 마우스를 올린 항목
+                renderer.FillRoundedRect(tabRect, Theme::CORNER_RADIUS, Core::WithAlpha(Theme::ACCENT_COLOR, Theme::NAV_HOVER_ALPHA));   // 마우스를 올린 항목
             }
 
             const Core::Color& textColor{ isCovered ? Theme::ACCENT_TEXT_COLOR : Theme::TEXT_COLOR };   // 아이콘 · 이름 색
-            m_renderer->DrawString(info.m_icon, Core::RectF{ tabRect.m_left + NAV_ICON_LEFT, tabRect.m_top,   // 항목 왼쪽 아이콘 칸
+            renderer.DrawString(info.m_icon, Core::RectF{ tabRect.m_left + NAV_ICON_LEFT, tabRect.m_top,   // 항목 왼쪽 아이콘 칸
                 tabRect.m_left + NAV_ICON_LEFT + NAV_ICON_WIDTH, tabRect.m_bottom }, textColor, NAV_ICON_STYLE);   // 아이콘
-            m_renderer->DrawString(info.m_menuName, Core::RectF{ tabRect.m_left + NAV_TEXT_LEFT, tabRect.m_top,   // 아이콘 오른쪽 이름 칸
+            renderer.DrawString(info.m_menuName, Core::RectF{ tabRect.m_left + NAV_TEXT_LEFT, tabRect.m_top,   // 아이콘 오른쪽 이름 칸
                 tabRect.m_right - NAV_TEXT_RIGHT_PADDING, tabRect.m_bottom }, textColor, isActive ? ACTIVE_TAB_STYLE : INACTIVE_TAB_STYLE);   // 짧은 이름
         }
 
         // ===== 검색칸 · 아래 버튼 · API 상태와 버전 =====
         LayoutHeader();                     // 창 높이가 바뀌면 버튼이 따라 움직임
-        m_headerHost.Render(*m_renderer);   // 도구 검색칸 · 오버레이 · 문제 보고 · API 키
+        m_headerHost.Render(renderer);   // 도구 검색칸 · 오버레이 · 문제 보고 · API 키
 
         const float statusBottom{ height - SIDEBAR_BOTTOM_PADDING };   // 상태 줄 아래
         const Core::RectF statusRect{ SIDEBAR_PADDING, statusBottom - STATUS_HEIGHT, SIDEBAR_WIDTH - SIDEBAR_PADDING, statusBottom };   // 상태 줄 영역
         const Core::Color& statusColor{ m_hasAPIKey ? Theme::NOTICE_SUCCESS_COLOR : Theme::NOTICE_ERROR_COLOR };   // 키가 있으면 초록, 없으면 빨강
-        m_renderer->FillEllipse(Core::PointF{ statusRect.m_left + STATUS_DOT_LEFT, (statusRect.m_top + statusRect.m_bottom) * HALF },   // 상태 줄 왼쪽 가운데
+        renderer.FillEllipse(Core::PointF{ statusRect.m_left + STATUS_DOT_LEFT, (statusRect.m_top + statusRect.m_bottom) * HALF },   // 상태 줄 왼쪽 가운데
             STATUS_DOT_RADIUS, STATUS_DOT_RADIUS, statusColor);   // 상태 점
         const std::wstring versionText{ Core::TextEncoding::UTF8ToWide(Core::APPConstants::APP_VERSION) };   // 현재 버전
         const std::wstring statusText{ m_hasAPIKey ? std::format(STATUS_READY_FORMAT, versionText) : std::format(STATUS_MISSING_FORMAT, versionText) };   // "API 연결됨 · v1.20.0"
-        PageLayout::DrawFittedString(*m_renderer, statusText, Core::RectF{ statusRect.m_left + STATUS_TEXT_LEFT, statusRect.m_top, statusRect.m_right, statusRect.m_bottom },   // 점 오른쪽 자리 (길면 글자를 줄임)
+        PageLayout::DrawFittedString(renderer, statusText, Core::RectF{ statusRect.m_left + STATUS_TEXT_LEFT, statusRect.m_top, statusRect.m_right, statusRect.m_bottom },   // 점 오른쪽 자리 (길면 글자를 줄임)
             Theme::MUTED_TEXT_COLOR, STATUS_STYLE, Theme::FONT_SIZE_TINY);   // 상태 글자
     }
 
-    void Application::RenderPageHeader()
+    void Application::RenderPageHeader(Core::Renderer& renderer)
     {
-        const float width{ m_renderer->GetWidth() };   // 창 너비
-        m_renderer->FillRect(Core::RectF{ SIDEBAR_WIDTH, 0.0f, width, PAGE_HEADER_HEIGHT }, Theme::BACKGROUND_COLOR);   // 탭 내용이 넘쳐도 머리말이 깨끗하게
+        const float width{ renderer.GetWidth() };   // 창 너비
+        renderer.FillRect(Core::RectF{ SIDEBAR_WIDTH, 0.0f, width, PAGE_HEADER_HEIGHT }, Theme::BACKGROUND_COLOR);   // 탭 내용이 넘쳐도 머리말이 깨끗하게
 
         const Core::RectF page{ PageLayout::GetPageArea(GetContentRect()) };   // 본문과 같은 좌우 위치 (넓은 창에서도 제목과 카드 왼쪽이 맞음)
         const Core::RectF column{ page.m_left, PAGE_TITLE_TOP, page.m_right, PAGE_TITLE_TOP + PAGE_TITLE_HEIGHT };   // 제목 줄
         const ToolMenuInfo& info{ GetToolMenuInfo(m_activeIndex) };   // 지금 도구 문구
-        m_renderer->DrawString(info.m_pageTitle, column, Theme::HEADER_TEXT_COLOR, PAGE_TITLE_STYLE);   // 큰 제목
+        renderer.DrawString(info.m_pageTitle, column, Theme::HEADER_TEXT_COLOR, PAGE_TITLE_STYLE);   // 큰 제목
 
-        const float titleWidth{ m_renderer->MeasureString(info.m_pageTitle, PAGE_TITLE_STYLE, column.m_right - column.m_left).m_width };   // 제목 너비
-        PageLayout::DrawFittedString(*m_renderer, info.m_question, Core::RectF{ column.m_left + titleWidth + PAGE_QUESTION_GAP, column.m_top + PAGE_QUESTION_DROP,   // 제목 바로 오른쪽, 글자 밑선을 맞춰 조금 아래로
+        const float titleWidth{ renderer.MeasureString(info.m_pageTitle, PAGE_TITLE_STYLE, column.m_right - column.m_left).m_width };   // 제목 너비
+        PageLayout::DrawFittedString(renderer, info.m_question, Core::RectF{ column.m_left + titleWidth + PAGE_QUESTION_GAP, column.m_top + PAGE_QUESTION_DROP,   // 제목 바로 오른쪽, 글자 밑선을 맞춰 조금 아래로
             column.m_right, column.m_bottom + PAGE_QUESTION_DROP }, Theme::MUTED_TEXT_COLOR, PAGE_QUESTION_STYLE, Theme::FONT_SIZE_TAB);   // 회색 질문 (크기는 그대로, 넘치면 끝을 생략)
     }
 

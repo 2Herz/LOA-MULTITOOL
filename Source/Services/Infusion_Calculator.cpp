@@ -505,6 +505,28 @@ namespace LostArkMultiTool::Services::InfusionCalculator  // 마력 주입 계�
         return part;   // 부위 결과
     }
 
+    std::vector<PartPlan> CalculateParts(const InfusionRequest& common, std::span<const PartTarget> parts,
+        const std::array<std::optional<double>, GROUP_COUNT>& corePrices)   // 여러 부위
+    {
+        std::vector<PartPlan> plans;   // 결과 (parts와 같은 순서)
+        plans.reserve(parts.size());   // 자리 미리 잡기
+        for (std::size_t index{}; index < parts.size(); ++index)   // 부위마다
+        {
+            const PartTarget& part{ parts[index] };   // 부위
+            const auto done{ parts.first(index) };    // 앞에서 계산한 부위
+            if (const auto same{ std::ranges::find(done, part) }; same != done.end())   // 조건이 같은 부위가 있음
+            {
+                PartPlan copied{ plans[static_cast<std::size_t>(std::distance(done.begin(), same))] };   // 그 결과 복사
+                plans.push_back(std::move(copied));   // 그대로 씀
+                continue;                             // 다음 부위
+            }
+            const std::size_t groupIndex{ static_cast<std::size_t>(part.m_group) };   // 묶음 칸
+            plans.push_back(CalculatePart(common, part.m_group, part.m_currentPhase, part.m_isOptionReached,
+                groupIndex < GROUP_COUNT ? corePrices[groupIndex] : std::nullopt));   // 새로 계산 (경계 검사)
+        }
+        return plans;   // 부위 결과
+    }
+
     PartTotal SumParts(std::span<const PartPlan> parts, const InfusionRequest& common)  // 선택 부위 합계
     {
         const InfusionRequest normalized{ Normalize(common) };   // 보유 제어기 범위 맞춤

@@ -45,6 +45,8 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view SAVE_ERROR_TITLE{ L"저장 오류" };          // 저장 오류 제목
         constexpr std::wstring_view SAVE_ERROR_TEXT{ L"마력 주입 계산기 입력을 저장하지 못했어요.\n" };   // 저장 오류 앞 문구
         constexpr std::wstring_view NO_PRICE_PROVIDER_TEXT{ L"시세를 받을 곳이 연결되지 않았어요." };     // 시세 제공자 없음
+        constexpr std::wstring_view CALCULATION_FAILED_TEXT{ L"마력 주입 계산을 끝내지 못했어요. 입력을 다시 바꿔 주세요." };   // 계산 실패 안내
+        constexpr std::string_view CALCULATION_FAILED_FORMAT{ "마력 주입 계산 실패: {}" };   // 계산 실패 기록
         constexpr std::string_view SHUTDOWN_SAVE_FAILED_FORMAT{ "마력 주입 계산기 종료 저장 실패: {}" };   // 종료 중 저장 실패 기록
     }
 
@@ -111,6 +113,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             m_isDirty = false;   // 저장 시도 끝
         }
 
+        m_calculationTask.Wait();   // 진행 중인 계산이 끝날 때까지
         m_armoryTask.Wait();  // 진행 중인 무기고 조회가 끝날 때까지 (Application이 공용 API를 지우기 전에)
         m_view.reset();       // 화면 해제
         m_store.reset();      // 저장소 해제
@@ -143,6 +146,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 
         if (m_armoryTask.IsReady()) FinishLookup();   // 무기고 조회가 끝났으면 반영
         RefreshPriceState();   // 시세가 새로 들어왔으면 다시 계산
+        if (m_calculationTask.IsReady()) FinishCalculation();   // 계산이 끝났으면 화면에 반영
         if (!m_isDirty) return;   // 저장할 것 없음
         m_saveDelaySeconds += deltaSeconds;   // 마지막 입력 뒤 시간
         if (m_saveDelaySeconds >= SAVE_DELAY_SECONDS) SaveData();   // 입력이 멈췄으면 저장
@@ -245,32 +249,71 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         Recalculate();                // 새 시세로 비용 다시 계산
     }
 
+    // 다시 계산 예약 (계산은 백그라운드에서 하고, 끝나면 FinishCalculation이 화면을 갱신 → 입력하는 동안 화면이 멈추지 않음)
     void InfusionCalculatorManager::Recalculate()
     {
         if (!m_view) return;   // 초기화 전
+        m_isCalculationDirty = true;                                 // 새 입력으로 다시 계산해야 함
+        if (!m_calculationTask.IsRunning()) StartCalculation();      // 쉬고 있으면 바로 시작 (계산 중이면 끝난 뒤 이어서)
+    }
 
-        // 수동 입력 (조회 전 · 캐릭터 기준을 껐을 때, 캐릭터 기준에서도 옵션 확률 카드에 씀)
-        m_corePrice = FindCorePrice(m_request.m_group);                      // 수동 부위 종류의 마력핵 시세
-        m_plan = Calc::Calculate(m_request);                                 // 위상 · 옵션 (부위당)
-        m_cost = Calc::CalculateCost(m_request, m_plan, m_corePrice);        // 비용 (부위 수 · 시세)
+    // 지금 입력으로 계산 시작 (입력은 값으로 복사해서 넘김 → 화면 스레드와 함께 쓰는 데이터 없음)
+    void InfusionCalculatorManager::StartCalculation()
+    {
+        m_isCalculationDirty = false;   // 지금 입력을 넘김
+        CalculationInput input;         // 계산 입력
+        input.m_request = m_request;    // 수동 입력 (조회 전 · 캐릭터 기준을 껐을 때, 캐릭터 기준에서도 옵션 확률 카드에 씀)
+        input.m_prices = { FindCorePrice(PhaseData::EnchantGroup::GROUP_RELIC), FindCorePrice(PhaseData::EnchantGroup::GROUP_ACCESSORY) };   // 묶음별 마력핵 시세
+        input.m_corePrice = FindCorePrice(m_request.m_group);   // 수동 부위 종류의 마력핵 시세
 
         // 캐릭터 부위: 부위마다 현재 위상 → 목표 위상, 지금 3줄이 목표를 만족하면 옵션 시도에서 뺌
         const Calc::InfusionRequest normalized{ Calc::Normalize(m_request) };   // 공통 입력
         const Calc::OptionGoal goal{ normalized.m_kinds, normalized.m_minGrade, normalized.m_lineCount };   // 옵션 목표
-        const std::array<std::optional<double>, Calc::GROUP_COUNT> prices{ FindCorePrice(PhaseData::EnchantGroup::GROUP_RELIC), FindCorePrice(PhaseData::EnchantGroup::GROUP_ACCESSORY) };   // 묶음별 시세
-        m_partPlans.clear();   // 다시 계산
-        std::vector<Calc::PartPlan> selectedPlans;   // 선택한 부위 결과 (합계용)
-        for (std::size_t index{}; index < m_parts.size(); ++index)   // 부위마다
+        input.m_parts.reserve(m_parts.size());   // 자리 미리 잡기
+        for (const InfusionArmoryPart& part : m_parts)   // 부위마다
         {
-            const InfusionArmoryPart& part{ m_parts[index] };   // 부위
-            const int phase{ std::max(part.m_phase, PhaseData::MIN_PHASE) };   // 위상 정보가 없으면 1위상으로
-            const bool isReached{ Calc::IsOptionReached(goal, part.m_lines) };   // 이미 달성
-            m_partPlans.push_back(Calc::CalculatePart(normalized, part.m_group, phase, isReached, prices[static_cast<std::size_t>(part.m_group)]));   // 부위 계산
-            if (index < m_partSelected.size() && m_partSelected[index]) selectedPlans.push_back(m_partPlans.back());   // 선택한 부위만 합계
+            input.m_parts.push_back(Calc::PartTarget{ part.m_group, std::max(part.m_phase, PhaseData::MIN_PHASE), Calc::IsOptionReached(goal, part.m_lines) });   // 위상 정보가 없으면 1위상으로
         }
-        m_partTotal = Calc::SumParts(selectedPlans, normalized);   // 선택 부위 합계
 
-        ShowResults(prices);   // 계산 결과 → 글자 → 화면
+        m_calculationTask.Start([input = std::move(input)]   // 백그라운드에서
+        {
+            CalculationOutput output;   // 결과
+            output.m_prices = input.m_prices;         // 계산에 쓴 시세
+            output.m_corePrice = input.m_corePrice;   // 수동 부위 시세
+            output.m_plan = Calc::Calculate(input.m_request);   // 위상 · 옵션 (부위당)
+            output.m_cost = Calc::CalculateCost(input.m_request, output.m_plan, input.m_corePrice);   // 비용 (부위 수 · 시세)
+            output.m_partPlans = Calc::CalculateParts(Calc::Normalize(input.m_request), input.m_parts, input.m_prices);   // 부위마다
+            return output;   // 화면 스레드로
+        });
+    }
+
+    // 계산이 끝남 (화면 스레드): 그사이 입력이 또 바뀌었으면 버리고 새 입력으로 다시 계산
+    void InfusionCalculatorManager::FinishCalculation()
+    {
+        try
+        {
+            CalculationOutput output{ m_calculationTask.TakeResult() };   // 백그라운드에서 난 예외는 여기서 다시 던져짐
+            if (m_isCalculationDirty)   // 옛 입력의 결과
+            {
+                StartCalculation();   // 새 입력으로
+                return;
+            }
+            m_plan = std::move(output.m_plan);             // 수동 결과
+            m_cost = std::move(output.m_cost);             // 수동 비용
+            m_corePrice = output.m_corePrice;              // 수동 부위 시세
+            m_partPlans = std::move(output.m_partPlans);   // 부위 결과
+
+            std::vector<Calc::PartPlan> selectedPlans;   // 선택한 부위 결과 (합계용)
+            for (std::size_t index{}; index < m_partPlans.size() && index < m_partSelected.size(); ++index)   // 부위마다 (경계 검사)
+                if (m_partSelected[index]) selectedPlans.push_back(m_partPlans[index]);   // 선택한 부위만
+            m_partTotal = Calc::SumParts(selectedPlans, Calc::Normalize(m_request));   // 선택 부위 합계
+            ShowResults(output.m_prices);   // 계산 결과 → 글자 → 화면
+        }
+        catch (const std::exception& error)   // 메모리 부족 등
+        {
+            Core::AppLogger::GetInstance().Error(std::format(CALCULATION_FAILED_FORMAT, error.what()));   // 원인 기록
+            if (m_context) m_context->m_notifier.ShowToast(std::wstring{ CALCULATION_FAILED_TEXT }, Core::NoticeKind::NOTICE_ERROR);   // 안내
+        }
     }
 
     // 계산 결과를 글자로 바꿔 화면에 전달 (글자 만들기는 InfusionCalculatorDisplay)

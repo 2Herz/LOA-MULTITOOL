@@ -10,6 +10,7 @@ import LostArkMultiTool.Views.OverlayPanel;  // 패널 기반 가져오기
 import LostArkMultiTool.Views.OverlaySettings;  // 설정 가져오기
 import LostArkMultiTool.Views.OverlayWindow;  // 오버레이 창 가져오기
 import LostArkMultiTool.Views.ParadiseSummaryProvider;  // 낙원력 요약 제공 인터페이스 가져오기 (트래커가 구현)
+import LostArkMultiTool.Vision.GameWindowFinder;  // 게임 창 정보 가져오기
 import LostArkMultiTool.Views.VisionManager;  // 화면 인식 매니저 가져오기 (현재 캐릭터 · 보스 체력 · 전투 분석기 · 버프)
 import LostArkMultiTool.Views.UI.ToastHost;  // 토스트 가져오기
 
@@ -107,7 +108,7 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         std::function<void(bool)> m_onEnabledChanged;            // 켜짐 알림
         std::function<void()> m_onRefreshHotkey;                  // 시세 갱신 단축키 알림
         std::optional<std::wstring> m_pendingNotice;              // 메인 창 안내
-        void* m_gameWindow{};                                     // 따라가는 게임 창
+        std::optional<Vision::GameWindowInfo> m_gameWindow;       // 따라가는 게임 창 (없으면 nullopt)
         double m_findElapsed{};                                   // 게임 창을 다시 찾은 뒤 지난 시간
         double m_renderElapsed{};                                 // 마지막으로 그린 뒤 지난 시간
         bool m_isVisible{};                                       // 지금 보이는지

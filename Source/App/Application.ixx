@@ -134,9 +134,10 @@ export namespace LostArkMultiTool::Views
 
         // ===== 프레임 =====
         void Update(double deltaSeconds);
-        void Render();
-        void RenderSidebar();      // 왼쪽 메뉴 (로고 · 묶음별 도구 목록 · 아래 버튼 · API 상태와 버전)
-        void RenderPageHeader();   // 탭 내용 위 머리말 (큰 제목 + 한 줄 질문)
+        bool Render(bool isForced);                     // 화면이 바뀌었을 때만 그림 (그렸으면 true, isForced면 항상)
+        void PaintFrame(Core::Renderer& renderer);      // 한 화면의 그리기 명령 (요약용 · 실제 그리기용으로 두 번 부름)
+        void RenderSidebar(Core::Renderer& renderer);      // 왼쪽 메뉴 (로고 · 묶음별 도구 목록 · 아래 버튼 · API 상태와 버전)
+        void RenderPageHeader(Core::Renderer& renderer);   // 탭 내용 위 머리말 (큰 제목 + 한 줄 질문)
         void LayoutHeader();       // 도구 검색칸 · 메뉴 아래 버튼 배치
 
         [[nodiscard]] static const ToolMenuInfo& GetToolMenuInfo(std::size_t index) noexcept;   // 도구 번호 → 메뉴 · 머리말 문구
@@ -206,6 +207,8 @@ export namespace LostArkMultiTool::Views
         bool m_isStartupCheck{};                            // 지금 진행 중인 원격 설정 확인이 실행 직후 확인인지
         bool m_isMaintenanceLocked{};                       // 점검 중 → 안내만 보여 주고 종료 (탭 화면 갱신 · 자동 갱신 멈춤)
         float m_indicatorPosition{};                        // 왼쪽 메뉴 선택 표시 위치 (보이는 순서 단위, 선택한 탭을 부드럽게 따라감)
+        std::optional<std::uint64_t> m_frameSignature;      // 지금 창에 보이는 화면의 요약 값 (아직 안 그렸으면 nullopt)
+        double m_sinceRenderSeconds{};                      // 마지막으로 그린 뒤 지난 시간
         float m_contentFade{};                              // 탭을 바꾼 직후 내용 영역을 덮는 배경색 투명도 (1 → 0)
     };
 }

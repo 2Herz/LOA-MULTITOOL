@@ -299,14 +299,14 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
     {
         if (!m_window) return false;                                           // 초기화 전
         if (!isEditing) { SetInteractive(false); return true; }                // 잠금 (게임으로 돌아감)
-        if (!IsEnabled() || m_gameWindow == nullptr) return false;             // 오버레이가 꺼졌거나 게임이 없음
+        if (!IsEnabled() || !m_gameWindow) return false;             // 오버레이가 꺼졌거나 게임이 없음
         SetInteractive(true);                                                  // 편집 (오버레이 창이 맨 앞으로 → 게임 위에 보임)
         return true;                                                           // 시작함
     }
 
     bool OverlayManager::IsGameFound() const noexcept
     {
-        return m_gameWindow != nullptr;                                        // 따라가는 게임 창
+        return m_gameWindow.has_value();                                      // 따라가는 게임 창
     }
 
     void OverlayManager::HandleHotkey(int hotkeyId)
@@ -336,7 +336,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         if (!m_window || m_window->IsInteractive() == isInteractive) return;   // 그대로
         m_window->SetInteractive(isInteractive);                               // 창 스타일 바꾸기
         if (isInteractive) m_window->Activate();                               // 키보드 입력을 받게 맨 앞으로
-        else OverlayWindow::ActivateWindow(m_gameWindow);                      // 게임으로 포커스 돌려주기
+        else OverlayWindow::ActivateWindow(m_gameWindow ? m_gameWindow->m_handle : nullptr);                      // 게임으로 포커스 돌려주기
         m_cursor = Core::CursorShape::CURSOR_ARROW;                            // 커서 초기화
         m_window->SetCursor(m_cursor);                                         // 반영
         m_isDirty = true;                                                      // 다시 그리기
@@ -344,13 +344,13 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 
     void OverlayManager::TrackGameWindow()
     {
-        std::optional<Vision::GameWindowInfo> info = m_gameWindow ? Vision::GameWindowFinder::Refresh(m_gameWindow) : std::nullopt;   // 지난 창 (매 프레임 가볍게)
+        std::optional<Vision::GameWindowInfo> info = m_gameWindow ? Vision::GameWindowFinder::Refresh(*m_gameWindow) : std::nullopt;   // 지난 창 (매 프레임 가볍게)
         if (!info && m_findElapsed >= FIND_INTERVAL_SECONDS)                   // 못 찾았으면 가끔 새로 찾기 (창 목록 훑기는 무거움)
         {
             m_findElapsed = 0.0;                                               // 초기화
             info = Vision::GameWindowFinder::Find();                           // 새로 찾기
         }
-        m_gameWindow = info ? info->m_handle : nullptr;                        // 기록
+        m_gameWindow = info;                                                   // 기록
 
         const bool isGameSized = info && info->m_clientArea.m_width >= MIN_GAME_CLIENT_WIDTH
             && info->m_clientArea.m_height >= MIN_GAME_CLIENT_HEIGHT;          // 게임 화면 크기인지 (작은 실행 · 로딩 창은 아님 → 숨기고 위치 계산 · 기본 배치도 안 함)
