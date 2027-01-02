@@ -124,7 +124,7 @@ header .in{gap:8px}.logo span{display:none}header nav{margin-left:0}header nav a
 <h1>LOATOOL<small>로스트아크 멀티툴</small></h1>
 <p class="say">시세 확인, 스펙업 계산, 원정대 자산 관리를 창 하나에서 해결하는 무료 Windows 프로그램이에요.</p>
 <a class="btn" href="https://github.com/2Herz/LOA-MULTITOOL/releases/latest/download/LostArk-MultiTool.zip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 21h16"/></svg>다운로드</a>
-<p class="fine">v1.28.1 · 1.9MB · 2027-01-03 배포</p>
+<p class="fine">v1.28.2 · 1.9MB · 2027-01-03 배포</p>
 </div>
 <img class="win" src="shots/hero.webp" width="1424" height="861" alt="전투력 시뮬레이터 화면. 예상 전투력과 골드당 전투력 순위가 보인다">
 </div></section>
@@ -156,15 +156,16 @@ header .in{gap:8px}.logo span{display:none}header nav{margin-left:0}header nav a
 
 <section class="band alt" id="updates"><div class="in">
 <h2>업데이트 내역</h2>
-<p class="lead">첫 버전부터 지금까지 97번 업데이트했어요. 새 버전이 나오면 프로그램을 켤 때 알려 주고, [예]를 누르면 자동으로 바뀌어요.</p>
-<div class="now"><h3>v1.28.1 <span class="fine">2027-01-03</span></h3>
-<h4>보스 체력 오버레이</h4><ul>
-<li>게임 체력바 아래에 나오던 <b>공대 DPS · 처치 예상 · 광폭화 남은 시간</b> 줄을 뺐어요. 이제 체력과 남은 %만 깔끔하게 나와요.</li>
-<li>남은 시간을 화면에서 읽던 작업도 멈춰서, 보스와 싸우는 동안 할 일이 조금 줄었어요.</li></ul>
+<p class="lead">첫 버전부터 지금까지 98번 업데이트했어요. 새 버전이 나오면 프로그램을 켤 때 알려 주고, [예]를 누르면 자동으로 바뀌어요.</p>
+<div class="now"><h3>v1.28.2 <span class="fine">2027-01-03</span></h3>
+<h4>긴급 수정</h4><ul>
+<li><b>보석 · 유각 · 강화책 · 젬 시세를 갱신하면 프로그램이 꺼지던 문제</b>를 고쳤어요. (v1.28.0 ~ v1.28.1)</li>
+<li>보석 자동 갱신을 켜 둔 경우 프로그램을 켜자마자 꺼지던 것도 같은 문제였어요.</li>
+<li>켜자마자 꺼져서 자동 업데이트가 안 되면, 홈페이지에서 새로 받아 기존 파일에 덮어쓰면 돼요. 저장한 내용은 그대로 남아요.</li></ul>
 </div>
 <input class="find" id="find" type="search" placeholder="버전이나 기능 이름으로 찾기" aria-label="업데이트 내역 검색">
 <div id="vers">
-<details class="ver" open><summary>v1.28 <span>2027-01-02 ~ 2027-01-03 · 2개</span></summary><ul><li><b>1.28.1</b><time>2027-01-03</time><p>보스 체력 오버레이에서 공대 DPS · 처치 예상 · 광폭화 남은 시간 줄 제거</p></li><li><b>1.28.0</b><time>2027-01-02</time><p>유각 · 젬 · 강화책 목표가 알림 추가, 중복 코드 정리</p></li></ul></details>
+<details class="ver" open><summary>v1.28 <span>2027-01-02 ~ 2027-01-03 · 3개</span></summary><ul><li><b>1.28.2</b><time>2027-01-03</time><p>시세를 갱신하면 프로그램이 꺼지던 문제 수정 (보석 자동 갱신을 켜 두면 켜자마자 꺼짐)</p></li><li><b>1.28.1</b><time>2027-01-03</time><p>보스 체력 오버레이에서 공대 DPS · 처치 예상 · 광폭화 남은 시간 줄 제거</p></li><li><b>1.28.0</b><time>2027-01-02</time><p>유각 · 젬 · 강화책 목표가 알림 추가, 중복 코드 정리</p></li></ul></details>
 <details class="ver" open><summary>v1.27 <span>2026-12-30 ~ 2027-01-02 · 2개</span></summary><ul><li><b>1.27.1</b><time>2027-01-02</time><p>화면 인식 · 오버레이 CPU 사용량 줄이기, 중복 실행 막기, 조회 중 바로 종료, 응답 압축, 이름을 LOATOOL로 변경</p></li><li><b>1.27.0</b><time>2026-12-30</time><p>프로그램 내부 정리 (1부 전투력 계수 제거 · 오류 안내와 공용 함수 통합 · 큰 파일과 긴 함수 나누기)</p></li></ul></details>
 <details class="ver"><summary>v1.26 <span>2026-12-29 ~ 2026-12-30 · 4개</span></summary><ul><li><b>1.26.3</b><time>2026-12-30</time><p>게임과 함께 켤 때 CPU 사용 줄이기 · 마력 주입 계산 중 멈춤 해결 · 화면 인식 오류 뒤 자동 재시작</p></li><li><b>1.26.2</b><time>2026-12-29</time><p>마력 주입 계산기 위상 계산에 변성 경험치 · 즉시 상승 확률 추가</p></li><li><b>1.26.1</b><time>2026-12-29</time><p>전투력 시뮬레이터에서 새로 열리는 연마 줄을 공식 확률 평균으로 계산</p></li><li><b>1.26.0</b><time>2026-12-29</time><p>마력 주입 계산기 줄별 기댓값 · 등급 조합 추가 · 전투력 시뮬레이터 연마 효과 카드 개선</p></li></ul></details>
 <details class="ver"><summary>v1.25 <span>2026-12-29 · 1개</span></summary><ul><li><b>1.25.0</b><time>2026-12-29</time><p>전투력 시뮬레이터 계산식을 실제 전투력에 맞춰 새로 적용 · 코어 칸 오류 수정</p></li></ul></details>
@@ -195,9 +196,9 @@ header .in{gap:8px}.logo span{display:none}header nav{margin-left:0}header nav a
 
 <section class="band get" id="download"><div class="in">
 <div>
-<h2>v1.28.1 받기</h2>
+<h2>v1.28.2 받기</h2>
 <a class="btn" href="https://github.com/2Herz/LOA-MULTITOOL/releases/latest/download/LostArk-MultiTool.zip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 21h16"/></svg>LostArk-MultiTool.zip 다운로드</a>
-<dl class="facts"><dt>크기</dt><dd>1.9MB</dd><dt>배포일</dt><dd>2027-01-03</dd><dt>사용 환경</dt><dd>Windows 10 · 11 (64비트)</dd><dt>가격</dt><dd>무료</dd><dt>SHA-256</dt><dd class="fine">8cbe87de18c42f49b433533d2006e117f9ab40035a8f3e7e19a60ca7ee4c08ab</dd></dl>
+<dl class="facts"><dt>크기</dt><dd>1.9MB</dd><dt>배포일</dt><dd>2027-01-03</dd><dt>사용 환경</dt><dd>Windows 10 · 11 (64비트)</dd><dt>가격</dt><dd>무료</dd><dt>SHA-256</dt><dd class="fine">fb8556a5108a6a7e7adeffa5dfda70b38e48d472581965e1f5e952c51283daf4</dd></dl>
 </div>
 <div>
 <h3>받은 다음에는</h3><br>
