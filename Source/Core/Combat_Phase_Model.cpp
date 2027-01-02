@@ -655,7 +655,8 @@ namespace LostArkMultiTool::Core  // 코어 네임스페이스 시작
         line.m_kind = kind;  // 종류
         line.m_value = *flash;  // 번뜩임 값
         line.m_isPercent = Data::IsPolishPercentKind(kind);  // % 여부
-        line.m_name = std::string{ kind == Data::PolishKind::KIND_SPECIAL ? Data::GetPolishSpecialName(part.m_type, isSupporter) : Data::GetPolishKindName(kind) };  // 화면 이름 (특수 효과는 부위 · 역할에 맞게)
+        if (kind == Data::PolishKind::KIND_SPECIAL) line.m_name = std::string{ Data::GetPolishSpecialName(part.m_type, isSupporter) };  // 특수 효과 이름 (글자 보기를 조건식으로 고르지 않음, View_Common의 SetButtonBusy 참고)
+        else line.m_name = std::string{ Data::GetPolishKindName(kind) };  // 화면 이름 (특수 효과는 부위 · 역할에 맞게)
         line.m_isAverage = false;  // 고른 값으로 계산
         return true;  // 바꿈
     }

@@ -275,6 +275,7 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         {
             constexpr std::size_t ALARM_COUNT{ 3 };   // 알림 수
             auto view{ std::make_unique<Views::GemFinderView>(platform) };   // 화면
+            for (const bool isEnabled : { false, true }) view->SetRefreshEnabled(isEnabled);   // 조회 시작 · 끝 버튼 글자 (Release 최적화 오류로 꺼지던 곳)
             std::vector<Views::GemRow> rows;   // 최저가 행
             for (const Models::GemSelection& gem : Models::GemCatalog::GetAllGems())   // 보석마다
             {
@@ -310,6 +311,7 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         {
             constexpr std::size_t ROW_COUNT{ 40 };   // 각인서 수
             auto view{ std::make_unique<Views::EngravingFinderView>(platform) };   // 화면
+            for (const bool isEnabled : { false, true }) view->SetRefreshEnabled(isEnabled);   // 조회 시작 · 끝 버튼 글자 (Release 최적화 오류로 꺼지던 곳)
             std::vector<Views::EngravingRow> rows(ROW_COUNT);   // 시세 행
             for (std::size_t index{}; index < rows.size(); ++index) rows[index].m_name = std::format(L"시험 각인서 {}", index);   // 이름
             view->ShowRows(rows, rows.size());   // 표
@@ -321,6 +323,7 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         {
             constexpr std::size_t ROW_COUNT{ 12 };   // 분류마다 책 수
             auto view{ std::make_unique<Views::RefineBookFinderView>(platform) };   // 화면
+            for (const bool isEnabled : { false, true }) view->SetRefreshEnabled(isEnabled);   // 조회 시작 · 끝 버튼 글자 (Release 최적화 오류로 꺼지던 곳)
             std::vector<Views::RefineBookRow> rows(ROW_COUNT);   // 시세 행
             for (std::size_t index{}; index < rows.size(); ++index) rows[index].m_name = std::format(L"시험 강화책 {}", index);   // 이름
             view->ShowMetallurgy(rows);   // 야금술
@@ -346,6 +349,7 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         {
             constexpr std::size_t KIND_ROWS{ 3 };   // 분류마다 젬 수
             auto view{ std::make_unique<Views::ArkGemFinderView>(platform) };   // 화면
+            for (const bool isEnabled : { false, true }) view->SetRefreshEnabled(isEnabled);   // 조회 시작 · 끝 버튼 글자 (Release 최적화 오류로 꺼지던 곳)
             std::vector<Views::ArkGemRow> rows(KIND_ROWS);   // 시세 행
             for (std::size_t index{}; index < rows.size(); ++index) rows[index].m_name = std::format(L"시험 젬 {}", index);   // 이름
             view->ShowOrder(rows);   // 질서

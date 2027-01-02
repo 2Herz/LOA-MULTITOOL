@@ -28,7 +28,9 @@ namespace LostArkMultiTool::Views::ViewCommon   // 공용 도우미 네임스페
     void SetButtonBusy(UI::Button& button, bool isBusy, std::wstring_view busyText, std::wstring_view idleText)
     {
         button.SetEnabled(!isBusy);                                  // 작업 중에는 겹쳐 누르지 않게 잠금
-        button.SetText(std::wstring{ isBusy ? busyText : idleText });   // 진행 상태 글자
+        // 글자를 조건식 하나(A ? B : C)로 고르면 Release 최적화가 주소 저장을 빠뜨려 잘못된 메모리를 읽음 (v1.28.0 ~ v1.28.1 시세 갱신 중 종료) → 갈래를 나눔
+        if (isBusy) button.SetText(std::wstring{ busyText });        // 진행 중 글자
+        else button.SetText(std::wstring{ idleText });               // 평소 글자
     }
 
     // 입력칸 글자를 콜백에 넘김
