@@ -14,7 +14,8 @@ export namespace LostArkMultiTool::Core
 
         // 원격 설정 받기 (네트워크 오류·형식 오류·설정 없음이면 nullopt, 예외를 밖으로 던지지 않음)
         // 블로킹이므로 백그라운드 스레드에서 호출할 것
-        [[nodiscard]] virtual std::optional<Models::ServerConfig> Fetch() = 0;
+        // stopToken: 프로그램을 끝낼 때 기다리던 요청을 바로 끊음 (끊기면 nullopt)
+        [[nodiscard]] virtual std::optional<Models::ServerConfig> Fetch(std::stop_token stopToken) = 0;
 
         // 현재 프로그램 버전 (APPConstants::APP_VERSION)
         [[nodiscard]] static std::string_view GetCurrentVersion() noexcept;

@@ -107,6 +107,9 @@ namespace LostArkMultiTool::Core::SelfTest
             CheckAPIErrorNotice(reporter);                       // 조회 오류 알림
             CheckTextTools(reporter);                            // 공용 글자 도우미
             CheckCommonHelpers(reporter);                        // JSON · 정렬 · 입력 글자
+            CheckSingleInstance(reporter);                       // 중복 실행 막기
+            CheckPaintNeeded(reporter);                          // 오버레이 바뀔 때만 그리기
+            CheckHTTPClient(reporter);                           // 통신 취소 · 압축 · 시간 초과
             CheckMovedTabLayouts(reporter);                      // 옮긴 탭 배치
             CheckSetupCardText(reporter);                        // 각인 · 아크 그리드 카드 글자 잘림
             CheckPolishCellText(reporter);                       // 장비 표 연마 칸 글자 잘림
@@ -116,6 +119,7 @@ namespace LostArkMultiTool::Core::SelfTest
             CheckFrontierStore(reporter);                        // 가디언 프론티어 저장 파일 (임시 폴더)
             CheckFrontierLayout(reporter);                       // 가디언 프론티어 탭 배치 · 글자
             CheckGemNextLevelText(reporter);                     // 보석 다음 레벨까지 차액
+            CheckFullScanSaving(reporter, reportPath);           // 화면 전체 OCR 줄이기 (사전 확인 · 상태 전환)
             CheckVisionBenchmark(reporter, reportPath);          // 화면 인식 정답률 · 속도 측정
         }
         catch (const std::exception& exception)

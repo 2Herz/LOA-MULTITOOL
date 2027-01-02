@@ -351,12 +351,15 @@ namespace LostArkMultiTool::Services
         }
 
         // 재시도 전 잠깐 대기 (중간에 중단 요청이 오면 바로 깨어남)
-        void WaitBeforeRetry(std::stop_token stopToken)
+        void WaitBeforeRetry(std::stop_token stopToken, std::stop_token cancelToken)
         {
+            std::stop_source wakeSource;   // 둘 중 하나라도 오면 깨우는 신호 (회차 중단 · 프로그램 종료)
+            const std::stop_callback onStop{ std::move(stopToken), [&wakeSource] { wakeSource.request_stop(); } };       // 같은 회차의 다른 요청이 실패함
+            const std::stop_callback onCancel{ std::move(cancelToken), [&wakeSource] { wakeSource.request_stop(); } };   // 프로그램 종료
             std::mutex waitMutex;
             std::condition_variable_any wakeUp;
             std::unique_lock lock{ waitMutex };
-            static_cast<void>(wakeUp.wait_for(lock, stopToken, std::chrono::milliseconds{ Core::APPConstants::TRANSIENT_RETRY_DELAY_MS },
+            static_cast<void>(wakeUp.wait_for(lock, wakeSource.get_token(), std::chrono::milliseconds{ Core::APPConstants::TRANSIENT_RETRY_DELAY_MS },
                 [] { return false; }));
         }
 
@@ -400,7 +403,7 @@ namespace LostArkMultiTool::Services
     }
 
     WinHTTPMarketAPI::WinHTTPMarketAPI(std::string apiKey)
-        : m_client{ API_HOST, API_TIMEOUT_MS }
+        : m_client{ API_HOST, API_TIMEOUT_MS, HTTPClientOptions{ .m_useDecompression = true } }   // 응답을 압축해서 받음 (무기고 210KB → 약 17KB)
     {
         SetAPIKey(std::move(apiKey));
     }
@@ -411,6 +414,12 @@ namespace LostArkMultiTool::Services
 
         std::scoped_lock lock{ m_headerMutex };
         m_authorizationHeader = std::move(header);
+    }
+
+    void WinHTTPMarketAPI::CancelRequests() noexcept
+    {
+        m_cancelSource.request_stop();   // 재시도 대기 · 다음 시도부터 막음
+        m_client.CancelRequests();       // 기다리던 요청을 끊음
     }
 
     std::wstring WinHTTPMarketAPI::BuildHeaders()
@@ -680,7 +689,7 @@ namespace LostArkMultiTool::Services
     {
         for (int attempt{};; ++attempt)
         {
-            if (stopToken.stop_requested()) throw Core::RequestCanceledException{};   // 다른 요청이 실패함 → 보내지 않음
+            if (stopToken.stop_requested() || m_cancelSource.stop_requested()) throw Core::RequestCanceledException{};   // 다른 요청이 실패함 · 프로그램 종료 → 보내지 않음
 
             const bool canRetry{ attempt < Core::APPConstants::MAX_TRANSIENT_RETRIES };
             try
@@ -696,7 +705,7 @@ namespace LostArkMultiTool::Services
                 if (!error.IsServerError() || !canRetry || stopToken.stop_requested()) throw;   // 5xx만 다시 시도
             }
 
-            WaitBeforeRetry(stopToken);
+            WaitBeforeRetry(stopToken, m_cancelSource.get_token());
         }
     }
 

@@ -71,6 +71,7 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
 
     // ===== 가짜 시세 API =====
     void FakeMarketAPI::SetAPIKey(std::string) {}   // 키 없음
+    void FakeMarketAPI::CancelRequests() noexcept {}   // 끊을 요청 없음
 
     double FakeMarketAPI::GetPrice(std::string_view itemName, bool isShard, bool isBundle)   // 호출 기록 + 가짜 단가
     {

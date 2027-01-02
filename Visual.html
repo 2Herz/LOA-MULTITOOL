@@ -128,7 +128,7 @@
   <header>
     <div>
       <h1>로스트아크 멀티툴 구조도</h1>
-      <div class="sub">C++23 모듈 · v1.27.0 · Win32 + Direct3D 11 / Direct2D 자체 UI · Lost Ark Open API · 기준 2026-12-30</div>
+      <div class="sub">C++23 모듈 · v1.27.1 · Win32 + Direct3D 11 / Direct2D 자체 UI · Lost Ark Open API · 기준 2027-01-02</div>
     </div>
     <button class="theme-btn" id="themeBtn" type="button">테마 전환</button>
   </header>
@@ -409,6 +409,7 @@ const MODULES = [
    "LostArkMultiTool.Core.MarketAPI",
    "LostArkMultiTool.Core.Renderer",
    "LostArkMultiTool.Core.ServerConfigChecker",
+   "LostArkMultiTool.Core.SingleInstance",
    "LostArkMultiTool.Core.ToolContext",
    "LostArkMultiTool.Core.ToolManager",
    "LostArkMultiTool.Models.ServerConfig",
@@ -448,8 +449,8 @@ const MODULES = [
    "LostArkMultiTool.Services.GistServerConfigChecker",
    "LostArkMultiTool.Services.WinHTTPMarketAPI"
   ],
-  "lines": 214,
-  "cppLines": 530,
+  "lines": 217,
+  "cppLines": 537,
   "hasCpp": true,
   "filter": "소스 파일\\1. 앱",
   "desc": "프로그램 본체 (xmind의 Main)",
@@ -1036,7 +1037,7 @@ const MODULES = [
    "LostArkMultiTool.Core.TextEncoding",
    "LostArkMultiTool.Vision.OCRTextParser"
   ],
-  "lines": 137,
+  "lines": 140,
   "cppLines": 336,
   "hasCpp": true,
   "filter": "3. 서비스\\17. 화면인식\\4. 인식기",
@@ -2181,12 +2182,13 @@ const MODULES = [
   ],
   "cppImports": [
    "LostArkMultiTool.Core.APPConstants",
+   "LostArkMultiTool.Core.APPExceptions",
    "LostArkMultiTool.Core.AppLogger",
    "LostArkMultiTool.Services.JSONValue",
    "LostArkMultiTool.Services.WinHTTPClient"
   ],
   "lines": 16,
-  "cppLines": 129,
+  "cppLines": 135,
   "hasCpp": true,
   "filter": "3. 서비스\\6. 패치관리",
   "desc": "GitHub Gist에 올린 설정 파일(raw)을 읽는 원격 설정 확인 (점검 스위치 · 최신 버전 · 공지)",
@@ -2901,7 +2903,7 @@ const MODULES = [
    "LostArkMultiTool.Models.RateLimitState"
   ],
   "cppImports": [],
-  "lines": 39,
+  "lines": 43,
   "cppLines": 6,
   "hasCpp": true,
   "filter": "3. 서비스\\3. API\\2. 거래소",
@@ -3205,6 +3207,7 @@ const MODULES = [
    "LostArkMultiTool.Vision.GameWindowFinder"
   ],
   "cppImports": [
+   "LostArkMultiTool.Core.FrameSignature",
    "LostArkMultiTool.Views.BossPanel",
    "LostArkMultiTool.Views.BuffPanel",
    "LostArkMultiTool.Views.CharacterPanel",
@@ -3214,8 +3217,8 @@ const MODULES = [
    "LostArkMultiTool.Views.Theme",
    "LostArkMultiTool.Vision.FrameImage"
   ],
-  "lines": 120,
-  "cppLines": 587,
+  "lines": 127,
+  "cppLines": 625,
   "hasCpp": true,
   "filter": "4. 뷰\\15. 오버레이\\0. 매니저",
   "desc": "인게임 오버레이 매니저 (프로그램에 하나, Application이 소유하고 탭이 아니라 직접 부름)",
@@ -4009,8 +4012,8 @@ const MODULES = [
    "LostArkMultiTool.Vision.GameWindowFinder",
    "LostArkMultiTool.Vision.ScreenCaptureService"
   ],
-  "lines": 254,
-  "cppLines": 720,
+  "lines": 260,
+  "cppLines": 743,
   "hasCpp": true,
   "filter": "3. 서비스\\17. 화면인식\\1. 캡처",
   "desc": "게임 화면 상시 감시",
@@ -4051,7 +4054,7 @@ const MODULES = [
    "LostArkMultiTool.Core.SelfTest.Support"
   ],
   "lines": 15,
-  "cppLines": 132,
+  "cppLines": 136,
   "hasCpp": true,
   "filter": "1. 코어\\1. 기반\\4. 시간\\4. 자체검사",
   "desc": "데이터 자체 검사 (실행 파일에 --self-test 인자를 주면 화면 없이 실행 → build_all.bat이 빌드 직후 호출)",
@@ -4064,7 +4067,7 @@ const MODULES = [
    "LostArkMultiTool.Core.SelfTest.Support"
   ],
   "cppImports": [],
-  "lines": 135,
+  "lines": 141,
   "cppLines": 0,
   "hasCpp": false,
   "filter": "1. 코어\\1. 기반\\4. 시간\\4. 자체검사",
@@ -4088,8 +4091,8 @@ const MODULES = [
   "cppImports": [
    "LostArkMultiTool.Core.APPExceptions"
   ],
-  "lines": 125,
-  "cppLines": 109,
+  "lines": 126,
+  "cppLines": 110,
   "hasCpp": true,
   "filter": "1. 코어\\1. 기반\\4. 시간\\4. 자체검사",
   "desc": "검사 결과를 모아 보고서로 만드는 도구",
@@ -4145,13 +4148,28 @@ const MODULES = [
   "cppImports": [
    "LostArkMultiTool.Core.APPConstants"
   ],
-  "lines": 25,
+  "lines": 26,
   "cppLines": 67,
   "hasCpp": true,
   "filter": "3. 서비스\\4. 서버\\1. 설정확인",
   "desc": "원격 설정(점검 스위치 + 최신 버전 + 공지) 확인 인터페이스",
   "types": [
    "ServerConfigChecker"
+  ]
+ },
+ {
+  "file": "Single_Instance.ixx",
+  "module": "LostArkMultiTool.Core.SingleInstance",
+  "imports": [],
+  "cppImports": [],
+  "lines": 32,
+  "cppLines": 94,
+  "hasCpp": true,
+  "filter": "1. 코어\\1. 기반\\4. 시간\\2. 로그",
+  "desc": "프로그램이 두 개 켜지는 것을 막음 (두 프로그램이 같은 저장 파일을 쓰면 나중에 저장한 쪽이 앞의 내용을 덮어씀)",
+  "types": [
+   "SingleInstance",
+   "Impl"
   ]
  },
  {
@@ -4424,8 +4442,8 @@ const MODULES = [
    "LostArkMultiTool.Core.AppLogger",
    "LostArkMultiTool.Services.WinHTTPClient"
   ],
-  "lines": 29,
-  "cppLines": 224,
+  "lines": 30,
+  "cppLines": 225,
   "hasCpp": true,
   "filter": "1. 코어\\1. 기반\\4. 시간\\5. 업데이트",
   "desc": "원격 설정이 알려 준 새 버전 배포 파일 (GitHub Releases zip)",
@@ -4530,16 +4548,18 @@ const MODULES = [
   "module": "LostArkMultiTool.Services.WinHTTPClient",
   "imports": [],
   "cppImports": [
+   "LostArkMultiTool.Core.APPExceptions",
    "LostArkMultiTool.Core.TextTools"
   ],
-  "lines": 50,
-  "cppLines": 262,
+  "lines": 66,
+  "cppLines": 389,
   "hasCpp": true,
   "filter": "3. 서비스\\4. 서버\\2. HTTP",
   "desc": "HTTP 응답 (상태 코드 + 본문 + 헤더)",
   "types": [
    "HTTPResponse",
    "HTTPNetworkError",
+   "HTTPClientOptions",
    "WinHTTPClient"
   ]
  },
@@ -4563,8 +4583,8 @@ const MODULES = [
    "LostArkMultiTool.Core.TextEncoding",
    "LostArkMultiTool.Services.ArmoryParser"
   ],
-  "lines": 76,
-  "cppLines": 721,
+  "lines": 78,
+  "cppLines": 730,
   "hasCpp": true,
   "filter": "3. 서비스\\3. API\\2. 거래소",
   "desc": "로스트아크 Open API 통신 (거래소 시세 · 거래소 목록 · 원정대 목록 · 무기고 · 거래소 보석 최저가)",

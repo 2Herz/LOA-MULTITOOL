@@ -28,6 +28,8 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         constexpr std::chrono::milliseconds CHARACTER_LOADING_INTERVAL{ 1000 };// 로딩 화면이면 더 자주 (새 캐릭터를 빨리 알아봄)
         constexpr std::chrono::milliseconds PREVIEW_INTERVAL{ 1000 };         // 미리 보기 그림 갱신 간격
         constexpr std::chrono::milliseconds FULL_SCAN_INTERVAL{ 6000 };       // 화면 전체 OCR(정보 창 찾기) 간격 (1초 안팎으로 무거워서 가끔만)
+        constexpr std::chrono::milliseconds SAFETY_SCAN_INTERVAL{ 30000 };    // 평소 상태의 화면 전체 OCR 안전망 간격 (사전 확인이 놓친 정보 창 · "팁" 로딩 화면 대비)
+        constexpr std::chrono::milliseconds LOBBY_CHECK_INTERVAL{ 6000 };     // 평소 상태의 선택 화면 버튼 확인 간격 (예전 화면 전체 OCR 간격과 같음)
         constexpr std::chrono::milliseconds BOSS_SCAN_INTERVAL{ 500 };        // 보스 체력 읽기 간격 (작은 영역 · 흑백이라 가벼움)
         constexpr std::chrono::milliseconds BOSS_KEEP_DURATION{ 3000 };       // 보스를 못 읽어도 이 시간까지는 마지막 값 유지 (잠깐 가려짐 · 오인식)
         constexpr std::chrono::milliseconds BOSS_TIMER_INTERVAL{ 1000 };      // 광폭화 · 토벌 타이머 읽기 간격 (1초마다 바뀜)
@@ -184,9 +186,7 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
     {
         std::vector<ScanResult> results;                                       // 이번에 알릴 결과
         m_nextScan = now + interval;                                           // 다음 확인 시각
-        const bool isFullScanAllowed = now >= m_nextFullScan;      // 화면 전체 OCR 해도 되는지
-        const bool isVerifyRequired = !m_isScreenChecked;                // 시작 · 로딩 · 선택 화면 뒤 → 이름표로 찾아도 화면 전체로 선택 화면이 아닌지 봄
-        const CharacterReading reading = detector.Detect(frame, text, isFullScanAllowed, isVerifyRequired);   // 로딩 · 이름표 (+ 가끔 화면 전체)
+        const CharacterReading reading = ReadFrame(detector, frame, text, now);   // 로딩 · 이름표 (+ 필요할 때만 화면 전체)
         const bool isName = reading.m_signal == CharacterSignal::SIGNAL_NAME;                          // 이름을 찾음
         const bool isInfo = isName && reading.m_source == CharacterSource::SOURCE_INFO_WINDOW;         // 정보 창에서 찾음
         ScanResult characterResult = MakeResult(reading);                      // 결과 (이름을 찾았으면 내용까지)
@@ -196,6 +196,7 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         const bool isHeld = isName && !m_isLobby && m_arbiter.IsHeld(reading); // 정보 창으로 확인한 뒤의 이름표 → 넘김
         const bool isSettled = !isName || isHeld || (isKnownName && !isInfoNew);   // 더 볼 것이 없는지
         if (reading.m_isFullScanned && isSettled) m_nextFullScan = now + FULL_SCAN_INTERVAL;     // 한동안 쉼 (이름표로 알아도 정보 창은 가끔 확인, 픽셀 로딩 화면은 안 봤으니 로딩이 끝나면 바로 봄)
+        if (reading.m_isFullScanned) m_nextSafetyScan = isSettled ? now + SAFETY_SCAN_INTERVAL : now;   // 안전망 다시 셈 (더 볼 것이 남았으면 사전 확인 없이 바로 이어서 봄)
         if (reading.m_isFullScanned && reading.m_signal != CharacterSignal::SIGNAL_LOBBY && reading.m_signal != CharacterSignal::SIGNAL_LOADING)   // 화면 전체를 봤는데 선택 화면이 아님
         {
             const bool isSlotName = reading.m_signal == CharacterSignal::SIGNAL_NAME && reading.m_source == CharacterSource::SOURCE_INFO_WINDOW;   // 정보 창 모양 이름 (선택 화면 슬롯도 이렇게 보임)
@@ -233,6 +234,28 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         else ReportMissing(reading, std::move(characterResult), results);   // 못 찾음 → 연속 횟수만 초기화 (지금 캐릭터는 유지)
         if (reading.m_signal != CharacterSignal::SIGNAL_LOADING) m_plateBounds = reading.m_plateBounds;   // 이름표 위치 (없으면 지움)
         return results;                                                        // 결과
+    }
+
+    bool CharacterTracker::IsFullScanNeeded(const FrameImage& frame, const TextRecognizer& text, std::chrono::steady_clock::time_point now)   // 화면 전체 OCR 결정
+    {
+        if (now < m_nextFullScan) return false;                                // 아직 쉬는 중
+        const bool isSteady = m_isScreenChecked && !m_isLobby && !m_lastName.empty();   // 선택 화면이 아님을 확인했고 캐릭터도 확정한 평소 상태
+        if (!isSteady || now >= m_nextSafetyScan) return true;                 // 시작 · 로딩 · 선택 화면 뒤 · 확정 전 · 안전망 차례 → 그대로 전체
+        if (CharacterDetector::HasInfoPanel(frame)) return true;               // 정보 창이 열린 것 같음 (픽셀만 봐서 확인할 때마다)
+        if (now < m_nextLobbyCheck) return false;                              // 선택 화면 버튼은 가끔만
+        m_nextLobbyCheck = now + LOBBY_CHECK_INTERVAL;                         // 다음 버튼 확인 시각
+        return CharacterDetector::IsLobbyShown(frame, text);                   // 선택 화면 버튼이 보이면 전체로 확인
+    }
+
+    CharacterReading CharacterTracker::ReadFrame(const CharacterDetector& detector, const FrameImage& frame, const TextRecognizer& text, std::chrono::steady_clock::time_point now)   // 프레임 읽기
+    {
+        const bool isVerifyRequired = !m_isScreenChecked;                      // 시작 · 로딩 · 선택 화면 뒤 → 이름표로 찾아도 화면 전체로 선택 화면이 아닌지 봄
+        const bool isFullScanNeeded = IsFullScanNeeded(frame, text, now);      // 화면 전체 OCR을 할지
+        CharacterReading reading = detector.Detect(frame, text, isFullScanNeeded, isVerifyRequired);   // 로딩 · 이름표 (+ 필요하면 화면 전체)
+        const bool isSkipped = !isFullScanNeeded && now >= m_nextFullScan;     // 볼 차례였는데 사전 확인으로 건너뜀
+        const bool isOtherName = reading.m_signal == CharacterSignal::SIGNAL_NAME && Core::TextEncoding::WideToUTF8(reading.m_name) != m_lastName;   // 확정한 캐릭터와 다른 이름표
+        if (isSkipped && isOtherName) reading = detector.Detect(frame, text, true, isVerifyRequired);   // 캐릭터가 바뀌었을 수 있음 → 예전처럼 화면 전체로 확인
+        return reading;                                                        // 읽은 결과
     }
 
     void CharacterTracker::ForgetConfirmed()   // 확정 기록 지우기

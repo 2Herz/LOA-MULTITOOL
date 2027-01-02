@@ -7,6 +7,7 @@ import LostArkMultiTool.Core.APPConstants;
 import LostArkMultiTool.Core.AppLogger;
 import LostArkMultiTool.Core.CrashReporter;
 import LostArkMultiTool.Core.SelfTest;
+import LostArkMultiTool.Core.SingleInstance;          // 중복 실행 막기
 import LostArkMultiTool.Core.TextEncoding;
 import LostArkMultiTool.Views.Application;
 import LostArkMultiTool.Vision.FrameImage;            // 캡처 프레임
@@ -26,6 +27,7 @@ namespace LostArkMultiTool::APP
         constexpr std::wstring_view CAPTURE_GAME_ARGUMENT{ L"--capture-game" };          // 게임 화면 한 장 저장 인자 (템플릿 · 교정 샘플용)
         constexpr std::wstring_view CAPTURE_FOLDER_NAME{ L"Captures" };                  // 저장 폴더 (Vision 폴더 아래)
         constexpr std::chrono::milliseconds CAPTURE_TIMEOUT{ 3000 };                     // 첫 프레임을 기다릴 최대 시간
+        constexpr std::chrono::milliseconds INSTANCE_WAIT{ 3000 };                       // 먼저 켜진 프로그램이 끝나는 중일 때 기다릴 최대 시간
         constexpr const wchar_t* CAPTURE_CAPTION{ L"로스트아크 멀티툴 - 게임 화면 저장" }; // 결과 창 제목
 
         // 명령줄에 게임 화면 저장 인자가 있는지
@@ -126,7 +128,15 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int showCommand)
 
     try
     {
-        Views::Application application;
+        // 두 개가 같이 켜지면 저장 파일을 서로 덮어씀 → 먼저 켜진 창을 앞으로 띄우고 이쪽은 끝냄
+        Core::SingleInstance instance{ Core::APPConstants::GetUserDataFilePath("").wstring() };   // 저장 폴더가 같은 프로그램끼리만
+        if (!instance.Acquire(APP::INSTANCE_WAIT))
+        {
+            Core::AppLogger::GetInstance().Info("이미 실행 중 → 먼저 켜진 창을 띄우고 종료");     // 기록
+            return 0;                                                                            // 정상 종료
+        }
+
+        Views::Application application{ instance };
         const int exitCode{ application.Run(showCommand) };                                      // 메시지 루프
         Core::AppLogger::GetInstance().Info(std::format("정상 종료 (코드 {})", exitCode));         // 종료 기록
         return exitCode;

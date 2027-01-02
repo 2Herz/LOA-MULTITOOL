@@ -11,6 +11,6 @@ export namespace LostArkMultiTool::Services
     class GistServerConfigChecker final : public Core::ServerConfigChecker
     {
     public:
-        [[nodiscard]] std::optional<Models::ServerConfig> Fetch() override;
+        [[nodiscard]] std::optional<Models::ServerConfig> Fetch(std::stop_token stopToken) override;
     };
 }

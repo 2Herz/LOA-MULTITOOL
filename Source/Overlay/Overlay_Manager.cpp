@@ -1,6 +1,7 @@
 ﻿module LostArkMultiTool.Views.OverlayManager;  // 인게임 오버레이 매니저 모듈 구현
 
 import std;  // 표준 라이브러리 모듈 가져오기
+import LostArkMultiTool.Core.FrameSignature;  // 화면 요약 (지난번과 같은 화면이면 안 그리기)
 import LostArkMultiTool.Core.Input;  // 입력 이벤트 가져오기
 import LostArkMultiTool.Core.Notifier;  // 알림 종류 가져오기
 import LostArkMultiTool.Core.Renderer;  // 렌더러 가져오기
@@ -44,6 +45,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr int MIN_GAME_CLIENT_WIDTH{ 1000 };         // 최소 가로 (1024보다 조금 작게)
         constexpr int MIN_GAME_CLIENT_HEIGHT{ 600 };         // 최소 세로 (720보다 조금 작게)
         constexpr double RENDER_INTERVAL_SECONDS{ 1.0 / 20.0 };   // 평소 그리는 간격 (초당 20번이면 충분, 게임 성능 보호)
+        constexpr double FORCE_RENDER_SECONDS{ 1.0 };        // 내용이 그대로여도 다시 그리는 간격 (그래픽 장치를 잃었는지 확인하고 빈 화면이 남지 않게, 메인 창과 같은 값)
         constexpr float PANEL_MARGIN{ 16.0f };               // 화면 가장자리와 패널 사이
         constexpr float PANEL_GAP{ 12.0f };                  // 패널 사이
         constexpr float PANEL_TOP{ 110.0f };                 // 첫 패널 위쪽 (게임 위쪽 재화 줄 · 미니맵 아래)
@@ -98,8 +100,8 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 
         m_window->SetOnInput([this](const Core::InputEvent& event) { HandleInput(event); });                    // 입력
         m_window->SetOnHotkey([this](int hotkeyId) { HandleHotkey(hotkeyId); });                                // 단축키
-        m_window->SetOnResize([this](int width, int height) { if (m_renderer) m_renderer->Resize(width, height); m_isDirty = true; });   // 크기
-        m_window->SetOnDPIChanged([this](float dpi) { if (m_renderer) m_renderer->SetDPI(dpi); m_isDirty = true; });                    // 배율
+        m_window->SetOnResize([this](int width, int height) { if (m_renderer) m_renderer->Resize(width, height); InvalidateFrame(); });   // 크기
+        m_window->SetOnDPIChanged([this](float dpi) { if (m_renderer) m_renderer->SetDPI(dpi); InvalidateFrame(); });                    // 배율
 
         const bool isOverlayKey = m_window->RegisterHotkey(HOTKEY_TOGGLE_OVERLAY, MODIFIER_CONTROL | MODIFIER_SHIFT, KEY_O);    // Ctrl+Shift+O
         const bool isInteractKey = m_window->RegisterHotkey(HOTKEY_TOGGLE_INTERACT, MODIFIER_CONTROL | MODIFIER_SHIFT, KEY_I);  // Ctrl+Shift+I
@@ -360,7 +362,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         if (shouldShow)
         {
             m_window->Place(info->m_clientArea);                               // 게임 화면에 맞춤
-            if (!m_isVisible) m_isDirty = true;                                // 새로 보이면 바로 그림
+            if (!m_isVisible) InvalidateFrame();                               // 새로 보이면 바로 그림 (숨기 전 화면과 같아도)
             m_window->Show();                                                  // 보이기
         }
         else
@@ -376,6 +378,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         if (!m_window) return;                                                 // 초기화 전
         m_findElapsed += deltaSeconds;                                         // 시간 누적
         m_renderElapsed += deltaSeconds;
+        m_sincePaintSeconds += deltaSeconds;                                   // 실제로 그린 뒤 지난 시간
         TrackGameWindow();                                                     // 게임 창 따라가기
         const auto* damagePanel = FindPanel(DamagePanel::PANEL_ID);            // 딜 지분 패널
         m_vision.SetCombatScan(m_isVisible && damagePanel != nullptr && damagePanel->IsVisible());   // 보일 때만 전투 분석기 읽기
@@ -398,21 +401,56 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         m_toasts.Update(deltaSeconds);                                         // 토스트 시간
     }
 
+    bool OverlayManager::IsPaintNeeded(std::optional<std::uint64_t> shownSignature, std::uint64_t currentSignature, double sincePaintSeconds) noexcept
+    {
+        return shownSignature != currentSignature || sincePaintSeconds >= FORCE_RENDER_SECONDS;   // 아직 안 그림 · 내용이 바뀜 · 오래 안 그림
+    }
+
+    void OverlayManager::InvalidateFrame() noexcept
+    {
+        m_frameSignature.reset();                                              // 보이던 화면을 잊음 → 내용이 같아도 그림
+        m_isDirty = true;                                                      // 간격을 기다리지 않음
+    }
+
     void OverlayManager::Render()
     {
         if (!m_isVisible || !m_renderer) return;                               // 안 보이면 안 그림
         const bool isInteractive = m_window->IsInteractive();                  // 조작 모드
         if (!isInteractive && !m_isDirty && m_renderElapsed < RENDER_INTERVAL_SECONDS) return;   // 평소엔 초당 20번까지만
+
+        // 조작 모드는 늘 그림: 이때 메인 루프는 쉬지 않고 이 그리기의 수직 동기화로 속도를 맞춤 (건너뛰면 CPU 하나를 계속 씀)
+        std::optional<std::uint64_t> signature;                                // 이번 화면의 요약 값 (조작 모드면 없음 → 끝나면 꼭 다시 그림)
+        if (!isInteractive)                                                    // 평소
+        {
+            Core::FrameSignature summary{ *m_renderer };                       // 실제로 그리지 않고 내용만 요약
+            PaintFrame(summary, isInteractive);                                // 요약 (화면에는 안 나감)
+            signature = summary.GetValue();                                    // 요약 값
+            if (!IsPaintNeeded(m_frameSignature, *signature, m_sincePaintSeconds))   // 지난 화면과 같음 (그대로 남아 있음)
+            {
+                m_renderElapsed = 0.0;                                         // 다음 확인도 간격을 지킴
+                m_isDirty = false;                                             // 확인함
+                return;                                                        // 안 그림
+            }
+        }
+
         if (!m_renderer->BeginFrame()) return;                                 // 그릴 준비 안 됨
         m_renderElapsed = 0.0;                                                 // 초기화
+        m_sincePaintSeconds = 0.0;                                             // 방금 그림
         m_isDirty = false;                                                     // 그림
+        m_frameSignature.reset();                                              // 그리다 예외가 나면 다음에 다시 그리게
 
-        m_renderer->Clear(TRANSPARENT_COLOR);                                  // 전부 투명 (게임 화면이 비침)
-        for (const auto& panel : m_panels)                                     // 패널마다 (뒤가 위)
-            if (panel->IsVisible() && (isInteractive || panel->IsContentAvailable())) panel->Render(*m_renderer, m_settings->GetOpacity(), isInteractive);   // 보일 내용이 없으면 평소엔 안 그림
-        if (isInteractive) RenderToolbar(*m_renderer);                         // 조작 모드 도구 막대
-        m_toasts.Render(*m_renderer, GetOverlayArea());                        // 토스트 (오른쪽 아래)
+        PaintFrame(*m_renderer, isInteractive);                                // 실제로 그리기
         m_renderer->EndFrame();                                                // 화면에 내보내기
+        m_frameSignature = signature;                                          // 지금 보이는 화면 기억
+    }
+
+    void OverlayManager::PaintFrame(Core::Renderer& renderer, bool isInteractive)
+    {
+        renderer.Clear(TRANSPARENT_COLOR);                                     // 전부 투명 (게임 화면이 비침)
+        for (const auto& panel : m_panels)                                     // 패널마다 (뒤가 위)
+            if (panel->IsVisible() && (isInteractive || panel->IsContentAvailable())) panel->Render(renderer, m_settings->GetOpacity(), isInteractive);   // 보일 내용이 없으면 평소엔 안 그림
+        if (isInteractive) RenderToolbar(renderer);                            // 조작 모드 도구 막대
+        m_toasts.Render(renderer, GetOverlayArea());                           // 토스트 (오른쪽 아래)
     }
 
     void OverlayManager::HandleInput(const Core::InputEvent& event)

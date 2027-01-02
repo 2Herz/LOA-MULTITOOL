@@ -23,6 +23,7 @@ export namespace LostArkMultiTool::Services
         WinHTTPMarketAPI& operator=(const WinHTTPMarketAPI&) = delete;
 
         void SetAPIKey(std::string apiKey) override;
+        void CancelRequests() noexcept override;   // 진행 중 · 이후 요청과 재시도 대기를 모두 끝냄 (종료할 때)
 
         [[nodiscard]] double GetPrice(std::string_view itemName, bool isShard, bool isBundle) override;
         [[nodiscard]] std::vector<Models::CharacterInfo> GetRoster(std::string_view charName) override;
@@ -63,6 +64,7 @@ export namespace LostArkMultiTool::Services
         // 아이템 번호로 상세 통계 조회 → 오늘 평균 거래가 (거래 기록이 없으면 nullopt)
         [[nodiscard]] std::optional<MarketAverage> GetAveragePrice(std::int64_t itemId);
 
+        std::stop_source m_cancelSource;        // 종료 취소 신호 (재시도 대기를 깨움, 요청은 m_client가 끊음)
         WinHTTPClient m_client;                 // WinHTTP 세션·연결 (Windows 타입은 WinHTTPClient 안에 숨겨져 있음)
         std::mutex m_headerMutex;               // SetAPIKey(UI 스레드) ↔ 요청(백그라운드 스레드) 보호
         std::wstring m_authorizationHeader;     // "authorization: Bearer <키>\r\n"

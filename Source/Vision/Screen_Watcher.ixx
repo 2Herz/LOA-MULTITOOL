@@ -88,6 +88,10 @@ export namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 �
         [[nodiscard]] const std::optional<PixelRect>& GetPlateBounds() const noexcept;         // 마지막으로 찾은 이름표 위치
 
     private:
+        // 이번에 화면 전체 OCR을 할지 (시작 · 로딩 · 선택 화면 뒤 · 확정 전에는 주기마다, 평소에는 정보 창 · 선택 화면이 보이거나 안전망 차례일 때만)
+        [[nodiscard]] bool IsFullScanNeeded(const FrameImage& frame, const TextRecognizer& text, std::chrono::steady_clock::time_point now);   // 화면 전체 OCR 결정
+        // 프레임 읽기 (화면 전체 OCR을 건너뛰었는데 이름표가 다른 캐릭터면 화면 전체로 다시 확인)
+        [[nodiscard]] CharacterReading ReadFrame(const CharacterDetector& detector, const FrameImage& frame, const TextRecognizer& text, std::chrono::steady_clock::time_point now);   // 프레임 읽기
         void ForgetConfirmed();   // 확정 기록 지우기 (로딩 · 선택 화면 뒤에는 처음부터 다시 확정)
         void EnterLoading(std::chrono::steady_clock::time_point now, ScanResult result, std::vector<ScanResult>& results);   // 로딩 화면을 봄 → 처음이면 로딩 알림
         void EnterLobby(ScanResult result, std::vector<ScanResult>& results);     // 캐릭터 선택 화면을 봄 → 막 들어왔으면 로딩 알림 재사용
@@ -97,6 +101,8 @@ export namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 �
         CharacterArbiter m_arbiter;                               // 정보 창 · 이름표 우선순위
         std::chrono::steady_clock::time_point m_nextScan{};       // 다음 확인 시각
         std::chrono::steady_clock::time_point m_nextFullScan{};   // 다음 화면 전체 OCR 시각
+        std::chrono::steady_clock::time_point m_nextSafetyScan{}; // 평소 상태에서도 화면 전체 OCR을 꼭 하는 시각 (사전 확인이 놓친 것 대비)
+        std::chrono::steady_clock::time_point m_nextLobbyCheck{}; // 다음 선택 화면 버튼 확인 시각
         std::optional<ScanResult> m_lastInfo;                     // 마지막으로 확정한 정보 창 결과 (같은 내용이면 다시 읽지 않음)
         std::string m_lastName;                                   // 마지막으로 확정한 캐릭터 (같으면 확인 간격을 늘림)
         std::optional<PixelRect> m_plateBounds;                   // 마지막 이름표 위치

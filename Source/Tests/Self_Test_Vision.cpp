@@ -420,6 +420,107 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         if (isFoundWithoutLevel) reporter.Note(std::format("닮은 이름 샘플 · 저장된 레벨 없이도 정답: {}", *isFoundWithoutLevel ? "예 (이 샘플은 이름만으로 갈림)" : "아니오 (레벨로 가림)"));   // 검사가 무엇을 확인했는지
     }
 
+    namespace   // 아래 검사에서만 쓰는 도우미
+    {
+        // 그림 없이: "전투력" 제목 띠 모양만 정보 창으로 보는지
+        void CheckInfoPanelShape(Reporter& reporter)   // 띠 모양 검사
+        {
+            constexpr int SCREEN_WIDTH{ 1920 };                                           // 가짜 화면 가로
+            constexpr int SCREEN_HEIGHT{ 1080 };                                          // 가짜 화면 세로
+            constexpr std::array<std::uint8_t, Vision::FrameImage::BYTES_PER_PIXEL> BAND_COLOR{ 32, 45, 75, 255 };   // 띠 갈색 (BGRA)
+            const auto makeScreen = [&](const Vision::PixelRect& band)                    // 검은 화면에 갈색 사각형 하나
+                {
+                    std::vector<std::uint8_t> pixels(static_cast<std::size_t>(SCREEN_WIDTH) * SCREEN_HEIGHT * Vision::FrameImage::BYTES_PER_PIXEL);   // 픽셀
+                    for (int y = band.m_y; y < band.GetBottom(); ++y)                     // 줄마다
+                        for (int x = band.m_x; x < band.GetRight(); ++x)                  // 칸마다
+                            std::ranges::copy(BAND_COLOR, pixels.begin() + (static_cast<std::ptrdiff_t>(y) * SCREEN_WIDTH + x) * Vision::FrameImage::BYTES_PER_PIXEL);   // 색칠
+                    return Vision::FrameImage{ SCREEN_WIDTH, SCREEN_HEIGHT, std::move(pixels) };   // 화면
+                };
+            constexpr Vision::PixelRect LEFT_BAND{ 40, 600, 300, 22 };                    // 왼쪽에 연 정보 창의 띠
+            constexpr Vision::PixelRect RIGHT_BAND{ 1600, 900, 300, 22 };                 // 오른쪽 아래로 옮긴 정보 창의 띠
+            constexpr Vision::PixelRect BROWN_FLOOR{ 400, 300, 600, 300 };                // 넓은 갈색 바닥
+            constexpr Vision::PixelRect SHORT_MARK{ 400, 300, 30, 22 };                   // 짧은 갈색 조각
+            const auto isPanel = [&](const Vision::PixelRect& band) { return Vision::CharacterDetector::HasInfoPanel(makeScreen(band)); };   // 사전 확인
+            reporter.Check(isPanel(LEFT_BAND) && isPanel(RIGHT_BAND) && !isPanel(BROWN_FLOOR) && !isPanel(SHORT_MARK), "정보 창 사전 확인 · 창 위치와 상관없이 띠 모양만 통과");   // 띠 모양
+        }
+    }
+
+    // 화면 전체 OCR 줄이기 (v1.27.1): 사전 확인이 정보 창을 놓치지 않는지 + 평소 → 정보 창 → 로딩 → 선택 화면 → 접속 상태 전환
+    void CheckFullScanSaving(Reporter& reporter, const std::filesystem::path& reportPath)
+    {
+        CheckInfoPanelShape(reporter);                                                // 1) 그림 없이: 띠 모양
+
+        // 2) 실제 화면
+        const auto folder = FindSampleFolder(reportPath.parent_path());               // 샘플 폴더
+        if (!folder) { reporter.Note("화면 전체 OCR 줄이기 샘플 검사 건너뜀 (샘플 없음)"); return; }   // 개발 PC가 아님
+        const std::filesystem::path visionFolder = folder->parent_path() / L"vision"; // 화면 인식 샘플
+        const std::filesystem::path infoFolder = visionFolder / L"2026-12-27";        // 정보 창 우선순위 샘플
+        for (const std::wstring_view file : { L"2026-12-25/character_info_part2_full_mid.png", L"2026-12-25/character_info_part2_full_over.png", L"2026-12-25/character_info_part2_crop.png",
+            L"2026-12-27/180.webp", L"2026-12-27/181.webp", L"2026-12-27/182.webp", L"2026-12-27/character_info_wrong_plate.png" })   // 정보 창이 열린 화면마다
+        {
+            const auto frame = Vision::ImageFile::Load(visionFolder / file);          // 화면
+            reporter.Check(frame && Vision::CharacterDetector::HasInfoPanel(*frame), "정보 창 사전 확인 · 열린 화면 통과", Core::TextEncoding::WideToUTF8(file));   // 놓치면 안 됨
+        }
+        for (const std::wstring_view file : { L"boss_hp.webp", L"boss_hp_low.webp", L"topbar_shard.webp", L"character_nameplate.webp", L"combat_dps_man.webp", L"raid_serka_full.webp" })   // 정보 창이 없는 화면마다
+        {
+            const auto frame = Vision::ImageFile::Load(*folder / file);               // 화면
+            reporter.Check(frame && !Vision::CharacterDetector::HasInfoPanel(*frame), "정보 창 사전 확인 · 전투 · 마을 화면은 건너뜀", Core::TextEncoding::WideToUTF8(file));   // 절약되는지
+        }
+
+        // 3) 상태 전환 (감시기와 같은 판단 코드 + 가짜 시계)
+        const std::vector<std::wstring> names = ReadSampleLines(infoFolder / L"character_priority_names.txt");   // 첫 줄 = 정보 창 캐릭터, 둘째 줄 = 이름표 캐릭터
+        constexpr std::size_t NAME_LINES{ 2 };                                        // 필요한 줄 수
+        if (names.size() < NAME_LINES) { reporter.Note("캐릭터 상태 전환 샘플 검사 건너뜀 (이름 샘플 없음)"); return; }   // 개발 PC가 아님
+        std::vector<std::pair<std::string, bool>> outcomes;                           // (내용, 통과)
+        std::thread worker{ [&]                                                       // OCR 일꾼 스레드
+            {
+                constexpr std::chrono::milliseconds TICK{ 200 };                      // 감시 주기
+                constexpr std::chrono::seconds INTERVAL{ 2 };                         // 캐릭터 확인 간격 (기본값)
+                constexpr int STEADY_TICKS{ 100 };                                    // 평소 상태로 두는 시간 (20초)
+                constexpr int INFO_TICKS{ 30 };                                       // 정보 창을 알아봐야 하는 시간 (6초)
+                constexpr int LOBBY_TICKS{ 50 };                                      // 선택 화면을 알아봐야 하는 시간 (10초)
+                constexpr int LOADING_TICKS{ 25 };                                    // 로딩 시간 (5초)
+                const Vision::VisionApartment apartment;                              // WinRT · DPI 준비
+                const Vision::TextRecognizer recognizer;                              // OCR 엔진
+                const Vision::CharacterDetector detector{ { names[1], names[0] } };   // 인식기
+                const std::string infoName = Core::TextEncoding::WideToUTF8(names[0]);    // 정보 창 캐릭터
+                const std::string plateName = Core::TextEncoding::WideToUTF8(names[1]);   // 이름표 캐릭터
+                const auto plate = Vision::ImageFile::Load(infoFolder / L"character_wrong_plate.png");   // 마을 (이름표)
+                const auto info = Vision::ImageFile::Load(infoFolder / L"180.webp");  // 정보 창
+                const auto loading = Vision::ImageFile::Load(*folder / L"loading.webp");   // 로딩
+                const auto lobby = Vision::ImageFile::Load(*folder / L"character_select.webp");   // 캐릭터 선택
+                if (!plate || !info || !loading || !lobby) { outcomes.emplace_back("샘플을 못 읽음", false); return; }   // 파일 없음
+                Vision::CharacterTracker tracker;                                     // 현재 캐릭터 판단
+                std::chrono::steady_clock::time_point now{ std::chrono::hours{ 1 } }; // 가짜 시계
+                const auto play = [&](const Vision::FrameImage& frame, int ticks)     // 같은 화면을 한동안 보여 줌 → 알린 것들 ("로딩" 또는 이름)
+                    {
+                        std::vector<std::string> events;                              // 알린 것들
+                        for (int tick = 0; tick < ticks; ++tick, now += TICK)         // 주기마다
+                        {
+                            if (!tracker.IsDue(now)) continue;                        // 차례가 아님
+                            for (const Vision::ScanResult& result : tracker.Step(detector, frame, recognizer, now, INTERVAL))   // 결과마다
+                            {
+                                if (result.m_screenName == Vision::CharacterDetector::SCREEN_NAME) events.push_back(result.m_characterName);   // 캐릭터 확정
+                                if (result.m_screenName == Vision::CharacterDetector::LOADING_SCREEN_NAME) events.emplace_back("로딩");   // 현재 캐릭터 비움
+                            }
+                        }
+                        return events;                                                // 차례대로
+                    };
+                using Events = std::vector<std::string>;                              // 알린 것들
+                outcomes.emplace_back("시작 → 이름표로 확정하고 그대로 유지", play(*plate, STEADY_TICKS) == Events{ plateName });   // 평소 상태
+                outcomes.emplace_back("평소 → 정보 창을 열면 6초 안에 바뀜", play(*info, INFO_TICKS) == Events{ infoName });   // 사전 확인 통과
+                outcomes.emplace_back("로딩 → 한 번만 알리고 확정 기록을 지움", play(*loading, LOADING_TICKS) == Events{ "로딩" });   // 로딩
+                outcomes.emplace_back("선택 화면 → 한 번만 알리고 슬롯 이름은 무시", play(*lobby, STEADY_TICKS) == Events{ "로딩" });   // 선택 화면
+                outcomes.emplace_back("접속 로딩 → 한 번만 알림", play(*loading, LOADING_TICKS) == Events{ "로딩" });   // 접속
+                outcomes.emplace_back("접속 뒤 → 이름표로 다시 확정", play(*plate, STEADY_TICKS) == Events{ plateName });   // 새 캐릭터
+                outcomes.emplace_back("평소 → 로딩을 놓치고 바로 선택 화면이어도 10초 안에 알아봄", play(*lobby, LOBBY_TICKS) == Events{ "로딩" });   // 아래쪽 띠 확인
+                outcomes.emplace_back("선택 화면에 오래 있어도 이름을 정하지 않음", play(*lobby, STEADY_TICKS).empty());   // 예전 오인식 회귀
+                outcomes.emplace_back("로딩을 놓치고 접속해도 이름표로 확정", play(*plate, STEADY_TICKS) == Events{ plateName });   // 전체 확인으로 풀림
+            } };
+        worker.join();                                                                // 끝날 때까지 기다림
+        for (const auto& [text, isPassed] : outcomes) reporter.Check(isPassed, "캐릭터 상태 전환", text);   // 기록
+    }
+
     // 화면 인식 측정 (v1.10.8): 모든 실제 화면 샘플의 정답률 · 단계별 평균 시간 (같은 샘플을 여러 번 → 개선 전후 비교)
     void CheckVisionBenchmark(Reporter& reporter, const std::filesystem::path& reportPath)
     {

@@ -8,6 +8,7 @@ import LostArkMultiTool.Core.IntervalTimer;
 import LostArkMultiTool.Core.MarketAPI;
 import LostArkMultiTool.Core.Renderer;
 import LostArkMultiTool.Core.ServerConfigChecker;
+import LostArkMultiTool.Core.SingleInstance;   // 중복 실행 막기 (창 보이기 신호)
 import LostArkMultiTool.Core.ToolContext;
 import LostArkMultiTool.Core.ToolManager;
 import LostArkMultiTool.Models.ServerConfig;
@@ -44,7 +45,7 @@ export namespace LostArkMultiTool::Views
     class Application final : public WindowEventHandler
     {
     public:
-        Application();
+        explicit Application(const Core::SingleInstance& instance);   // instance: 두 번째로 켠 프로그램이 보낸 신호를 받음 (이 객체보다 오래 살아야 함)
         ~Application() override;
 
         Application(const Application&) = delete;
@@ -61,6 +62,7 @@ export namespace LostArkMultiTool::Views
         void OnHiddenToTray() override;
 
     private:
+        const Core::SingleInstance& m_instance;             // 중복 실행 막기 (main 소유)
         static constexpr std::size_t TOOL_COUNT{ 12 };   // 귀속재료 계산기 · 보석 최저가 검색기 · 낙원력 트래커 · 유각 시세 검색기 · 악세 검색기 · 강화책 검색기 · 젬 시세 검색기 · 전투력 시뮬레이터 · 재련 시뮬레이터 · 마력 주입 계산기 · 오버레이 · 인식 설정 · 가디언 프론티어 보상
         static constexpr std::size_t OVERLAY_TOOL_COUNT{ TOOL_COUNT - 1 };   // 오버레이 미니 탭으로 띄울 수 있는 탭 수 (설정 탭은 빼고)
 
@@ -183,6 +185,7 @@ export namespace LostArkMultiTool::Views
         std::unique_ptr<UI::OverlayNotifier> m_notifier;
         std::unique_ptr<Core::ToolContext> m_toolContext;   // 매니저에 빌려주는 공용 서비스 묶음 (주소가 바뀌지 않게 힙에)
         std::unique_ptr<Core::ServerConfigChecker> m_configChecker;
+        std::stop_source m_shutdownSource;                  // 종료 신호 (원격 설정 확인 · 업데이트 받기를 바로 끊음)
         Core::BackgroundTask<std::optional<Models::ServerConfig>> m_configTask;   // m_configChecker보다 먼저 해제 (끝날 때까지 기다림)
         Core::IntervalTimer m_configTimer;                  // 실행 중 점검 스위치 확인 (30분)
         UI::Dialog* m_serverCheckDialog{};                  // 실행 직후 확인 대화상자 (m_notifier가 소유, 닫으면 비움)

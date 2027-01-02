@@ -75,6 +75,7 @@ export namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페
     void CheckCharacterPriority(Reporter& reporter, const std::filesystem::path& reportPath);   // 정보 창 · 이름표 우선순위
     void CheckSerkaRaidSamples(Reporter& reporter, const std::filesystem::path& reportPath);   // 세르카 원본 OCR (시계 · 인원 · 전투 분석기)
     void CheckCubeBossSamples(Reporter& reporter, const std::filesystem::path& reportPath);   // 큐브 보스 체력 · 서포터 화면 (체력 · 시간 없음)
+    void CheckFullScanSaving(Reporter& reporter, const std::filesystem::path& reportPath);    // 화면 전체 OCR 줄이기 (사전 확인 · 상태 전환)
     void CheckVisionBenchmark(Reporter& reporter, const std::filesystem::path& reportPath);   // 화면 인식 정답률 · 속도 측정
 
     // ===== 화면 인식 (보스 · 버프 · 전투 분석기) (Self_Test_Boss_Buff.cpp) =====
@@ -118,6 +119,11 @@ export namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페
     void CheckAPIErrorNotice(Reporter& reporter);   // 조회 오류 알림 · API 키 다시 묻기
     void CheckTextTools(Reporter& reporter);   // 공용 글자 도우미
     void CheckCommonHelpers(Reporter& reporter);   // JSON 손상 예외 · 변동률 정렬 · 입력 글자
+
+    // ===== 중복 실행 · 바뀔 때만 그리기 (Self_Test_Runtime.cpp) · 통신 (Self_Test_Network.cpp) =====
+    void CheckSingleInstance(Reporter& reporter);   // 중복 실행 막기 (검사 전용 이름)
+    void CheckPaintNeeded(Reporter& reporter);   // 오버레이를 그려야 하는지 · 낙원력 패널 요약 값
+    void CheckHTTPClient(Reporter& reporter);   // 취소 · 압축 · 시간 초과 (127.0.0.1만)
 
     // ===== 가디언 프론티어 보상 (Self_Test_Frontier.cpp) =====
     void CheckFrontierTables(Reporter& reporter);   // 보상표 = 가이드 문서

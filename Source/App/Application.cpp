@@ -122,8 +122,9 @@ namespace LostArkMultiTool::Views
         }
     }
 
-    Application::Application()
-        : m_calculatorManager{ std::make_unique<CalculatorManager>() }                 // 귀속재료 계산기 (생성만, 준비는 InitializeTools)
+    Application::Application(const Core::SingleInstance& instance)
+        : m_instance{ instance }                                                       // 중복 실행 신호 확인용
+        , m_calculatorManager{ std::make_unique<CalculatorManager>() }                 // 귀속재료 계산기 (생성만, 준비는 InitializeTools)
         , m_gemFinderManager{ std::make_unique<GemFinderManager>() }                   // 보석 최저가 검색기
         , m_trackerManager{ std::make_unique<TrackerManager>() }                       // 낙원력 트래커
         , m_engravingFinderManager{ std::make_unique<EngravingFinderManager>() }       // 유각 시세 검색기
@@ -381,6 +382,10 @@ namespace LostArkMultiTool::Views
 
     void Application::ShutdownTools()
     {
+        // 기다리던 요청부터 끊음 (서버가 느려도 바로 종료, 이후로는 화면 갱신이 없어 끊긴 결과가 오류로 안내되지 않음)
+        m_shutdownSource.request_stop();                     // 원격 설정 확인 · 업데이트 받기
+        if (m_marketAPI) m_marketAPI->CancelRequests();      // 시세 · 캐릭터 조회
+
         m_overlayManager->Shutdown();   // 오버레이 먼저 (미니 모드가 탭 매니저를 그리고 있을 수 있음)
         m_visionManager->Shutdown();    // 화면 인식 감시 스레드 정리 (탭 매니저를 쓰므로 그보다 먼저)
 
@@ -460,6 +465,8 @@ namespace LostArkMultiTool::Views
 
     void Application::Update(double deltaSeconds)
     {
+        if (m_instance.TakeShowRequest()) m_window->RestoreWindow();   // 프로그램을 또 켬 → 트레이에 있어도 이 창을 앞으로
+
         // 원격 설정 확인 결과 · 30분 주기 확인 (대화상자를 열 수 있으므로 알림 층 갱신보다 먼저)
         if (m_configTask.IsReady()) FinishServerCheck();
         if (m_configTimer.Poll()) StartServerCheck(false);

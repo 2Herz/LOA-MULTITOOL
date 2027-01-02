@@ -47,7 +47,10 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         void Shutdown();                                         // 창 · 렌더러 정리 (설정 저장)
 
         void Update(double deltaSeconds);                        // 게임 창 따라가기 · 패널 갱신
-        void Render();                                           // 오버레이 그리기 (보일 때만, 너무 자주 그리지 않음)
+        void Render();                                           // 오버레이 그리기 (보일 때만, 너무 자주 그리지 않음, 지난 화면과 같으면 건너뜀)
+
+        // 평소(조작 모드가 아닐 때) 실제로 그려야 하는지: shownSignature = 보이는 화면의 요약 값 (없으면 nullopt), sincePaintSeconds = 실제로 그린 뒤 지난 시간
+        [[nodiscard]] static bool IsPaintNeeded(std::optional<std::uint64_t> shownSignature, std::uint64_t currentSignature, double sincePaintSeconds) noexcept;
 
         [[nodiscard]] bool IsEnabled() const noexcept;           // 오버레이를 켰는지
         void SetEnabled(bool isEnabled);                         // 켜기 · 끄기 (설정 저장)
@@ -82,6 +85,8 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         void SavePanelStates();                              // 패널 위치 · 표시 → 설정 저장
         void SaveSettings();                                 // 설정 파일 저장 (실패하면 안내)
         void PlaceDefaultPanels();                           // 저장된 위치가 없는 패널을 오른쪽 위부터 배치
+        void InvalidateFrame() noexcept;                     // 보이던 화면을 잊고 바로 다시 그리게 (크기 · 배율 바뀜, 새로 보임)
+        void PaintFrame(Core::Renderer& renderer, bool isInteractive);   // 한 화면 그리기 (요약할 때 · 실제로 그릴 때 같이 씀)
         void RenderToolbar(Core::Renderer& renderer);        // 조작 모드 위쪽 도구 막대
         [[nodiscard]] bool HandleToolbarInput(const Core::InputEvent& event);   // 도구 막대 입력
         [[nodiscard]] Core::RectF GetOverlayArea() const;    // 오버레이 전체 영역 (DIP)
@@ -110,7 +115,9 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         std::optional<std::wstring> m_pendingNotice;              // 메인 창 안내
         std::optional<Vision::GameWindowInfo> m_gameWindow;       // 따라가는 게임 창 (없으면 nullopt)
         double m_findElapsed{};                                   // 게임 창을 다시 찾은 뒤 지난 시간
-        double m_renderElapsed{};                                 // 마지막으로 그린 뒤 지난 시간
+        double m_renderElapsed{};                                 // 마지막으로 그리거나 확인한 뒤 지난 시간 (초당 20번 상한)
+        double m_sincePaintSeconds{};                             // 마지막으로 실제로 그린 뒤 지난 시간 (가끔 강제로 그리기)
+        std::optional<std::uint64_t> m_frameSignature;            // 지금 보이는 화면의 요약 값 (아직 안 그렸거나 꼭 다시 그려야 하면 nullopt)
         bool m_isVisible{};                                       // 지금 보이는지
         bool m_isDirty{ true };                                   // 바로 다시 그려야 하는지
         bool m_isPlaced{};                                        // 패널 기본 위치를 잡았는지

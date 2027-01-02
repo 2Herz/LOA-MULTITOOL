@@ -144,7 +144,7 @@ namespace LostArkMultiTool::Services::UpdateInstaller
         return std::ranges::all_of(package.m_sha256, IsHexDigit);                                 // 전부 16진수
     }
 
-    std::filesystem::path DownloadAndVerify(const UpdatePackage& package)
+    std::filesystem::path DownloadAndVerify(const UpdatePackage& package, std::stop_token stopToken)
     {
         if (!IsValidPackage(package)) throw std::runtime_error{ std::string{ UPDATE_ERROR_BAD_URL } };   // 형식부터 확인
 
@@ -154,6 +154,7 @@ namespace LostArkMultiTool::Services::UpdateInstaller
 
         Core::AppLogger::GetInstance().Info(std::format("업데이트 받기 시작: {} ({})", package.m_version, package.m_url));   // 시작 기록
         WinHTTPClient client{ ToWide(address.substr(0, slash)), DOWNLOAD_TIMEOUT_MS };           // 호스트 연결 (리다이렉트는 WinHTTP가 따라감)
+        const std::stop_callback onStop{ std::move(stopToken), [&client] { client.CancelRequests(); } };   // 종료하면 받기를 바로 끊음
         const HTTPResponse response{ client.Send(VERB_GET, ToWide(address.substr(slash)), NO_HEADERS, std::string{}) };   // zip 받기
         if (!WinHTTPClient::IsSuccessStatus(response.m_statusCode))
             throw std::runtime_error{ std::vformat(UPDATE_ERROR_DOWNLOAD_FORMAT, std::make_format_args(response.m_statusCode)) };   // HTTP 오류

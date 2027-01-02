@@ -601,6 +601,9 @@
     <ClCompile Include="Source\Tests\Self_Test_Runtime.cpp">
       <Filter>1. 코어\1. 기반\4. 시간\4. 자체검사</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Tests\Self_Test_Network.cpp">
+      <Filter>1. 코어\1. 기반\4. 시간\4. 자체검사</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Tests\Self_Test_Polish.cpp">
       <Filter>1. 코어\1. 기반\4. 시간\4. 자체검사</Filter>
     </ClCompile>
@@ -673,7 +676,13 @@
     <ClCompile Include="Source\Core\API_Format_Monitor.cpp">
       <Filter>1. 코어\1. 기반\4. 시간\2. 로그</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Core\Single_Instance.cpp">
+      <Filter>1. 코어\1. 기반\4. 시간\2. 로그</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Core\API_Format_Monitor.ixx">
+      <Filter>1. 코어\1. 기반\4. 시간\2. 로그</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Core\Single_Instance.ixx">
       <Filter>1. 코어\1. 기반\4. 시간\2. 로그</Filter>
     </ClCompile>
     <ClCompile Include="Source\UI\Page_Layout.cpp">
@@ -1574,6 +1583,9 @@
       <Filter>3. 서비스\17. 화면인식\4. 인식기</Filter>
     </ClCompile>
     <ClCompile Include="Source\Vision\Character_Detector.cpp">
+      <Filter>3. 서비스\17. 화면인식\4. 인식기</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Vision\Character_Detector_Precheck.cpp">
       <Filter>3. 서비스\17. 화면인식\4. 인식기</Filter>
     </ClCompile>
     <ClCompile Include="Source\Vision\Character_Detector_Info_Window.cpp">

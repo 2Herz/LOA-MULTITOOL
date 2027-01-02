@@ -2,6 +2,7 @@
 
 import std;
 import LostArkMultiTool.Core.APPConstants;
+import LostArkMultiTool.Core.APPExceptions;   // 요청 취소 예외
 import LostArkMultiTool.Core.AppLogger;
 import LostArkMultiTool.Models.ServerConfig;
 import LostArkMultiTool.Services.JSONValue;
@@ -101,13 +102,14 @@ namespace LostArkMultiTool::Services
         }
     }
 
-    std::optional<Models::ServerConfig> GistServerConfigChecker::Fetch()
+    std::optional<Models::ServerConfig> GistServerConfigChecker::Fetch(std::stop_token stopToken)
     {
         if (CONFIG_PATH.empty()) return std::nullopt;   // 설정 주소를 아직 정하지 않음 → 확인하지 않음
 
         try
         {
             WinHTTPClient client{ GIST_HOST, CONFIG_TIMEOUT_MS };
+            const std::stop_callback onStop{ std::move(stopToken), [&client] { client.CancelRequests(); } };   // 종료하면 기다리던 요청을 바로 끊음
             const HTTPResponse response{ client.Send(VERB_GET, MakeNoCachePath(), NO_HEADERS, std::string{}) };
             if (!WinHTTPClient::IsSuccessStatus(response.m_statusCode))
             {
@@ -118,6 +120,10 @@ namespace LostArkMultiTool::Services
             std::optional<Models::ServerConfig> config{ ParseConfig(response.m_body, true) };   // 점검 스위치까지 그대로 사용
             if (config.has_value()) SaveCachedConfig(response.m_body);                          // 다음 실패 때 쓸 마지막 성공 값
             return config;
+        }
+        catch (const Core::RequestCanceledException&)
+        {
+            return std::nullopt;   // 프로그램을 끝내는 중 → 오류가 아니라서 기록 · 캐시 없이 끝
         }
         catch (const std::exception& exception)
         {

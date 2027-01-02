@@ -20,7 +20,8 @@ export namespace LostArkMultiTool::Services
         [[nodiscard]] bool IsValidPackage(const UpdatePackage& package) noexcept;
 
         // zip을 임시 폴더에 받고 SHA-256을 확인 (실패하면 std::runtime_error, 메시지는 UTF-8 한글) → 받은 파일 경로
-        [[nodiscard]] std::filesystem::path DownloadAndVerify(const UpdatePackage& package);
+        // stopToken: 프로그램을 끝낼 때 받기를 바로 끊음 (끊기면 RequestCanceledException)
+        [[nodiscard]] std::filesystem::path DownloadAndVerify(const UpdatePackage& package, std::stop_token stopToken);
 
         // 설치 스크립트를 띄움 (이 프로그램이 끝나기를 기다렸다가 덮어쓰고 새 버전 실행) → 띄웠으면 true
         [[nodiscard]] bool LaunchInstaller(const std::filesystem::path& zipPath) noexcept;

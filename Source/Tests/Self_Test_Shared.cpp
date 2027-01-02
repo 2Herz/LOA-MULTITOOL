@@ -43,6 +43,7 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
         {
         public:
             void SetAPIKey(std::string) override {}   // 키 없음
+            void CancelRequests() noexcept override {}   // 끊을 요청 없음
             [[nodiscard]] double GetPrice(std::string_view, bool, bool) override { return {}; }   // 쓰지 않음
             [[nodiscard]] std::vector<Models::CharacterInfo> GetRoster(std::string_view) override { return {}; }   // 쓰지 않음
             [[nodiscard]] std::vector<Models::MarketItem> SearchMarketItems(int, std::string_view, std::string_view) override { return {}; }   // 쓰지 않음

@@ -14,7 +14,7 @@ import LostArkMultiTool.Vision.TextRecognizer;  // 글자 인식 가져오기
 // 5) 캐릭터 선택 화면: 아래쪽 "게임시작" · "서버 선택" 같은 버튼 글자 → 아직 접속 전이라 캐릭터를 정하지 않음 (화면 전체 OCR, 정보 창 · 이름표보다 먼저)
 // - 이름 비교는 한글 자모(초성 · 중성 · 종성) 단위 → "숡"을 "숙"으로 읽는 OCR 실수는 한 글자 차이로 봄
 // - 직접 고른 캐릭터(별칭): OCR이 늘 다르게 읽는 이름은 "읽은 글자 → 캐릭터" 짝으로 기억해 정확히 같으면 바로 알아봄
-// 구현 파일: Character_Detector.cpp(이름 비교 · 로딩/선택 화면 · Detect), _Parse.cpp(화면 전체 글자 해석), _Info_Window.cpp(2부 정보 창)
+// 구현 파일: Character_Detector.cpp(이름 비교 · 로딩/선택 화면 · Detect), _Parse.cpp(화면 전체 글자 해석), _Info_Window.cpp(2부 정보 창), _Precheck.cpp(화면 전체 OCR 앞 사전 확인)
 // 커서 위치와 상관없이 감시 스레드가 몇 초마다 화면 전체를 한 번 OCR해서 부름
 export namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 내보내기 시작
 {
@@ -89,6 +89,9 @@ export namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 �
         [[nodiscard]] static bool IsOwnNameColor(const FrameImage& frame, const PixelRect& bounds) noexcept; // 글자가 연한 노란색(내 이름표)인지
         [[nodiscard]] static bool IsLoadingScreen(const FrameImage& frame) noexcept;                        // 로딩 화면인지 (아래쪽 검은 띠 + 진행 막대)
         [[nodiscard]] static bool IsLobbyScreen(const TextResult& text, int frameHeight);                   // 캐릭터 선택 화면인지 (아래쪽 버튼 글자 두 개 이상)
+        // 화면 전체 OCR을 할 만한지 가볍게 보기 (감시기가 평소 상태에서만 씀, 못 잡는 경우는 감시기의 느린 안전망이 맡음)
+        [[nodiscard]] static bool HasInfoPanel(const FrameImage& frame);                                    // 2부 정보 창이 열린 것 같은지 ("전투력" 제목 띠 색 · 모양, OCR 없음, 창 위치 상관없음)
+        [[nodiscard]] static bool IsLobbyShown(const FrameImage& frame, const TextRecognizer& text);        // 선택 화면 같은지 가운데 아래 "게임시작" 버튼 자리만 OCR로 봄 (못 읽으면 true)
 
     private:
         // 1부 정보 창 ("Lv." 줄 바로 위 이름)을 찾아 reading에 채움, 원정대 이름이면 true (안 맞으면 읽은 글자만 별칭 후보로)

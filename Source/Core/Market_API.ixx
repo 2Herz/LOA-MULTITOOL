@@ -19,6 +19,10 @@ export namespace LostArkMultiTool::Core
 
         virtual void SetAPIKey(std::string apiKey) = 0;
 
+        // 프로그램을 끝낼 때 한 번: 기다리던 요청을 바로 끝내고 이후 요청 · 재시도 · 다음 페이지도 막음 (되돌릴 수 없음, 어느 스레드에서 불러도 안전)
+        // 끊긴 요청은 RequestCanceledException → 부른 뒤에는 화면 갱신(Update) 없이 바로 탭을 Shutdown할 것 (결과를 꺼내면 오류로 안내될 수 있음)
+        virtual void CancelRequests() noexcept = 0;
+
         [[nodiscard]] virtual double GetPrice(std::string_view itemName, bool isShard, bool isBundle) = 0;
         [[nodiscard]] virtual std::vector<Models::CharacterInfo> GetRoster(std::string_view charName) = 0;
 

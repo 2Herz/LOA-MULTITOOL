@@ -85,7 +85,7 @@ namespace LostArkMultiTool::Views
         }
 
         Core::ServerConfigChecker* checker{ m_configChecker.get() };
-        m_configTask.Start([checker] { return checker->Fetch(); });
+        m_configTask.Start([checker, stopToken = m_shutdownSource.get_token()] { return checker->Fetch(stopToken); });
     }
 
     // 원격 설정을 받음 → 점검이면 종료 안내, 실행 직후면 주기 확인 시작 · 공지 · 첫 실행 키 입력
@@ -194,7 +194,7 @@ namespace LostArkMultiTool::Views
     {
         if (m_updateTask.IsRunning()) return;   // 이미 받는 중
         m_notifier->ShowMessage(std::wstring{ UPDATE_TITLE }, std::wstring{ AUTO_UPDATE_PROGRESS_TEXT }, Core::NoticeKind::NOTICE_INFO, nullptr);   // 진행 안내
-        m_updateTask.Start([package] { return Services::UpdateInstaller::DownloadAndVerify(package); });   // 블로킹 요청은 백그라운드 (값 복사)
+        m_updateTask.Start([package, stopToken = m_shutdownSource.get_token()] { return Services::UpdateInstaller::DownloadAndVerify(package, stopToken); });   // 블로킹 요청은 백그라운드 (값 복사)
     }
 
     // 받기 · 검증 결과 → 성공하면 설치 스크립트를 띄우고 종료, 실패하면 이유 + 다운로드 페이지 안내

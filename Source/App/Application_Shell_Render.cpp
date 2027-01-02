@@ -79,7 +79,7 @@ namespace LostArkMultiTool::Views
         constexpr float NO_FADE{ 0.0f };   // 페이드가 끝난 상태 (Application.cpp의 NO_FADE와 같은 값)
 
         // ===== 화면 틀 문구 =====
-        constexpr std::wstring_view LOGO_TITLE_TEXT{ L"LOA KIT" };                     // 로고 글자
+        constexpr std::wstring_view LOGO_TITLE_TEXT{ L"LOATOOL" };                     // 로고 글자
         constexpr std::wstring_view LOGO_ICON_TEXT{ L"L" };                            // 로고 아이콘 안 글자 (그림을 못 읽었을 때)
         constexpr std::wstring_view TOOL_SEARCH_EMPTY_TEXT{ L"검색 결과가 없어요" };     // 맞는 도구가 없을 때
         constexpr std::wstring_view STATUS_READY_FORMAT{ L"API 연결됨 · v{}" };          // API 키가 저장되어 있음 + 버전
@@ -224,7 +224,7 @@ namespace LostArkMultiTool::Views
         const float height{ renderer.GetHeight() };   // 창 높이
         renderer.FillRect(Core::RectF{ 0.0f, 0.0f, SIDEBAR_WIDTH, height }, Theme::SIDEBAR_BACK_COLOR);   // 메뉴 바탕
 
-        // ===== 로고 (프로그램 아이콘 + "LOA KIT") =====
+        // ===== 로고 (프로그램 아이콘 + "LOATOOL") =====
         const Core::RectF logoIcon{ LOGO_ICON_LEFT, LOGO_TOP, LOGO_ICON_LEFT + LOGO_ICON_SIZE, LOGO_TOP + LOGO_ICON_SIZE };   // 아이콘 영역
         if (m_logoImage) renderer.DrawImage(*m_logoImage, logoIcon, LOGO_ICON_OPACITY);   // 프로그램 아이콘
         else                                                                                 // 아이콘을 못 읽으면 글자 로고
@@ -233,7 +233,7 @@ namespace LostArkMultiTool::Views
             renderer.DrawString(LOGO_ICON_TEXT, logoIcon, Theme::ACCENT_TEXT_COLOR, LOGO_ICON_STYLE);   // 아이콘 안 글자
         }
         renderer.DrawString(LOGO_TITLE_TEXT, Core::RectF{ logoIcon.m_right + LOGO_TEXT_GAP, logoIcon.m_top, SIDEBAR_WIDTH, logoIcon.m_bottom },   // 로고 아이콘 오른쪽 자리
-            Theme::HEADER_TEXT_COLOR, LOGO_TITLE_STYLE);   // "LOA KIT"
+            Theme::HEADER_TEXT_COLOR, LOGO_TITLE_STYLE);   // "LOATOOL"
 
         // ===== 선택 표시 (청록으로 꽉 찬 바탕, m_indicatorPosition을 따라 미끄러지듯 이동, 검색으로 숨었으면 그리지 않음) =====
         const bool isActiveVisible{ std::ranges::find(m_visibleTools, m_activeIndex) != m_visibleTools.end() };   // 선택 도구가 목록에 있는지
