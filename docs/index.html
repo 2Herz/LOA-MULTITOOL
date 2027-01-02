@@ -71,6 +71,9 @@ article .how{margin-top:14px;padding:12px 14px;background:var(--panel);border-ra
 .shot{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in;align-self:start}
 .shot img{border:1px solid var(--line);border-radius:10px;width:100%}
 .shot span{display:block;text-align:left;color:var(--dim);font:14px/1.5 inherit;font-family:inherit;padding-top:8px}
+#overlay .all{margin-top:28px}
+.feats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 28px;margin-top:36px}
+.feats h4{margin:14px 0 6px;font-size:20px;line-height:1.3}.feats .tip{color:var(--dim);font-size:15px;margin-top:6px}
 dialog{max-width:min(1300px,96vw);padding:0;border:1px solid #34424e;border-radius:12px;background:var(--bg);color:var(--ink)}
 dialog::backdrop{background:#000c}
 dialog .scroll{overflow:auto;max-height:calc(92vh - 60px)}dialog img{min-width:900px;width:100%;max-width:none}
@@ -104,6 +107,7 @@ footer .in{display:flex;flex-wrap:wrap;gap:10px 32px;justify-content:space-betwe
 .hero .in,.two,.get .in,.faq{grid-template-columns:minmax(0,1fr)}.hero .win{width:100%}
 .tabs{grid-template-columns:minmax(0,1fr)}.menu{display:none}
 header .in{gap:8px}.logo span{display:none}header nav{margin-left:0}header nav a{padding:0 10px}
+.feats{grid-template-columns:minmax(0,1fr)}
 .ver li{grid-template-columns:72px minmax(0,1fr)}.ver li p{grid-column:1/-1}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
@@ -134,7 +138,7 @@ header .in{gap:8px}.logo span{display:none}header nav{margin-left:0}header nav a
 <li><h3>실행하고 키 넣기</h3><p><b>LOA-MULTITOOL.exe</b>를 실행해요. 입력 창이 뜨면 키를 붙여넣고 <b>[저장 및 시작]</b>을 눌러요.</p><p>모든 탭이 키 하나를 같이 써요.</p></li>
 <li><h3>원정대 불러오기</h3><p>귀속재료 · 낙원력 · 젬 탭에서 아무 캐릭터 이름이나 적고 <b>[원정대 동기화]</b>를 누르면 내 캐릭터가 모두 나와요.</p></li>
 <li><h3>트레이로 보내 두기</h3><p>창을 최소화하면 트레이에서 계속 돌아가요. 자동 갱신과 목표가 알림도 그대로 작동해요.</p><p>끝낼 때는 트레이 아이콘을 우클릭해서 종료해요.</p></li>
-<li><h3>게임 위에 띄우기</h3><p><b>Ctrl+Shift+O</b>로 오버레이를 켜요. 게임은 창 모드나 전체 창 모드여야 해요.</p><p>자리를 옮길 때는 <b>Ctrl+Shift+I</b>를 눌러요.</p></li>
+<li><h3>게임 위에 띄우기</h3><p><b>Ctrl+Shift+O</b>로 오버레이를 켜요. 게임은 창 모드나 전체 창 모드여야 해요.</p><p>자리를 옮길 때는 <b>Ctrl+Shift+I</b>를 눌러요. 띄울 수 있는 것은 <a href="#overlay">오버레이 기능</a>에서 볼 수 있어요.</p></li>
 </ol>
 <div class="two">
 <div><h3>알아 두면 편한 단축키</h3><dl class="keys">
@@ -245,17 +249,27 @@ const TABS=[
 ['para','낙원력','이번 주 누가 아직 안 했지?',['캐릭터별 낙원력을 주차마다 기록하고 전주와 비교해요.','아직 안 한 캐릭터와 마감까지 남은 시간이 보여요.','시즌별로 기록이 남아요.'],'표의 칸을 누르고 낙원력을 적으면 바로 저장돼요.'],
 ['front','프론티어','이번 주 원정대가 받을 보상은?',['캐릭터별 최고 단계를 적으면 주간 보상을 원정대 합계로 보여 줘요.','받은 보석을 합성하면 몇 레벨이 되는지 계산해요.','처음 완료할 때 받는 보상도 따로 더해 줘요.'],'최고 단계 칸에 0 ~ 15를 적고, 받을 재료를 장비나 장신구로 골라요.']]],
 ['게임 중',[
-['over','오버레이','게임 위에 뭘 띄울까?',['보스 체력과 남은 시간, 버프 남은 시간, 딜 지분, 현재 캐릭터, 낙원력 현황을 게임 위에 띄워요.','탭을 게임 위에서 작은 창으로 쓸 수도 있어요.','캡처나 방송에는 안 보이게 숨길 수 있어요.'],'[UI 구성]에서 띄울 것과 투명도를 고르고, [편집]을 눌러 자리를 옮겨요.']]]];
+['over','오버레이','게임 위에 뭘 띄울까?',['띄울 것을 하나씩 켜고 끄고, 투명도와 자리를 따로 정해요.','캡처나 방송에는 안 보이게 숨길 수 있어요.','게임이 맨 앞에 있을 때만 보여요.'],'[UI 구성]에서 띄울 것과 투명도를 고르고, [편집]을 눌러 자리를 옮겨요.']]]];
+// 오버레이 기능: [사진 이름, 이름, 설명, 알아 둘 점]
+const FEATS=[
+['boss','보스 체력','긴 체력 숫자를 억 단위와 남은 %로 바꿔서 게임 체력바 위에 보여 줘요. 바로 아래에는 공대 DPS, 처치까지 예상 시간, 광폭화까지 남은 시간이 나와요.','체력바 자리에 붙어 있어서 따로 옮기지 않아도 돼요.'],
+['buff','버프 타이머','암흑 수류탄, 아드로핀, 서포터의 초각성기 · 초각성 스킬 · 공격력 증가 · 아덴이 몇 초 남았는지 크게 보여 줘요.','3초 이하로 남으면 빨간색으로 바뀌어요.'],
+['damage','딜 지분','지금까지 깎인 보스 체력 중 내 몫이 몇 %인지, 몇 인분인지 계산해요. 투사 · 강투 · 잔혈 중 어디인지와 다음 단계까지 남은 차이도 나와요.','게임의 전투 분석기를 켜 둬야 해요. Ctrl+Shift+F6으로 켜고 꺼요.'],
+['character','현재 캐릭터','지금 접속한 캐릭터의 이름, 직업, 아이템 레벨을 알아보고 보여 줘요.','잘못 알아봤으면 Ctrl+Shift+I를 누르고 [변경]으로 골라요. 다음부터는 바로 알아봐요.'],
+['paradise','낙원력 주간 현황','이번 주에 낙원력을 기록한 캐릭터와 아직 안 한 캐릭터를 나눠서 보여 줘요.','낙원력 탭에 적은 기록을 그대로 써요.'],
+['mini','탭 미니 모드','LOATOOL 탭을 게임 위에 작은 창으로 띄워서 시세나 계산기를 바로 써요.','Ctrl+Shift+I를 누르고 [미니 탭]을 켜요. 화살표로 탭을 바꾸고 모서리를 끌어 크기를 조절해요.']];
 const $=i=>document.getElementById(i);
 $('menu').innerHTML=TABS.map(([g,a])=>`<b>${g}</b>`+a.map(t=>`<a href="#tab-${t[0]}">${t[1]}</a>`).join('')).join('');
 $('list').innerHTML=TABS.map(([g,a])=>`<section class="group"><h3>${g}</h3>`+a.map(([id,n,q,f,h])=>`<article id="tab-${id}"><button class="shot" data-id="${id}" data-n="${n}"><img src="shots/${id}.webp" width="1216" height="861" loading="lazy" alt="${n} 탭 화면"><span>눌러서 크게 보기</span></button><div><h4>${n}</h4><p class="q">${q}</p><ul>${f.map(x=>`<li>${x}</li>`).join('')}</ul><p class="how">${h}</p></div></article>`).join('')+'</section>').join('');
+$('list').insertAdjacentHTML('beforeend',`<section class="group" id="overlay"><h3>오버레이로 볼 수 있는 것</h3><button class="shot all" data-id="ov-all" data-n="오버레이 전체 모습"><img src="shots/ov-all.webp" width="1160" height="712" loading="lazy" alt="게임 화면 위에 보스 체력, 버프 타이머, 딜 지분, 현재 캐릭터, 낙원력 현황이 떠 있는 모습"><span>필요한 것만 골라 띄울 수 있어요. 게임 화면에 예시 값을 넣은 사진이에요.</span></button><div class="feats">${FEATS.map(([id,n,d,t])=>`<div><button class="shot" data-id="ov-${id}" data-n="${n}"><img src="shots/ov-${id}.webp" width="460" height="230" loading="lazy" alt="${n} 오버레이"></button><h4>${n}</h4><p>${d}</p><p class="tip">${t}</p></div>`).join('')}</div></section>`);
+$('menu').insertAdjacentHTML('beforeend','<a href="#overlay">오버레이 기능</a>');
 // 사진 크게 보기
-$('list').addEventListener('click',e=>{const b=e.target.closest('.shot');if(!b)return;$('zimg').src=`shots/${b.dataset.id}.webp`;$('zimg').alt=b.dataset.n+' 탭 화면';$('ztitle').textContent=b.dataset.n;$('zoom').showModal()});
+$('list').addEventListener('click',e=>{const b=e.target.closest('.shot');if(!b)return;$('zimg').src=`shots/${b.dataset.id}.webp`;$('zimg').alt=b.dataset.n;$('ztitle').textContent=b.dataset.n;$('zoom').showModal()});
 $('zoom').addEventListener('click',e=>{if(e.target===$('zoom'))$('zoom').close()});
 // 왼쪽 메뉴에서 지금 보는 탭 표시
 const links=[...$('menu').querySelectorAll('a')];
 const spy=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting)links.forEach(a=>a.classList.toggle('on',a.hash==='#'+e.target.id))},{rootMargin:'-20% 0px -70% 0px'});
-document.querySelectorAll('article').forEach(a=>spy.observe(a));
+document.querySelectorAll('article,#overlay').forEach(a=>spy.observe(a));
 // 업데이트 내역 검색 (지우면 처음 펼침 상태로)
 const vers=[...$('vers').querySelectorAll('details')],was=vers.map(d=>d.open);
 $('find').addEventListener('input',()=>{const q=$('find').value.trim().toLowerCase().replace(/^v(?=\d)/,'');let n=0;vers.forEach((d,i)=>{let k=0;for(const l of d.querySelectorAll('li')){const ok=l.textContent.toLowerCase().includes(q);l.hidden=!ok;l.style.display=ok?'':'none';k+=ok}d.hidden=!k;d.open=q?!!k:was[i];n+=k});$('none').hidden=!!n});
