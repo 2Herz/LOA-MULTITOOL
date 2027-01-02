@@ -19,36 +19,21 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr float BAR_HEIGHT{ 8.0f };                 // 남은 비율 막대 두께
         constexpr float BAR_BOTTOM_GAP{ 4.0f };             // 막대 아래 여백
         constexpr float EXACT_ROW_HEIGHT{ 17.0f };          // 현재 / 최대 체력 (1의 자리까지) 줄
-        constexpr float STAT_ROW_HEIGHT{ 23.0f };           // DPS · 처치 예상 · 남은 시간 줄
-        constexpr float STAT_FONT_SIZE{ 16.0f };            // 그 줄 값 글자 크기
         constexpr float EMPTY_HEIGHT{ 24.0f };              // 보스가 없을 때 내용 높이 (안내 한 줄)
         constexpr float EMPTY_FONT_SIZE{ 14.0f };           // 안내 글자 크기
         constexpr float DETAIL_FONT_SIZE{ 12.0f };          // 현재 / 최대 글자 크기
-        constexpr float CARD_HEIGHT{ HERO_ROW_HEIGHT + BAR_TOP_GAP + BAR_HEIGHT + BAR_BOTTOM_GAP + EXACT_ROW_HEIGHT + STAT_ROW_HEIGHT };   // 카드 내용 높이 (88)
-        constexpr float DEFAULT_HEIGHT{ OverlayPanel::FRAME_HEIGHT + CARD_HEIGHT };   // 기본 세로 (126)
-        constexpr std::size_t MIN_HISTORY_COUNT{ 2 };       // 깎이는 속도를 낼 최소 기록 수
+        constexpr float CARD_HEIGHT{ HERO_ROW_HEIGHT + BAR_TOP_GAP + BAR_HEIGHT + BAR_BOTTOM_GAP + EXACT_ROW_HEIGHT };   // 카드 내용 높이 (65)
+        constexpr float DEFAULT_HEIGHT{ OverlayPanel::FRAME_HEIGHT + CARD_HEIGHT };   // 기본 세로 (103)
         constexpr double REFRESH_SECONDS{ 0.25 };           // 체력 다시 받는 간격
-        constexpr double HISTORY_SECONDS{ 10.0 };           // 깎이는 속도를 볼 기간 (최근 10초)
-        constexpr double MIN_RATE_SECONDS{ 2.0 };           // 이보다 짧은 기록으로는 속도를 내지 않음
         constexpr double PERCENT_SCALE{ 100.0 };            // 비율 → %
         constexpr std::int64_t TEN_THOUSAND{ 10'000 };      // 만
         constexpr std::int64_t HUNDRED_MILLION{ 100'000'000 };          // 억
         constexpr std::int64_t TRILLION{ 1'000'000'000'000 };           // 조
-        constexpr int SECONDS_PER_MINUTE{ 60 };             // 초 → 분
         constexpr int WHOLE_DECIMALS{ 0 };                  // 정수
         constexpr std::wstring_view TITLE_TEXT{ L"보스 체력" };                          // 제목
         constexpr std::wstring_view LINES_TITLE_FORMAT{ L"보스 체력 · ×{}줄" };           // 줄 수가 있을 때 제목
         constexpr std::wstring_view HEALTH_FORMAT{ L"{} / {}" };                        // 현재 / 최대
         constexpr std::wstring_view PERCENT_FORMAT{ L"{:.2f}%" };                       // 남은 비율
-        constexpr std::wstring_view DPS_FORMAT{ L"공대 DPS {}/초 · 처치 예상 {}:{:02}" };   // 깎이는 속도 · 이 속도로 처치까지 걸릴 시간
-        constexpr std::wstring_view TIME_LEFT_FORMAT{ L" · {} {}:{:02}" };               // 화면에서 읽은 남은 시간
-        constexpr std::wstring_view ENRAGE_LABEL{ L"광폭" };                             // 레이드 광폭화까지
-        constexpr std::wstring_view LIMIT_LABEL{ L"남은" };                              // 가디언 토벌 제한 시간
-        constexpr std::wstring_view DPS_LABEL{ L"공대 DPS" };                            // 카드 아래 줄 이름: 깎이는 속도
-        constexpr std::wstring_view KILL_LABEL{ L"처치 예상" };                          // 카드 아래 줄 이름: 이 속도로 처치까지
-        constexpr std::wstring_view DPS_VALUE_FORMAT{ L"{}/초" };                        // "4.12억/초"
-        constexpr std::wstring_view CLOCK_FORMAT{ L"{}:{:02}" };                         // "12:30"
-        constexpr std::wstring_view DPS_WAITING_TEXT{ L"계산 중..." };                   // 기록이 모자람
         constexpr std::wstring_view EMPTY_TEXT{ L"보스 체력바가 보이면 여기에 표시돼요" };   // 조작 모드에서 보스가 없을 때
         constexpr std::wstring_view UNIT_FORMAT{ L"{}{}" };                              // "831억" (쉼표 없이 네 자리씩)
         constexpr std::wstring_view UNIT_SPACE{ L" " };                                  // 단위 사이
@@ -63,8 +48,6 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr float STEP_OVERLAP{ 0.5f };                // 칠한 조각 사이 틈이 보이지 않게 겹칠 폭 (DIP)
         constexpr float COLOR_SCALE{ 255.0f };               // 0 ~ 255 → 0 ~ 1
         constexpr float MIN_ANCHOR_FONT{ 11.0f };            // 글자 크기 하한
-        constexpr float DPS_FONT_RATIO{ 0.8f };              // 아래 DPS 글자 크기 비율
-        constexpr float DPS_OFFSET_RATIO{ 1.9f };            // 아래 DPS 줄 위치 (숫자 높이 배수만큼 아래, 막대 아래)
         constexpr float MEASURE_WIDTH{ 2000.0f };            // 글자 폭 잴 때 최대 폭
         constexpr float ANCHOR_HALF{ 0.5f };                 // 절반
         constexpr float ANCHOR_SIDES{ 2.0f };                // 양쪽
@@ -96,11 +79,6 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr Core::TextStyle DETAIL_STYLE{ DETAIL_FONT_SIZE };                                                          // 현재 / 최대
         constexpr Core::TextStyle EMPTY_STYLE{ EMPTY_FONT_SIZE };                                                            // 보스 없음 안내
 
-        // 초 → "12:30"
-        [[nodiscard]] std::wstring FormatClock(int seconds)
-        {
-            return std::format(CLOCK_FORMAT, seconds / SECONDS_PER_MINUTE, seconds % SECONDS_PER_MINUTE);   // 분:초
-        }
     }
 
     void BossPanel::DrawBarReplica(Core::Renderer& renderer, const Vision::BossHealthReading& reading) const
@@ -206,14 +184,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         m_refreshElapsed = 0.0;                                                              // 초기화
         m_hasSample = true;                                                                  // 받음
         const std::optional<Vision::BossHealthSample> sample = m_provider ? m_provider() : std::nullopt;   // 체력
-        const bool isNewBoss = !sample || !m_sample || sample->m_reading.m_maximum != m_sample->m_reading.m_maximum;   // 다른 보스 · 관문
-        if (isNewBoss) m_history.clear();                                                    // 기록 새로
         m_sample = sample;                                                                   // 기록
-        if (!sample) return;                                                                 // 보스 없음
-        if (m_history.empty() || m_history.back().m_time != sample->m_capturedAt)            // 새로 읽은 값만
-            m_history.push_back(HistoryPoint{ sample->m_capturedAt, sample->m_reading.m_current });
-        while (!m_history.empty() && std::chrono::duration<double>(sample->m_capturedAt - m_history.front().m_time).count() > HISTORY_SECONDS)
-            m_history.pop_front();                                                           // 오래된 기록 버림
     }
 
     void BossPanel::SetPixelScale(float dipPerPixel) noexcept
@@ -256,45 +227,11 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         const float textLeft = centerX - (mainWidth + percentWidth) * ANCHOR_HALF;           // 두 조각을 합쳐 가운데
         DrawGameText(renderer, label, Core::RectF{ textLeft, labelRect.m_top, textLeft + mainWidth + ANCHOR_PADDING_X, labelRect.m_bottom }, leftStyle);   // 현재 / 최대 (흰 글자 + 검은 테두리)
         DrawGameText(renderer, percent, Core::RectF{ textLeft + mainWidth, labelRect.m_top, textLeft + mainWidth + percentWidth + ANCHOR_PADDING_X, labelRect.m_bottom }, leftStyle, PERCENT_TEXT_COLOR);   // 남은 % (노란 글자)
-
-        if (const auto dps = GetDamagePerSecond())                                           // 공대 DPS
-        {
-            const std::wstring dpsText = FormatDamageLine(*dps);                            // DPS · 처치 예상 · 남은 시간
-            const Core::TextStyle dpsStyle{ std::max(MIN_ANCHOR_FONT, height * DPS_FONT_RATIO), Core::FontWeight::BOLD, Core::TextAlign::CENTER };   // 작은 글자
-            const float dpsWidth = renderer.MeasureString(dpsText, dpsStyle, MEASURE_WIDTH).m_width + ANCHOR_PADDING_X * ANCHOR_SIDES;   // 폭
-            const float dpsTop = native.m_top + height * DPS_OFFSET_RATIO;                   // 막대 아래
-            const Core::RectF dpsRect{ centerX - dpsWidth * ANCHOR_HALF, dpsTop, centerX + dpsWidth * ANCHOR_HALF, dpsTop + height + ANCHOR_PADDING_Y * ANCHOR_SIDES };   // 자리
-            DrawGameText(renderer, dpsText, dpsRect, dpsStyle);                              // DPS · 남은 시간 (바탕 없이 게임 글자 모양)
-        }
-    }
-
-    std::wstring BossPanel::FormatDamageLine(double damagePerSecond) const
-    {
-        const Vision::BossHealthSample& sample = *m_sample;                                  // 마지막 값
-        const int killSeconds = static_cast<int>(static_cast<double>(sample.m_reading.m_current) / damagePerSecond);   // 이 속도로 처치까지
-        std::wstring line = std::format(DPS_FORMAT, FormatKoreanNumber(static_cast<std::int64_t>(damagePerSecond)), killSeconds / SECONDS_PER_MINUTE, killSeconds % SECONDS_PER_MINUTE);
-        if (sample.m_timeLeft)                                                               // 화면 타이머 · 광폭화 표
-        {
-            const double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - sample.m_capturedAt).count();   // 읽은 뒤 지난 시간
-            const int left = static_cast<int>(std::max(0.0, *sample.m_timeLeft - elapsed));  // 지금 남은 초
-            line += std::format(TIME_LEFT_FORMAT, sample.m_isEnrage ? ENRAGE_LABEL : LIMIT_LABEL, left / SECONDS_PER_MINUTE, left % SECONDS_PER_MINUTE);
-        }
-        return line;                                                                         // "공대 DPS 4170만/초 · 처치 예상 12:30 · 광폭 17:54"
     }
 
     bool BossPanel::IsContentAvailable() const noexcept
     {
         return m_sample.has_value();   // 보스 체력바가 보일 때만
-    }
-
-    std::optional<double> BossPanel::GetDamagePerSecond() const
-    {
-        if (m_history.size() < MIN_HISTORY_COUNT) return std::nullopt;                               // 기록 두 개 이상
-        const double seconds = std::chrono::duration<double>(m_history.back().m_time - m_history.front().m_time).count();   // 기간
-        if (seconds < MIN_RATE_SECONDS) return std::nullopt;                                 // 너무 짧음
-        const double damage = static_cast<double>(m_history.front().m_current - m_history.back().m_current);   // 깎인 체력
-        if (damage <= 0.0) return std::nullopt;                                              // 안 깎임 (무적 · 회복)
-        return damage / seconds;                                                             // 초당
     }
 
     std::wstring BossPanel::GetTitleText() const
@@ -333,28 +270,5 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         const Core::RectF exact{ content.m_left, exactTop, content.m_right, exactTop + EXACT_ROW_HEIGHT };   // 줄
         const std::wstring exactText = std::format(HEALTH_FORMAT, FormatKoreanNumber(reading.m_current), FormatKoreanNumber(reading.m_maximum));   // "831억 1912만 458 / 1662억 ..."
         renderer.DrawString(exactText, exact, Theme::MUTED_TEXT_COLOR, FitStyle(renderer, exactText, DETAIL_STYLE, exact.GetWidth()));   // 현재 / 최대
-
-        // 아래 줄: 공대 DPS (왼쪽) · 처치 예상 (가운데) · 광폭 / 토벌 남은 시간 (오른쪽)
-        constexpr float DPS_END_RATIO{ 0.42f };                                              // DPS 칸 오른쪽 끝 (가장 긴 "9999.99억/초"가 들어가는 너비)
-        constexpr float KILL_END_RATIO{ 0.72f };                                             // 처치 예상 칸 오른쪽 끝
-        const float width = content.GetWidth();                                              // 전체 너비
-        const Core::RectF stat{ content.m_left, exact.m_bottom, content.m_right, exact.m_bottom + STAT_ROW_HEIGHT };   // 줄
-        const Core::RectF dpsRect{ stat.m_left, stat.m_top, stat.m_left + width * DPS_END_RATIO, stat.m_bottom };      // DPS 칸
-        if (const auto dps = GetDamagePerSecond())                                           // 깎이는 속도
-        {
-            const int killSeconds = static_cast<int>(static_cast<double>(reading.m_current) / *dps);   // 이 속도로 처치까지
-            DrawLabelValue(renderer, dpsRect, DPS_LABEL, std::format(DPS_VALUE_FORMAT, FormatShortHealth(static_cast<std::int64_t>(*dps))),   // "4.12억/초"
-                STAT_FONT_SIZE, Theme::TEXT_COLOR, Core::TextAlign::LEADING);                // 공대 DPS
-            DrawLabelValue(renderer, Core::RectF{ dpsRect.m_right, stat.m_top, stat.m_left + width * KILL_END_RATIO, stat.m_bottom }, KILL_LABEL,   // DPS 칸 오른쪽 가운데 칸
-                FormatClock(killSeconds), STAT_FONT_SIZE, Theme::TEXT_COLOR, Core::TextAlign::CENTER);   // 처치 예상
-        }
-        else DrawLabelValue(renderer, dpsRect, DPS_LABEL, DPS_WAITING_TEXT, STAT_FONT_SIZE, Theme::MUTED_TEXT_COLOR, Core::TextAlign::LEADING);   // 기록이 모자람
-        if (m_sample->m_timeLeft)                                                            // 화면 타이머 · 광폭화 표
-        {
-            const double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - m_sample->m_capturedAt).count();   // 읽은 뒤 지난 시간
-            const int left = static_cast<int>(std::max(0.0, *m_sample->m_timeLeft - elapsed));   // 지금 남은 초
-            DrawLabelValue(renderer, Core::RectF{ stat.m_left + width * KILL_END_RATIO, stat.m_top, stat.m_right, stat.m_bottom },   // 맨 오른쪽 칸
-                m_sample->m_isEnrage ? ENRAGE_LABEL : LIMIT_LABEL, FormatClock(left), STAT_FONT_SIZE, Theme::ACCENT_COLOR, Core::TextAlign::TRAILING);   // 광폭 · 토벌 남은 시간
-        }
     }
 }

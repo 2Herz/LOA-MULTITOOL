@@ -4,7 +4,7 @@ import std;  // 표준 라이브러리 모듈 가져오기
 import LostArkMultiTool.Core.AppLogger;  // 감시가 끊긴 원인 기록 가져오기
 import LostArkMultiTool.Core.TextEncoding;  // 이름 UTF-8 바꾸기 가져오기
 import LostArkMultiTool.Vision.BossHealthDetector;  // 보스 체력바 인식기 가져오기
-import LostArkMultiTool.Vision.BossTimerDetector;  // 보스 남은 시간 인식기 가져오기
+import LostArkMultiTool.Vision.BossTimerDetector;  // 보스 이름 · 인원 인식기 가져오기
 import LostArkMultiTool.Vision.BuffDetector;  // 버프 타이머 인식기 가져오기
 import LostArkMultiTool.Vision.CharacterDetector;  // 현재 캐릭터 인식기 가져오기
 import LostArkMultiTool.Vision.FrameImage;  // 캡처 프레임 가져오기
@@ -31,9 +31,7 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         constexpr std::chrono::milliseconds LOBBY_CHECK_INTERVAL{ 6000 };     // 평소 상태의 선택 화면 버튼 확인 간격 (예전 화면 전체 OCR 간격과 같음)
         constexpr std::chrono::milliseconds BOSS_SCAN_INTERVAL{ 500 };        // 보스 체력 읽기 간격 (작은 영역 · 흑백이라 가벼움)
         constexpr std::chrono::milliseconds BOSS_KEEP_DURATION{ 3000 };       // 보스를 못 읽어도 이 시간까지는 마지막 값 유지 (잠깐 가려짐 · 오인식)
-        constexpr std::chrono::milliseconds BOSS_TIMER_INTERVAL{ 1000 };      // 광폭화 · 토벌 타이머 읽기 간격 (1초마다 바뀜)
-        constexpr std::chrono::milliseconds BOSS_TIMER_KEEP{ 5000 };          // 타이머를 못 읽어도 이 시간까지는 마지막 값에서 줄여 씀
-        constexpr std::chrono::milliseconds BOSS_NAME_INTERVAL{ 3000 };       // 타이머가 안 보일 때 보스 이름(광폭화 표) 다시 읽는 간격
+        constexpr std::chrono::milliseconds BOSS_NAME_INTERVAL{ 3000 };       // 인원을 모를 때 보스 이름 다시 읽는 간격
         constexpr std::chrono::milliseconds COMBAT_SCAN_INTERVAL{ 1000 };     // 전투 분석기 읽기 간격 (게임도 1초마다 갱신)
         constexpr std::chrono::milliseconds COMBAT_KEEP_DURATION{ 5000 };     // 전투 분석기를 못 읽어도 이 시간까지는 마지막 값 유지
         constexpr std::chrono::milliseconds BUFF_SCAN_INTERVAL{ 250 };        // 버프 · 디버프 읽기 간격 (픽셀 계산만이라 가벼움, 남은 시간이 1초씩 줄어서 자주)
@@ -502,13 +500,7 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         std::optional<CombatReading> m_lastCombatReading;                                                    // 마지막으로 읽은 전투 분석기
         std::optional<PixelRect> m_combatStrip;                                                              // 전투 분석기 머리글 · 값 띠 (찾으면 다음부터 그 띠만 읽음)
         std::chrono::steady_clock::time_point m_lastBossSeen{ std::chrono::steady_clock::now() };            // 마지막으로 체력바를 읽은 시각
-        std::chrono::steady_clock::time_point m_nextTimerScan{ std::chrono::steady_clock::now() };           // 다음 타이머 읽기 시각
-        std::chrono::steady_clock::time_point m_nextNameScan{ std::chrono::steady_clock::now() };            // 다음 보스 이름 읽기 시각
-        std::optional<BossTimerReading> m_lastTimer;                                                         // 마지막으로 읽은 화면 타이머
-        std::chrono::steady_clock::time_point m_lastTimerAt{ std::chrono::steady_clock::now() };             // 그 시각
         std::optional<std::int64_t> m_fightMaximum;                                                          // 지금 싸우는 보스의 최대 체력 (바뀌면 새 전투)
-        std::chrono::steady_clock::time_point m_fightStart{ std::chrono::steady_clock::now() };              // 그 보스를 처음 본 시각 (표로 광폭화 남은 시간 계산)
-        std::optional<int> m_enrageFromName;                                                                 // 보스 이름으로 찾은 광폭화 시간 (초)
         std::optional<int> m_raidSize;                                                                       // 지금 콘텐츠 인원 (4 · 8)
         std::chrono::steady_clock::time_point m_nextRaidScan{ std::chrono::steady_clock::now() };            // 다음 인원 확인 시각
         std::uint64_t m_previewVersion{};                                                                    // 미리 보기 그림 버전
@@ -606,7 +598,7 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         m_diagnostics.m_preview = std::move(preview);                  // 교체
     }
 
-    void ScreenWatcher::ScanBoss(WatchState& state, const FrameImage& frame, std::chrono::steady_clock::time_point steadyNow)   // 보스 체력 · 남은 시간 · 인원 읽기
+    void ScreenWatcher::ScanBoss(WatchState& state, const FrameImage& frame, std::chrono::steady_clock::time_point steadyNow)   // 보스 체력 · 인원 읽기
     {
         state.m_nextBossScan = steadyNow + BOSS_SCAN_INTERVAL;                 // 다음 시각
         const bool isSameBoss = state.m_bossChange.IsSame(frame, BossHealthDetector::GetBarArea(frame.GetWidth(), frame.GetHeight()));   // 지난번과 같은 화면
@@ -619,22 +611,8 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
                 if (state.m_fightMaximum != confirmed->m_maximum)              // 새 보스 · 관문
                 {
                     state.m_fightMaximum = confirmed->m_maximum;               // 기록
-                    state.m_fightStart = steadyNow;                            // 전투 시작
-                    state.m_enrageFromName.reset();                            // 이름 표 다시
-                    state.m_nextNameScan = steadyNow;
                     state.m_raidSize.reset();                                  // 인원 다시
                     state.m_nextRaidScan = steadyNow;
-                }
-                if (steadyNow >= state.m_nextTimerScan)                        // 화면 타이머 (1초마다)
-                {
-                    state.m_nextTimerScan = steadyNow + BOSS_TIMER_INTERVAL;
-                    if (const auto timer = BossTimerDetector::Detect(frame, state.m_text)) { state.m_lastTimer = timer; state.m_lastTimerAt = steadyNow; }   // 읽음
-                }
-                const bool isTimerFresh = state.m_lastTimer && steadyNow - state.m_lastTimerAt <= BOSS_TIMER_KEEP;   // 최근에 읽은 타이머
-                if (!isTimerFresh && !state.m_enrageFromName && confirmed->m_textBounds && steadyNow >= state.m_nextNameScan)   // 타이머가 안 보임 → 보스 이름으로 표 찾기
-                {
-                    state.m_nextNameScan = steadyNow + BOSS_NAME_INTERVAL;
-                    state.m_enrageFromName = BossTimerDetector::ReadEnrageFromName(frame, state.m_text, *confirmed->m_textBounds);
                 }
                 if (!state.m_raidSize && steadyNow >= state.m_nextRaidScan)            // 인원 (가디언 토벌 · 보스 이름, 알 때까지 가끔)
                 {
@@ -643,16 +621,6 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
                 }
                 BossHealthSample sample{ *confirmed, steadyNow };      // 기록할 값
                 sample.m_raidSize = state.m_raidSize;                          // 인원
-                if (isTimerFresh)                                      // 화면 타이머에서 지난 시간만큼 줄임
-                {
-                    sample.m_timeLeft = std::max(0.0, state.m_lastTimer->m_seconds - std::chrono::duration<double>(steadyNow - state.m_lastTimerAt).count());
-                    sample.m_isEnrage = state.m_lastTimer->m_isEnrage;
-                }
-                else if (state.m_enrageFromName)                               // 표의 광폭화 시간 - 싸운 시간
-                {
-                    sample.m_timeLeft = std::max(0.0, *state.m_enrageFromName - std::chrono::duration<double>(steadyNow - state.m_fightStart).count());
-                    sample.m_isEnrage = true;
-                }
                 const std::scoped_lock lock{ m_mutex };                // 보호
                 m_bossHealth = std::move(sample);                      // 기록
             }

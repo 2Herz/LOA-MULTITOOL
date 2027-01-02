@@ -43,7 +43,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         };
         const std::array<ElementSpec, OverlaySetupView::ELEMENT_COUNT> ELEMENT_SPECS{ {
             { CharacterPanel::PANEL_ID, L"현재 캐릭터", L"이름 · 직업 · 아이템 레벨 · 알아본 방법 (조작 모드에서 [변경]) · 기본: 왼쪽 위" },
-            { BossPanel::PANEL_ID, L"보스 체력 표시", L"보스 체력바의 숫자 자리 (체력바에 붙어 있어요) · 조 · 억 · 만 · 남은 %, 막대 아래 공대 DPS · 남은 시간" },
+            { BossPanel::PANEL_ID, L"보스 체력 표시", L"보스 체력바의 숫자 자리 (체력바에 붙어 있어요) · 조 · 억 · 만 · 남은 %" },
             { DamagePanel::PANEL_ID, L"딜 지분", L"깎인 체력 중 내 피해량 비율 · 인분 · 다음 단계까지 차이 · 기본: 오른쪽 아래" },   // 딜 지분 패널
             { BuffPanel::PANEL_ID, L"버프 타이머", L"받는 버프의 남은 시간 · 기본: 아래 가운데" },   // 버프 타이머 패널
             { ParadisePanel::PANEL_ID, L"낙원력 주간 현황", L"이번 주차 캐릭터별 낙원력 (미기록 강조) · 기본: 오른쪽 위" },
