@@ -32,7 +32,6 @@ export namespace LostArkMultiTool::Core
 	public:
 		APIRequestException(int statusCode, const std::string& message);
 
-		[[nodiscard]] int GetStatusCode() const noexcept;
 		[[nodiscard]] bool IsServerError() const noexcept;	//	5xx (서버 쪽 일시적 오류)
 
 	private:

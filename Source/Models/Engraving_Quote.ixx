@@ -16,8 +16,6 @@ export namespace LostArkMultiTool::Models
         [[nodiscard]] double GetYesterdayAvgPrice() const noexcept;   // 전일 평균가 (0 = 거래 없음)
         [[nodiscard]] double GetRecentPrice() const noexcept;         // 최근 거래가 (0 = 거래 없음)
 
-        // 직전 갱신 때의 현재 최저가 (등락 기준, 처음 조회했으면 nullopt)
-        [[nodiscard]] const std::optional<double>& GetPreviousMinPrice() const noexcept;
         void SetPreviousMinPrice(std::optional<double> previousMinPrice) noexcept;
 
         // 등락폭 = 현재 최저가 − 직전 갱신 최저가 (둘 중 하나라도 없으면 nullopt)

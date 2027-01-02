@@ -8,6 +8,11 @@ import std;  // 표준 라이브러리 모듈 가져오기
 // 게임 프로세스와는 아무 관계없이, 윈도우 화면 캡처 API가 넘긴 픽셀만 다룸
 export namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 내보내기 시작
 {
+    // BGRA 픽셀 한 개 안의 색 위치 (FrameImage 픽셀을 직접 읽는 검출기들이 함께 씀)
+    inline constexpr int CHANNEL_BLUE{ 0 };    // 파랑
+    inline constexpr int CHANNEL_GREEN{ 1 };   // 초록
+    inline constexpr int CHANNEL_RED{ 2 };     // 빨강
+
     // 픽셀 단위 사각형 (왼쪽 위 기준)
     struct PixelRect
     {
@@ -52,7 +57,6 @@ export namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 �
         [[nodiscard]] GrayImage Threshold(std::uint8_t level) const;            // 이진화 (level 이상 = 255, 미만 = 0)
         [[nodiscard]] GrayImage Invert() const;                                 // 밝기 뒤집기 (255 - 값)
         [[nodiscard]] std::uint8_t GetOtsuLevel() const noexcept;               // 오츠 방식 자동 이진화 기준값
-        [[nodiscard]] std::optional<PixelRect> FindInkBounds() const noexcept;  // 0이 아닌 픽셀을 모두 감싸는 사각형 (없으면 nullopt)
 
     private:
         int m_width{};                       // 가로 크기

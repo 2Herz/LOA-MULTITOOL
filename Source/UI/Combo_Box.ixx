@@ -15,10 +15,7 @@ export namespace LostArkMultiTool::Views::UI
         ComboBox();
 
         void SetOnCard(bool isOnCard) noexcept;   // 카드 안이면 true (기본, 어두운 바탕), 카드 밖 입력 줄이면 false (카드색 바탕)
-        void SetItems(std::vector<std::wstring> items);   // 선택은 해제됨 (항목 글자색도 기본색으로)
-        // 항목마다 글자색 (items와 같은 순서, nullopt · 모자란 항목은 기본색) → SetItems 뒤에 호출
-        void SetItemColors(std::vector<std::optional<Core::Color>> itemColors);
-        [[nodiscard]] std::size_t GetItemCount() const noexcept;
+        void SetItems(std::vector<std::wstring> items);   // 선택은 해제됨
 
         void SetSelectedIndex(std::optional<std::size_t> index);   // 코드에서 바꿈 (알림 없음, 범위를 벗어나면 선택 해제)
         [[nodiscard]] std::optional<std::size_t> GetSelectedIndex() const noexcept;
@@ -54,10 +51,7 @@ export namespace LostArkMultiTool::Views::UI
         [[nodiscard]] std::optional<std::size_t> FindItemAt(float x, float y) const noexcept;
         void RenderArrow(Core::Renderer& renderer, const Core::Color& color) const;
 
-        [[nodiscard]] std::optional<Core::Color> GetItemColor(std::size_t index) const noexcept;   // 경계 검사 포함
-
         std::vector<std::wstring> m_items;
-        std::vector<std::optional<Core::Color>> m_itemColors;
         std::optional<std::size_t> m_selectedIndex;
         std::optional<std::size_t> m_highlightIndex;   // 펼친 목록에서 마우스 · 방향키로 가리키는 항목
         std::size_t m_scrollIndex{};                   // 펼친 목록 맨 위에 보이는 항목

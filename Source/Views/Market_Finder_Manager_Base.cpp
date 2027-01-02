@@ -14,6 +14,7 @@ import LostArkMultiTool.Models.RateLimitState;       // 남은 호출 수
 import LostArkMultiTool.Views.FinderManagerBase;     // 검색기 매니저 공통 바탕
 import LostArkMultiTool.Views.FinderViewBase;        // 검색기 화면 공통 바탕
 import LostArkMultiTool.Views.MarketFinderViewBase;  // 갱신 버튼 · 자동 갱신 체크가 있는 화면 바탕
+import LostArkMultiTool.Views.ViewCommon;            // 알림 제목 (탭 공용)
 
 namespace LostArkMultiTool::Views
 {
@@ -21,7 +22,6 @@ namespace LostArkMultiTool::Views
     {
         // ===== 문구 (젬 · 유각 · 강화책 공통) =====
         constexpr std::wstring_view BACKGROUND_STATUS_FORMAT{ L"{}: {}분마다 시세를 자동으로 갱신해요." };   // 트레이 안내 ("유각: 5분마다 …")
-        constexpr std::wstring_view NOTICE_TITLE{ L"알림" };
         constexpr std::wstring_view RATE_SHORTAGE_FORMAT{ L"남은 호출이 부족해서 이번 시세 갱신은 건너뛰었어요.\n{} 이후 다시 시도해 주세요." };
     }
 
@@ -116,7 +116,7 @@ namespace LostArkMultiTool::Views
         {
             if (!isAuto)
             {
-                m_context->m_notifier.ShowMessage(std::wstring{ NOTICE_TITLE },
+                m_context->m_notifier.ShowMessage(std::wstring{ ViewCommon::NOTICE_TITLE },
                     std::format(RATE_SHORTAGE_FORMAT, Core::LocalTime::FormatClock(rate.GetResetAtLocal().value_or(now))), Core::NoticeKind::NOTICE_INFO, nullptr);
             }
             return;
@@ -153,11 +153,13 @@ namespace LostArkMultiTool::Views
         const bool isAuto{ m_isRunningAuto };
         std::optional<std::wstring> keyError;   // API 키 오류 메시지 (조회가 끝난 뒤 안내)
         bool isApplied{};                      // 시세를 정상으로 받았는지
+        bool isAlarmSaved{ true };             // 목표가 알림 상태를 저장했는지 (바뀐 게 없어도 true)
 
         try
         {
             ApplyQuotes(m_refreshTask.TakeResult());   // 백그라운드에서 난 예외는 여기서 다시 던져짐
-            m_lastAutoError.reset();
+            isAlarmSaved = ApplyAlarms(isAuto);        // 목표가 알림 판정 (저장 실패는 시세 갱신 실패와 따로 안내)
+            if (isAlarmSaved) m_lastAutoError.reset();   // 완전히 성공했을 때만 오류 기록 초기화 (같은 저장 오류를 반복해서 알리지 않게)
             OnQuotesApplied();                         // 반영 직후 할 일 (유각: 일별 최저가 기록)
             isApplied = true;
         }
@@ -174,7 +176,7 @@ namespace LostArkMultiTool::Views
         }
 
         RefreshQuotes(isApplied);   // 표 · 상태 다시 채우기 (실패해도 이전 시세 · 상태 글자를 되돌림)
-        if (isApplied && !isAuto) m_context->m_notifier.ShowToast(std::wstring{ m_texts.m_refreshDoneText }, Core::NoticeKind::NOTICE_SUCCESS);   // 완료 토스트
+        if (isApplied && isAlarmSaved && !isAuto) m_context->m_notifier.ShowToast(std::wstring{ m_texts.m_refreshDoneText }, Core::NoticeKind::NOTICE_SUCCESS);   // 완료 토스트
 
         // 조회가 끝난 뒤에 키 재입력 안내
         if (keyError.has_value()) Core::AskAPIKeyAgain(*m_context, *keyError);

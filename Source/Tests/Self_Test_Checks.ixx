@@ -125,6 +125,13 @@ export namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페
     void CheckPaintNeeded(Reporter& reporter);   // 오버레이를 그려야 하는지 · 낙원력 패널 요약 값
     void CheckHTTPClient(Reporter& reporter);   // 취소 · 압축 · 시간 초과 (127.0.0.1만)
 
+    // ===== 거래소 목표가 알림 (Self_Test_Alarm.cpp) =====
+    void CheckMarketAlarmRules(Reporter& reporter);   // 도달 · 다시 알림 · 정수 골드
+    void CheckMarketAlarmBook(Reporter& reporter);   // 탭 · 등급 구분 · 저장 실패 되돌림
+    void CheckMarketAlarmStore(Reporter& reporter);   // 저장 왕복 · 깨진 파일 (임시 폴더)
+    void CheckAlarmCardLayout(Reporter& reporter);   // 알림 카드 배치 · 글자
+    void CheckCappedDigits(Reporter& reporter);   // 숫자 글자 읽기
+
     // ===== 가디언 프론티어 보상 (Self_Test_Frontier.cpp) =====
     void CheckFrontierTables(Reporter& reporter);   // 보상표 = 가이드 문서
     void CheckFrontierCalculator(Reporter& reporter);   // 주간 · 최초 완료 합계

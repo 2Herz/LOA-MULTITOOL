@@ -110,6 +110,11 @@ namespace LostArkMultiTool::Core::SelfTest
             CheckSingleInstance(reporter);                       // 중복 실행 막기
             CheckPaintNeeded(reporter);                          // 오버레이 바뀔 때만 그리기
             CheckHTTPClient(reporter);                           // 통신 취소 · 압축 · 시간 초과
+            CheckMarketAlarmRules(reporter);                     // 거래소 목표가 알림 규칙
+            CheckMarketAlarmBook(reporter);                      // 알림장 · 저장 실패
+            CheckMarketAlarmStore(reporter);                     // 알림 저장 파일 (임시 폴더)
+            CheckAlarmCardLayout(reporter);                      // 알림 카드 배치
+            CheckCappedDigits(reporter);                         // 숫자 글자 읽기
             CheckMovedTabLayouts(reporter);                      // 옮긴 탭 배치
             CheckSetupCardText(reporter);                        // 각인 · 아크 그리드 카드 글자 잘림
             CheckPolishCellText(reporter);                       // 장비 표 연마 칸 글자 잘림

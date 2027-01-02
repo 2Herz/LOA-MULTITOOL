@@ -14,6 +14,7 @@ import LostArkMultiTool.Views.CombatPhaseEditor;  // 2부 목록형 카드 편�
 import LostArkMultiTool.Views.CombatSimulatorDisplay;  // 화면 글자 · 표 행 만들기 가져오기
 import LostArkMultiTool.Views.CombatSimulatorTargets;  // 목표 저장 · 복원 가져오기
 import LostArkMultiTool.Views.CombatSimulatorView;  // 전투력 시뮬레이터 화면 가져오기
+import LostArkMultiTool.Views.ViewCommon;  // 숫자 글자 읽기 가져오기 (화면 공용)
 
 namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 {
@@ -38,17 +39,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         // 목표 재련 · 연마 입력 글자 → 단계 (0 ~ maxStage로 맞춤, 비었거나 숫자가 아닌 글자가 섞이면 nullopt = 현재 단계)
         [[nodiscard]] std::optional<int> ParseRefineStage(std::wstring_view text, int maxStage) noexcept  // 단계 입력 글자 읽기
         {
-            constexpr int DECIMAL_BASE{ 10 };  // 십진수 자리 올림
-            const std::wstring_view trimmed{ Core::TextTools::TrimSpaces(text) };  // 양 끝 공백을 뺀 글자
-            if (trimmed.empty()) return std::nullopt;  // 비어 있으면 값 없음
-
-            int stage{};  // 읽은 단계
-            for (const wchar_t character : trimmed)  // 글자마다
-            {
-                if (character < L'0' || character > L'9') return std::nullopt;  // 숫자가 아니면 값 없음
-                stage = std::min(stage * DECIMAL_BASE + static_cast<int>(character - L'0'), maxStage);  // 최고 단계를 넘으면 최고 단계로 (긴 숫자도 넘치지 않음)
-            }
-            return stage;  // 단계 반환 (숫자만 읽으므로 0 이상)
+            return ViewCommon::ParseCappedDigits(Core::TextTools::TrimSpaces(text), maxStage);  // 양 끝 공백을 뺀 숫자만 (최고 단계를 넘으면 최고 단계로)
         }
     }
 

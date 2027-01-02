@@ -604,6 +604,9 @@
     <ClCompile Include="Source\Tests\Self_Test_Network.cpp">
       <Filter>1. 코어\1. 기반\4. 시간\4. 자체검사</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Tests\Self_Test_Alarm.cpp">
+      <Filter>1. 코어\1. 기반\4. 시간\4. 자체검사</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Tests\Self_Test_Polish.cpp">
       <Filter>1. 코어\1. 기반\4. 시간\4. 자체검사</Filter>
     </ClCompile>
@@ -658,13 +661,31 @@
     <ClCompile Include="Source\Core\Price_History_Repository.cpp">
       <Filter>1. 코어\1. 기반\4. 시간\3. 가격기록</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Core\Market_Alarm_Book.cpp">
+      <Filter>1. 코어\1. 기반\4. 시간\3. 가격기록</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Core\Market_Alarm_Repository.cpp">
+      <Filter>1. 코어\1. 기반\4. 시간\3. 가격기록</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Core\Price_History_Repository.ixx">
+      <Filter>1. 코어\1. 기반\4. 시간\3. 가격기록</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Core\Market_Alarm_Book.ixx">
+      <Filter>1. 코어\1. 기반\4. 시간\3. 가격기록</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Core\Market_Alarm_Repository.ixx">
       <Filter>1. 코어\1. 기반\4. 시간\3. 가격기록</Filter>
     </ClCompile>
     <ClCompile Include="Source\Services\JSON_Price_History_Repository.cpp">
       <Filter>1. 코어\1. 기반\4. 시간\3. 가격기록</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Services\JSON_Market_Alarm_Repository.cpp">
+      <Filter>1. 코어\1. 기반\4. 시간\3. 가격기록</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Services\JSON_Price_History_Repository.ixx">
+      <Filter>1. 코어\1. 기반\4. 시간\3. 가격기록</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Services\JSON_Market_Alarm_Repository.ixx">
       <Filter>1. 코어\1. 기반\4. 시간\3. 가격기록</Filter>
     </ClCompile>
     <ClCompile Include="Source\Views\Price_History_Chart.cpp">
@@ -1036,7 +1057,13 @@
     <ClCompile Include="Source\Models\Price_Alarm.cpp">
       <Filter>2. 모델\4. 알람&amp;갱신</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Models\Market_Alarm.cpp">
+      <Filter>2. 모델\4. 알람&amp;갱신</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Models\Price_Alarm.ixx">
+      <Filter>2. 모델\4. 알람&amp;갱신</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Models\Market_Alarm.ixx">
       <Filter>2. 모델\4. 알람&amp;갱신</Filter>
     </ClCompile>
     <ClCompile Include="Source\Models\Rate_Limit_State.cpp">
@@ -1309,7 +1336,25 @@
     <ClCompile Include="Source\Views\Finder_Format.ixx">
       <Filter>4. 뷰\16. 검색기 공용</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Views\Finder_Table.ixx">
+      <Filter>4. 뷰\16. 검색기 공용</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Views\Finder_Notice.ixx">
+      <Filter>4. 뷰\16. 검색기 공용</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Views\Finder_Alarm.ixx">
+      <Filter>4. 뷰\16. 검색기 공용</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Views\Finder_Format.cpp">
+      <Filter>4. 뷰\16. 검색기 공용</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Views\Finder_Table.cpp">
+      <Filter>4. 뷰\16. 검색기 공용</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Views\Finder_Notice.cpp">
+      <Filter>4. 뷰\16. 검색기 공용</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Views\Finder_Alarm.cpp">
       <Filter>4. 뷰\16. 검색기 공용</Filter>
     </ClCompile>
     <ClCompile Include="Source\UI\Finder_View_Base.ixx">
@@ -1321,7 +1366,13 @@
     <ClCompile Include="Source\Views\Market_Finder_View_Base.ixx">
       <Filter>4. 뷰\16. 검색기 공용</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Views\Market_Alarm_Card.ixx">
+      <Filter>4. 뷰\16. 검색기 공용</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Views\Market_Finder_View_Base.cpp">
+      <Filter>4. 뷰\16. 검색기 공용</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Views\Market_Alarm_Card.cpp">
       <Filter>4. 뷰\16. 검색기 공용</Filter>
     </ClCompile>
     <ClCompile Include="Source\Views\Finder_Manager_Base.ixx">
@@ -1334,6 +1385,9 @@
       <Filter>1. 코어\1. 기반\7. 매니저\2. 객체\0. 검색기 공용 매니저</Filter>
     </ClCompile>
     <ClCompile Include="Source\Views\Market_Finder_Manager_Base.cpp">
+      <Filter>1. 코어\1. 기반\7. 매니저\2. 객체\0. 검색기 공용 매니저</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Views\Market_Finder_Manager_Base_Alarm.cpp">
       <Filter>1. 코어\1. 기반\7. 매니저\2. 객체\0. 검색기 공용 매니저</Filter>
     </ClCompile>
     <ClCompile Include="Source\Models\Bound_Gem_Data.ixx">

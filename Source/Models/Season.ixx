@@ -32,7 +32,6 @@ export namespace LostArkMultiTool::Models
         [[nodiscard]] const std::optional<std::chrono::year_month_day>& GetStartDate() const noexcept;
         [[nodiscard]] const std::optional<std::chrono::year_month_day>& GetEndDate() const noexcept;
         void SetPeriod(const std::chrono::year_month_day& startDate, const std::chrono::year_month_day& endDate);   // 종료일이 앞이면 시작일로 맞춤
-        void ClearPeriod() noexcept;
 
         [[nodiscard]] std::size_t GetPeriodWeekCount() const noexcept;   // 기간 안의 주차 수 (기간이 없으면 0)
         // 로스트아크 기준 날짜(06시에 바뀜)가 속한 주차 번호 (0부터, 기간이 없거나 기간 밖이면 nullopt)

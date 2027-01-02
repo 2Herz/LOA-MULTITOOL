@@ -8,6 +8,8 @@ import LostArkMultiTool.Core.Renderer;
 import LostArkMultiTool.Core.TextEncoding;
 import LostArkMultiTool.Models.BoundGemData;
 import LostArkMultiTool.Views.FinderFormat;          // 금액 · 변동률 글자 · 등락 색 (검색기 공용)
+import LostArkMultiTool.Views.FinderTable;           // 가격 네 칸 · 정렬 (거래소 시세 표 공용)
+import LostArkMultiTool.Views.MarketAlarmCard;       // 목표가 알림 카드
 import LostArkMultiTool.Views.MarketFinderViewBase;  // 갱신 버튼 · 자동 갱신 체크 · 프레임 전달 공통 바탕
 import LostArkMultiTool.Views.PageLayout;
 import LostArkMultiTool.Views.Theme;
@@ -27,18 +29,12 @@ namespace LostArkMultiTool::Views
     namespace
     {
         using FinderFormat::FormatAmount;       // 골드 금액 "12,345"
-        using FinderFormat::FormatDiffSuffix;   // 직전 갱신 대비 " (▲123)"
         using FinderFormat::FormatPrice;        // 0 이하는 "-"
-        using FinderFormat::FormatRate;         // "+3.2%"
-        using FinderFormat::GetTrendColor;      // ▲ 빨강 / ▼ 파랑
 
         // ===== 시세 표 열 =====
         constexpr std::size_t COL_NAME{ 0 };
         constexpr std::size_t COL_KIND{ 1 };
         constexpr std::size_t COL_CURRENT{ 2 };
-        constexpr std::size_t COL_YESTERDAY{ 3 };
-        constexpr std::size_t COL_RECENT{ 4 };
-        constexpr std::size_t COL_CHANGE{ 5 };
         constexpr std::size_t COL_TREND{ 6 };
         constexpr std::size_t COLUMN_COUNT{ 7 };
         constexpr std::array<std::wstring_view, COLUMN_COUNT> COLUMN_HEADERS{ L"젬", L"분류", L"현재 최저가", L"전일 평균가", L"최근 거래가", L"변동", L"추이" };
@@ -60,32 +56,20 @@ namespace LostArkMultiTool::Views
 
         // ===== 원정대 동기화 · 캐릭터 선택 (귀속재료 계산기와 같은 글자) =====
         constexpr std::wstring_view NAME_PLACEHOLDER{ L"대표 캐릭터 이름" };
-        constexpr std::wstring_view SYNC_TEXT{ L"원정대 동기화" };
-        constexpr std::wstring_view SYNC_BUSY_TEXT{ L"동기화 중..." };
 
         // ===== 글자 =====
         constexpr std::wstring_view REFRESHING_TEXT{ L"조회 중..." };
-        constexpr std::wstring_view INITIAL_STATUS_TEXT{ L"아직 조회하지 않았어요." };
         constexpr std::wstring_view SEARCH_PLACEHOLDER{ L"젬 이름 검색" };
-        constexpr std::wstring_view CLEAR_TEXT{ L"✕" };
-        constexpr std::wstring_view ALL_KIND_TEXT{ L"전체 분류" };
         constexpr std::wstring_view ORDER_KIND_TEXT{ L"질서" };
         constexpr std::wstring_view CHAOS_KIND_TEXT{ L"혼돈" };
 
-        // 분류 · 정렬 목록 (번호 = 목록 순서)
+        // 분류 목록 (번호 = 목록 순서)
         constexpr std::size_t KIND_ALL{ 0 };
         constexpr std::size_t KIND_ORDER{ 1 };
         constexpr std::size_t KIND_CHAOS{ 2 };
-        constexpr std::size_t SORT_DEFAULT{ 0 };
-        constexpr std::size_t SORT_PRICE_HIGH{ 1 };
-        constexpr std::size_t SORT_PRICE_LOW{ 2 };
-        constexpr std::size_t SORT_CHANGE{ 3 };
 
         // ===== 배치 (DIP) =====
         constexpr std::size_t MIN_TREND_POINTS{ 2 };    // 추이 선을 그리는 데 필요한 기록 수
-
-        // ===== 그래프 =====
-        constexpr std::wstring_view CHART_VALUE_SUFFIX{ L" 골드" };
 
         [[nodiscard]] std::size_t GetQuantityColumn(std::size_t gradeIndex) noexcept
         {
@@ -128,28 +112,29 @@ namespace LostArkMultiTool::Views
     ArkGemFinderView::ArkGemFinderView(Core::Platform& platform)
         : MarketFinderViewBase{ REFRESHING_TEXT }
         , m_searchBox{ m_host.Emplace<UI::TextBox>(platform, std::wstring{ SEARCH_PLACEHOLDER }) }
-        , m_clearButton{ m_host.Emplace<UI::Button>(std::wstring{ CLEAR_TEXT }, UI::ButtonStyle::BUTTON_SECONDARY, nullptr) }
+        , m_clearButton{ m_host.Emplace<UI::Button>(std::wstring{ FinderTexts::CLEAR_TEXT }, UI::ButtonStyle::BUTTON_SECONDARY, nullptr) }
         , m_kindBox{ m_host.Emplace<UI::ComboBox>() }
         , m_sortBox{ m_host.Emplace<UI::ComboBox>() }
-        , m_autoRefreshBox{ EmplaceAutoRefreshBox(std::format(AUTO_REFRESH_FORMAT, Core::APPConstants::AUTO_REFRESH_MINUTES)) }   // 바꾸면 매니저에 알림
+        , m_autoRefreshBox{ EmplaceAutoRefreshBox(std::format(FinderTexts::AUTO_REFRESH_FORMAT, Core::APPConstants::AUTO_REFRESH_MINUTES)) }   // 바꾸면 매니저에 알림
         , m_refreshButton{ EmplaceRefreshButton() }                                                                              // 누르면 매니저에 알림
         , m_marketGrid{ m_host.Emplace<UI::Grid>(platform, MakeColumns(), 0) }
+        , m_alarmCard{ EmplaceAlarmCard(platform) }   // 목표가 알림 (시세 표 다음 Tab 순서)
         , m_nameBox{ m_host.Emplace<UI::TextBox>(platform, std::wstring{ NAME_PLACEHOLDER }) }
-        , m_syncButton{ m_host.Emplace<UI::Button>(std::wstring{ SYNC_TEXT }, UI::ButtonStyle::BUTTON_SECONDARY, nullptr) }
+        , m_syncButton{ m_host.Emplace<UI::Button>(std::wstring{ ViewCommon::SYNC_TEXT }, UI::ButtonStyle::BUTTON_SECONDARY, nullptr) }
         , m_characterBox{ m_host.Emplace<UI::ComboBox>() }
         , m_boundGemGrid{ m_host.Emplace<UI::Grid>(platform, MakeBoundGemColumns(), BOUND_ROW_COUNT) }
         , m_chart{ m_host.Emplace<UI::LineChart>() }
         , m_priceChart{ m_host.Emplace<UI::LineChart>() }
-        , m_statusText{ INITIAL_STATUS_TEXT }
+        , m_statusText{ ViewCommon::INITIAL_STATUS_TEXT }
     {
         // 그래프: 귀속재료 계산기와 같은 골드 곡선 + 말풍선 "N 골드" + 직전 기록 대비
         m_chart.SetSeriesColor(Theme::CHART_LINE_COLOR);
-        m_chart.SetValueSuffix(std::wstring{ CHART_VALUE_SUFFIX });
+        m_chart.SetValueSuffix(std::wstring{ FinderTexts::CHART_VALUE_SUFFIX });
         m_chart.SetChangeShown(true);
 
         // 시세 기록 그래프: 젬 색(보라) 곡선 + 말풍선 "N 골드" (보석 검색기 그래프와 같은 형식)
         m_priceChart.SetSeriesColor(Theme::GEM_CHART_LINE_COLOR);
-        m_priceChart.SetValueSuffix(std::wstring{ CHART_VALUE_SUFFIX });
+        m_priceChart.SetValueSuffix(std::wstring{ FinderTexts::CHART_VALUE_SUFFIX });
         m_chart.SetVisible(false);        // 기록이 들어오기 전에는 안내 문구만
         m_priceChart.SetVisible(false);   // 시세 기록도 마찬가지
 
@@ -160,23 +145,17 @@ namespace LostArkMultiTool::Views
 
         // 분류 · 정렬 목록 (처음은 전체 분류 · 기본 순서)
         m_kindBox.SetOnCard(false);     // 카드 밖 입력 줄 색
-        m_kindBox.SetItems({ std::wstring{ ALL_KIND_TEXT }, std::wstring{ ORDER_KIND_TEXT }, std::wstring{ CHAOS_KIND_TEXT } });
+        m_kindBox.SetItems({ std::wstring{ FinderTexts::ALL_KIND_TEXT }, std::wstring{ ORDER_KIND_TEXT }, std::wstring{ CHAOS_KIND_TEXT } });
         m_kindBox.SetSelectedIndex(KIND_ALL);
         m_kindBox.SetOnSelectionChanged([this] { ApplyFilter(); });
         m_sortBox.SetOnCard(false);     // 카드 밖 입력 줄 색
-        m_sortBox.SetItems({ L"기본 정렬", L"가격 높은 순", L"가격 낮은 순", L"등락 순" });
-        m_sortBox.SetSelectedIndex(SORT_DEFAULT);
+        m_sortBox.SetItems(ViewCommon::MakeItems(FinderTable::SORT_ITEMS));   // 정렬 기준
+        m_sortBox.SetSelectedIndex(FinderTable::SORT_DEFAULT);
         m_sortBox.SetOnSelectionChanged([this] { ApplyFilter(); });
 
         // 원정대 동기화: 버튼 · 이름 칸 Enter (이름 해석 · 요청은 매니저가)
-        m_nameBox.SetOnSubmit([this]
-        {
-            if (const auto onSyncRoster{ m_onSyncRoster }) onSyncRoster(m_nameBox.GetText());
-        });
-        m_syncButton.SetOnClick([this]
-        {
-            if (const auto onSyncRoster{ m_onSyncRoster }) onSyncRoster(m_nameBox.GetText());
-        });
+        m_nameBox.SetOnSubmit([this] { ViewCommon::SubmitText(m_nameBox, m_onSyncRoster); });
+        m_syncButton.SetOnClick([this] { ViewCommon::SubmitText(m_nameBox, m_onSyncRoster); });   // 버튼도 같은 동작
         m_characterBox.SetOnSelectionChanged([this]
         {
             m_boundGemGrid.CommitEdit();   // 입력 중이던 수량은 바꾸기 전 캐릭터에 반영
@@ -261,9 +240,7 @@ namespace LostArkMultiTool::Views
     void ArkGemFinderView::SetPriceChart(std::wstring title, std::vector<UI::ChartPoint> points)
     {
         m_priceChartText = std::move(title);         // 카드 제목 (기록이 없으면 안내 문구)
-        m_hasPricePoints = !points.empty();          // 그릴 기록이 있는지
-        m_priceChart.SetVisible(m_hasPricePoints);   // 없으면 그래프를 숨기고 안내 문구를 그림
-        m_priceChart.SetPoints(std::move(points));
+        m_hasPricePoints = ViewCommon::ShowChart(m_priceChart, std::move(points));   // 기록이 없으면 그래프를 숨기고 안내 문구를 그림
     }
 
     void ArkGemFinderView::SetCharacterItems(std::vector<std::wstring> items, std::optional<std::size_t> selectedIndex)
@@ -279,8 +256,7 @@ namespace LostArkMultiTool::Views
 
     void ArkGemFinderView::SetSyncBusy(bool isBusy)
     {
-        m_syncButton.SetEnabled(!isBusy);
-        m_syncButton.SetText(std::wstring{ isBusy ? SYNC_BUSY_TEXT : SYNC_TEXT });
+        ViewCommon::SetButtonBusy(m_syncButton, isBusy, ViewCommon::SYNC_BUSY_TEXT, ViewCommon::SYNC_TEXT);   // 동기화 중에는 잠금
     }
 
     // 수량 칸 편집 가능 여부 + 합계 행 이름 (캐릭터 = ★ 캐릭터 가치 ★ / 원정대 전체 = ★ 원정대 전체 ★)
@@ -341,7 +317,7 @@ namespace LostArkMultiTool::Views
     {
         const std::wstring& keyword{ m_searchBox.GetText() };
         const std::size_t kind{ m_kindBox.GetSelectedIndex().value_or(KIND_ALL) };
-        const std::size_t sort{ m_sortBox.GetSelectedIndex().value_or(SORT_DEFAULT) };
+        const std::size_t sort{ m_sortBox.GetSelectedIndex().value_or(FinderTable::SORT_DEFAULT) };
 
         std::vector<const Entry*> shown;
         for (const std::vector<Entry>* group : { &m_orderEntries, &m_chaosEntries })
@@ -355,29 +331,7 @@ namespace LostArkMultiTool::Views
             }
         }
 
-        // 정렬: 가격 · 변동률이 없는 젬은 항상 맨 아래
-        if (sort == SORT_PRICE_HIGH || sort == SORT_PRICE_LOW)
-        {
-            const bool isHigh{ sort == SORT_PRICE_HIGH };
-            std::ranges::stable_sort(shown, [isHigh](const Entry* left, const Entry* right)
-            {
-                const double leftPrice{ left->m_row.m_currentMinPrice };
-                const double rightPrice{ right->m_row.m_currentMinPrice };
-                if ((leftPrice > 0.0) != (rightPrice > 0.0)) return leftPrice > 0.0;   // 시세 있는 쪽이 먼저
-                return isHigh ? leftPrice > rightPrice : leftPrice < rightPrice;
-            });
-        }
-        else if (sort == SORT_CHANGE)
-        {
-            std::ranges::stable_sort(shown, [](const Entry* left, const Entry* right)
-            {
-                const bool hasLeft{ left->m_row.m_dayChangeRate.has_value() };
-                const bool hasRight{ right->m_row.m_dayChangeRate.has_value() };
-                if (hasLeft != hasRight) return hasLeft;   // 변동률 있는 쪽이 먼저
-                return hasLeft && *left->m_row.m_dayChangeRate > *right->m_row.m_dayChangeRate;   // 많이 오른 순
-            });
-        }
-
+        FinderTable::SortEntries(shown, sort);   // 가격 · 변동률이 없는 젬은 항상 맨 아래
         m_shownEntries = std::move(shown);
         FillGrid(m_shownEntries);
         ReselectRow();         // 고른 젬이 아직 보이면 그 행 선택 유지
@@ -396,7 +350,6 @@ namespace LostArkMultiTool::Views
     void ArkGemFinderView::FillGrid(const std::vector<const Entry*>& entries)
     {
         const UI::GridCellStyle normalStyle{ Theme::CELL_BACK_COLOR, Theme::TEXT_COLOR };
-        const UI::GridCellStyle mutedStyle{ Theme::CELL_BACK_COLOR, Theme::MUTED_TEXT_COLOR };
 
         m_marketGrid.SetRowCount(entries.size());
         for (std::size_t row{}; row < entries.size(); ++row)
@@ -412,30 +365,9 @@ namespace LostArkMultiTool::Views
             m_marketGrid.SetCellStyle(row, COL_KIND, UI::GridCellStyle{ Theme::CELL_BACK_COLOR, Theme::MUTED_TEXT_COLOR, Core::FontWeight::NORMAL,
                 UI::GridDecoration::DECORATION_CHIP, std::wstring{}, Theme::ACCENT_COLOR });
 
-            // 현재 최저가 + 직전 갱신 대비 등락 (0으로 반올림되면 표시하지 않음)
-            std::wstring currentText{ FormatPrice(gem.m_currentMinPrice) };
-            const std::int64_t diff{ gem.m_diff.has_value() ? std::llround(*gem.m_diff) : 0 };
-            currentText += FormatDiffSuffix(diff);   // " (▲123)" / " (▼45)" / 변화 없으면 없음
-            m_marketGrid.SetCellText(row, COL_CURRENT, std::move(currentText));
-            m_marketGrid.SetCellStyle(row, COL_CURRENT, gem.m_currentMinPrice > 0.0
-                ? UI::GridCellStyle{ Theme::CELL_BACK_COLOR, GetTrendColor(static_cast<double>(diff)), Core::FontWeight::BOLD } : mutedStyle);
-
-            m_marketGrid.SetCellText(row, COL_YESTERDAY, FormatPrice(gem.m_yesterdayAvgPrice));
-            m_marketGrid.SetCellStyle(row, COL_YESTERDAY, gem.m_yesterdayAvgPrice > 0.0 ? normalStyle : mutedStyle);
-            m_marketGrid.SetCellText(row, COL_RECENT, FormatPrice(gem.m_recentPrice));
-            m_marketGrid.SetCellStyle(row, COL_RECENT, gem.m_recentPrice > 0.0 ? normalStyle : mutedStyle);
-
-            // 변동률 (빨강 상승 / 파랑 하락)
-            if (gem.m_dayChangeRate.has_value())
-            {
-                m_marketGrid.SetCellText(row, COL_CHANGE, FormatRate(*gem.m_dayChangeRate));
-                m_marketGrid.SetCellStyle(row, COL_CHANGE, UI::GridCellStyle{ Theme::CELL_BACK_COLOR, GetTrendColor(*gem.m_dayChangeRate) });
-            }
-            else
-            {
-                m_marketGrid.SetCellText(row, COL_CHANGE, std::wstring{ EMPTY_TEXT });
-                m_marketGrid.SetCellStyle(row, COL_CHANGE, mutedStyle);
-            }
+            // 현재 최저가(▲▼) · 전일 평균가 · 최근 거래가 · 변동률
+            FinderTable::FillPriceCells(m_marketGrid, row, COL_CURRENT, FinderTable::PriceCells{ gem.m_currentMinPrice, gem.m_diff,
+                gem.m_yesterdayAvgPrice, gem.m_recentPrice, gem.m_dayChangeRate });
 
             // 추이: 기록이 2일 이상 쌓였을 때만 선을 그림
             m_marketGrid.SetCellText(row, COL_TREND, std::wstring{});
@@ -523,9 +455,7 @@ namespace LostArkMultiTool::Views
     void ArkGemFinderView::SetChart(std::wstring title, std::vector<UI::ChartPoint> points)
     {
         m_chartText = std::move(title);         // 카드 제목 (기록이 없으면 안내 문구)
-        m_hasChartPoints = !points.empty();     // 그릴 기록이 있는지
-        m_chart.SetVisible(m_hasChartPoints);   // 없으면 그래프를 숨기고 안내 문구를 그림
-        m_chart.SetPoints(std::move(points));
+        m_hasChartPoints = ViewCommon::ShowChart(m_chart, std::move(points));   // 기록이 없으면 그래프를 숨기고 안내 문구를 그림
     }
 
     // ★ 원정대 총 가치 ★ 행 (단가 칸은 비움)

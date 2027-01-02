@@ -6,9 +6,6 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
 {
     namespace  // 이 파일 전용 상수 · 도우미
     {
-        constexpr int CHANNEL_BLUE{ 0 };                 // BGRA에서 파랑 위치
-        constexpr int CHANNEL_GREEN{ 1 };                // BGRA에서 초록 위치
-        constexpr int CHANNEL_RED{ 2 };                  // BGRA에서 빨강 위치
         constexpr std::uint32_t LUMA_RED_WEIGHT{ 77 };   // BT.601 밝기 가중치 (0.299 * 256)
         constexpr std::uint32_t LUMA_GREEN_WEIGHT{ 150 };// BT.601 밝기 가중치 (0.587 * 256)
         constexpr std::uint32_t LUMA_BLUE_WEIGHT{ 29 };  // BT.601 밝기 가중치 (0.114 * 256)
@@ -189,27 +186,6 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
             }
         }
         return static_cast<std::uint8_t>(std::min(bestLevel + 1, static_cast<int>(MAX_LEVEL)));   // 기준값 "초과"를 "이상"으로 맞춤
-    }
-
-    std::optional<PixelRect> GrayImage::FindInkBounds() const noexcept
-    {
-        int left = m_width;    // 가장 왼쪽 (처음엔 오른쪽 끝)
-        int top = m_height;    // 가장 위 (처음엔 아래쪽 끝)
-        int right = -1;        // 가장 오른쪽
-        int bottom = -1;       // 가장 아래
-        for (int y = 0; y < m_height; ++y)       // 줄마다
-        {
-            for (int x = 0; x < m_width; ++x)    // 칸마다
-            {
-                if (m_pixels[static_cast<std::size_t>(y) * m_width + x] == MIN_LEVEL) continue;   // 빈 칸은 건너뜀
-                left = std::min(left, x);         // 왼쪽 갱신
-                right = std::max(right, x);       // 오른쪽 갱신
-                top = std::min(top, y);           // 위쪽 갱신
-                bottom = std::max(bottom, y);     // 아래쪽 갱신
-            }
-        }
-        if (right < 0) return std::nullopt;                                    // 잉크가 없음
-        return PixelRect{ left, top, right - left + 1, bottom - top + 1 };     // 잉크를 감싸는 사각형
     }
 
     // ===== FrameImage =====

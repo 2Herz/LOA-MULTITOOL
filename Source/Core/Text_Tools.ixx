@@ -1,6 +1,6 @@
 ﻿export module LostArkMultiTool.Core.TextTools;
 
-import std;   // std::wstring · std::wstring_view
+import std;   // std::wstring · std::wstring_view · std::chrono
 
 // 여러 탭이 똑같이 갖고 있던 작은 글자 도우미 (공백 정리 · 화면 문구 변환 · 날짜 글자)
 // 각 매니저 .cpp의 익명 함수를 한곳에 모음 (결과 글자는 예전과 같음)
@@ -20,4 +20,7 @@ export namespace LostArkMultiTool::Core::TextTools
 
     // 저장 키 "yyyy-MM-dd" → 그래프 글자 "MM/dd" (길이가 다르면 그대로)
     [[nodiscard]] std::wstring ToChartDateLabel(std::string_view dateKey);
+
+    // 날짜 → "11/12(수)"
+    [[nodiscard]] std::wstring ToDateLabel(const std::chrono::year_month_day& date);
 }

@@ -96,9 +96,6 @@ export namespace LostArkMultiTool::Models  // 모델 네임스페이스 내보�
     // 부위 → API Type 글자 (저장 파일 키로도 사용)
     [[nodiscard]] std::string_view GetGearPartType(GearPart part);
 
-    // 부위 → 계수 표 분류 키의 부위 이름 ("투구" → "머리")
-    [[nodiscard]] std::string_view GetGearTableSuffix(GearPart part);
-
     // 부위 ↔ 배열 번호 (범위를 벗어나면 std::out_of_range → 경계 검사)
     [[nodiscard]] std::size_t ToGearIndex(GearPart part);
     [[nodiscard]] GearPart ToGearPart(std::size_t index);

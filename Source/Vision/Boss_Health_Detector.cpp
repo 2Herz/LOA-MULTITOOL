@@ -37,9 +37,6 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
             constexpr int TEXT_LEVEL{ 150 };                                    // 이 값 이상이면 흰 글자
             constexpr int OUTLINE_LEVEL{ 60 };                                  // 이 값 미만이면 글자 테두리 · 그림자
             constexpr int RGB_COUNT{ 3 };                                       // 채널 수
-            constexpr int CHANNEL_RED{ 2 };                                     // BGRA 빨강
-            constexpr int CHANNEL_GREEN{ 1 };                                   // BGRA 초록
-            constexpr int CHANNEL_BLUE{ 0 };                                    // BGRA 파랑
             const PixelRect bounds = ClampRect(textBounds, frame.GetWidth(), frame.GetHeight());   // 숫자 줄
             std::array<std::int64_t, RGB_COUNT> sum{};                          // 합
             std::int64_t count = 0;                                             // 픽셀 수
@@ -86,9 +83,6 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         // 숫자 바로 위 · 아래 막대 색 (열마다, 오버레이가 숫자 자리에 막대를 그대로 다시 그리게)
         [[nodiscard]] std::vector<BarColumn> ReadBarColumns(const FrameImage& frame, const PixelRect& bounds)   // 열마다 막대 색 (bounds = 숫자 줄)
         {
-            constexpr int CHANNEL_RED{ 2 };                                     // BGRA 빨강
-            constexpr int CHANNEL_GREEN{ 1 };                                   // BGRA 초록
-            constexpr int CHANNEL_BLUE{ 0 };                                    // BGRA 파랑
             constexpr int TEXT_LEVEL{ 150 };                                    // 세 채널이 모두 이 이상이면 흰 글자 (막대가 아님)
             constexpr int OUTLINE_LEVEL{ 60 };                                  // 세 채널이 모두 이 미만이면 글자 검은 테두리 · 그림자 (막대가 아님)
             std::vector<BarColumn> columns;                                     // 열마다 위 · 아래 막대 색

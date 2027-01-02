@@ -367,8 +367,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 
     void CombatSimulatorView::SetSearchBusy(bool isBusy)  // 조회 중 표시 설정
     {
-        m_searchButton.SetEnabled(!isBusy);  // 조회 중에는 버튼 비활성
-        m_searchButton.SetText(std::wstring{ isBusy ? SEARCH_BUSY_TEXT : SEARCH_TEXT });  // 조회 중이면 "조회 중..." 글자로 바꿈
+        ViewCommon::SetButtonBusy(m_searchButton, isBusy, SEARCH_BUSY_TEXT, SEARCH_TEXT);   // 조회 중에는 잠그고 글자를 바꿈
     }
 
     void CombatSimulatorView::SetStatusText(std::wstring text, bool isError)  // 상태 글자 설정
@@ -676,7 +675,6 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 
     void CombatSimulatorView::RequestSearch()  // 조회 요청 보내기
     {
-        m_nameBox.CommitComposition();   // 조합 중인 한글 마지막 글자까지 포함
-        if (const auto onSearch{ m_onSearch }) onSearch(m_nameBox.GetText());  // 등록된 콜백이 있으면 이름을 알림
+        ViewCommon::SubmitText(m_nameBox, m_onSearch);   // 이름을 확정해 매니저에 알림
     }
 }

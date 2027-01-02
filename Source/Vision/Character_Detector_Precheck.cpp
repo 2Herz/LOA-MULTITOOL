@@ -25,9 +25,6 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         constexpr std::array<double, 3> BAND_PROBE_RATIOS{ 0.25, 0.5, 0.75 };   // 두께를 재 볼 위치 (단색 구간 안 비율)
         constexpr double BAND_EDGE_TOLERANCE_RATIO{ 0.0019 };   // 위 · 아래 변이 같은 높이라고 볼 차이 (1103p 2px, 곧은 변 확인 → 바닥 무늬 거르기)
         constexpr int BAND_MIN_ROWS{ 3 };                   // 같은 띠가 이만큼의 줄에서 나와야 정보 창 (샘플 정보 창 5줄 이상, 다른 화면 2줄 이하)
-        constexpr int CHANNEL_BLUE{ 0 };                    // BGRA 파랑
-        constexpr int CHANNEL_GREEN{ 1 };                   // BGRA 초록
-        constexpr int CHANNEL_RED{ 2 };                     // BGRA 빨강
 
         // ----- 캐릭터 선택 화면 -----
         // 아래쪽 띠 전체는 글자가 많아 화면 전체의 절반만큼 무거움 → 늘 가운데에 있는 "게임시작" 버튼 자리만 읽음

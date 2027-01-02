@@ -11,7 +11,6 @@ export namespace LostArkMultiTool::Models
         [[nodiscard]] double GetCurrent() const noexcept;
         void SetCurrent(double current) noexcept;
 
-        [[nodiscard]] double GetPrevious() const noexcept;
         void SetPrevious(double previous) noexcept;
 
         [[nodiscard]] double GetDiff() const noexcept;   // 현재 - 직전 (원본 Diff 속성)

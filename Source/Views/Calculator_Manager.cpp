@@ -11,13 +11,11 @@ import LostArkMultiTool.Core.APIErrorNotice;   // 조회 오류 → 종류 · �
 import LostArkMultiTool.Core.AssetCalculator;
 import LostArkMultiTool.Core.BackgroundTask;
 import LostArkMultiTool.Core.DataRepository;
-import LostArkMultiTool.Core.Input;
 import LostArkMultiTool.Core.IntervalTimer;
 import LostArkMultiTool.Core.LocalTime;
 import LostArkMultiTool.Core.MarketAPI;
 import LostArkMultiTool.Core.Notifier;
 import LostArkMultiTool.Core.Platform;
-import LostArkMultiTool.Core.Renderer;
 import LostArkMultiTool.Core.TextEncoding;
 import LostArkMultiTool.Core.TextTools;   // 공백 정리 · 화면 문구 · 날짜 글자 (탭 공용)
 import LostArkMultiTool.Core.ToolContext;
@@ -33,6 +31,7 @@ import LostArkMultiTool.Views.CalculatorCommon;        // 함께 쓰는 상수 �
 import LostArkMultiTool.Views.CalculatorView;
 import LostArkMultiTool.Views.FinderViewBase;          // 화면 공통 바탕 (갱신 · 입력 전달)
 import LostArkMultiTool.Views.MaterialPriceProvider;   // 재료 시세 제공 인터페이스 (마력 주입 계산기용)
+import LostArkMultiTool.Views.ViewCommon;   // 안내 문구 · 저장 실패 안내 (탭 공용)
 
 namespace LostArkMultiTool::Views
 {
@@ -41,6 +40,13 @@ namespace LostArkMultiTool::Views
 
     namespace
     {
+        using ViewCommon::NOTICE_TITLE;   // 일반 안내 제목 (탭 공용)
+        using ViewCommon::LOAD_WARNING_TITLE;   // 저장 파일 불러오기 안내 제목 (탭 공용)
+        using ViewCommon::EMPTY_NAME_TEXT;   // 이름이 비었을 때 안내 (탭 공용)
+        using ViewCommon::ROSTER_NOT_FOUND_TEXT;   // 원정대를 못 찾았을 때 (탭 공용)
+        using ViewCommon::ROSTER_ERROR_TEXT;   // 원정대 동기화 오류 앞 글자 (탭 공용)
+        using ViewCommon::ROSTER_DONE_FORMAT;   // 원정대 동기화 완료 (탭 공용)
+
         constexpr std::wstring_view TAB_TITLE{ L"귀속재료 계산기" };
 
         // 직전 수량 (지난 입력 대비 증감 계산용)
@@ -68,18 +74,11 @@ namespace LostArkMultiTool::Views
         constexpr std::wstring_view RESET_NO_CHARACTER_TEXT{ L"먼저 캐릭터를 골라 주세요." };
         constexpr std::wstring_view BACKGROUND_STATUS_FORMAT{ L"{}분마다 시세를 자동으로 갱신해요." };
 
-        constexpr std::wstring_view LOAD_WARNING_TITLE{ L"저장 파일 안내" };   // 손상 복구 · 이전 위치 기록 가져오기
         constexpr std::wstring_view RATE_SHORTAGE_FORMAT{ L"API 호출 한도가 부족해서 이번 시세 갱신은 건너뛰었어요.\n{}쯤 다시 시도해 주세요." };
-        constexpr std::wstring_view NOTICE_TITLE{ L"알림" };
         constexpr std::wstring_view ERROR_TITLE{ L"오류" };
-        constexpr std::wstring_view SAVE_ERROR_TITLE{ L"저장 오류" };
         constexpr std::wstring_view SAVE_ERROR_TEXT{ L"저장에 실패했어요.\n" };
         constexpr std::wstring_view REFRESH_DONE_TEXT{ L"시세 동기화 완료!" };
         constexpr std::wstring_view AUTO_REFRESH_FAILED_TEXT{ L"시세 자동 갱신 실패: " };
-        constexpr std::wstring_view EMPTY_NAME_TEXT{ L"캐릭터 이름을 입력해 주세요." };
-        constexpr std::wstring_view ROSTER_NOT_FOUND_TEXT{ L"캐릭터 정보를 찾을 수 없어요." };
-        constexpr std::wstring_view ROSTER_ERROR_TEXT{ L"오류 발생: " };
-        constexpr std::wstring_view ROSTER_DONE_FORMAT{ L"총 {}개의 캐릭터 연동 완료!" };
     }
 
     CalculatorManager::CalculatorManager() = default;
@@ -89,6 +88,11 @@ namespace LostArkMultiTool::Views
     std::wstring_view CalculatorManager::GetTabTitle() const noexcept
     {
         return TAB_TITLE;
+    }
+
+    FinderViewBase* CalculatorManager::GetFinderView() const noexcept   // 탭 전달에 쓰는 화면
+    {
+        return m_view.get();   // Initialize 전 · Shutdown 뒤에는 nullptr
     }
 
     void CalculatorManager::Initialize(Core::ToolContext& context)
@@ -131,16 +135,6 @@ namespace LostArkMultiTool::Views
         m_calculator.reset();
         m_repository.reset();
         m_context = nullptr;
-    }
-
-    void CalculatorManager::OnActivated()
-    {
-        if (m_view) m_view->RestoreFocus();
-    }
-
-    void CalculatorManager::OnDeactivated()
-    {
-        if (m_view) m_view->SuspendFocus();   // 편집 중인 칸 확정 · IME 끔
     }
 
     void CalculatorManager::Update(double deltaSeconds)
@@ -215,21 +209,6 @@ namespace LostArkMultiTool::Views
     void CalculatorManager::RefreshPrices()
     {
         RequestRefresh();   // [시세 갱신]과 같은 흐름 (호출 한도 확인 · 끝나면 알림)
-    }
-
-    void CalculatorManager::Render(Core::Renderer& renderer, const Core::RectF& contentArea)
-    {
-        if (m_view) m_view->Render(renderer, contentArea);
-    }
-
-    bool CalculatorManager::HandleInput(const Core::InputEvent& event)
-    {
-        return m_view && m_view->HandleInput(event);
-    }
-
-    Core::CursorShape CalculatorManager::GetCursor() const noexcept
-    {
-        return m_view ? m_view->GetCursor() : Core::CursorShape::CURSOR_ARROW;
     }
 
     std::optional<std::wstring> CalculatorManager::GetBackgroundStatus() const
@@ -423,8 +402,7 @@ namespace LostArkMultiTool::Views
         }
         catch (const std::exception& error)
         {
-            m_context->m_notifier.ShowMessage(std::wstring{ SAVE_ERROR_TITLE }, std::wstring{ SAVE_ERROR_TEXT } + ToWideMessage(error.what()),
-                Core::NoticeKind::NOTICE_ERROR, nullptr);
+            ViewCommon::ShowSaveError(m_context->m_notifier, SAVE_ERROR_TEXT, error);   // 저장 오류 안내
         }
 
         m_context->m_notifier.ShowToast(std::format(ROSTER_DONE_FORMAT, roster.size()), Core::NoticeKind::NOTICE_SUCCESS);
@@ -480,8 +458,7 @@ namespace LostArkMultiTool::Views
         }
         catch (const std::exception& error)
         {
-            m_context->m_notifier.ShowMessage(std::wstring{ SAVE_ERROR_TITLE }, std::wstring{ SAVE_ERROR_TEXT } + ToWideMessage(error.what()),
-                Core::NoticeKind::NOTICE_ERROR, nullptr);
+            ViewCommon::ShowSaveError(m_context->m_notifier, SAVE_ERROR_TEXT, error);   // 저장 오류 안내
         }
     }
 }

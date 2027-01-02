@@ -81,7 +81,6 @@ export namespace LostArkMultiTool::Views
         void RefreshChart();
         void UpdateStatusText();
         void UpdateRateLimitText();
-        void NotifyAlarms(const std::vector<Core::ReachedAlarm>& reached);
         void ShowSaveError(const std::exception& error);
 
         // 선언 순서 = 생성 순서 (서비스는 저장소를, 화면은 서비스 결과를 쓰므로 반대 순서로 해제)

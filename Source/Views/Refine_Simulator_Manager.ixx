@@ -3,15 +3,14 @@ export module LostArkMultiTool.Views.RefineSimulatorManager;
 import std;
 import LostArkMultiTool.Core.BackgroundTask;
 import LostArkMultiTool.Core.CharacterArmoryStore;   // 캐릭터 무기고 공용 저장소 (전투력 · 마력 주입 탭과 함께 씀)
-import LostArkMultiTool.Core.Input;
 import LostArkMultiTool.Core.IntervalTimer;
 import LostArkMultiTool.Core.RefineSimulationService;
-import LostArkMultiTool.Core.Renderer;
 import LostArkMultiTool.Core.ToolContext;
-import LostArkMultiTool.Core.ToolManager;
 import LostArkMultiTool.Models.CharacterArmory;
 import LostArkMultiTool.Models.RefinePlan;
 import LostArkMultiTool.Views.RefineSimulatorView;
+import LostArkMultiTool.Views.FinderManagerBase;   // 탭 전달 공통 바탕 (시세 검색기와 함께 씀)
+import LostArkMultiTool.Views.FinderViewBase;      // 화면 공통 바탕
 
 export namespace LostArkMultiTool::Views
 {
@@ -19,7 +18,7 @@ export namespace LostArkMultiTool::Views
     // ToolManager(탭으로 동작) 상속 (Application이 하나만 만들어 소유)
     // 화면구성 · 렌더링 = RefineSimulatorView, 모델 = RefineSimulationService(슬롯 입력 · 1회 비용 · 재료 가격 · 귀속 · 보유, 저장),
     // 계산 = RefineCalculator (백그라운드 스레드, 기대값 + 몬테카를로)
-    class RefineSimulatorManager final : public Core::ToolManager
+    class RefineSimulatorManager final : public FinderManagerBase
     {
     public:
         RefineSimulatorManager();                                        // 생성 (Application이 소유)
@@ -32,19 +31,15 @@ export namespace LostArkMultiTool::Views
         void Initialize(Core::ToolContext& context) override;
         void Shutdown() override;
 
-        void OnActivated() override;
-        void OnDeactivated() override;
-
         void Update(double deltaSeconds) override;
         void UpdateBackground(double deltaSeconds) override;   // 안 보는 탭: 백그라운드 작업 결과 반영 · 자동 갱신만 (화면 갱신 뺌)
-        void Render(Core::Renderer& renderer, const Core::RectF& contentArea) override;
 
-        [[nodiscard]] bool HandleInput(const Core::InputEvent& event) override;
-        [[nodiscard]] Core::CursorShape GetCursor() const noexcept override;
         [[nodiscard]] std::optional<std::wstring> GetBackgroundStatus() const override;
         void OnAPIKeyChanged() override;
 
     private:
+        [[nodiscard]] FinderViewBase* GetFinderView() const noexcept override;   // 탭 전달(그리기 · 입력 · 커서 · 포커스)에 쓰는 화면
+
         // 백그라운드 계산 결과 (요청을 함께 돌려받아 화면이 결과와 입력이 맞는지 확인)
         struct CalculationOutput
         {
@@ -56,7 +51,6 @@ export namespace LostArkMultiTool::Views
         void RequestRefresh(bool isAuto);
         void SetAutoRefresh(bool isEnabled);
         void FinishRefresh();   // 백그라운드 조회가 끝났을 때 (화면 스레드에서)
-        void ShowAutoError(std::wstring_view title, const std::wstring& message);
 
         // ===== 계산 =====
         void OnCalculateClicked();   // [계산] 버튼: 지금 입력으로 다시 계산 (진행 표시 + 완료 토스트)
@@ -88,8 +82,6 @@ export namespace LostArkMultiTool::Views
         void RefreshStatus();
         void SaveData();
 
-        Core::ToolContext* m_context{};   // Application이 소유 (Initialize ~ Shutdown 동안만 유효)
-
         // 선언 순서 = 생성 순서 (화면은 서비스 결과를 쓰므로 반대 순서로 해제)
         std::unique_ptr<Core::RefineSimulationService> m_service;
         std::unique_ptr<RefineSimulatorView> m_view;
@@ -111,6 +103,5 @@ export namespace LostArkMultiTool::Views
 
         bool m_isRunningAuto{};
         bool m_isAutoRefreshWanted{};
-        std::optional<std::wstring> m_lastAutoError;
     };
 }

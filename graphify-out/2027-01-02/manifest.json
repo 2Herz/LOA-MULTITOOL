@@ -36,15 +36,15 @@
     "semantic_hash": ""
   },
   "Visual.html": {
-    "mtime": 1798623970.0996408,
-    "seen": 1798624148.9324007,
-    "ast_hash": "6e0f2b86bccc58df84c15db3de597af7",
+    "mtime": 1798896003.3056452,
+    "seen": 1798896063.0812733,
+    "ast_hash": "75e0f044a92246bcef929fcb014a4a40",
     "semantic_hash": ""
   },
   "\ud328\uce58\ub178\ud2b8.md": {
-    "mtime": 1798632216.82058,
-    "seen": 1798632543.652073,
-    "ast_hash": "19123b4335de7de3f364dfd1190e2dc2",
+    "mtime": 1798894820.5801668,
+    "seen": 1798896063.0812967,
+    "ast_hash": "03fd2bc039f557a3ac7069dbacadbd12",
     "semantic_hash": ""
   },
   "tools/Graphify-ModuleEdges.py": {
@@ -258,15 +258,15 @@
     "semantic_hash": ""
   },
   "Source/App/Application.cpp": {
-    "mtime": 1798631556.5087357,
-    "seen": 1798632543.649249,
-    "ast_hash": "23a66cb2bdf0c971fe0f02e28a9cfe94",
+    "mtime": 1798892607.2238214,
+    "seen": 1798896063.0699854,
+    "ast_hash": "7442faae1803d4905b2006d8b131dc22",
     "semantic_hash": ""
   },
   "Source/App/Application.ixx": {
-    "mtime": 1798623274.4044328,
-    "seen": 1798624148.9258358,
-    "ast_hash": "d2eadc1955855647763c6459c87e222d",
+    "mtime": 1798892607.2196598,
+    "seen": 1798896063.069998,
+    "ast_hash": "4f9729c02a659f423d34af422e9d9d68",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -277,15 +277,15 @@
     "semantic_hash": ""
   },
   "Source/App/Application_Server_Check.cpp": {
-    "mtime": 1797348889.9113836,
-    "seen": 1798174761.7197847,
-    "ast_hash": "1fabd8c67a8692024218aee178742148",
+    "mtime": 1798892607.215125,
+    "seen": 1798896063.0700154,
+    "ast_hash": "bb2c1ac73ff997c67979f5e2439c0c8f",
     "semantic_hash": ""
   },
   "Source/App/Application_Shell_Render.cpp": {
-    "mtime": 1798623274.40143,
-    "seen": 1798624148.9258602,
-    "ast_hash": "24a7082f74cf70529e4c919101d2f3ec",
+    "mtime": 1798894292.1730268,
+    "seen": 1798896063.0700226,
+    "ast_hash": "e8f8feecc5bfd85aa182075de2c9dfbb",
     "semantic_hash": ""
   },
   "Source/App/Application_Tool_Navigation.cpp": {
@@ -386,22 +386,22 @@
     "language": "language=.cpp"
   },
   "Source/App/Update_Installer.cpp": {
-    "mtime": 1794564445.847734,
-    "seen": 1798174761.7198665,
-    "ast_hash": "589e252419998c0d9c97938a9f9341ab",
+    "mtime": 1798892607.1804605,
+    "seen": 1798896063.0726173,
+    "ast_hash": "37cc6b96d0a6d2e052c8feafcd4d471f",
     "semantic_hash": ""
   },
   "Source/App/Update_Installer.ixx": {
-    "mtime": 1794564076.2759914,
-    "seen": 1798174761.7198706,
-    "ast_hash": "e7eee1f8d6b9daada614e189ce28a420",
+    "mtime": 1798892629.4963388,
+    "seen": 1798896063.0726254,
+    "ast_hash": "7671c3bb06be7d619bee198e4f28dd3b",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
   "Source/App/main.cpp": {
-    "mtime": 1795703901.2917194,
-    "seen": 1798174761.7198753,
-    "ast_hash": "e9e8ca449755466be71d9ef64c8c2d49",
+    "mtime": 1798891487.8608737,
+    "seen": 1798896063.0726337,
+    "ast_hash": "4a85bf9e340a34ff727565580db85e89",
     "semantic_hash": ""
   },
   "Source/Core/API_Format_Monitor.cpp": {
@@ -437,9 +437,9 @@
     "semantic_hash": ""
   },
   "Source/Core/APP_Constants.ixx": {
-    "mtime": 1798632216.8176332,
-    "seen": 1798632543.6493878,
-    "ast_hash": "88040347e2ecad452571d8edfda6b7e9",
+    "mtime": 1798894820.5728652,
+    "seen": 1798896063.0726905,
+    "ast_hash": "ff2d68980177bd4b202d70e48dab933c",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -672,9 +672,9 @@
     "semantic_hash": ""
   },
   "Source/Core/Market_API.ixx": {
-    "mtime": 1798082410.8341784,
-    "seen": 1798174761.7200668,
-    "ast_hash": "86fd61f17720304bae2510096ed6839c",
+    "mtime": 1798891621.4230297,
+    "seen": 1798896063.074951,
+    "ast_hash": "f2e462d1505d69280b5e57737e43d56b",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -789,9 +789,9 @@
     "semantic_hash": ""
   },
   "Source/Core/Server_Config_Checker.ixx": {
-    "mtime": 1793806755.6060266,
-    "seen": 1798174761.7201385,
-    "ast_hash": "04ec4ad5e255a8a0d00e271101e7b25b",
+    "mtime": 1798892607.1720667,
+    "seen": 1798896063.0751622,
+    "ast_hash": "7ecff517213b74ec8a275f4704e06120",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -1247,15 +1247,15 @@
     "language": "language=.cpp"
   },
   "Source/Overlay/Overlay_Manager.cpp": {
-    "mtime": 1798623210.5581489,
-    "seen": 1798624148.9270957,
-    "ast_hash": "c1e773d13a6492b1749385216adf4055",
+    "mtime": 1798892911.1658003,
+    "seen": 1798896063.0758445,
+    "ast_hash": "68cfd3dee91c4b7410362b3feddfc81c",
     "semantic_hash": ""
   },
   "Source/Overlay/Overlay_Manager.ixx": {
-    "mtime": 1798623210.5610626,
-    "seen": 1798624148.9271038,
-    "ast_hash": "14b38b61d6aa52eddf54cfc0d655ddad",
+    "mtime": 1798891550.4165719,
+    "seen": 1798896063.0758505,
+    "ast_hash": "7b1fefc90044a50e6d75d6d44b45e3bf",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -1442,15 +1442,15 @@
     "language": "language=.cpp"
   },
   "Source/Services/Gist_Server_Config_Checker.cpp": {
-    "mtime": 1794563155.647816,
-    "seen": 1798174761.720542,
-    "ast_hash": "394c2dbf3a63c1e614abe6d35bac4e9f",
+    "mtime": 1798892607.1777296,
+    "seen": 1798896063.0760567,
+    "ast_hash": "d816490e45679edbac659e4972783a3e",
     "semantic_hash": ""
   },
   "Source/Services/Gist_Server_Config_Checker.ixx": {
-    "mtime": 1793807385.0749156,
-    "seen": 1798174761.7205462,
-    "ast_hash": "a4673408edac91d1ae65b39ab990758d",
+    "mtime": 1798892607.1741161,
+    "seen": 1798896063.0760636,
+    "ast_hash": "32170675450662eadd843b74b27d2ba8",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -1676,35 +1676,35 @@
     "language": "language=.cpp"
   },
   "Source/Services/WinHTTP_Client.cpp": {
-    "mtime": 1798631327.6567235,
-    "seen": 1798632543.650348,
-    "ast_hash": "4dc70712e3a557aaea20f0a559ed2366",
+    "mtime": 1798892490.2498758,
+    "seen": 1798896063.0763214,
+    "ast_hash": "52ceeaa1614c662ca1e4b4dd3bf7ca47",
     "semantic_hash": ""
   },
   "Source/Services/WinHTTP_Client.ixx": {
-    "mtime": 1793883773.059288,
-    "seen": 1798174761.7207227,
-    "ast_hash": "0a468b79057f12316cabe05bd7a5df86",
+    "mtime": 1798891621.4203253,
+    "seen": 1798896063.076329,
+    "ast_hash": "033940854714540ecb8e0f3590890e31",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
   "Source/Services/WinHTTP_Market_API.cpp": {
-    "mtime": 1798082423.3157363,
-    "seen": 1798174761.7207265,
-    "ast_hash": "d454fb483cc7cb38326db3cf55bd3142",
+    "mtime": 1798891621.4281816,
+    "seen": 1798896063.0763361,
+    "ast_hash": "22a3d9d8b47cb1ab6d09a73af11488a4",
     "semantic_hash": ""
   },
   "Source/Services/WinHTTP_Market_API.ixx": {
-    "mtime": 1798082423.3143778,
-    "seen": 1798174761.7207413,
-    "ast_hash": "de4440a8c947c9dd3b93bab0d02380cf",
+    "mtime": 1798891621.4240365,
+    "seen": 1798896063.0763893,
+    "ast_hash": "d0927cd239844a0531738b9edc0d5a2e",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
   "Source/Tests/Self_Test.cpp": {
-    "mtime": 1798631608.8598194,
-    "seen": 1798632543.6503649,
-    "ast_hash": "25a330440acbe99e0a02a7846c5a8110",
+    "mtime": 1798894794.222544,
+    "seen": 1798896063.0764108,
+    "ast_hash": "0ec491c3143aa12d48bf38e0caac083a",
     "semantic_hash": ""
   },
   "Source/Tests/Self_Test.ixx": {
@@ -1727,9 +1727,9 @@
     "semantic_hash": ""
   },
   "Source/Tests/Self_Test_Checks.ixx": {
-    "mtime": 1798631608.8588219,
-    "seen": 1798632543.6503878,
-    "ast_hash": "b282df46d02f8b7e88c103968c04f899",
+    "mtime": 1798894794.2215183,
+    "seen": 1798896063.0764709,
+    "ast_hash": "917e5e16fd681d95ef7111fb6df4dbb8",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -1776,9 +1776,9 @@
     "semantic_hash": ""
   },
   "Source/Tests/Self_Test_Shared.cpp": {
-    "mtime": 1798631635.4128478,
-    "seen": 1798632543.6505628,
-    "ast_hash": "da4e9b84878e2ac0e5d7a82e009e3e1b",
+    "mtime": 1798891621.4317007,
+    "seen": 1798896063.0767853,
+    "ast_hash": "0bcf3bfe2f01a18310d0956e751970e6",
     "semantic_hash": ""
   },
   "Source/Tests/Self_Test_Storage.cpp": {
@@ -1788,22 +1788,22 @@
     "semantic_hash": ""
   },
   "Source/Tests/Self_Test_Support.cpp": {
-    "mtime": 1798151967.7347238,
-    "seen": 1798174761.7208023,
-    "ast_hash": "2dd8c4895c5ed1ebbdf541dbb54083a0",
+    "mtime": 1798891621.4306998,
+    "seen": 1798896063.076811,
+    "ast_hash": "ada41ccbe39f9a6d0fe5bfaa84cfd7c5",
     "semantic_hash": ""
   },
   "Source/Tests/Self_Test_Support.ixx": {
-    "mtime": 1798484710.0630069,
-    "seen": 1798484984.2923176,
-    "ast_hash": "f12e9d4b3ce44b23ffb55de00520987e",
+    "mtime": 1798891621.4296937,
+    "seen": 1798896063.0771554,
+    "ast_hash": "6a337224b39061f245c54abb40eea3dc",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
   "Source/Tests/Self_Test_Vision.cpp": {
-    "mtime": 1798381975.1915898,
-    "seen": 1798382342.5044124,
-    "ast_hash": "f1cc928e1a7c41cd0163dcf32964f708",
+    "mtime": 1798894820.5718563,
+    "seen": 1798896063.0772314,
+    "ast_hash": "47ddcebf71fa8d2dba8cb9c3fbea075c",
     "semantic_hash": ""
   },
   "Source/UI/API_Key_Dialog.cpp": {
@@ -2589,9 +2589,9 @@
     "semantic_hash": ""
   },
   "Source/Vision/Character_Detector.ixx": {
-    "mtime": 1798632182.4508724,
-    "seen": 1798632543.6518047,
-    "ast_hash": "68ecd58ade7c1895c8a5481391a7b434",
+    "mtime": 1798894742.1282883,
+    "seen": 1798896063.0807867,
+    "ast_hash": "b205c515fb0a67fc7959d8fd906acfde",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -2700,15 +2700,15 @@
     "language": "language=.cpp"
   },
   "Source/Vision/Screen_Watcher.cpp": {
-    "mtime": 1798632182.511284,
-    "seen": 1798632543.6518912,
-    "ast_hash": "938eaed889ab44343475e0a0e49f9dad",
+    "mtime": 1798894742.1905942,
+    "seen": 1798896063.0809362,
+    "ast_hash": "1ed1d87b0480cd9410093ce758393cb8",
     "semantic_hash": ""
   },
   "Source/Vision/Screen_Watcher.ixx": {
-    "mtime": 1798632182.5288064,
-    "seen": 1798632543.6518958,
-    "ast_hash": "c2f965a6f1a28e7a344b1b818871903b",
+    "mtime": 1798894742.2193823,
+    "seen": 1798896063.0809436,
+    "ast_hash": "04f40fa3ed630d72f31b542218f8a9fa",
     "semantic_hash": "",
     "language": "language=.cpp"
   },
@@ -2927,9 +2927,9 @@
     "language": "language=.cpp"
   },
   "Source/Tests/Self_Test_Runtime.cpp": {
-    "mtime": 1798623344.908588,
-    "seen": 1798624148.9297316,
-    "ast_hash": "0a2b12fac22146b847b9887d79058d92",
+    "mtime": 1798892863.0918622,
+    "seen": 1798896063.0767775,
+    "ast_hash": "bdb2c584e1974048b5152dddacb7e850",
     "semantic_hash": ""
   },
   "Source/Core/API_Error_Notice.cpp": {
@@ -3183,6 +3183,31 @@
     "mtime": 1798632182.480678,
     "seen": 1798632543.651813,
     "ast_hash": "eea2b5364925afb167abc708ce8cbf45",
+    "semantic_hash": ""
+  },
+  "Source/Core/Single_Instance.cpp": {
+    "mtime": 1798892911.1632783,
+    "seen": 1798896063.0751705,
+    "ast_hash": "90f18553e3422fbc9ff0407d0617e4f3",
+    "semantic_hash": ""
+  },
+  "Source/Core/Single_Instance.ixx": {
+    "mtime": 1798891487.850984,
+    "seen": 1798896063.075178,
+    "ast_hash": "e5f21e7644ec41ecba796c25617afaf4",
+    "semantic_hash": "",
+    "language": "language=.cpp"
+  },
+  "Source/Tests/Self_Test_Network.cpp": {
+    "mtime": 1798892871.7990077,
+    "seen": 1798896063.0767217,
+    "ast_hash": "48779c79d54e070928c1d20402a6847b",
+    "semantic_hash": ""
+  },
+  "Source/Vision/Character_Detector_Precheck.cpp": {
+    "mtime": 1798894742.1594925,
+    "seen": 1798896063.0808117,
+    "ast_hash": "4b97931c7ff8d230ce73fd7aa3c2c492",
     "semantic_hash": ""
   }
 }

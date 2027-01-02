@@ -9,22 +9,9 @@ namespace LostArkMultiTool::Views::PageLayout
     namespace
     {
         constexpr float HALF{ 0.5f };                          // 가운데 계산
-        constexpr float BOTH_SIDES{ 2.0f };                    // 여백을 양쪽에 적용
 
         // ===== 카드 머리말 =====
         constexpr float TITLE_RIGHT_GAP{ 12.0f };              // 제목과 오른쪽 글자 사이
-        constexpr float LIVE_DOT_RADIUS{ 3.0f };               // LIVE 점 반지름
-        constexpr float LIVE_DOT_GAP{ 8.0f };                  // 점과 글자 사이
-        constexpr float LIVE_TEXT_WIDTH{ 34.0f };              // "LIVE" 글자 너비
-
-        // ===== 통계 카드 =====
-        constexpr float ICON_BOX_SIZE{ 36.0f };                // 통계 카드 아이콘 상자 한 변
-        constexpr float ICON_BOX_RADIUS{ 8.0f };               // 아이콘 상자 모서리
-        constexpr float ICON_BACK_ALPHA{ 0.14f };              // 아이콘 상자 바탕 투명도
-        constexpr float STAT_TEXT_GAP{ 14.0f };                // 아이콘과 글자 사이
-        constexpr float STAT_LABEL_HEIGHT{ 18.0f };            // 통계 이름 줄 높이
-        constexpr float STAT_VALUE_HEIGHT{ 30.0f };            // 통계 값 줄 높이
-        constexpr float STAT_SUB_GAP{ 8.0f };                  // 값과 작은 글자 사이
 
         // ===== 히어로 띠 =====
         constexpr float HERO_WIDTH_RATIO{ 0.30f };             // 히어로 칸 너비 (띠 너비 대비)
@@ -59,15 +46,11 @@ namespace LostArkMultiTool::Views::PageLayout
         constexpr float TABLE_HEIGHT_ALLOWANCE{ 2.0f };        // 픽셀 맞춤 때문에 마지막 행이 빠지지 않게 두는 여유
         constexpr float EMPTY_TITLE_HEIGHT{ 24.0f };           // 빈 상태 제목 줄
         constexpr float EMPTY_HINT_HEIGHT{ 20.0f };            // 빈 상태 안내 줄
-        constexpr std::wstring_view LIVE_TEXT{ L"LIVE" };      // 실시간 표시
 
         constexpr Core::TextStyle TITLE_STYLE{ Theme::FONT_SIZE_CARD_TITLE, Core::FontWeight::BOLD, Core::TextAlign::LEADING };       // 카드 제목
         constexpr Core::TextStyle RIGHT_STYLE{ Theme::FONT_SIZE_SMALL, Core::FontWeight::NORMAL, Core::TextAlign::TRAILING };         // 오른쪽 보조 글자
-        constexpr Core::TextStyle LIVE_STYLE{ Theme::FONT_SIZE_TINY, Core::FontWeight::BOLD, Core::TextAlign::LEADING };              // LIVE
-        constexpr Core::TextStyle ICON_STYLE{ Theme::FONT_SIZE_CARD_TITLE, Core::FontWeight::BOLD, Core::TextAlign::CENTER };         // 아이콘
-        constexpr Core::TextStyle LABEL_STYLE{ Theme::FONT_SIZE_SMALL, Core::FontWeight::NORMAL, Core::TextAlign::LEADING };          // 작은 이름 · 설명 (통계 · KPI · 입력칸)
-        constexpr Core::TextStyle VALUE_STYLE{ Theme::FONT_SIZE_KPI, Core::FontWeight::BOLD, Core::TextAlign::LEADING };              // 통계 · KPI 값
-        constexpr Core::TextStyle SUB_STYLE{ Theme::FONT_SIZE_SMALL, Core::FontWeight::BOLD, Core::TextAlign::LEADING };              // 통계 값 옆 작은 글자
+        constexpr Core::TextStyle LABEL_STYLE{ Theme::FONT_SIZE_SMALL, Core::FontWeight::NORMAL, Core::TextAlign::LEADING };          // 작은 이름 · 설명 (KPI · 입력칸)
+        constexpr Core::TextStyle VALUE_STYLE{ Theme::FONT_SIZE_KPI, Core::FontWeight::BOLD, Core::TextAlign::LEADING };              // KPI 값
         constexpr Core::TextStyle HERO_TEXT_STYLE{ Theme::FONT_SIZE_NORMAL, Core::FontWeight::NORMAL, Core::TextAlign::LEADING };     // 히어로 이름 · 설명
         constexpr Core::TextStyle HERO_VALUE_STYLE{ Theme::FONT_SIZE_HERO, Core::FontWeight::BOLD, Core::TextAlign::LEADING };        // 히어로 값
         constexpr Core::TextStyle ROW_LABEL_STYLE{ Theme::FONT_SIZE_NORMAL, Core::FontWeight::NORMAL, Core::TextAlign::LEADING };     // 이름 값 줄의 이름
@@ -339,42 +322,6 @@ namespace LostArkMultiTool::Views::PageLayout
             DrawFittedString(renderer, row.m_value, Core::RectF{ left, top, right, top + rowHeight }, row.m_valueColor, ROW_VALUE_STYLE, Theme::FONT_SIZE_TINY);   // 오른쪽 값
             top += rowHeight;                                                                        // 다음 줄로
         }
-    }
-
-    Core::RectF DrawCardWithHeader(Core::Renderer& renderer, const Core::RectF& rect, std::wstring_view /*eyebrow*/, std::wstring_view title,   // 카드 바탕과 머리말을 한 번에 (영문 소제목은 이제 안 씀)
-        std::wstring_view rightText, bool isLive)
-    {
-        DrawCard(renderer, rect);                                                                    // 카드
-        if (!isLive) return DrawCardTitle(renderer, rect, title, rightText);                         // 제목 + 오른쪽 회색 글자
-
-        const float headerBottom{ rect.m_top + CARD_HEADER_HEIGHT };                                 // 머리말 아래 경계
-        const float right{ rect.m_right - CARD_PADDING };                                            // 글자 오른쪽
-        const float textLeft{ right - LIVE_TEXT_WIDTH };                                             // LIVE 글자 왼쪽
-        renderer.FillEllipse(Core::PointF{ textLeft - LIVE_DOT_GAP, (rect.m_top + headerBottom) * HALF }, LIVE_DOT_RADIUS, LIVE_DOT_RADIUS, Theme::ACCENT_COLOR);   // 점
-        renderer.DrawString(LIVE_TEXT, Core::RectF{ textLeft, rect.m_top, right, headerBottom }, Theme::ACCENT_COLOR, LIVE_STYLE);   // LIVE
-        return DrawCardTitle(renderer, rect, title, {}, LIVE_TEXT_WIDTH + LIVE_DOT_GAP * BOTH_SIDES);   // 제목 (LIVE 자리를 뺌)
-    }
-
-    void DrawStatCard(Core::Renderer& renderer, const Core::RectF& rect, const StatCard& card)
-    {
-        DrawCard(renderer, rect);                                                                    // 카드
-        const float middleY{ (rect.m_top + rect.m_bottom) * HALF };                                  // 세로 가운데
-        const Core::RectF iconRect{ rect.m_left + CARD_PADDING, middleY - ICON_BOX_SIZE * HALF,
-            rect.m_left + CARD_PADDING + ICON_BOX_SIZE, middleY + ICON_BOX_SIZE * HALF };             // 아이콘 상자
-        renderer.FillRoundedRect(iconRect, ICON_BOX_RADIUS, Core::WithAlpha(card.m_iconColor, ICON_BACK_ALPHA));   // 연한 바탕
-        renderer.DrawString(card.m_icon, iconRect, card.m_iconColor, ICON_STYLE);                    // 아이콘
-
-        const float textLeft{ iconRect.m_right + STAT_TEXT_GAP };                                    // 글자 왼쪽
-        const float textRight{ rect.m_right - CARD_PADDING };                                        // 글자 오른쪽
-        const float labelTop{ middleY - (STAT_LABEL_HEIGHT + STAT_VALUE_HEIGHT) * HALF };            // 두 줄을 세로 가운데에
-        renderer.DrawString(card.m_label, Core::RectF{ textLeft, labelTop, textRight, labelTop + STAT_LABEL_HEIGHT }, Theme::MUTED_TEXT_COLOR, LABEL_STYLE);   // 이름
-
-        const Core::RectF valueRect{ textLeft, labelTop + STAT_LABEL_HEIGHT, textRight, labelTop + STAT_LABEL_HEIGHT + STAT_VALUE_HEIGHT };   // 값 줄
-        renderer.DrawString(card.m_value, valueRect, Theme::HEADER_TEXT_COLOR, VALUE_STYLE);         // 큰 값
-        if (card.m_sub.empty()) return;                                                              // 작은 글자 없음
-        const float valueWidth{ renderer.MeasureString(card.m_value, VALUE_STYLE, textRight - textLeft).m_width };   // 값 너비
-        renderer.DrawString(card.m_sub, Core::RectF{ std::min(textRight, textLeft + valueWidth + STAT_SUB_GAP), valueRect.m_top, textRight, valueRect.m_bottom },
-            card.m_subColor, SUB_STYLE);                                                             // 값 오른쪽 작은 글자
     }
 
     void DrawTableFooter(Core::Renderer& renderer, const Core::RectF& rect, std::wstring_view leftText, std::wstring_view rightText)

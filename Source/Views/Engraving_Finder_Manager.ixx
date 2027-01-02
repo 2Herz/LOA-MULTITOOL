@@ -2,10 +2,12 @@ export module LostArkMultiTool.Views.EngravingFinderManager;
 
 import std;
 import LostArkMultiTool.Core.EngravingPriceService;
+import LostArkMultiTool.Core.MarketAlarmBook;   // 알림 판정용 시세
 import LostArkMultiTool.Core.MarketAPI;
 import LostArkMultiTool.Core.PriceHistoryRepository;
 import LostArkMultiTool.Core.ToolContext;
 import LostArkMultiTool.Models.EngravingQuote;
+import LostArkMultiTool.Models.MarketAlarm;     // 거래소 품목 알림
 import LostArkMultiTool.Models.MarketItem;
 import LostArkMultiTool.Views.EngravingFinderView;
 import LostArkMultiTool.Views.MarketFinderManagerBase;   // 조회 · 자동 갱신 · 오류 안내 공통 흐름
@@ -37,6 +39,11 @@ export namespace LostArkMultiTool::Views
         void ApplyQuotes(QuoteList quotes) override;
         void OnQuotesApplied() override;           // 새 시세로 오늘의 각인서별 최저가 기록
         void RefreshQuotes(bool isApplied) override;
+
+        // ===== 목표가 알림 (MarketFinderManagerBase) =====
+        [[nodiscard]] std::vector<Core::MarketAlarmQuote> MakeAlarmQuotes() const override;
+        [[nodiscard]] std::wstring MakeAlarmName(const Models::MarketAlarmItem& item) const override;   // "여신의 가호" (앞말 · 뒷말 뺌)
+        void ShowAlarmItem(const Models::MarketAlarmItem& item) override;                                // 표 · 그래프를 그 각인서로
 
         // ===== 화면 갱신 =====
         void RefreshTable();    // 검색어로 거르고 정렬해서 표에 채움 + 상태 글자

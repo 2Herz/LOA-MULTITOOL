@@ -3,7 +3,10 @@ export module LostArkMultiTool.Views.MarketFinderManagerBase;
 import std;                                          // std::function · std::vector · std::optional
 import LostArkMultiTool.Core.BackgroundTask;         // 백그라운드 조회
 import LostArkMultiTool.Core.IntervalTimer;          // 자동 갱신 주기
+import LostArkMultiTool.Core.MarketAlarmBook;        // 탭별 목표가 알림 (추가 · 삭제 · 판정)
+import LostArkMultiTool.Core.MarketAlarmRepository;  // 알림 저장소 (세 탭 공용)
 import LostArkMultiTool.Core.MarketAPI;              // 거래소 API
+import LostArkMultiTool.Models.MarketAlarm;          // 거래소 품목 알림
 import LostArkMultiTool.Models.MarketItem;           // 거래소 시세 한 품목
 import LostArkMultiTool.Views.FinderManagerBase;     // 검색기 매니저 공통 바탕
 import LostArkMultiTool.Views.FinderViewBase;        // 검색기 화면 공통 바탕
@@ -48,10 +51,17 @@ export namespace LostArkMultiTool::Views
         virtual void RefreshQuotes(bool isApplied) = 0;                                           // 조회가 끝난 뒤 표 · 상태 다시 채우기
         virtual void PollExtraTasks();                                                            // 조회 결과 반영 뒤 · 자동 갱신 주기 앞에 확인할 다른 작업 (기본: 없음)
 
+        // ===== 목표가 알림에서 파생 매니저가 알려 주는 것 =====
+        [[nodiscard]] virtual std::vector<Core::MarketAlarmQuote> MakeAlarmQuotes() const = 0;      // 알림을 걸 수 있는 품목과 현재 최저가 (표와 같은 품목만)
+        [[nodiscard]] virtual std::wstring MakeAlarmName(const Models::MarketAlarmItem& item) const;   // 알림 목록에 적을 이름 (기본: 거래소 이름 그대로)
+        virtual void ShowAlarmItem(const Models::MarketAlarmItem& item) = 0;                         // 알림을 고르면 표 · 그래프도 그 품목으로
+
         [[nodiscard]] FinderViewBase* GetFinderView() const noexcept override;   // = GetMarketView()
 
         // ===== 파생 매니저가 부르는 도구 =====
         void ConnectRefreshControls();                    // 화면의 [시세 갱신] · 자동 갱신 체크를 이 매니저에 연결 (Initialize에서)
+        void ConnectAlarmControls(Models::MarketAlarmTab tab);   // 목표가 알림 카드 연결 + 저장된 알림 표시 (Initialize에서, 화면을 만든 뒤)
+        void SelectAlarmItem(const std::string& name, std::string_view gradeName);   // 표에서 고른 품목을 알림 입력칸에 + 현재 최저가를 목표가에 미리 채움
         void StopRefresh();                               // 자동 갱신을 멈추고 진행 중인 조회가 끝날 때까지 기다림 (Shutdown · 소멸 때)
         [[nodiscard]] bool IsRefreshing() const noexcept; // 조회 중인지 (상태 글자를 덮어쓰지 않기 위함)
 
@@ -60,10 +70,29 @@ export namespace LostArkMultiTool::Views
         void SetAutoRefresh(bool isEnabled);  // 켜면 바로 한 번 + 5분마다
         void FinishRefresh();                 // 백그라운드 조회가 끝났을 때 (화면 스레드에서)
 
+        // ===== 목표가 알림 (Market_Finder_Manager_Base_Alarm.cpp) =====
+        [[nodiscard]] bool ApplyAlarms(bool isAuto);   // 새 시세로 판정 · 알림 · 목록 갱신 (상태를 저장하지 못했으면 안내하고 false)
+        void AddAlarm();                               // [추가/변경]
+        void RemoveAlarm();                            // [삭제] (확인을 받은 뒤)
+        void SelectAlarm(std::size_t alarmIndex);      // 알림 목록에서 고름
+        void RefreshAlarmChoices();                    // 품목 목록 상자 (조회한 품목 + 목록에 없는 알림 품목)
+        void RefreshAlarmList();                       // 알림 표 (상태 · 현재 최저가)
+        void SelectAlarmChoice(const Models::MarketAlarmItem& item);   // 입력칸의 품목 바꾸기 (목록에 없으면 그대로)
+        [[nodiscard]] const Core::MarketAlarmQuote* FindAlarmQuote(const Models::MarketAlarmItem& item) const noexcept;   // 마지막 조회의 그 품목 (없으면 nullptr)
+        [[nodiscard]] std::optional<std::int64_t> GetAlarmPrice(const Models::MarketAlarmItem& item) const noexcept;      // 그 품목의 현재 최저가
+
         MarketFinderTexts m_texts;                       // 검색기마다 다른 안내 글자
         Core::BackgroundTask<QuoteList> m_refreshTask;   // 시세 조회
         Core::IntervalTimer m_autoTimer;                 // 자동 갱신 주기 (5분)
         bool m_isRunningAuto{};                          // 진행 중인 조회가 자동 갱신인지 (오류 알림 방식이 다름)
         bool m_isAutoRefreshWanted{};                    // 사용자가 켠 상태 (키 오류로 잠시 꺼도 기억 → 키를 바꾸면 다시 켬)
+
+        // 선언 순서 = 생성 순서 (알림 묶음이 저장소를 참조하므로 저장소가 나중에 해제됨)
+        std::shared_ptr<Core::MarketAlarmRepository> m_alarmRepository;   // 세 탭이 함께 쓰는 알림 저장소
+        std::unique_ptr<Core::MarketAlarmBook> m_alarmBook;               // 이 탭의 알림 (연결 전에는 비어 있음)
+        std::vector<Core::MarketAlarmQuote> m_alarmQuotes;                // 마지막으로 조회에 성공한 시세
+        std::vector<Models::MarketAlarmItem> m_alarmChoices;              // 품목 목록 상자 순서대로의 품목
+        std::optional<Models::MarketAlarmItem> m_selectedAlarm;           // 알림 목록에서 고른 알림 (삭제 대상)
+        bool m_hasAlarmQuotes{};                                          // 이번 실행에서 조회에 성공했는지 ("확인 전" 구분)
     };
 }

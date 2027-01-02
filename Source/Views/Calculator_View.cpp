@@ -21,6 +21,11 @@ namespace LostArkMultiTool::Views
 {
     namespace
     {
+        using ViewCommon::FormatGold;   // 골드 금액 "1,234 G" (탭 공용)
+        using ViewCommon::SYNC_TEXT;   // 원정대 동기화 버튼 (탭 공용)
+        using ViewCommon::SYNC_BUSY_TEXT;   // 동기화 중 버튼 (탭 공용)
+        using ViewCommon::HERO_EMPTY_VALUE;   // 기록이 없을 때 값 (탭 공용)
+
         // ===== 표 행 · 열 (재료마다 한 행 → 행 번호 = 재료 번호 - 1, 아래 두 행은 합계) =====
         constexpr std::size_t FIRST_MATERIAL{ 1 };                                                // 첫 재료 번호 (MAT_KEYS 0번은 구분)
         constexpr std::size_t MATERIAL_COUNT{ Core::APPConstants::MAT_COLUMN_COUNT - FIRST_MATERIAL };   // 재료 수 (2부 7종)
@@ -57,8 +62,6 @@ namespace LostArkMultiTool::Views
         constexpr std::wstring_view DOWN_MARK{ L"▼" };
 
         constexpr std::wstring_view NAME_PLACEHOLDER{ L"대표 캐릭터 이름" };
-        constexpr std::wstring_view SYNC_TEXT{ L"원정대 동기화" };
-        constexpr std::wstring_view SYNC_BUSY_TEXT{ L"동기화 중..." };
         constexpr std::wstring_view REFRESH_TEXT{ L"시세 갱신" };
         constexpr std::wstring_view REFRESH_BUSY_TEXT{ L"시세 동기화 중..." };
         constexpr std::wstring_view RESET_TEXT{ L"입력 초기화" };
@@ -76,11 +79,9 @@ namespace LostArkMultiTool::Views
         constexpr std::wstring_view REST_FORMAT{ L"그 밖 {}명" };                                          // 줄 수를 넘긴 캐릭터 묶음
 
         // ===== 히어로 · KPI =====
-        constexpr std::wstring_view GOLD_FORMAT{ L"{} G" };                                // 골드 금액
         constexpr std::wstring_view EMPTY_TEXT{ L"-" };                                    // 값 없음
         constexpr std::wstring_view HERO_LABEL{ L"원정대 총자산" };                         // 히어로 이름 (기록 전)
         constexpr std::wstring_view HERO_LABEL_FORMAT{ L"원정대 총자산 · {} 기록" };        // 히어로 이름 + 기록 날짜
-        constexpr std::wstring_view HERO_EMPTY_VALUE{ L"아직 조회 전" };                   // 기록이 없을 때 값
         constexpr std::wstring_view HERO_EMPTY_SUB{ L"[시세 갱신]을 누르면 기록돼요" };     // 다음에 할 일
         constexpr std::wstring_view HERO_CHANGE_FORMAT{ L"직전 기록({})보다 {}{} G" };      // 날짜 · 부호 · 차이
         constexpr std::wstring_view HERO_SAME_FORMAT{ L"직전 기록({})과 같아요" };          // 차이 없음
@@ -132,12 +133,6 @@ namespace LostArkMultiTool::Views
         {
             if (!IsMaterialIndex(materialIndex)) throw std::out_of_range{ "재료 번호가 범위를 벗어났어요!" };   // 경계 검사
             return materialIndex - FIRST_MATERIAL;                                                              // 첫 재료 = 0행
-        }
-
-        // 골드 금액 "1,234 G"
-        [[nodiscard]] std::wstring FormatGold(double value)
-        {
-            return std::format(GOLD_FORMAT, Core::NumberFormat::FormatNumber(value, AMOUNT_DECIMALS));   // 소수 없이
         }
 
         [[nodiscard]] std::vector<UI::GridColumn> MakeColumns()
@@ -336,22 +331,18 @@ namespace LostArkMultiTool::Views
 
     void CalculatorView::SetChart(std::wstring title, std::vector<UI::ChartPoint> points)
     {
-        m_chartText = std::move(title);             // 카드 제목 오른쪽 설명 (기록이 없으면 안내 문구)
-        m_hasChartPoints = !points.empty();         // 그릴 기록이 있는지
-        m_chart.SetPoints(std::move(points));       // 그래프 안 제목은 비워 둠 (카드 제목이 대신함)
-        m_chart.SetVisible(m_hasChartPoints);       // 기록이 없으면 그래프 자리에 안내만
+        m_chartText = std::move(title);                                          // 카드 제목 오른쪽 설명 (기록이 없으면 안내 문구)
+        m_hasChartPoints = ViewCommon::ShowChart(m_chart, std::move(points));    // 기록이 없으면 그래프를 숨기고 안내만
     }
 
     void CalculatorView::SetRefreshBusy(bool isBusy)
     {
-        m_refreshButton.SetEnabled(!isBusy);
-        m_refreshButton.SetText(std::wstring{ isBusy ? REFRESH_BUSY_TEXT : REFRESH_TEXT });
+        ViewCommon::SetButtonBusy(m_refreshButton, isBusy, REFRESH_BUSY_TEXT, REFRESH_TEXT);   // 갱신 중에는 잠그고 글자를 바꿈
     }
 
     void CalculatorView::SetSyncBusy(bool isBusy)
     {
-        m_syncButton.SetEnabled(!isBusy);
-        m_syncButton.SetText(std::wstring{ isBusy ? SYNC_BUSY_TEXT : SYNC_TEXT });
+        ViewCommon::SetButtonBusy(m_syncButton, isBusy, SYNC_BUSY_TEXT, SYNC_TEXT);   // 동기화 중에는 잠그고 글자를 바꿈
     }
 
     void CalculatorView::SetAutoRefreshChecked(bool isChecked) noexcept

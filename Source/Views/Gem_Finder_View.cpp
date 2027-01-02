@@ -3,12 +3,12 @@
 import std;
 import LostArkMultiTool.Core.APPConstants;
 import LostArkMultiTool.Core.Input;
-import LostArkMultiTool.Core.NumberFormat;
 import LostArkMultiTool.Core.Platform;
 import LostArkMultiTool.Core.Renderer;
 import LostArkMultiTool.Core.TextEncoding;
 import LostArkMultiTool.Models.GemCatalog;
 import LostArkMultiTool.Models.GemQuote;
+import LostArkMultiTool.Views.FinderAlarm;           // 알림 표 · 목표가 입력칸 (검색기 공용)
 import LostArkMultiTool.Views.FinderFormat;          // 변동률 글자 · 등락 색 (검색기 공용)
 import LostArkMultiTool.Views.MarketFinderViewBase;  // 갱신 버튼 · 자동 갱신 체크 · 프레임 전달 공통 바탕
 import LostArkMultiTool.Views.PageLayout;
@@ -43,13 +43,7 @@ namespace LostArkMultiTool::Views
         constexpr std::size_t PRICE_COL_TREND{ 6 };   // 추이 (작은 꺾은선)
         constexpr std::size_t PRICE_COLUMN_COUNT{ 7 };   // 열 수
 
-        // ===== 알림 표 =====
-        constexpr std::size_t ALARM_COL_GEM{ 0 };
-        constexpr std::size_t ALARM_COL_TARGET{ 1 };
-        constexpr std::size_t ALARM_COL_CURRENT{ 2 };
-        constexpr std::size_t ALARM_COL_STATE{ 3 };
-        constexpr std::size_t ALARM_COLUMN_COUNT{ 4 };
-        constexpr std::size_t TARGET_PRICE_MAX_LENGTH{ 14 };   // "100,000,000" + 여유
+        constexpr std::wstring_view ALARM_NAME_HEADER{ L"보석" };   // 알림 표 첫 열 머리글
         constexpr std::size_t SEARCH_MAX_LENGTH{ 20 };
 
         // ===== 글자 =====
@@ -57,25 +51,11 @@ namespace LostArkMultiTool::Views
         constexpr std::wstring_view AUTO_REFRESH_TEXT{ L"자동 갱신" };
         constexpr std::wstring_view SECONDS_SUFFIX{ L"초" };
         constexpr std::wstring_view MINUTES_SUFFIX{ L"분" };
-        constexpr std::wstring_view INITIAL_STATUS_TEXT{ L"아직 조회하지 않았어요." };
         constexpr std::wstring_view SEARCH_PLACEHOLDER{ L"보석 이름 검색" };
-        constexpr std::wstring_view CLEAR_TEXT{ L"✕" };
-        constexpr std::wstring_view ALL_CATEGORY_TEXT{ L"전체 분류" };
-        constexpr std::wstring_view NOT_QUERIED_TEXT{ L"-" };
-        constexpr std::wstring_view TARGET_PLACEHOLDER{ L"목표가 (골드)" };
-        constexpr std::wstring_view ADD_ALARM_TEXT{ L"추가/변경" };
-        constexpr std::wstring_view REMOVE_ALARM_TEXT{ L"삭제" };
-        constexpr std::wstring_view CHART_VALUE_SUFFIX{ L" 골드" };
 
-        constexpr std::array<std::wstring_view, ALARM_COLUMN_COUNT> ALARM_HEADERS{ L"보석", L"목표가", L"현재 최저가", L"상태" };
         constexpr std::array<std::wstring_view, PRICE_COLUMN_COUNT> PRICE_HEADERS{ L"보석", L"분류", L"현재 최저가", L"전일 최저가", L"변동", L"다음 레벨까지", L"추이" };   // 머리글
         constexpr std::array<float, PRICE_COLUMN_COUNT> PRICE_WEIGHTS{ NAME_COLUMN_WEIGHT, TYPE_COLUMN_WEIGHT, CURRENT_COLUMN_WEIGHT,
             YESTERDAY_COLUMN_WEIGHT, CHANGE_COLUMN_WEIGHT, NEXT_COLUMN_WEIGHT, TREND_COLUMN_WEIGHT };   // 순서는 머리글과 같음
-        constexpr std::array<float, ALARM_COLUMN_COUNT> ALARM_WEIGHTS{ ALARM_GEM_WEIGHT, ALARM_TARGET_WEIGHT, ALARM_CURRENT_WEIGHT, ALARM_STATE_WEIGHT };   // 알림 표 열 너비
-        constexpr std::wstring_view ALARM_STATE_OUT_OF_RANGE{ L"범위 밖" };   // 뜻은 표 아래 줄에 풀어 씀
-        constexpr std::wstring_view ALARM_STATE_NOT_CHECKED{ L"확인 전" };
-        constexpr std::wstring_view ALARM_STATE_REACHED{ L"✔ 도달" };
-        constexpr std::wstring_view ALARM_STATE_WAITING{ L"대기" };
 
         // ===== 히어로 오른쪽 보조 숫자 =====
 
@@ -125,28 +105,6 @@ namespace LostArkMultiTool::Views
             return Theme::GRADE_RELIC_COLOR;                                             // 유물
         }
 
-        [[nodiscard]] std::wstring_view GetStateText(AlarmState state) noexcept
-        {
-            switch (state)
-            {
-                case AlarmState::ALARM_OUT_OF_RANGE: return ALARM_STATE_OUT_OF_RANGE;
-                case AlarmState::ALARM_NOT_CHECKED:  return ALARM_STATE_NOT_CHECKED;
-                case AlarmState::ALARM_REACHED:      return ALARM_STATE_REACHED;
-                default:                             return ALARM_STATE_WAITING;
-            }
-        }
-
-        // 도달: 다크 초록 + 밝은 초록 글자 / 조회 범위 밖: 흐린 글자
-        [[nodiscard]] UI::GridCellStyle GetAlarmRowStyle(AlarmState state) noexcept
-        {
-            switch (state)
-            {
-                case AlarmState::ALARM_REACHED:      return UI::GridCellStyle{ Theme::REACHED_BACK_COLOR, Theme::REACHED_TEXT_COLOR };
-                case AlarmState::ALARM_OUT_OF_RANGE: return UI::GridCellStyle{ Theme::CELL_BACK_COLOR, Theme::MUTED_TEXT_COLOR };
-                default:                             return UI::GridCellStyle{ Theme::CELL_BACK_COLOR, Theme::TEXT_COLOR };
-            }
-        }
-
         [[nodiscard]] const Core::Color& GetRateLimitColor(RateLimitLevel level) noexcept
         {
             switch (level)
@@ -171,17 +129,6 @@ namespace LostArkMultiTool::Views
             return columns;
         }
 
-        [[nodiscard]] std::vector<UI::GridColumn> MakeAlarmColumns()
-        {
-            std::vector<UI::GridColumn> columns;
-            for (std::size_t column{}; column < ALARM_HEADERS.size(); ++column)
-            {
-                columns.push_back(UI::GridColumn{ std::wstring{ ALARM_HEADERS[column] }, ALARM_WEIGHTS[column],   // 머리글 · 너비
-                    column == ALARM_COL_GEM ? Core::TextAlign::LEADING : Core::TextAlign::TRAILING });
-            }
-            return columns;
-        }
-
         [[nodiscard]] std::vector<std::wstring> MakeGemItems(const std::vector<Models::GemSelection>& gems)
         {
             std::vector<std::wstring> items;
@@ -193,7 +140,7 @@ namespace LostArkMultiTool::Views
         // 분류 콤보 상자 항목 ("전체 분류" + 보석 종류들)
         [[nodiscard]] std::vector<std::wstring> MakeCategoryItems()
         {
-            std::vector<std::wstring> items{ std::wstring{ ALL_CATEGORY_TEXT } };
+            std::vector<std::wstring> items{ std::wstring{ FinderTexts::ALL_KIND_TEXT } };
             for (const Models::GemType& type : Models::GemCatalog::GEM_TYPES) items.push_back(Core::TextEncoding::UTF8ToWide(std::string{ type.m_shortName }));
             return items;
         }
@@ -213,17 +160,17 @@ namespace LostArkMultiTool::Views
         , m_watchIntervalBox{ m_host.Emplace<UI::ComboBox>() }
         , m_fullIntervalBox{ m_host.Emplace<UI::ComboBox>() }
         , m_searchBox{ m_host.Emplace<UI::TextBox>(platform, std::wstring{ SEARCH_PLACEHOLDER }) }
-        , m_clearButton{ m_host.Emplace<UI::Button>(std::wstring{ CLEAR_TEXT }, UI::ButtonStyle::BUTTON_SECONDARY, nullptr) }
+        , m_clearButton{ m_host.Emplace<UI::Button>(std::wstring{ FinderTexts::CLEAR_TEXT }, UI::ButtonStyle::BUTTON_SECONDARY, nullptr) }
         , m_categoryBox{ m_host.Emplace<UI::ComboBox>() }
         , m_sortBox{ m_host.Emplace<UI::ComboBox>() }
-        , m_statusLabel{ m_host.Emplace<UI::Label>(std::wstring{ INITIAL_STATUS_TEXT }, BAR_TEXT_STYLE, Theme::MUTED_TEXT_COLOR) }
+        , m_statusLabel{ m_host.Emplace<UI::Label>(std::wstring{ ViewCommon::INITIAL_STATUS_TEXT }, BAR_TEXT_STYLE, Theme::MUTED_TEXT_COLOR) }
         , m_rateLimitLabel{ m_host.Emplace<UI::Label>(std::wstring{}, BAR_TEXT_STYLE, Theme::MUTED_TEXT_COLOR) }
         , m_priceGrid{ m_host.Emplace<UI::Grid>(platform, MakePriceColumns(), 0) }
         , m_alarmGemBox{ m_host.Emplace<UI::ComboBox>() }
-        , m_targetPriceBox{ m_host.Emplace<UI::TextBox>(platform, std::wstring{ TARGET_PLACEHOLDER }) }
-        , m_addAlarmButton{ m_host.Emplace<UI::Button>(std::wstring{ ADD_ALARM_TEXT }, UI::ButtonStyle::BUTTON_SECONDARY, nullptr) }
-        , m_removeAlarmButton{ m_host.Emplace<UI::Button>(std::wstring{ REMOVE_ALARM_TEXT }, UI::ButtonStyle::BUTTON_SECONDARY, nullptr) }
-        , m_alarmGrid{ m_host.Emplace<UI::Grid>(platform, MakeAlarmColumns(), 0) }
+        , m_targetPriceBox{ m_host.Emplace<UI::TextBox>(platform, std::wstring{ FinderAlarm::TARGET_PLACEHOLDER }) }
+        , m_addAlarmButton{ m_host.Emplace<UI::Button>(std::wstring{ FinderAlarm::ADD_TEXT }, UI::ButtonStyle::BUTTON_SECONDARY, nullptr) }
+        , m_removeAlarmButton{ m_host.Emplace<UI::Button>(std::wstring{ FinderAlarm::REMOVE_TEXT }, UI::ButtonStyle::BUTTON_SECONDARY, nullptr) }
+        , m_alarmGrid{ m_host.Emplace<UI::Grid>(platform, FinderAlarm::MakeColumns(ALARM_NAME_HEADER, ALARM_GEM_WEIGHT), 0) }
         , m_chartGemBox{ m_host.Emplace<UI::ComboBox>() }
         , m_chart{ m_host.Emplace<UI::LineChart>() }
     {
@@ -289,10 +236,7 @@ namespace LostArkMultiTool::Views
         // 알림 입력: 보석 선택 + 목표가 (숫자 칸이라 IME 끔, Enter = 추가/변경)
         m_alarmGemBox.SetItems(gemItems);
         m_alarmGemBox.SetSelectedIndex(0);
-        m_targetPriceBox.SetIMEAllowed(false);
-        m_targetPriceBox.SetInputFilter(ViewCommon::IsIntegerCharacter);   // 숫자 · 콤마만
-        m_targetPriceBox.SetMaxLength(TARGET_PRICE_MAX_LENGTH);
-        m_targetPriceBox.SetOnSubmit([this]
+        FinderAlarm::SetupTargetBox(m_targetPriceBox, [this]
         {
             if (const auto onAddAlarm{ m_onAddAlarm }) onAddAlarm();
         });
@@ -306,12 +250,9 @@ namespace LostArkMultiTool::Views
         });
 
         // 알림 목록: 행 단위 선택, 삭제 버튼을 눌러도 선택이 보이게 (마우스 · 키보드 선택 모두 반영)
-        m_alarmGrid.SetSelectionMode(UI::GridSelectionMode::SELECT_ROW);
-        m_alarmGrid.SetSelectionAlwaysVisible(true);
-        m_alarmGrid.SetOnSelectionChanged([this]
+        FinderAlarm::SetupGrid(m_alarmGrid, [this](std::size_t alarmIndex)
         {
-            const std::optional<std::size_t> row{ m_alarmGrid.GetSelectedRow() };
-            if (const auto onAlarmSelected{ m_onAlarmSelected }; row.has_value() && onAlarmSelected) onAlarmSelected(*row);
+            if (const auto onAlarmSelected{ m_onAlarmSelected }) onAlarmSelected(alarmIndex);
         });
     }
 
@@ -327,7 +268,7 @@ namespace LostArkMultiTool::Views
             if (const auto onChartGemChanged{ m_onChartGemChanged }) onChartGemChanged();
         });
         m_chart.SetSeriesColor(Theme::GEM_CHART_LINE_COLOR);
-        m_chart.SetValueSuffix(std::wstring{ CHART_VALUE_SUFFIX });
+        m_chart.SetValueSuffix(std::wstring{ FinderTexts::CHART_VALUE_SUFFIX });
     }
 
     void GemFinderView::SetOnIntervalChanged(std::function<void()> onIntervalChanged)
@@ -446,7 +387,7 @@ namespace LostArkMultiTool::Views
             Core::Color currentColor{ Theme::TEXT_COLOR };
             if (!gemRow.m_price.has_value())
             {
-                currentText = std::wstring{ gemRow.m_isQueried ? NO_LISTING_TEXT : NOT_QUERIED_TEXT };   // 조회 전이면 "-"
+                currentText = std::wstring{ gemRow.m_isQueried ? FinderTexts::NO_LISTING_TEXT : FinderTexts::EMPTY_TEXT };   // 조회 전이면 "-"
                 currentColor = Theme::MUTED_TEXT_COLOR;
             }
             else
@@ -461,7 +402,7 @@ namespace LostArkMultiTool::Views
                 gemRow.m_price.has_value() ? Core::FontWeight::BOLD : Core::FontWeight::NORMAL });
 
             // 전일 최저가 (일별 기록에 어제 값이 있을 때만)
-            m_priceGrid.SetCellText(row, PRICE_COL_YESTERDAY, gemRow.m_yesterdayPrice.has_value() ? FormatAmount(*gemRow.m_yesterdayPrice) : std::wstring{ NOT_QUERIED_TEXT });
+            m_priceGrid.SetCellText(row, PRICE_COL_YESTERDAY, gemRow.m_yesterdayPrice.has_value() ? FormatAmount(*gemRow.m_yesterdayPrice) : std::wstring{ FinderTexts::EMPTY_TEXT });
             m_priceGrid.SetCellStyle(row, PRICE_COL_YESTERDAY, gemRow.m_yesterdayPrice.has_value() ? normalStyle : mutedStyle);
 
             // 전일 대비 변동률 ("+3.2%" 빨강 / "-1.5%" 파랑, 계산할 수 없으면 "-")
@@ -473,12 +414,12 @@ namespace LostArkMultiTool::Views
             }
             else
             {
-                m_priceGrid.SetCellText(row, PRICE_COL_CHANGE, std::wstring{ NOT_QUERIED_TEXT });
+                m_priceGrid.SetCellText(row, PRICE_COL_CHANGE, std::wstring{ FinderTexts::EMPTY_TEXT });
                 m_priceGrid.SetCellStyle(row, PRICE_COL_CHANGE, mutedStyle);
             }
 
             // 다음 레벨까지 차액 (한쪽이라도 시세가 없거나 최고 레벨이면 "-")
-            m_priceGrid.SetCellText(row, PRICE_COL_NEXT, gemRow.m_nextLevelDiff.has_value() ? FormatAmount(*gemRow.m_nextLevelDiff) : std::wstring{ NOT_QUERIED_TEXT });
+            m_priceGrid.SetCellText(row, PRICE_COL_NEXT, gemRow.m_nextLevelDiff.has_value() ? FormatAmount(*gemRow.m_nextLevelDiff) : std::wstring{ FinderTexts::EMPTY_TEXT });
             m_priceGrid.SetCellStyle(row, PRICE_COL_NEXT, gemRow.m_nextLevelDiff.has_value() ? normalStyle : mutedStyle);   // 차액이 없으면 흐린 글자
 
             // 추이: 일별 최저가 기록 (기록이 2개 미만이면 선 없음)
@@ -505,24 +446,8 @@ namespace LostArkMultiTool::Views
     {
         if (m_alarmCount != rows.size()) InvalidateLayout();   // 알림 수가 바뀌면 카드 높이도 바뀜
         m_alarmCount = rows.size();   // 카드 높이 계산 · 빈 안내에 씀
-        m_hasOutOfRangeAlarm = std::ranges::any_of(rows, [](const AlarmRow& alarm) { return alarm.m_state == AlarmState::ALARM_OUT_OF_RANGE; });   // 표 아래 줄 문구 선택용
-        m_alarmGrid.SetRowCount(rows.size());
-        for (std::size_t row{}; row < rows.size(); ++row)
-        {
-            const AlarmRow& alarm{ rows[row] };
-            m_alarmGrid.SetCellText(row, ALARM_COL_GEM, alarm.m_name);
-            m_alarmGrid.SetCellText(row, ALARM_COL_TARGET, FormatAmount(alarm.m_targetPrice));
-            m_alarmGrid.SetCellText(row, ALARM_COL_CURRENT, alarm.m_currentPrice.has_value() ? FormatAmount(*alarm.m_currentPrice) : std::wstring{ NOT_QUERIED_TEXT });
-            m_alarmGrid.SetCellText(row, ALARM_COL_STATE, std::wstring{ GetStateText(alarm.m_state) });
-
-            const UI::GridCellStyle style{ GetAlarmRowStyle(alarm.m_state) };
-            for (std::size_t column{}; column < ALARM_HEADERS.size(); ++column) m_alarmGrid.SetCellStyle(row, column, style);
-        }
-    }
-
-    std::optional<std::size_t> GemFinderView::GetSelectedAlarmIndex() const noexcept
-    {
-        return m_alarmGrid.GetSelectedRow();
+        m_hasOutOfRangeAlarm = FinderAlarm::HasOutOfRange(rows);   // 표 아래 줄 문구 선택용
+        FinderAlarm::FillGrid(m_alarmGrid, rows);                  // 행 · 상태 색
     }
 
     void GemFinderView::SelectAlarm(std::optional<std::size_t> alarmIndex)
@@ -544,15 +469,12 @@ namespace LostArkMultiTool::Views
 
     std::int64_t GemFinderView::GetTargetPrice() const noexcept
     {
-        const double value{ Core::NumberFormat::ParseNumber(m_targetPriceBox.GetText()) };
-        if (!(value > 0.0)) return 0;
-        if (value >= static_cast<double>(Core::APPConstants::MAX_TARGET_PRICE)) return Core::APPConstants::MAX_TARGET_PRICE;
-        return static_cast<std::int64_t>(std::llround(value));
+        return FinderAlarm::ReadTargetPrice(m_targetPriceBox);   // 비었거나 읽을 수 없으면 0
     }
 
     void GemFinderView::SetTargetPrice(std::int64_t targetPrice)
     {
-        m_targetPriceBox.SetText(FormatAmount(std::clamp<std::int64_t>(targetPrice, 0, Core::APPConstants::MAX_TARGET_PRICE)));
+        FinderAlarm::WriteTargetPrice(m_targetPriceBox, targetPrice);   // 콤마 형식
     }
 
     std::optional<Models::GemSelection> GemFinderView::GetChartGem() const
@@ -571,9 +493,7 @@ namespace LostArkMultiTool::Views
     void GemFinderView::SetChart(std::wstring title, std::vector<UI::ChartPoint> points)
     {
         m_chartTitle = std::move(title);       // 제목은 카드 머리말에 (그래프 안에는 두지 않음 → 그래프가 커짐)
-        m_hasChartPoints = !points.empty();   // 기록이 없으면 제목 대신 안내로 씀
-        m_chart.SetPoints(std::move(points));
-        m_chart.SetVisible(m_hasChartPoints);  // 기록이 없으면 그래프를 숨김 (그래프 바탕이 안내 글자를 덮지 않게)
+        m_hasChartPoints = ViewCommon::ShowChart(m_chart, std::move(points));   // 기록이 없으면 그래프를 숨기고 제목을 안내로 씀 (그래프 바탕이 안내 글자를 덮지 않게)
     }
 
     void GemFinderView::NotifyFilterChanged() const

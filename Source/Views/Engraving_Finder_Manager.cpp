@@ -1,24 +1,29 @@
 module LostArkMultiTool.Views.EngravingFinderManager;
 
 import std;
+import LostArkMultiTool.Core.APPConstants;      // 유물 등급 이름
 import LostArkMultiTool.Core.EngravingPriceService;
 import LostArkMultiTool.Core.LocalTime;
 import LostArkMultiTool.Core.Notifier;
+import LostArkMultiTool.Core.MarketAlarmBook;   // 알림 판정용 시세
 import LostArkMultiTool.Core.MarketAPI;
 import LostArkMultiTool.Core.Platform;
 import LostArkMultiTool.Core.PriceHistoryRepository;
 import LostArkMultiTool.Core.TextTools;   // 공백 정리 · 화면 문구 · 날짜 글자 (탭 공용)
 import LostArkMultiTool.Core.ToolContext;
 import LostArkMultiTool.Models.EngravingQuote;
+import LostArkMultiTool.Models.MarketAlarm;     // 거래소 품목 알림
 import LostArkMultiTool.Models.MarketItem;
 import LostArkMultiTool.Models.PriceHistory;
 import LostArkMultiTool.Services.JSONPriceHistoryRepository;
 import LostArkMultiTool.Services.MarketEngravingPriceService;
 import LostArkMultiTool.Views.EngravingFinderView;
 import LostArkMultiTool.Views.FinderFormat;
+import LostArkMultiTool.Views.FinderNotice;     // 저장 파일 안내 · 기록 저장 (검색기 공용)
 import LostArkMultiTool.Views.MarketFinderManagerBase;
 import LostArkMultiTool.Views.MarketFinderViewBase;
 import LostArkMultiTool.Views.PriceHistoryChart;
+import LostArkMultiTool.Views.ViewCommon;   // 알림 제목 · 저장 오류 · 금액 글자 (탭 공용)
 
 namespace LostArkMultiTool::Views
 {
@@ -29,14 +34,9 @@ namespace LostArkMultiTool::Views
         constexpr std::wstring_view TAB_TITLE{ L"유각 시세 검색기" };
 
         // ===== 문구 =====
-        constexpr std::wstring_view NOT_UPDATED_TEXT{ L"아직 조회하지 않았어요." };
         constexpr std::wstring_view STATUS_FORMAT{ L"{}종 · 마지막 갱신 {}" };
         constexpr std::wstring_view FILTERED_STATUS_FORMAT{ L"검색 결과 {}/{}종 · 마지막 갱신 {}" };
-        constexpr std::wstring_view LOAD_WARNING_TITLE{ L"저장 파일 안내" };   // 손상된 기록 파일을 백업으로 복구했을 때
-        constexpr std::wstring_view SAVE_ERROR_TITLE{ L"저장 오류" };
         constexpr std::wstring_view SAVE_ERROR_TEXT{ L"각인서 시세 기록을 저장하지 못했어요.\n" };
-        constexpr std::wstring_view CHART_TITLE_FORMAT{ L"{} 최저가 추이" };               // 그래프 제목 (각인서 이름)
-        constexpr std::wstring_view CHART_EMPTY_FORMAT{ L"{} — 아직 기록이 없어요" };      // 고른 각인서에 기록이 없을 때
         constexpr std::wstring_view CHART_HINT_TEXT{ L"표에서 각인서를 고르면 일별 최저가 그래프가 보여요" };   // 아직 아무것도 고르지 않았을 때
 
         // 공통 조회 흐름에 넘길 유각 검색기 글자 (트레이 안내 · 조회 중 · 자동 갱신 실패 · 완료 토스트)
@@ -95,10 +95,7 @@ namespace LostArkMultiTool::Views
 
         // 모델: 각인서별 일별 최저가 기록 (EngravingFinderData.json, 손상되면 백업으로 복구하고 안내)
         m_historyRepository = std::make_unique<Services::JSONPriceHistoryRepository>(Services::PriceHistoryFiles::ENGRAVING_FILE_NAME);
-        if (const std::optional<std::string>& warning{ m_historyRepository->GetLoadWarning() }; warning.has_value())
-        {
-            context.m_notifier.ShowMessage(std::wstring{ LOAD_WARNING_TITLE }, ToWideMessage(warning->c_str()), Core::NoticeKind::NOTICE_WARNING, nullptr);
-        }
+        FinderNotice::ShowLoadWarning(context.m_notifier, m_historyRepository->GetLoadWarning());   // 문제가 없었으면 띄우지 않음
 
         // 화면: 사용자 동작을 매니저 함수로 연결
         m_view = std::make_unique<EngravingFinderView>(context.m_platform);
@@ -106,6 +103,8 @@ namespace LostArkMultiTool::Views
         m_view->SetOnFilterChanged([this] { RefreshTable(); });
         m_view->SetOnRowSelected([this] { SelectRow(); });   // 표 행을 고르면 그 각인서의 그래프
         m_view->SetOnFavoriteToggled([this] { ToggleFavorite(); });   // [즐겨찾기] 버튼 → 고른 각인서 추가 ↔ 해제
+
+        ConnectAlarmControls(Models::MarketAlarmTab::TAB_ENGRAVING);   // 목표가 알림 카드 → 공통 알림 흐름
 
         RefreshTable();
     }
@@ -116,17 +115,7 @@ namespace LostArkMultiTool::Views
         StopRefresh();
 
         // 저장하지 못한 기록이 남아 있으면 마지막으로 한 번 더 저장 (종료 중이라 실패해도 알리지 않음)
-        if (m_historyRepository && m_isHistoryDirty)
-        {
-            try
-            {
-                m_historyRepository->Save();
-            }
-            catch (const std::exception&)
-            {
-                // 종료 중에는 알림을 띄울 수 없어 건너뜀
-            }
-        }
+        if (m_historyRepository && m_isHistoryDirty) FinderNotice::SaveHistoryQuietly(*m_historyRepository);
 
         m_view.reset();
         m_historyRepository.reset();
@@ -162,6 +151,28 @@ namespace LostArkMultiTool::Views
     void EngravingFinderManager::RefreshQuotes(bool)
     {
         RefreshTable();   // 성공 · 실패와 상관없이 표 · 상태 글자를 다시 채움
+    }
+
+    std::vector<Core::MarketAlarmQuote> EngravingFinderManager::MakeAlarmQuotes() const   // 조회한 각인서 (모두 유물 등급)
+    {
+        std::vector<Core::MarketAlarmQuote> quotes;   // 결과
+        for (const Models::EngravingQuote& quote : m_service->GetQuotes())   // 각인서마다
+        {
+            quotes.push_back(Core::MarketAlarmQuote{ Models::MarketAlarmItem{ Models::MarketAlarmTab::TAB_ENGRAVING, quote.GetName(), std::string{ Core::APPConstants::RELIC_GRADE_NAME } },   // 탭 · 이름 · 등급
+                Models::ToAlarmPrice(quote.GetCurrentMinPrice()) });   // 매물이 없으면 시세 없음
+        }
+        return quotes;   // 거래소 응답 순서
+    }
+
+    std::wstring EngravingFinderManager::MakeAlarmName(const Models::MarketAlarmItem& item) const   // 알림 목록 이름
+    {
+        return ToShortBookName(ToWideMessage(item.m_name.c_str()));   // 좁은 열에서 잘리지 않게
+    }
+
+    void EngravingFinderManager::ShowAlarmItem(const Models::MarketAlarmItem& item)   // 알림을 골랐을 때
+    {
+        m_selectedKey = item.m_name;   // 히어로 · 그래프 대상
+        RefreshTable();                // 표 선택 · 히어로 · 그래프 · 즐겨찾기 버튼을 모두 맞춤
     }
 
     // 전체 시세 → KPI · 요약 값 (실제 시세만 사용, 계산할 수 없는 값은 비워 둠)
@@ -252,7 +263,7 @@ namespace LostArkMultiTool::Views
         const std::optional<std::int64_t>& lastUpdated{ m_service->GetLastUpdated() };
         if (!lastUpdated.has_value())
         {
-            m_view->SetStatusText(std::wstring{ NOT_UPDATED_TEXT });
+            m_view->SetStatusText(std::wstring{ ViewCommon::INITIAL_STATUS_TEXT });
             return;
         }
 
@@ -281,16 +292,7 @@ namespace LostArkMultiTool::Views
     // 기록 저장 (실패하면 알리고, 다음 조회 · 종료 때 다시 시도)
     void EngravingFinderManager::SaveHistory()
     {
-        try
-        {
-            m_historyRepository->Save();   // 임시 파일 → 교체 방식 저장
-            m_isHistoryDirty = false;
-        }
-        catch (const std::exception& error)
-        {
-            m_isHistoryDirty = true;       // 다음 기회에 다시 저장
-            m_context->m_notifier.ShowToast(std::wstring{ SAVE_ERROR_TEXT } + ToWideMessage(error.what()), Core::NoticeKind::NOTICE_ERROR);
-        }
+        m_isHistoryDirty = !FinderNotice::SaveHistory(*m_historyRepository, m_context->m_notifier, SAVE_ERROR_TEXT);   // 실패했으면 다음 기회에 다시 저장
     }
 
     // 표에서 행을 골랐을 때: 그 행의 각인서가 그래프 대상
@@ -303,6 +305,7 @@ namespace LostArkMultiTool::Views
         RefreshHero();   // 히어로도 새로 고른 각인서로
         RefreshChart();
         RefreshFavoriteButton();   // 고른 각인서에 맞게 추가 / 해제 글자
+        SelectAlarmItem(*m_selectedKey, Core::APPConstants::RELIC_GRADE_NAME);   // 알림 입력칸에도 그 각인서 · 현재 최저가
     }
 
     // 히어로: 고른 각인서의 시세 (고르지 않았거나 시세 목록에 없으면 가장 비싼 각인서, 시세가 없으면 빈 값 → 화면이 안내)
@@ -354,6 +357,6 @@ namespace LostArkMultiTool::Views
 
         const std::map<std::string, std::int64_t>& days{ m_historyRepository->GetHistory().GetDays(*m_selectedKey) };
         const std::wstring name{ ToWideMessage(m_selectedKey->c_str()) };
-        m_view->SetChart(days.empty() ? std::format(CHART_EMPTY_FORMAT, name) : std::format(CHART_TITLE_FORMAT, name), BuildPriceChartPoints(days));
+        m_view->SetChart(days.empty() ? std::format(FinderTexts::PRICE_CHART_EMPTY_FORMAT, name) : std::format(FinderTexts::PRICE_CHART_FORMAT, name), BuildPriceChartPoints(days));
     }
 }

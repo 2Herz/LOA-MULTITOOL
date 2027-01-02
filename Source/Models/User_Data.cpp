@@ -1,6 +1,7 @@
 ﻿module LostArkMultiTool.Models.UserData;
 
 import std;
+import LostArkMultiTool.Core.LocalTime;   // 날짜 키 만들기
 
 namespace LostArkMultiTool::Models
 {
@@ -106,10 +107,7 @@ namespace LostArkMultiTool::Models
 
     std::string UserData::MakeHistoryKey(const std::chrono::year_month_day& date)
     {
-        return std::format("{:04}-{:02}-{:02}",
-            static_cast<int>(date.year()),
-            static_cast<unsigned>(date.month()),
-            static_cast<unsigned>(date.day()));
+        return Core::LocalTime::MakeDateKey(date);   // "yyyy-MM-dd" (날짜 키는 한 곳에서만 만듦)
     }
 
     std::optional<std::chrono::year_month_day> UserData::ParseHistoryKey(std::string_view key)

@@ -46,9 +46,6 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         constexpr int MIN_BLUE_GAP{ 15 };                              // 파랑이 빨강 · 초록보다 이만큼 낮아야 노란 기운
         constexpr int MAX_RED_GREEN_GAP{ 25 };                         // 빨강 · 초록 차이가 이 이하 (주황 칭호 제외)
         constexpr int MIN_COLOR_PIXELS{ 8 };                           // 색을 판단할 최소 픽셀 수
-        constexpr int CHANNEL_BLUE{ 0 };                               // BGRA 파랑 위치
-        constexpr int CHANNEL_GREEN{ 1 };                              // BGRA 초록 위치
-        constexpr int CHANNEL_RED{ 2 };                                // BGRA 빨강 위치
 
         // ----- 이름 비교 (자모 단위) -----
         constexpr std::size_t LONG_NAME_LENGTH{ 4 };                   // 이 길이 이상 이름은 자모 두 개까지 오인식 허용

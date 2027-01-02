@@ -370,11 +370,6 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         m_impl->m_isShown = false;                                                     // 숨음
     }
 
-    bool OverlayWindow::IsShown() const noexcept
-    {
-        return m_impl->m_isShown;   // 보이는지
-    }
-
     void OverlayWindow::SetInteractive(bool isInteractive)
     {
         if (m_impl->m_isInteractive == isInteractive) return;   // 그대로

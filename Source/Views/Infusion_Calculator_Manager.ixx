@@ -3,10 +3,7 @@ export module LostArkMultiTool.Views.InfusionCalculatorManager;  // 마력 주�
 import std;  // 표준 라이브러리 모듈 가져오기
 import LostArkMultiTool.Core.BackgroundTask;         // 백그라운드 계산
 import LostArkMultiTool.Core.CharacterArmoryStore;   // 캐릭터 무기고 공용 저장소 (전투력 · 재련 탭과 함께 씀)
-import LostArkMultiTool.Core.Input;        // 입력 모듈 가져오기
-import LostArkMultiTool.Core.Renderer;     // 렌더러 모듈 가져오기
 import LostArkMultiTool.Core.ToolContext;  // 공용 서비스 묶음 가져오기
-import LostArkMultiTool.Core.ToolManager;  // 탭 매니저 인터페이스 가져오기
 import LostArkMultiTool.Models.CharacterArmory;   // 캐릭터 무기고 (조회 결과)
 import LostArkMultiTool.Models.CombatPhaseData;   // 슬롯 묶음 (보구 · 장신구)
 import LostArkMultiTool.Services.InfusionCalculator;       // 계산 입력 · 결과
@@ -15,6 +12,8 @@ import LostArkMultiTool.Services.InfusionCalculatorStore;  // 입력 저장소 (
 import LostArkMultiTool.Views.InfusionCalculatorDisplay;   // 부위 하나의 모양 (InfusionArmoryPart) · 화면 글자 만들기
 import LostArkMultiTool.Views.InfusionCalculatorView;      // 화면
 import LostArkMultiTool.Views.MaterialPriceProvider;       // 마력핵 시세 (귀속재료 계산기가 빌려줌)
+import LostArkMultiTool.Views.FinderManagerBase;   // 탭 전달 공통 바탕 (시세 검색기와 함께 씀)
+import LostArkMultiTool.Views.FinderViewBase;      // 화면 공통 바탕
 
 export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내기 시작
 {
@@ -24,7 +23,7 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
     // 캐릭터 조회 = CharacterArmoryStore (전투력 · 재련 탭과 결과를 함께 씀, 조회 1번에 API 1회) → 성물 · 인장 · 장신구 6부위의 위상 · 지금 3줄
     //   조회 전 · 실패 · 캐릭터 기준을 끄면 수동 입력(부위 종류 · 부위 수 · 현재 위상)으로 계산
     // 마력핵 시세는 MaterialPriceProvider(귀속재료 계산기)의 캐시를 읽기만 함 → 시세 API 호출을 새로 만들지 않음
-    class InfusionCalculatorManager final : public Core::ToolManager
+    class InfusionCalculatorManager final : public FinderManagerBase
     {
     public:
         InfusionCalculatorManager();                                          // 시세 연결 없이 생성 (자체 검사 헤드리스 탭용)
@@ -38,17 +37,14 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         void Initialize(Core::ToolContext& context) override;   // 저장소 · 화면 생성, 저장된 입력 복원
         void Shutdown() override;                               // 조회 대기 · 바뀐 입력 저장 후 정리
 
-        void OnActivated() override;     // 탭이 선택됨 (포커스 복원)
         void OnDeactivated() override;   // 탭 선택이 풀림 (포커스 내려놓기 · 바뀐 입력 저장)
 
         void Update(double deltaSeconds) override;             // 보는 탭: 화면 + 조회 결과 · 시세 반영 + 저장 지연
         void UpdateBackground(double deltaSeconds) override;   // 안 보는 탭: 조회 결과 · 시세 반영 · 저장 지연만
-        void Render(Core::Renderer& renderer, const Core::RectF& contentArea) override;   // 화면 그리기
-
-        [[nodiscard]] bool HandleInput(const Core::InputEvent& event) override;   // 입력 처리
-        [[nodiscard]] Core::CursorShape GetCursor() const noexcept override;      // 커서 모양
 
     private:
+        [[nodiscard]] FinderViewBase* GetFinderView() const noexcept override;   // 탭 전달(그리기 · 입력 · 커서 · 포커스)에 쓰는 화면
+
         // ===== 사용자 동작 =====
         void OnInputChanged();    // 입력이 바뀜 → 해석 · 저장 예약 · 다시 계산
         void OnGroupChanged();    // 부위 종류가 바뀜 → 부위 수 기본값 (보구 2 · 장신구 6)
@@ -74,7 +70,6 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         void SaveData();          // 저장 (실패하면 안내)
         [[nodiscard]] std::optional<double> FindCorePrice(Models::CombatPhaseData::EnchantGroup group) const;   // 그 묶음 마력핵 시세 (없으면 nullopt)
 
-        Core::ToolContext* m_context{};                  // Application이 소유 (Initialize ~ Shutdown 동안만 유효)
         MaterialPriceProvider* m_priceProvider{};        // 마력핵 시세 제공자 (없으면 nullptr → 시세 없이 개수만, Application이 소유)
 
         // 선언 순서 = 생성 순서 (화면이 저장소 값을 쓰므로 반대 순서로 해제)

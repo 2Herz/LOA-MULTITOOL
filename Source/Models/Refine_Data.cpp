@@ -143,17 +143,4 @@ namespace LostArkMultiTool::Models::RefineData
     {
         return kind == EquipmentKind::KIND_ARMOR ? RefineMaterial::MATERIAL_GREAT_NEEDLE : RefineMaterial::MATERIAL_GREAT_EMBER;   // 방어구 = 바늘, 무기 · 완갑 = 불씨
     }
-
-    // 종류 · 시작 단계 → 1회 시도 선택 재료 전량
-    int GetSupportCount(EquipmentKind kind, int fromStage) noexcept   // 불씨 · 바늘 수
-    {
-        const std::optional<StageInfo> info{ FindStageInfo(kind, fromStage) };   // 단계 정보
-        return info.has_value() ? info->m_supportCount : 0;   // 범위 밖은 0
-    }
-
-    // 단계 범위 확인
-    bool IsValidStage(int stage) noexcept
-    {
-        return stage >= MIN_STAGE && stage <= MAX_STAGE;   // 0 ~ 25
-    }
 }

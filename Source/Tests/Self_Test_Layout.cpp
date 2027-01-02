@@ -536,10 +536,10 @@ namespace LostArkMultiTool::Core::SelfTest  // 자체 검사 네임스페이스
     {
         CheckTabLayout(reporter, "보석", 4, MakeGemTab);              // 히어로 · 표 · 그래프 · 알림
         CheckTabLayout(reporter, "재련", 5, MakeRefineTab);           // 히어로 · 슬롯 · 재료 · 비용 · 상세
-        CheckTabLayout(reporter, "유각", 4, MakeEngravingTab);        // 히어로 · 표 · 그래프 · 요약
-        CheckTabLayout(reporter, "강화책", 3, MakeBookTab);           // 히어로 · 표 · 요약
+        CheckTabLayout(reporter, "유각", 5, MakeEngravingTab);        // 히어로 · 표 · 그래프 · 요약 · 목표가 알림
+        CheckTabLayout(reporter, "강화책", 4, MakeBookTab);           // 히어로 · 표 · 요약 · 목표가 알림
         CheckTabLayout(reporter, "주문서", 2, MakeScrollTab);         // 히어로 · 표
-        CheckTabLayout(reporter, "젬", 6, MakeArkGemTab);             // 히어로 · 표 · 계산기 · 그래프 둘 · 요약
+        CheckTabLayout(reporter, "젬", 7, MakeArkGemTab);             // 히어로 · 표 · 계산기 · 그래프 둘 · 요약 · 목표가 알림
         CheckTabLayout(reporter, "전투력", 9, MakeCombatTab, CheckCombatCards);   // 히어로 · 순위 · 보석 · 장비 · 목록 5 (각인 · 아크 그리드 추가)
     }
 

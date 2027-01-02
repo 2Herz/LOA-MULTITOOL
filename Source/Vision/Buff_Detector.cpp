@@ -57,9 +57,6 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         constexpr int NORM_SIZE{ 16 };                   // 종류 비교 크기
         constexpr int MIN_INSET{ 2 };                    // 테두리 빼는 폭 하한
         constexpr int INSET_DIVISOR{ 8 };                // 테두리 빼는 폭 = 아이콘 크기 / 8
-        constexpr int CHANNEL_BLUE{ 0 };                 // BGRA 파랑
-        constexpr int CHANNEL_GREEN{ 1 };                // BGRA 초록
-        constexpr int CHANNEL_RED{ 2 };                  // BGRA 빨강
         // 2부 서포터 고정 4칸 (support_fixed4_*.webp: 26px 칸 · 간격 29px, 은백색 두 줄 테두리 · 깎인 모서리 · 바깥 짙은 선)
         constexpr double FIXED_MIN_SIZE_RATIO{ 0.021 };  // 칸 크기 하한 (프레임 세로 비율, 1080p 26px)
         constexpr double FIXED_MAX_SIZE_RATIO{ 0.034 };  // 칸 크기 상한

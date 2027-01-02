@@ -16,6 +16,10 @@ namespace LostArkMultiTool::Core::TextTools
         constexpr std::size_t DATE_KEY_DAY_POSITION{ 8 };      // 일이 시작하는 자리
         constexpr std::size_t DATE_PART_LENGTH{ 2 };           // 월 · 일 글자 수
         constexpr wchar_t CHART_DATE_SEPARATOR{ L'/' };        // 월과 일 사이 글자
+
+        // ===== 날짜 → "11/12(수)" =====
+        constexpr std::wstring_view DATE_LABEL_FORMAT{ L"{:02}/{:02}({})" };   // 월 · 일 · 요일
+        constexpr std::array<std::wstring_view, 7> WEEKDAY_NAMES{ L"일", L"월", L"화", L"수", L"목", L"금", L"토" };   // c_encoding 순서 (일요일 = 0)
     }
 
     // 양 끝에서 characters에 든 글자를 뺀 부분
@@ -63,5 +67,13 @@ namespace LostArkMultiTool::Core::TextTools
         label.push_back(CHART_DATE_SEPARATOR);                                              // 구분 글자
         label += wideKey.substr(DATE_KEY_DAY_POSITION, DATE_PART_LENGTH);                   // 일
         return label;                                                                       // "12/25"
+    }
+
+    // 날짜 → "11/12(수)"
+    std::wstring ToDateLabel(const std::chrono::year_month_day& date)
+    {
+        const std::chrono::weekday weekday{ std::chrono::sys_days{ date } };   // 요일
+        return std::format(DATE_LABEL_FORMAT, static_cast<unsigned>(date.month()), static_cast<unsigned>(date.day()),   // 두 자리 월 · 일
+            WEEKDAY_NAMES.at(weekday.c_encoding()));                           // 요일 이름 (경계 검사)
     }
 }

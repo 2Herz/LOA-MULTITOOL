@@ -22,6 +22,9 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 
     namespace  // 파일 내부 전용 상수 · 보조 함수 영역 시작
     {
+        using ViewCommon::LOOKUP_TEXT;   // 조회 버튼 (탭 공용)
+        using ViewCommon::LOOKUP_BUSY_TEXT;   // 조회 중 버튼 (탭 공용)
+
         using ViewCommon::IsDigitCharacter;   // 숫자 칸에 받을 글자 (숫자만)
         using ViewCommon::MakeItems;          // 글자 배열 → 목록 항목
 
@@ -35,8 +38,6 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::array<std::wstring_view, 4> PHASE_TRANSMUTE_ITEMS{ L"안 씀", L"매번 1회", L"매번 2회", L"매번 3회" };   // 위상만 올릴 때 변성 (칸 번호 = 횟수)
         constexpr std::wstring_view TRANSMUTE_TEXT{ L"변성 사용 (최대 3회)" }; // 변성 체크
         constexpr std::wstring_view NAME_PLACEHOLDER{ L"캐릭터 이름" };        // 이름 칸 안내 글자
-        constexpr std::wstring_view LOOKUP_TEXT{ L"조회" };                    // 조회 버튼
-        constexpr std::wstring_view LOOKUP_BUSY_TEXT{ L"조회 중..." };         // 조회 중 버튼
         constexpr std::wstring_view CHARACTER_MODE_TEXT{ L"조회한 캐릭터 부위로 계산" };   // 캐릭터 기준 체크
         constexpr std::wstring_view LOOKUP_INITIAL_TEXT{ L"조회하면 성물 · 인장 · 장신구 6부위의 위상 · 지금 3줄을 불러와요. 조회 전에는 아래 수동 입력으로 계산해요." };   // 처음 상태 글자
         constexpr std::wstring_view PART_TITLE{ L"부위별 목표" };              // 부위 카드 기본 제목
@@ -286,8 +287,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 
     void InfusionCalculatorView::SetLookupBusy(bool isBusy)
     {
-        m_lookupButton.SetEnabled(!isBusy);   // 조회 중에는 잠금
-        m_lookupButton.SetText(std::wstring{ isBusy ? LOOKUP_BUSY_TEXT : LOOKUP_TEXT });   // "조회 중..."
+        ViewCommon::SetButtonBusy(m_lookupButton, isBusy, LOOKUP_BUSY_TEXT, LOOKUP_TEXT);   // 조회 중에는 잠그고 글자를 바꿈
     }
 
     void InfusionCalculatorView::SetLookupStatus(std::wstring text, bool isError)
@@ -370,8 +370,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 
     void InfusionCalculatorView::SetRefreshBusy(bool isBusy)
     {
-        m_refreshButton.SetEnabled(!isBusy);   // 갱신 중에는 잠금
-        m_refreshButton.SetText(std::wstring{ isBusy ? REFRESH_BUSY_TEXT : REFRESH_TEXT });   // 갱신 중이면 "갱신 중..."
+        ViewCommon::SetButtonBusy(m_refreshButton, isBusy, REFRESH_BUSY_TEXT, REFRESH_TEXT);   // 갱신 중에는 잠그고 글자를 바꿈
     }
 
     void InfusionCalculatorView::SetSetupSummary(std::wstring text)
@@ -560,7 +559,6 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 
     void InfusionCalculatorView::RequestLookup()
     {
-        m_nameBox.CommitComposition();   // 조합 중인 한글 마지막 글자까지 포함
-        if (const auto onLookup{ m_onLookup }) onLookup(m_nameBox.GetText());   // 매니저에 이름 알림
+        ViewCommon::SubmitText(m_nameBox, m_onLookup);   // 이름을 확정해 매니저에 알림
     }
 }

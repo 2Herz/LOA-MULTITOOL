@@ -5,13 +5,13 @@ import LostArkMultiTool.Core.Input;               // Core::InputEvent · Core::C
 import LostArkMultiTool.Core.Renderer;            // Core::Renderer · Core::RectF
 import LostArkMultiTool.Core.ToolContext;         // 공용 서비스 묶음
 import LostArkMultiTool.Core.ToolManager;         // 탭 매니저 인터페이스
-import LostArkMultiTool.Views.FinderViewBase;     // 검색기 화면 공통 바탕
+import LostArkMultiTool.Views.FinderViewBase;     // 탭 화면 공통 바탕
 
 export namespace LostArkMultiTool::Views
 {
-    // 시세 검색기 5종 매니저의 공통 바탕 (템플릿 메서드 패턴)
+    // 화면 하나를 가진 탭 매니저의 공통 바탕 (시세 검색기 · 계산 탭, 템플릿 메서드 패턴)
     // 탭 활성 · 그리기 · 입력 · 커서는 파생 매니저가 알려 주는 화면(GetFinderView)으로 그대로 넘기고,
-    // 같은 자동 갱신 오류 반복 방지처럼 5종이 똑같이 하던 안내를 맡음 (API 키 오류 안내는 Core::AskAPIKeyAgain)
+    // 같은 자동 갱신 오류 반복 방지처럼 여러 탭이 똑같이 하던 안내를 맡음 (API 키 오류 안내는 Core::AskAPIKeyAgain)
     // Application은 지금처럼 ToolManager로만 다루므로 공개 인터페이스는 바뀌지 않음
     class FinderManagerBase : public Core::ToolManager
     {

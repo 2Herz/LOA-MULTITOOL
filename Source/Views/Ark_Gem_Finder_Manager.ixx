@@ -3,6 +3,7 @@ export module LostArkMultiTool.Views.ArkGemFinderManager;
 import std;
 import LostArkMultiTool.Core.BackgroundTask;
 import LostArkMultiTool.Core.BoundGemRepository;
+import LostArkMultiTool.Core.MarketAlarmBook;   // 알림 판정용 시세
 import LostArkMultiTool.Core.MarketAPI;
 import LostArkMultiTool.Core.PriceHistoryRepository;
 import LostArkMultiTool.Core.ArkGemPriceService;
@@ -10,6 +11,7 @@ import LostArkMultiTool.Core.ToolContext;
 import LostArkMultiTool.Models.BoundGemData;  // 젬 · 등급 이름 · 수량
 import LostArkMultiTool.Models.BoundGemRosterData;
 import LostArkMultiTool.Models.CharacterInfo;
+import LostArkMultiTool.Models.MarketAlarm;     // 거래소 품목 알림
 import LostArkMultiTool.Models.MarketItem;
 import LostArkMultiTool.Views.ArkGemFinderView;
 import LostArkMultiTool.Views.MarketFinderManagerBase;   // 조회 · 자동 갱신 · 오류 안내 공통 흐름
@@ -40,6 +42,10 @@ export namespace LostArkMultiTool::Views
         void ApplyQuotes(QuoteList quotes) override;
         void RefreshQuotes(bool isApplied) override;   // 성공했으면 시세 기록 → 표 → 원정대 가치 기록 순서
         void PollExtraTasks() override;                // 원정대 동기화가 끝났는지 확인
+
+        // ===== 목표가 알림 (MarketFinderManagerBase) =====
+        [[nodiscard]] std::vector<Core::MarketAlarmQuote> MakeAlarmQuotes() const override;   // 표에 보이는 영웅 등급만
+        void ShowAlarmItem(const Models::MarketAlarmItem& item) override;                      // 표 · 그래프를 그 젬으로
 
         // ===== 화면 갱신 =====
         void RefreshTables();   // 종류별로 나눠 두 표에 채움 (영웅 등급만) + 귀속 젬 계산기 + 상태 글자

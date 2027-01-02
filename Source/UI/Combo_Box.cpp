@@ -44,25 +44,9 @@ namespace LostArkMultiTool::Views::UI
     {
         ClosePopup();
         m_items = std::move(items);
-        m_itemColors.clear();
         m_selectedIndex.reset();
         m_highlightIndex.reset();
         m_scrollIndex = 0;
-    }
-
-    void ComboBox::SetItemColors(std::vector<std::optional<Core::Color>> itemColors)
-    {
-        m_itemColors = std::move(itemColors);
-    }
-
-    std::optional<Core::Color> ComboBox::GetItemColor(std::size_t index) const noexcept
-    {
-        return index < m_itemColors.size() ? m_itemColors[index] : std::nullopt;
-    }
-
-    std::size_t ComboBox::GetItemCount() const noexcept
-    {
-        return m_items.size();
     }
 
     void ComboBox::SetSelectedIndex(std::optional<std::size_t> index)
@@ -113,9 +97,7 @@ namespace LostArkMultiTool::Views::UI
         if (m_selectedIndex.has_value())
         {
             const Core::RectF textRect{ bounds.m_left + TEXT_PADDING, bounds.m_top, bounds.m_right - ARROW_AREA_WIDTH, bounds.m_bottom };
-            // 항목 글자색이 있으면 그 색 (비활성이면 흐리게)
-            const std::optional<Core::Color> itemColor{ GetItemColor(*m_selectedIndex) };
-            renderer.DrawString(m_items.at(*m_selectedIndex), textRect, isEnabled && itemColor.has_value() ? *itemColor : textColor, ITEM_STYLE);
+            renderer.DrawString(m_items.at(*m_selectedIndex), textRect, textColor, ITEM_STYLE);
         }
 
         RenderArrow(renderer, textColor);
@@ -141,12 +123,11 @@ namespace LostArkMultiTool::Views::UI
             const Core::RectF itemRect{ popup.m_left + POPUP_PADDING, itemTop, popup.m_right - POPUP_PADDING, itemTop + ITEM_HEIGHT };
             if (m_highlightIndex == index) renderer.FillRoundedRect(itemRect, Theme::CORNER_RADIUS, Theme::SELECTION_BACK_COLOR);
 
-            // 지금 선택된 항목은 굵게 + 강조색 (항목 글자색이 있으면 그 색을 유지)
+            // 지금 선택된 항목은 굵게 + 강조색
             const bool isSelected{ m_selectedIndex == index };
-            const std::optional<Core::Color> itemColor{ GetItemColor(index) };
             const Core::Color& defaultColor{ isSelected ? Theme::TOTAL_TEXT_COLOR : Theme::TEXT_COLOR };
             const Core::RectF textRect{ itemRect.m_left + TEXT_PADDING, itemRect.m_top, itemRect.m_right - TEXT_PADDING, itemRect.m_bottom };
-            renderer.DrawString(m_items[index], textRect, itemColor.has_value() ? *itemColor : defaultColor,
+            renderer.DrawString(m_items[index], textRect, defaultColor,
                 isSelected ? SELECTED_ITEM_STYLE : ITEM_STYLE);
 
             itemTop += ITEM_HEIGHT;

@@ -3,11 +3,9 @@ module LostArkMultiTool.Views.FrontierRewardManager;  // 가디언 프론티어 
 import std;  // 표준 라이브러리 모듈 가져오기
 import LostArkMultiTool.Core.AppLogger;                 // 종료 중 저장 실패 기록
 import LostArkMultiTool.Core.FrontierRewardCalculator;  // 보상 계산
-import LostArkMultiTool.Core.Input;                     // 입력 이벤트
 import LostArkMultiTool.Core.Notifier;                  // 알림
 import LostArkMultiTool.Core.NumberFormat;              // 천 단위 콤마
 import LostArkMultiTool.Core.Platform;                  // 플랫폼 (화면 생성)
-import LostArkMultiTool.Core.Renderer;                  // 렌더러 · 색
 import LostArkMultiTool.Core.TextEncoding;              // UTF-8 ↔ 화면 글자
 import LostArkMultiTool.Core.ToolContext;               // 공용 서비스 묶음
 import LostArkMultiTool.Models.Character;               // 저장된 캐릭터 (직업 · 레벨)
@@ -17,11 +15,14 @@ import LostArkMultiTool.Views.FrontierRewardView;       // 화면
 import LostArkMultiTool.Views.PageLayout;               // 히어로 · KPI · 이름 값 줄
 import LostArkMultiTool.Views.RosterProvider;           // 원정대 목록
 import LostArkMultiTool.Views.Theme;                    // 색
+import LostArkMultiTool.Views.ViewCommon;   // 안내 문구 · 저장 실패 안내 (탭 공용)
 
 namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 {
     namespace  // 파일 내부 전용 상수 · 보조 함수 영역 시작
     {
+        using ViewCommon::LOAD_WARNING_TITLE;   // 저장 파일 불러오기 안내 제목 (탭 공용)
+
         namespace Data = Models::FrontierRewardData;      // 보상표 (짧게 쓰기)
         namespace Calc = Core::FrontierRewardCalculator;  // 계산 (짧게 쓰기)
 
@@ -59,8 +60,6 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view EQUIPMENT_SUB_FORMAT{ L"가장 높은 등급 {} {}" };               // KPI 3 설명
 
         // ===== 알림 =====
-        constexpr std::wstring_view LOAD_WARNING_TITLE{ L"저장 파일 안내" };                                      // 불러오기 경고 제목
-        constexpr std::wstring_view SAVE_ERROR_TITLE{ L"저장 오류" };                                            // 저장 오류 제목
         constexpr std::wstring_view SAVE_ERROR_TEXT{ L"가디언 프론티어 입력을 저장하지 못했어요.\n" };           // 저장 오류 앞 문구
         constexpr std::wstring_view INVALID_STAGE_FORMAT{ L"최고 단계는 {} ~ {} 사이로 적어 주세요." };          // 범위 밖 입력
         constexpr std::wstring_view NO_PROVIDER_TEXT{ L"원정대를 불러올 곳이 연결되지 않았어요." };              // 원정대 제공자 없음
@@ -231,6 +230,11 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         return TAB_TITLE;  // "가디언 프론티어 보상"
     }
 
+    FinderViewBase* FrontierRewardManager::GetFinderView() const noexcept   // 탭 전달에 쓰는 화면
+    {
+        return m_view.get();   // Initialize 전 · Shutdown 뒤에는 nullptr
+    }
+
     void FrontierRewardManager::Initialize(Core::ToolContext& context)  // 저장소 · 화면 생성, 이미 저장된 원정대 표시
     {
         m_context = &context;                                              // 공용 서비스
@@ -274,11 +278,6 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         m_context = nullptr;        // 공용 서비스 해제
     }
 
-    void FrontierRewardManager::OnActivated()  // 탭이 선택됨 (포커스 복원)
-    {
-        if (m_view) m_view->RestoreFocus();  // 입력 포커스 복원
-    }
-
     void FrontierRewardManager::OnDeactivated()  // 탭 선택이 풀림 (편집 확정 · 포커스 내려놓기)
     {
         if (!m_view) return;       // 초기화 전
@@ -297,21 +296,6 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
     void FrontierRewardManager::UpdateBackground(double)  // 안 보는 탭: 원정대 변경 확인만
     {
         CheckRoster();  // 다른 탭에서 동기화해도 바로 반영
-    }
-
-    void FrontierRewardManager::Render(Core::Renderer& renderer, const Core::RectF& contentArea)  // 화면 그리기
-    {
-        if (m_view) m_view->Render(renderer, contentArea);  // 화면 그리기
-    }
-
-    bool FrontierRewardManager::HandleInput(const Core::InputEvent& event)  // 입력 처리
-    {
-        return m_view && m_view->HandleInput(event);  // 화면에 입력 전달
-    }
-
-    Core::CursorShape FrontierRewardManager::GetCursor() const noexcept  // 커서 모양
-    {
-        return m_view ? m_view->GetCursor() : Core::CursorShape::CURSOR_ARROW;  // 화면 커서 (없으면 화살표)
     }
 
     // ===================== 사용자 동작 =====================
@@ -423,7 +407,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         }
         catch (const std::exception& error)  // 저장 실패
         {
-            if (m_context) m_context->m_notifier.ShowMessage(std::wstring{ SAVE_ERROR_TITLE }, std::wstring{ SAVE_ERROR_TEXT } + ToWide(error.what()), Core::NoticeKind::NOTICE_ERROR, nullptr);  // 저장 실패 안내
+            if (m_context) ViewCommon::ShowSaveError(m_context->m_notifier, SAVE_ERROR_TEXT, error);   // 저장 오류 안내
         }
     }
 }

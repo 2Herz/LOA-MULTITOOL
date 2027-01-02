@@ -22,6 +22,9 @@ namespace LostArkMultiTool::Views
 
     namespace
     {
+        using ViewCommon::SYNC_TEXT;   // 원정대 동기화 버튼 (탭 공용)
+        using ViewCommon::SYNC_BUSY_TEXT;   // 동기화 중 버튼 (탭 공용)
+
         // ===== 입력 표 열 =====
         constexpr std::size_t COL_WEEK{ 0 };         // 주차 (입력 표 · 통계 표 모두 첫 열)
         constexpr std::size_t FIRST_CHAR_COL{ 1 };   // 보이는 첫 캐릭터
@@ -42,8 +45,6 @@ namespace LostArkMultiTool::Views
         constexpr std::wstring_view NO_RATE_TEXT{ L"-" };     // 첫 주차는 비교 대상 없음
         constexpr std::wstring_view PERCENT_SUFFIX{ L"%" };
         constexpr std::wstring_view NAME_PLACEHOLDER{ L"캐릭터 닉네임" };
-        constexpr std::wstring_view SYNC_TEXT{ L"원정대 동기화" };
-        constexpr std::wstring_view SYNC_BUSY_TEXT{ L"동기화 중..." };
         constexpr std::wstring_view ADD_WEEK_TEXT{ L"주차 추가" };
         constexpr std::wstring_view ADD_SEASON_TEXT{ L"시즌 추가" };
         constexpr std::wstring_view PERIOD_TEXT{ L"시즌 기간" };
@@ -388,10 +389,8 @@ namespace LostArkMultiTool::Views
 
     void TrackerView::SetChart(std::wstring title, std::vector<UI::ChartPoint> points)
     {
-        m_chartText = std::move(title);           // 카드 제목 (기록이 없으면 안내 문구)
-        m_hasChartPoints = !points.empty();       // 그릴 기록이 있는지
-        m_chart.SetPoints(std::move(points));     // 그래프 안 제목은 비워 둠 (카드 제목이 대신함)
-        m_chart.SetVisible(m_hasChartPoints);     // 기록이 없으면 그래프 자리에 안내만
+        m_chartText = std::move(title);                                          // 카드 제목 (기록이 없으면 안내 문구)
+        m_hasChartPoints = ViewCommon::ShowChart(m_chart, std::move(points));    // 기록이 없으면 그래프를 숨기고 안내만
     }
 
     // 선택한 기간의 최근 주차 수 (전체면 nullopt)
@@ -471,8 +470,7 @@ namespace LostArkMultiTool::Views
 
     void TrackerView::SetSyncBusy(bool isBusy)
     {
-        m_syncButton.SetEnabled(!isBusy);
-        m_syncButton.SetText(std::wstring{ isBusy ? SYNC_BUSY_TEXT : SYNC_TEXT });
+        ViewCommon::SetButtonBusy(m_syncButton, isBusy, SYNC_BUSY_TEXT, SYNC_TEXT);   // 동기화 중에는 잠그고 글자를 바꿈
     }
 
     void TrackerView::ShowCharacterPage(const CharacterPage& page)   // 입력 표를 그 쪽의 캐릭터 열로 다시 만들기

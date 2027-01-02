@@ -13,10 +13,8 @@ import LostArkMultiTool.Core.BackgroundTask;  // 백그라운드 작업 모듈 �
 import LostArkMultiTool.Core.CharacterArmoryStore;  // 캐릭터 무기고 공용 저장소 가져오기
 import LostArkMultiTool.Core.CombatPhaseModel;  // 2부 전투력 상대 모델 가져오기
 import LostArkMultiTool.Core.GemPriceCache;  // 보석 최저가 공용 보관함 가져오기
-import LostArkMultiTool.Core.Input;  // 입력 모듈 가져오기
 import LostArkMultiTool.Core.Notifier;  // 알림 모듈 가져오기
 import LostArkMultiTool.Core.Platform;  // 플랫폼 모듈 가져오기
-import LostArkMultiTool.Core.Renderer;  // 렌더러 모듈 가져오기
 import LostArkMultiTool.Core.ToolContext;  // 도구 문맥 모듈 가져오기
 import LostArkMultiTool.Models.CharacterArmory;  // 캐릭터 무기고 모델 가져오기
 import LostArkMultiTool.Services.CombatSimulatorStore;  // 전투력 시뮬레이터 저장소 가져오기
@@ -25,11 +23,14 @@ import LostArkMultiTool.Views.CombatSimulatorDisplay;  // 화면 글자 · 표 �
 import LostArkMultiTool.Views.CombatSimulatorTargets;  // 목표 저장 · 복원 가져오기
 import LostArkMultiTool.Views.CombatSimulatorView;  // 전투력 시뮬레이터 화면 가져오기
 import LostArkMultiTool.Views.MaterialPriceProvider;  // 재료 시세 제공 인터페이스 가져오기
+import LostArkMultiTool.Views.ViewCommon;   // 안내 문구 · 저장 실패 안내 (탭 공용)
 
 namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 {
     namespace  // 파일 내부 전용 상수 · 보조 함수 영역 시작
     {
+        using ViewCommon::LOAD_WARNING_TITLE;   // 저장 파일 불러오기 안내 제목 (탭 공용)
+
         constexpr std::wstring_view TAB_TITLE{ L"전투력 시뮬레이터" };  // 탭 제목
 
         // ===== 2부 카드 (CombatCard 이름은 1부 그대로, 쓰임새만 바뀜) =====
@@ -40,8 +41,6 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr CombatCard CARD_BREAKDOWN{ CombatCard::CARD_PASSIVE };   // 계산 내역 카드
 
         // ===== 문구 =====
-        constexpr std::wstring_view LOAD_WARNING_TITLE{ L"저장 파일 안내" };  // 저장 파일 안내 제목
-        constexpr std::wstring_view SAVE_ERROR_TITLE{ L"저장 오류" };  // 저장 오류 제목
         constexpr std::wstring_view SAVE_ERROR_TEXT{ L"전투력 시뮬레이터 설정을 저장하지 못했어요.\n" };  // 저장 오류 안내
     }
 
@@ -56,6 +55,11 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
     std::wstring_view CombatSimulatorManager::GetTabTitle() const noexcept  // 탭 제목 조회
     {
         return TAB_TITLE;  // 탭 제목 반환
+    }
+
+    FinderViewBase* CombatSimulatorManager::GetFinderView() const noexcept   // 탭 전달에 쓰는 화면
+    {
+        return m_view.get();   // Initialize 전 · Shutdown 뒤에는 nullptr
     }
 
     void CombatSimulatorManager::Initialize(Core::ToolContext& context)  // 초기화
@@ -107,16 +111,6 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         m_context = nullptr;  // 도구 문맥 해제
     }
 
-    void CombatSimulatorManager::OnActivated()  // 탭이 선택되었을 때
-    {
-        if (m_view) m_view->RestoreFocus();  // 입력 포커스 복원
-    }
-
-    void CombatSimulatorManager::OnDeactivated()  // 탭이 선택 해제되었을 때
-    {
-        if (m_view) m_view->SuspendFocus();  // 입력 포커스 일시 해제
-    }
-
     void CombatSimulatorManager::Update(double deltaSeconds)  // 프레임 갱신
     {
         if (!m_view) return;  // 화면이 없으면 중단
@@ -139,21 +133,6 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
             m_corePriceRevision = m_priceProvider->GetPriceRevision();  // 시세 번호 기억
             m_isEfficiencyDirty = true;  // 순위 다시 계산
         }
-    }
-
-    void CombatSimulatorManager::Render(Core::Renderer& renderer, const Core::RectF& contentArea)  // 화면 그리기
-    {
-        if (m_view) m_view->Render(renderer, contentArea);  // 화면이 있으면 그리기
-    }
-
-    bool CombatSimulatorManager::HandleInput(const Core::InputEvent& event)  // 입력 처리
-    {
-        return m_view && m_view->HandleInput(event);  // 화면이 있으면 입력 전달
-    }
-
-    Core::CursorShape CombatSimulatorManager::GetCursor() const noexcept
-    {
-        return m_view ? m_view->GetCursor() : Core::CursorShape::CURSOR_ARROW;  // 화면이 있으면 커서 모양 반환, 없으면 화살표
     }
 
     // ===================== 화면 갱신 · 저장 =====================
@@ -262,8 +241,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         }
         catch (const std::exception& error)  // 저장 실패 시
         {
-            m_context->m_notifier.ShowMessage(std::wstring{ SAVE_ERROR_TITLE }, std::wstring{ SAVE_ERROR_TEXT } + ToCombatText(error.what()),  // 저장 오류 알림 표시
-                Core::NoticeKind::NOTICE_ERROR, nullptr);
+            ViewCommon::ShowSaveError(m_context->m_notifier, SAVE_ERROR_TEXT, error);   // 저장 오류 안내
         }
     }
 }

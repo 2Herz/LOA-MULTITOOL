@@ -54,7 +54,6 @@ export namespace LostArkMultiTool::Views::UI
         ~Grid() override;
 
         [[nodiscard]] std::size_t GetRowCount() const noexcept;
-        [[nodiscard]] std::size_t GetColumnCount() const noexcept;
 
         // 행 수 바꾸기 (늘어난 행은 빈 기본 칸, 편집 중이면 취소, 선택 · 스크롤은 범위 안으로)
         void SetRowCount(std::size_t rowCount);
@@ -69,12 +68,10 @@ export namespace LostArkMultiTool::Views::UI
         // SetCellText는 편집용 글자(SetCellEditText)를 지움 → 표시 글자와 편집 글자가 다를 때만 SetCellEditText를 이어서 부름
         void SetCellText(std::size_t row, std::size_t column, std::wstring text);
         void SetCellEditText(std::size_t row, std::size_t column, std::wstring editText);   // 편집을 시작할 때 입력칸에 채울 글자 (예: "1,120 (▲120)" 칸 → "1,120")
-        [[nodiscard]] const std::wstring& GetCellText(std::size_t row, std::size_t column) const;
         void SetCellStyle(std::size_t row, std::size_t column, const GridCellStyle& style);
         // 칸 안에 작은 추이 선 그래프 (값이 2개 이상일 때, 처음보다 끝이 높으면 상승색 · 낮으면 하락색, 빈 벡터 = 지움)
         void SetCellSparkline(std::size_t row, std::size_t column, std::vector<double> values);
         void SetRowHeight(float rowHeight) noexcept;                 // 행 높이 (기본 Theme::GRID_ROW_HEIGHT, 칸이 많은 입력 표는 Theme::GRID_ROW_HEIGHT_COMPACT)
-        void SetShowVerticalLines(bool isShown) noexcept;            // 열 경계 세로선 (기본 = 숨김, 새 화면은 켜지 않음)
         void SetCellEditable(std::size_t row, std::size_t column, bool isEditable);
 
         // 편집 입력 설정 (숫자 칸이면 IME를 끄고 숫자만 받음)
@@ -174,7 +171,6 @@ export namespace LostArkMultiTool::Views::UI
         float m_totalWeight{};                     // 모든 열의 너비 비율 합
         float m_headerHeight{ Theme::GRID_HEADER_HEIGHT };
         float m_rowHeight{ Theme::GRID_ROW_HEIGHT };   // 행 높이
-        bool m_isVerticalLineShown{};                  // 열 경계 세로선 (기본 숨김)
         std::optional<CellPosition> m_selectedCell;
         std::optional<CellPosition> m_hoverCell;
         std::optional<CellPosition> m_editingCell;

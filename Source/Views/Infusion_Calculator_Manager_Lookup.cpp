@@ -20,6 +20,7 @@ import LostArkMultiTool.Services.InfusionCalculatorStore;  // 저장
 import LostArkMultiTool.Views.InfusionCalculatorDisplay;   // 카드 · 표 행 · 안내 문구
 import LostArkMultiTool.Views.InfusionCalculatorFormat;    // 숫자 · 옵션 글자, 입력 변환
 import LostArkMultiTool.Views.InfusionCalculatorView;      // 화면
+import LostArkMultiTool.Views.ViewCommon;   // 안내 문구 (탭 공용)
 
 namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 {
@@ -27,12 +28,13 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 
     namespace  // 파일 내부 전용 상수 · 보조 함수 영역 시작
     {
+        using ViewCommon::NOTICE_TITLE;   // 일반 안내 제목 (탭 공용)
+        using ViewCommon::EMPTY_NAME_TEXT;   // 이름이 비었을 때 안내 (탭 공용)
+
         namespace PhaseData = Models::CombatPhaseData;   // 옵션 종류 · 등급 · 수치 (짧게 쓰기)
         namespace Calc = Services::InfusionCalculator;   // 계산 (짧게 쓰기)
 
         // ===== 캐릭터 조회 (문구는 전투력 시뮬레이터와 같게) =====
-        constexpr std::wstring_view NOTICE_TITLE{ L"알림" };                 // 알림 제목
-        constexpr std::wstring_view EMPTY_NAME_TEXT{ L"캐릭터 이름을 입력해 주세요." };   // 이름 입력 요청
         constexpr std::wstring_view RATE_SHORTAGE_FORMAT{ L"남은 호출이 부족해서 이번 조회는 건너뛰었어요.\n{} 이후 다시 시도해 주세요." };   // 호출 한도 부족
         constexpr std::wstring_view SEARCHING_FORMAT{ L"'{}' 무기고 조회 중..." };   // 조회 중 상태
         constexpr std::wstring_view SEARCH_DONE_FORMAT{ L"'{}' 조회를 마쳤어요." };   // 조회 완료 토스트

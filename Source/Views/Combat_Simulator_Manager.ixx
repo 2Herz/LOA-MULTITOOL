@@ -4,15 +4,14 @@ import std;  // 표준 라이브러리 모듈 가져오기
 import LostArkMultiTool.Core.BackgroundTask;  // 백그라운드 작업 모듈 가져오기
 import LostArkMultiTool.Core.CharacterArmoryStore;  // 캐릭터 무기고 공용 저장소 가져오기
 import LostArkMultiTool.Core.CombatPhaseModel;  // 2부 전투력 상대 모델 가져오기
-import LostArkMultiTool.Core.Input;  // 입력 모듈 가져오기
-import LostArkMultiTool.Core.Renderer;  // 렌더러 모듈 가져오기
 import LostArkMultiTool.Core.ToolContext;  // 도구 문맥 모듈 가져오기
-import LostArkMultiTool.Core.ToolManager;  // 도구 매니저 기반 모듈 가져오기
 import LostArkMultiTool.Models.CharacterArmory;  // 캐릭터 무기고 모델 가져오기
 import LostArkMultiTool.Services.CombatSimulatorStore;  // 전투력 시뮬레이터 저장소 가져오기
 import LostArkMultiTool.Views.CombatPhaseEditor;  // 2부 목록형 카드 편집기 가져오기
 import LostArkMultiTool.Views.CombatSimulatorView;  // 전투력 시뮬레이터 화면 가져오기
 import LostArkMultiTool.Views.MaterialPriceProvider;  // 재료 시세 제공 인터페이스 가져오기 (마력핵 시세)
+import LostArkMultiTool.Views.FinderManagerBase;   // 탭 전달 공통 바탕 (시세 검색기와 함께 씀)
+import LostArkMultiTool.Views.FinderViewBase;      // 화면 공통 바탕
 
 export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내기 시작
 {
@@ -22,7 +21,7 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
     // 계산 = CombatPhaseModel (실제 전투력 기준 상대 모델: 예상 = 실제 × 목표 피해 배율 ÷ 현재 피해 배율, 1부 계수는 쓰지 않음),
     // 골드당 전투력 순위 = CombatEfficiency (보석 시세는 여기서 백그라운드 조회 · 보석 최저가 탭과 GemPriceCache를 함께 씀, 마력핵 · 재련 재료 시세는 MaterialPriceProvider에서 읽고 [시세 갱신] 때 그쪽 갱신을 요청, 순위는 저장하지 않음),
     // 저장 = CombatSimulatorStore (마지막 캐릭터 이름 + 2부 목표 "Phase2", 1부 목표는 지우지 않고 그대로 둠), 조회 = CharacterArmoryStore (재련 · 마력 주입 탭과 결과를 함께 씀)
-    class CombatSimulatorManager final : public Core::ToolManager
+    class CombatSimulatorManager final : public FinderManagerBase
     {
     public:  // 공개 멤버 시작
         CombatSimulatorManager();                                        // 시세 연결 없이 생성 (헤드리스 검사용, 마력핵 시세 없음)
@@ -36,17 +35,12 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         void Initialize(Core::ToolContext& context) override;  // 초기화: 저장소 · 계산기 · 편집기 · 화면 생성
         void Shutdown() override;  // 종료: 백그라운드 작업 대기 후 정리
 
-        void OnActivated() override;  // 탭이 선택되었을 때
-        void OnDeactivated() override;  // 탭이 선택 해제되었을 때
-
         void Update(double deltaSeconds) override;  // 프레임 갱신
         void UpdateBackground(double deltaSeconds) override;   // 안 보는 탭: 백그라운드 작업 결과 반영 · 자동 갱신만 (화면 갱신 뺌)
-        void Render(Core::Renderer& renderer, const Core::RectF& contentArea) override;  // 화면 그리기
-
-        [[nodiscard]] bool HandleInput(const Core::InputEvent& event) override;  // 입력 처리
-        [[nodiscard]] Core::CursorShape GetCursor() const noexcept override;  // 마우스 커서 모양 조회
 
     private:  // 비공개 멤버 시작
+        [[nodiscard]] FinderViewBase* GetFinderView() const noexcept override;   // 탭 전달(그리기 · 입력 · 커서 · 포커스)에 쓰는 화면
+
         // ===== 조회 =====
         void RequestSearch(const std::wstring& characterName);  // 무기고 조회 요청
         void FinishSearch();   // 백그라운드 조회가 끝났을 때 (화면 스레드에서)
@@ -99,8 +93,6 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         void RefreshGems();      // 보석 표 + 모든 보석 목표 선택 표시
         void StoreTargets();     // 목표 → 저장 설정
         void SaveData();  // 저장 설정을 파일에 저장
-
-        Core::ToolContext* m_context{};   // Application이 소유 (Initialize ~ Shutdown 동안만 유효)
 
         // 선언 순서 = 생성 순서 (화면은 모델 결과를 쓰므로 반대 순서로 해제)
         std::unique_ptr<Services::CombatSimulatorStore> m_store;  // 무기고 저장소 (마지막 캐릭터 이름 · 목표)

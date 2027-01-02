@@ -2,16 +2,20 @@ module LostArkMultiTool.Views.RefineBookFinderManager;
 
 import std;
 import LostArkMultiTool.Core.LocalTime;
+import LostArkMultiTool.Core.MarketAlarmBook;   // 알림 판정용 시세
 import LostArkMultiTool.Core.MarketAPI;
 import LostArkMultiTool.Core.RefineBookPriceService;
 import LostArkMultiTool.Core.ToolContext;
+import LostArkMultiTool.Models.MarketAlarm;     // 거래소 품목 알림
 import LostArkMultiTool.Models.MarketItem;
 import LostArkMultiTool.Models.RefineBookQuote;
 import LostArkMultiTool.Services.MarketRefineBookPriceService;
 import LostArkMultiTool.Views.FinderFormat;
+import LostArkMultiTool.Views.FinderTable;      // 등락 · 변동률 계산 (거래소 시세 표 공용)
 import LostArkMultiTool.Views.MarketFinderManagerBase;
 import LostArkMultiTool.Views.MarketFinderViewBase;
 import LostArkMultiTool.Views.RefineBookFinderView;
+import LostArkMultiTool.Views.ViewCommon;   // 알림 제목 · 저장 오류 · 금액 글자 (탭 공용)
 
 namespace LostArkMultiTool::Views
 {
@@ -20,11 +24,8 @@ namespace LostArkMultiTool::Views
         using FinderFormat::ToWideMessage;   // 예외 메시지(UTF-8) → 화면 문구 (검색기 공용)
 
         constexpr std::wstring_view TAB_TITLE{ L"강화책 검색기" };
-        constexpr double PERCENT_SCALE{ 100.0 };   // 비율 → 퍼센트
 
         // ===== 문구 =====
-        constexpr std::wstring_view NOT_UPDATED_TEXT{ L"아직 조회하지 않았어요." };
-        constexpr std::wstring_view STATUS_FORMAT{ L"마지막 갱신 {}" };
 
         // 공통 조회 흐름에 넘길 강화책 검색기 글자 (트레이 안내 · 조회 중 · 자동 갱신 실패 · 완료 토스트)
         constexpr MarketFinderTexts FINDER_TEXTS{ L"강화책", L"위대한 불씨 · 바늘 시세 조회 중...", L"강화책 시세 자동 갱신 실패", L"강화책 시세를 갱신했어요." };
@@ -33,18 +34,8 @@ namespace LostArkMultiTool::Views
         [[nodiscard]] RefineBookRow MakeRow(const Models::RefineBookQuote& quote)
         {
             const Models::MarketItem& item{ quote.m_item };
-            RefineBookRow row{ ToWideMessage(item.m_name.c_str()), item.m_gradeName, item.m_currentMinPrice, std::nullopt,
-                item.m_yesterdayAvgPrice, item.m_recentPrice, std::nullopt };
-
-            if (quote.m_previousMinPrice.has_value() && *quote.m_previousMinPrice > 0.0 && item.m_currentMinPrice > 0.0)
-            {
-                row.m_diff = item.m_currentMinPrice - *quote.m_previousMinPrice;
-            }
-            if (item.m_yesterdayAvgPrice > 0.0 && item.m_currentMinPrice > 0.0)
-            {
-                row.m_dayChangeRate = (item.m_currentMinPrice - item.m_yesterdayAvgPrice) / item.m_yesterdayAvgPrice * PERCENT_SCALE;
-            }
-            return row;
+            return RefineBookRow{ ToWideMessage(item.m_name.c_str()), item.m_gradeName, item.m_currentMinPrice, FinderTable::CalculateDiff(item, quote.m_previousMinPrice),   // 이름 · 등급 · 최저가 · 직전 대비
+                item.m_yesterdayAvgPrice, item.m_recentPrice, FinderTable::CalculateDayRate(item), item.m_name };   // 전일 평균가 · 최근 거래가 · 전일 대비 · 키
         }
     }
 
@@ -74,6 +65,9 @@ namespace LostArkMultiTool::Views
         // 화면: 사용자 동작을 매니저 함수로 연결
         m_view = std::make_unique<RefineBookFinderView>(context.m_platform);
         ConnectRefreshControls();   // [시세 갱신] · 자동 갱신 체크 → 공통 조회 흐름
+
+        ConnectAlarmControls(Models::MarketAlarmTab::TAB_REFINE_BOOK);   // 목표가 알림 카드 → 공통 알림 흐름
+        m_view->SetOnRowSelected([this](const std::string& name, const std::string& gradeName) { SelectAlarmItem(name, gradeName); });   // 표에서 고른 책 → 알림 입력칸
 
         RefreshTables();
     }
@@ -113,6 +107,22 @@ namespace LostArkMultiTool::Views
         RefreshTables();   // 성공 · 실패와 상관없이 표 · 상태 글자를 다시 채움
     }
 
+    std::vector<Core::MarketAlarmQuote> RefineBookFinderManager::MakeAlarmQuotes() const   // 조회한 책 (표와 같은 품목)
+    {
+        std::vector<Core::MarketAlarmQuote> quotes;   // 결과
+        for (const Models::RefineBookQuote& quote : m_service->GetQuotes())   // 책마다
+        {
+            quotes.push_back(Core::MarketAlarmQuote{ Models::MarketAlarmItem{ Models::MarketAlarmTab::TAB_REFINE_BOOK, quote.m_item.m_name, quote.m_item.m_gradeName },   // 탭 · 이름 · 등급
+                Models::ToAlarmPrice(quote.m_item.m_currentMinPrice) });   // 매물이 없으면 시세 없음
+        }
+        return quotes;   // 표의 기본 순서
+    }
+
+    void RefineBookFinderManager::ShowAlarmItem(const Models::MarketAlarmItem& item)   // 알림을 골랐을 때
+    {
+        m_view->SelectBook(item.m_name, item.m_gradeName);   // 표에서도 그 책을 선택
+    }
+
     // 서비스가 정해 둔 순서 그대로 종류별로 나눠 채움
     void RefineBookFinderManager::RefreshTables()
     {
@@ -135,9 +145,9 @@ namespace LostArkMultiTool::Views
 
         if (!lastUpdated.has_value())
         {
-            m_view->SetStatusText(std::wstring{ NOT_UPDATED_TEXT });
+            m_view->SetStatusText(std::wstring{ ViewCommon::INITIAL_STATUS_TEXT });
             return;
         }
-        m_view->SetStatusText(std::format(STATUS_FORMAT, Core::LocalTime::FormatClock(*lastUpdated)));
+        m_view->SetStatusText(std::format(FinderTexts::UPDATED_STATUS_FORMAT, Core::LocalTime::FormatClock(*lastUpdated)));
     }
 }

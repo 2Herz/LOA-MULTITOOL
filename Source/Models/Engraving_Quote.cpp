@@ -34,11 +34,6 @@ namespace LostArkMultiTool::Models
         return m_item.m_recentPrice;
     }
 
-    const std::optional<double>& EngravingQuote::GetPreviousMinPrice() const noexcept
-    {
-        return m_previousMinPrice;
-    }
-
     void EngravingQuote::SetPreviousMinPrice(std::optional<double> previousMinPrice) noexcept
     {
         m_previousMinPrice = previousMinPrice;

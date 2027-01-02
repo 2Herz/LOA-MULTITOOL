@@ -42,11 +42,6 @@ namespace LostArkMultiTool::Core
 	{
 	}
 
-	int APIRequestException::GetStatusCode() const noexcept
-	{
-		return m_statusCode;
-	}
-
 	bool APIRequestException::IsServerError() const noexcept
 	{
 		return m_statusCode >= SERVER_ERROR_MIN;

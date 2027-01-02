@@ -35,7 +35,6 @@ export namespace LostArkMultiTool::Views  // 화면 네임스페이스 내보내
         void Place(const Vision::PixelRect& screenRect);   // 게임 화면 위치 · 크기에 맞춤 (화면 좌표, 물리 픽셀)
         void Show();                                       // 보이기 (포커스는 가져가지 않음)
         void Hide();                                       // 숨기기
-        [[nodiscard]] bool IsShown() const noexcept;       // 보이는지
 
         void SetInteractive(bool isInteractive);           // 조작 모드 켜기 · 끄기
         [[nodiscard]] bool IsInteractive() const noexcept; // 조작 모드인지

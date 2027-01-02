@@ -17,8 +17,6 @@ export namespace LostArkMultiTool::Models
         [[nodiscard]] const std::optional<std::int64_t>& GetPrice() const noexcept;
         void SetPrice(std::optional<std::int64_t> price) noexcept;
 
-        // 직전 "전체 갱신" 때의 가격 (등락 기준)
-        [[nodiscard]] const std::optional<std::int64_t>& GetPreviousPrice() const noexcept;
         void SetPreviousPrice(std::optional<std::int64_t> previousPrice) noexcept;
 
         // 가장 최근 전체 갱신 때의 가격 (다음 전체 갱신의 비교 기준)

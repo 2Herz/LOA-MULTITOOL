@@ -5,6 +5,7 @@ import LostArkMultiTool.Core.Input;
 import LostArkMultiTool.Core.Platform;
 import LostArkMultiTool.Core.Renderer;
 import LostArkMultiTool.Models.BoundGemData;
+import LostArkMultiTool.Views.MarketAlarmCard;        // 목표가 알림 카드
 import LostArkMultiTool.Views.MarketFinderViewBase;   // 갱신 버튼 · 자동 갱신 체크 · 프레임 전달 공통 바탕
 import LostArkMultiTool.Views.PageLayout;             // 카드 · 히어로 띠 배치 값
 import LostArkMultiTool.Views.UI.Button;
@@ -47,7 +48,7 @@ export namespace LostArkMultiTool::Views
     };
 
     // 젬 시세 검색기 화면 구성
-    // 위에서부터: 입력 줄 → 히어로 띠 → (왼쪽 시세 표 · 귀속 젬 계산기 | 오른쪽 그래프 둘 · 요약)
+    // 위에서부터: 입력 줄 → 히어로 띠 → (왼쪽 시세 표 · 귀속 젬 계산기 · 요약 | 오른쪽 시세 그래프 · 목표가 알림 · 가치 그래프)
     // 좁으면 오른쪽 카드를 아래로 내리고 세로 스크롤
     // 부품 배치 · 표시 형식만 알고, 조회 · 자동 갱신 일정은 ArkGemFinderManager가 맡음
     // 갱신 버튼 · 자동 갱신 체크 · 프레임 전달은 MarketFinderViewBase가 맡음
@@ -124,6 +125,7 @@ export namespace LostArkMultiTool::Views
         UI::CheckBox& m_autoRefreshBox;
         UI::Button& m_refreshButton;
         UI::Grid& m_marketGrid;
+        MarketAlarmCard& m_alarmCard;    // 목표가 알림 (바탕 화면이 소유)
         UI::TextBox& m_nameBox;          // 대표 캐릭터 이름
         UI::Button& m_syncButton;        // [원정대 동기화]
         UI::ComboBox& m_characterBox;    // 캐릭터 선택 (★ 원정대 전체 ★ + 캐릭터)
@@ -191,8 +193,4 @@ namespace LostArkMultiTool::Views::ArkGemFinderViewParts
     inline constexpr float BOUND_NAME_WIDTH{ 154.0f };    // "★ 원정대 총 가치 ★" 132 + 칸 여백 20
     inline constexpr float BOUND_CELL_WIDTH{ 78.0f };     // 머리글 "영웅 수량" 57 + 20
     inline constexpr float BOUND_VALUE_WIDTH{ 94.0f };    // "99,999,999" 73 + 20
-
-    // ===== 글자 =====
-    inline constexpr std::wstring_view AUTO_REFRESH_FORMAT{ L"{}분마다 자동 갱신" };
-    inline constexpr std::wstring_view EMPTY_TEXT{ L"-" };   // 값이 없는 칸
 }

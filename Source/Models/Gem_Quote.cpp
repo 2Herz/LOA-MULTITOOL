@@ -24,11 +24,6 @@ namespace LostArkMultiTool::Models
         m_price = price;
     }
 
-    const std::optional<std::int64_t>& GemQuote::GetPreviousPrice() const noexcept
-    {
-        return m_previousPrice;
-    }
-
     void GemQuote::SetPreviousPrice(std::optional<std::int64_t> previousPrice) noexcept
     {
         m_previousPrice = previousPrice;

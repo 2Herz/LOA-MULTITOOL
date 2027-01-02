@@ -70,12 +70,6 @@ namespace LostArkMultiTool::Models
         m_endDate = std::chrono::sys_days{ endDate } < std::chrono::sys_days{ startDate } ? startDate : endDate;
     }
 
-    void Season::ClearPeriod() noexcept
-    {
-        m_startDate.reset();
-        m_endDate.reset();
-    }
-
     // (종료일 - 시작일) ÷ 7 + 1 (예: 시작 + 6일 = 1주, 시작 + 13일 = 2주)
     std::size_t Season::GetPeriodWeekCount() const noexcept
     {

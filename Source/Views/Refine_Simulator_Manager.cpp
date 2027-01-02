@@ -12,7 +12,6 @@ import LostArkMultiTool.Core.APPConstants;
 import LostArkMultiTool.Core.APIErrorNotice;   // 조회 오류 → 종류 · 안내 문구 · 키 재입력 질문 (탭 공용)
 import LostArkMultiTool.Core.BackgroundTask;
 import LostArkMultiTool.Core.CharacterArmoryStore;   // 다른 탭이 조회한 캐릭터
-import LostArkMultiTool.Core.Input;
 import LostArkMultiTool.Core.IntervalTimer;
 import LostArkMultiTool.Core.LocalTime;
 import LostArkMultiTool.Core.MarketAPI;
@@ -20,7 +19,6 @@ import LostArkMultiTool.Core.Notifier;
 import LostArkMultiTool.Core.NumberFormat;
 import LostArkMultiTool.Core.Platform;
 import LostArkMultiTool.Core.RefineSimulationService;
-import LostArkMultiTool.Core.Renderer;
 import LostArkMultiTool.Core.ToolContext;
 import LostArkMultiTool.Models.RateLimitState;
 import LostArkMultiTool.Models.RefineData;
@@ -30,6 +28,7 @@ import LostArkMultiTool.Services.RefineCalculator;
 import LostArkMultiTool.Views.FinderViewBase;          // 화면의 프레임 · 입력 전달 함수 (RefineSimulatorView의 바탕)
 import LostArkMultiTool.Views.RefineSimulatorCommon;   // 함께 쓰는 상수 · 문구 · 글자 변환
 import LostArkMultiTool.Views.RefineSimulatorView;
+import LostArkMultiTool.Views.ViewCommon;   // 안내 문구 · 저장 실패 안내 (탭 공용)
 
 namespace LostArkMultiTool::Views
 {
@@ -37,16 +36,15 @@ namespace LostArkMultiTool::Views
 
     namespace
     {
+        using ViewCommon::LOAD_WARNING_TITLE;   // 저장 파일 불러오기 안내 제목 (탭 공용)
+
         constexpr std::wstring_view TAB_TITLE{ L"재련 시뮬레이터" };
 
         // ===== 문구 =====
         constexpr std::wstring_view BACKGROUND_STATUS_FORMAT{ L"재련 시뮬레이터: {}분마다 재료 시세를 자동으로 갱신해요." };
-        constexpr std::wstring_view AUTO_ERROR_FORMAT{ L"{}: {}" };
         constexpr std::wstring_view CALCULATION_ERROR_FORMAT{ L"계산하지 못했어요: {}" };
         constexpr std::wstring_view AUTO_REFRESH_FAILED_TITLE{ L"재련 재료 시세 자동 갱신 실패" };
         constexpr std::wstring_view RATE_SHORTAGE_FORMAT{ L"남은 호출이 부족해서 이번 시세 갱신은 건너뛰었어요.\n{} 이후 다시 시도해 주세요." };
-        constexpr std::wstring_view LOAD_WARNING_TITLE{ L"저장 파일 안내" };
-        constexpr std::wstring_view SAVE_ERROR_TITLE{ L"저장 오류" };
         constexpr std::wstring_view SAVE_ERROR_TEXT{ L"재련 시뮬레이터 설정을 저장하지 못했어요.\n" };
         constexpr std::wstring_view CALCULATE_DONE_FORMAT{ L"재련 계산 완료 · 기대 {}회 · {}" };   // 계산 완료 토스트 (기대 시도 · 골드)
         constexpr std::wstring_view CALCULATE_FAILED_TEXT{ L"재련 계산을 할 수 없어요. 요약을 확인해 주세요." };   // 계산 불가 토스트
@@ -60,6 +58,11 @@ namespace LostArkMultiTool::Views
     std::wstring_view RefineSimulatorManager::GetTabTitle() const noexcept
     {
         return TAB_TITLE;
+    }
+
+    FinderViewBase* RefineSimulatorManager::GetFinderView() const noexcept   // 탭 전달에 쓰는 화면
+    {
+        return m_view.get();   // Initialize 전 · Shutdown 뒤에는 nullptr
     }
 
     void RefineSimulatorManager::Initialize(Core::ToolContext& context)
@@ -110,16 +113,6 @@ namespace LostArkMultiTool::Views
         m_context = nullptr;
     }
 
-    void RefineSimulatorManager::OnActivated()
-    {
-        if (m_view) m_view->RestoreFocus();
-    }
-
-    void RefineSimulatorManager::OnDeactivated()
-    {
-        if (m_view) m_view->SuspendFocus();
-    }
-
     void RefineSimulatorManager::Update(double deltaSeconds)
     {
         if (!m_view) return;
@@ -139,21 +132,6 @@ namespace LostArkMultiTool::Views
         if (m_armoryTask.IsReady()) FinishLookup();   // 무기고 조회가 끝났으면 반영
         if (m_isCalculationDirty && !m_calculationTask.IsRunning()) StartCalculation();
         if (m_autoTimer.Poll()) RequestRefresh(true);
-    }
-
-    void RefineSimulatorManager::Render(Core::Renderer& renderer, const Core::RectF& contentArea)
-    {
-        if (m_view) m_view->Render(renderer, contentArea);
-    }
-
-    bool RefineSimulatorManager::HandleInput(const Core::InputEvent& event)
-    {
-        return m_view && m_view->HandleInput(event);
-    }
-
-    Core::CursorShape RefineSimulatorManager::GetCursor() const noexcept
-    {
-        return m_view ? m_view->GetCursor() : Core::CursorShape::CURSOR_ARROW;
     }
 
     std::optional<std::wstring> RefineSimulatorManager::GetBackgroundStatus() const
@@ -247,14 +225,6 @@ namespace LostArkMultiTool::Views
         if (keyError.has_value()) Core::AskAPIKeyAgain(*m_context, *keyError);
     }
 
-    // 자동 갱신 오류는 내용이 바뀌었을 때만 알림 (같은 오류 반복 방지, 숨어 있으면 풍선 알림)
-    void RefineSimulatorManager::ShowAutoError(std::wstring_view title, const std::wstring& message)
-    {
-        if (m_lastAutoError == message) return;
-        m_lastAutoError = message;
-        m_context->m_notifier.ShowToast(std::format(AUTO_ERROR_FORMAT, title, message), Core::NoticeKind::NOTICE_ERROR);
-    }
-
     // ===================== 계산 =====================
 
     // [계산] 버튼: 다시 계산 예약 + 진행 표시 (끝나면 FinishCalculation이 토스트, 시세가 없어도 확률 · 시도 수는 계산)
@@ -331,8 +301,7 @@ namespace LostArkMultiTool::Views
         }
         catch (const std::exception& error)
         {
-            m_context->m_notifier.ShowMessage(std::wstring{ SAVE_ERROR_TITLE }, std::wstring{ SAVE_ERROR_TEXT } + ToWideMessage(error.what()),
-                Core::NoticeKind::NOTICE_ERROR, nullptr);
+            ViewCommon::ShowSaveError(m_context->m_notifier, SAVE_ERROR_TEXT, error);   // 저장 오류 안내
         }
     }
 }

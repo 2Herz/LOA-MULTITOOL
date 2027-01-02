@@ -66,11 +66,6 @@ namespace LostArkMultiTool::Views::UI
         return m_rowCount;
     }
 
-    std::size_t Grid::GetColumnCount() const noexcept
-    {
-        return m_columns.size();
-    }
-
     void Grid::SetRowCount(std::size_t rowCount)
     {
         if (rowCount == m_rowCount) return;
@@ -112,11 +107,6 @@ namespace LostArkMultiTool::Views::UI
     void Grid::SetCellEditText(std::size_t row, std::size_t column, std::wstring editText)
     {
         GetCell(row, column).m_editText = std::move(editText);
-    }
-
-    const std::wstring& Grid::GetCellText(std::size_t row, std::size_t column) const
-    {
-        return GetCell(row, column).m_text;
     }
 
     void Grid::SetCellStyle(std::size_t row, std::size_t column, const GridCellStyle& style)
@@ -620,11 +610,6 @@ namespace LostArkMultiTool::Views::UI
         m_rowHeight = std::max(rowHeight, MIN_ROW_HEIGHT);           // 너무 낮으면 편집 칸이 안 들어감
     }
 
-    void Grid::SetShowVerticalLines(bool isShown) noexcept
-    {
-        m_isVerticalLineShown = isShown;                               // 열 경계 세로선
-    }
-
     void Grid::RenderHeader(Core::Renderer& renderer)
     {
         for (std::size_t column{}; column < m_columns.size(); ++column)
@@ -734,18 +719,11 @@ namespace LostArkMultiTool::Views::UI
         }
     }
 
-    // 칸 경계선: 행 위쪽마다 얇은 가로선만 (세로선은 켠 표만 머리글과 그려진 행까지, 바깥 테두리 · 마지막 행 아래 선은 없음)
+    // 칸 경계선: 행 위쪽마다 얇은 가로선만 (세로선 · 바깥 테두리 · 마지막 행 아래 선은 없음)
     void Grid::RenderGridLines(Core::Renderer& renderer) const
     {
         const Core::RectF& bounds{ GetBounds() };
         const std::size_t drawnRowCount{ std::min(m_rowCount - std::min(m_firstVisibleRow, m_rowCount), GetVisibleRowCapacity()) };
-        const float rowsBottom{ bounds.m_top + m_headerHeight + m_rowHeight * static_cast<float>(drawnRowCount) };
-
-        for (std::size_t edge{ 1 }; m_isVerticalLineShown && edge < m_columns.size(); ++edge)   // 세로선은 켰을 때만
-        {
-            const float x{ SnapToPixel(bounds.m_left + GetColumnEdge(edge)) };
-            renderer.DrawLine(x, bounds.m_top, x, rowsBottom, Theme::GRID_LINE_COLOR, Theme::BORDER_WIDTH);
-        }
 
         // 각 행의 위 경계 (첫 선 = 머리글 아래)
         for (std::size_t index{}; index < drawnRowCount; ++index)

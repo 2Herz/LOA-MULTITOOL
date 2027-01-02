@@ -4,6 +4,7 @@
 
 import std;
 import LostArkMultiTool.Core.Renderer;
+import LostArkMultiTool.Views.FinderAlarm;           // 알림 카드 글자 · 열 너비 (검색기 공용)
 import LostArkMultiTool.Views.FinderFormat;          // 변동률 글자 · 등락 색 (검색기 공용)
 import LostArkMultiTool.Views.MarketFinderViewBase;  // 갱신 버튼 · 자동 갱신 체크 · 프레임 전달 공통 바탕
 import LostArkMultiTool.Views.PageLayout;
@@ -16,6 +17,7 @@ import LostArkMultiTool.Views.UI.Grid;
 import LostArkMultiTool.Views.UI.Label;
 import LostArkMultiTool.Views.UI.LineChart;
 import LostArkMultiTool.Views.UI.TextBox;
+import LostArkMultiTool.Views.ViewCommon;   // 알림 제목 · 저장 오류 · 금액 글자 (탭 공용)
 
 namespace LostArkMultiTool::Views
 {
@@ -29,13 +31,10 @@ namespace LostArkMultiTool::Views
         // ===== 카드 머리말 · 표 아래 줄 · 빈 안내 =====
         constexpr std::wstring_view PRICE_TITLE{ L"광휘 · 성휘 최저가" };   // 2부 보석 (7 ~ 10 광휘, 11 · 12 성휘)
         constexpr std::wstring_view TOP_GEM_FORMAT{ L"최고가 {} {} 골드" };   // 표 제목 오른쪽 (이름 · 가격)
-        constexpr std::wstring_view ALARM_TITLE{ L"목표가 알림" };
         constexpr std::wstring_view ALARM_RIGHT_TEXT{ L"감시 갱신 대상" };
-        constexpr std::wstring_view ALARM_FOOTER_TEXT{ L"목표가 이하가 되면 트레이 알림으로 알려요" };   // 알림 표 아래 안내 (평소)
         constexpr std::wstring_view ALARM_RANGE_FOOTER_TEXT{ L"범위 밖 = 조회하지 않는 보석 (삭제 권장)" };   // 알림 표 아래 안내 (범위 밖 알림이 있을 때)
         constexpr std::wstring_view ALARM_EMPTY_TEXT{ L"걸어 둔 알림이 없어요.\n보석과 목표가를 고르고 [추가/변경]을 누르세요." };   // 알림이 하나도 없을 때
         constexpr std::wstring_view CHART_TITLE{ L"일별 최저가 기록" };   // 기록이 없을 때 카드 제목 (있으면 "10레벨 광휘 일별 최저가")
-        constexpr std::wstring_view FOOTER_COUNT_FORMAT{ L"총 {}개의 검색 결과" };
         constexpr std::wstring_view FOOTER_QUERIED_FORMAT{ L"총 {}개의 검색 결과 · 조회 {}종 · 매물 {}종" };   // 표 아래 왼쪽 (조회한 뒤)
         constexpr std::wstring_view FOOTER_RIGHT_TEXT{ L"▲▼는 직전 전체 갱신 · 변동률은 전일 최저가 대비" };   // 표 아래 오른쪽 (기호 뜻)
         constexpr std::wstring_view EMPTY_SEARCH_TITLE{ L"조건에 맞는 보석이 없어요" };
@@ -44,9 +43,6 @@ namespace LostArkMultiTool::Views
         // ===== 히어로 띠 (고른 보석 하나) =====
         constexpr std::wstring_view HERO_DEFAULT_LABEL{ L"보석 최저가" };                      // 고른 보석이 없을 때
         constexpr std::wstring_view HERO_LABEL_FORMAT{ L"{} 최저가" };                         // "10레벨 광휘 최저가"
-        constexpr std::wstring_view GOLD_FORMAT{ L"{} G" };
-        constexpr std::wstring_view HERO_NOT_QUERIED_TEXT{ L"아직 조회 전" };   // 히어로 값: 시세를 받기 전
-        constexpr std::wstring_view HERO_NOT_QUERIED_HINT{ L"[시세 갱신]을 누르면 채워져요" };   // 조회 전에 할 일
         constexpr std::wstring_view HERO_NO_LISTING_HINT{ L"지금 살 수 있는 매물이 없어요" };   // 조회했지만 매물이 없을 때
         constexpr std::wstring_view HERO_TARGET_FORMAT{ L"목표가까지 {} G" };   // 목표가보다 비쌀 때 남은 차액
         constexpr std::wstring_view HERO_REACHED_FORMAT{ L"목표가 {} G 이하로 내려왔어요" };   // 목표가에 도달했을 때
@@ -70,9 +66,7 @@ namespace LostArkMultiTool::Views
         constexpr std::wstring_view KPI_RATE_SUB{ L"전일 최저가 대비" };   // 무엇과 비교했는지
         constexpr std::wstring_view KPI_NO_RATE_TEXT{ L"계산 전" };   // 변동률을 낼 수 없을 때 값
         constexpr std::wstring_view KPI_NO_RATE_SUB{ L"전일 기록이 필요해요" };   // 변동률을 낼 수 없는 이유
-        constexpr std::wstring_view KPI_TIME_LABEL{ L"마지막 갱신" };   // 갱신 시각 칸 이름
         constexpr std::wstring_view KPI_AUTO_ON_TEXT{ L"자동 갱신 켜짐" };   // 자동 갱신 체크가 켜졌을 때
-        constexpr std::wstring_view KPI_AUTO_OFF_TEXT{ L"자동 갱신 꺼짐" };   // 자동 갱신 체크가 꺼졌을 때
 
         // ===== 입력 줄 (왼쪽부터, 칸 너비 = 가장 긴 글자 + 부품 안쪽 여백) =====
         constexpr std::size_t FIELD_REFRESH{ 0 };
@@ -95,16 +89,13 @@ namespace LostArkMultiTool::Views
 
         // ===== 배치 (DIP) =====
         constexpr float CONTROL_GAP{ 8.0f };
-        constexpr float CLEAR_BUTTON_GAP{ 6.0f };        // 검색칸과 ✕ 사이
-        constexpr float CLEAR_BUTTON_WIDTH{ 38.0f };   // ✕ 버튼 너비
         constexpr float STATUS_ROW_HEIGHT{ 20.0f };      // 입력 줄 아래 상태 · 호출 한도 줄
         constexpr float STATUS_WIDTH{ 280.0f };          // "전체 23:59:59 · 감시 23:59:59"가 들어가는 너비
         constexpr float STATUS_GAP{ 12.0f };             // 상태와 호출 한도 사이
         constexpr float GEM_BOX_WIDTH{ 126.0f };         // "10레벨 광휘" 77 + 콤보 여백 40
         constexpr float PRICE_CARD_MIN_WIDTH{ NAME_COLUMN_WEIGHT + TYPE_COLUMN_WEIGHT + CURRENT_COLUMN_WEIGHT + YESTERDAY_COLUMN_WEIGHT   // 보석 표 열 너비 합 + 카드와 표 사이 여백
             + CHANGE_COLUMN_WEIGHT + NEXT_COLUMN_WEIGHT + TREND_COLUMN_WEIGHT + PageLayout::GRID_CARD_INSET + PageLayout::GRID_CARD_INSET };   // 표 글자가 다 들어가는 카드 너비 (807)
-        constexpr float ALARM_CARD_MIN_WIDTH{ ALARM_GEM_WEIGHT + ALARM_TARGET_WEIGHT + ALARM_CURRENT_WEIGHT + ALARM_STATE_WEIGHT   // 알림 표 열 너비 합 + 카드와 표 사이 여백
-            + PageLayout::GRID_CARD_INSET + PageLayout::GRID_CARD_INSET };                                                                    // 알림 표 글자가 다 들어가는 카드 너비 (362)
+        constexpr float ALARM_CARD_MIN_WIDTH{ FinderAlarm::GetCardMinWidth(ALARM_GEM_WEIGHT) };   // 알림 표 글자가 다 들어가는 카드 너비 (367)
         constexpr float ALARM_INPUT_HEIGHT{ PageLayout::CONTROL_HEIGHT + CONTROL_GAP + PageLayout::CONTROL_HEIGHT + CONTROL_GAP };           // 알림 입력 두 줄 (보석 · 목표가 / 버튼 둘)
         constexpr float ANY_HEIGHT{ 0.0f };              // 알림 표는 화면 높이와 상관없이 8행까지 다 보임 (그 이상은 표 안에서 스크롤)
         constexpr std::size_t HALF_COLUMN_COUNT{ 2 };    // 좁은 창에서 표 아래 두 칸 (그래프 | 알림) · 알림 버튼 두 칸
@@ -174,10 +165,7 @@ namespace LostArkMultiTool::Views
         m_categoryBox.SetBounds(m_fieldLabels[FIELD_CATEGORY].m_controlBounds);   // 분류
         m_sortBox.SetBounds(m_fieldLabels[FIELD_SORT].m_controlBounds);   // 정렬
 
-        const Core::RectF& search{ m_fieldLabels[FIELD_SEARCH].m_controlBounds };                 // 검색칸 + ✕ 자리
-        const float clearLeft{ std::max(search.m_left, search.m_right - CLEAR_BUTTON_WIDTH) };    // ✕ 왼쪽
-        m_searchBox.SetBounds(Core::RectF{ search.m_left, search.m_top, std::max(search.m_left, clearLeft - CLEAR_BUTTON_GAP), search.m_bottom });   // ✕ 자리를 뺀 나머지
-        m_clearButton.SetBounds(Core::RectF{ clearLeft, search.m_top, search.m_right, search.m_bottom });   // 검색 지우기 ✕
+        PlaceSearchBox(m_fieldLabels[FIELD_SEARCH].m_controlBounds, m_searchBox, m_clearButton);   // 검색칸 + ✕
 
         const Core::RectF status{ PageLayout::TakeTop(area, STATUS_ROW_HEIGHT) };                 // 상태 줄
         const float statusRight{ std::min(status.m_right, status.m_left + STATUS_WIDTH) };        // 갱신 시각 오른쪽
@@ -228,13 +216,13 @@ namespace LostArkMultiTool::Views
         hero.m_label = m_focus.m_name.empty() ? std::wstring{ HERO_DEFAULT_LABEL } : std::format(HERO_LABEL_FORMAT, m_focus.m_name);   // 고른 보석 이름
         if (!m_focus.m_price.has_value())                                                        // 조회 전 · 매물 없음
         {
-            hero.m_value = std::wstring{ m_focus.m_isQueried ? NO_LISTING_TEXT : HERO_NOT_QUERIED_TEXT };   // 매물 없음 · 조회 전 구분
-            hero.m_sub = std::wstring{ m_focus.m_isQueried ? HERO_NO_LISTING_HINT : HERO_NOT_QUERIED_HINT };   // 이유 또는 할 일
+            hero.m_value = std::wstring{ m_focus.m_isQueried ? FinderTexts::NO_LISTING_TEXT : ViewCommon::HERO_EMPTY_VALUE };   // 매물 없음 · 조회 전 구분
+            hero.m_sub = std::wstring{ m_focus.m_isQueried ? HERO_NO_LISTING_HINT : FinderTexts::NOT_QUERIED_HINT };   // 이유 또는 할 일
             hero.m_valueColor = Theme::MUTED_TEXT_COLOR;                                         // 금액이 아니라서 골드색 대신 다른 탭처럼 회색
             return hero;   // 시세가 없으면 목표가 · 변동률은 보이지 않음
         }
 
-        hero.m_value = std::format(GOLD_FORMAT, FormatAmount(*m_focus.m_price));   // 현재 최저가
+        hero.m_value = ViewCommon::FormatGold(static_cast<double>(*m_focus.m_price));   // 현재 최저가
         if (m_focus.m_targetPrice.has_value())                                                   // 알림을 걸어 둔 보석
         {
             const std::int64_t gap{ *m_focus.m_price - *m_focus.m_targetPrice };                 // 목표가까지 남은 금액
@@ -252,7 +240,7 @@ namespace LostArkMultiTool::Views
         PageLayout::KpiItem nextItem{ std::wstring{ KPI_NEXT_LABEL } };
         if (m_focus.m_nextLevelDiff.has_value())   // 두 레벨 모두 시세가 있음
         {
-            nextItem.m_value = std::format(GOLD_FORMAT, FormatAmount(*m_focus.m_nextLevelDiff));   // 올리는 데 드는 차액
+            nextItem.m_value = ViewCommon::FormatGold(static_cast<double>(*m_focus.m_nextLevelDiff));   // 올리는 데 드는 차액
             nextItem.m_sub = std::format(KPI_NEXT_SUB_FORMAT, m_focus.m_level, m_focus.m_level + 1);   // 어느 레벨끼리 비교했는지
         }
         else if (!m_focus.m_name.empty() && !m_focus.m_hasNextLevel)                              // 12레벨
@@ -262,7 +250,7 @@ namespace LostArkMultiTool::Views
         }
         else                                                                                     // 둘 중 하나의 시세가 없음
         {
-            nextItem.m_value = std::wstring{ m_focus.m_isPairQueried ? NO_LISTING_TEXT : KPI_NOT_QUERIED_TEXT };   // 매물 없음 · 조회 전 구분
+            nextItem.m_value = std::wstring{ m_focus.m_isPairQueried ? FinderTexts::NO_LISTING_TEXT : KPI_NOT_QUERIED_TEXT };   // 매물 없음 · 조회 전 구분
             nextItem.m_sub = std::wstring{ m_focus.m_isPairQueried ? KPI_NO_LISTING_SUB : KPI_NOT_QUERIED_SUB };   // 차액이 없는 이유
         }
 
@@ -285,8 +273,8 @@ namespace LostArkMultiTool::Views
         }
 
         // 마지막 갱신 시각 + 자동 갱신 상태
-        PageLayout::KpiItem timeItem{ std::wstring{ KPI_TIME_LABEL }, m_stats.m_updatedText.empty() ? std::wstring{ KPI_NOT_QUERIED_TEXT } : m_stats.m_updatedText,
-            std::wstring{ m_autoRefreshBox.IsChecked() ? KPI_AUTO_ON_TEXT : KPI_AUTO_OFF_TEXT } };   // 체크 상태에 맞춘 설명
+        PageLayout::KpiItem timeItem{ std::wstring{ FinderTexts::KPI_TIME_LABEL }, m_stats.m_updatedText.empty() ? std::wstring{ KPI_NOT_QUERIED_TEXT } : m_stats.m_updatedText,
+            std::wstring{ m_autoRefreshBox.IsChecked() ? KPI_AUTO_ON_TEXT : FinderTexts::AUTO_REFRESH_OFF_TEXT } };   // 체크 상태에 맞춘 설명
 
         return std::vector<PageLayout::KpiItem>{ std::move(nextItem), std::move(alarmItem), std::move(rateItem), std::move(timeItem) };   // 왼쪽부터 보일 순서
     }
@@ -312,18 +300,18 @@ namespace LostArkMultiTool::Views
 
         // 목표가 알림 카드
         PageLayout::DrawCard(renderer, m_alarmCardBounds);
-        PageLayout::DrawCardTitle(renderer, m_alarmCardBounds, ALARM_TITLE, ALARM_RIGHT_TEXT);   // 카드 제목 + 감시 대상 안내
+        PageLayout::DrawCardTitle(renderer, m_alarmCardBounds, FinderAlarm::CARD_TITLE, ALARM_RIGHT_TEXT);   // 카드 제목 + 감시 대상 안내
     }
 
     // 표가 차지하지 않는 자리의 글자: 표 아래 줄 · 빈 안내
     void GemFinderView::RenderTableExtras(Core::Renderer& renderer) const
     {
         const std::wstring countText{ m_stats.m_queriedCount > 0 ? std::format(FOOTER_QUERIED_FORMAT, m_rowCount, m_stats.m_queriedCount, m_stats.m_listedCount)   // 결과 수 · 조회 수 · 매물 수
-            : std::format(FOOTER_COUNT_FORMAT, m_rowCount) };                                    // 조회 전이면 결과 수만
+            : std::format(FinderTexts::FOOTER_COUNT_FORMAT, m_rowCount) };                                    // 조회 전이면 결과 수만
         PageLayout::DrawTableFooter(renderer, m_priceCard.m_footerBounds, countText, FOOTER_RIGHT_TEXT);   // 표 아래 줄
         if (m_rowCount == 0) PageLayout::DrawEmptyState(renderer, m_priceCard.m_emptyBounds, EMPTY_SEARCH_TITLE, EMPTY_SEARCH_HINT);   // 검색 결과가 없을 때 할 일
 
-        PageLayout::DrawTableFooter(renderer, m_alarmTable.m_footerBounds, m_hasOutOfRangeAlarm ? ALARM_RANGE_FOOTER_TEXT : ALARM_FOOTER_TEXT, {});   // 범위 밖 알림이 있으면 그 뜻을 먼저 안내
+        PageLayout::DrawTableFooter(renderer, m_alarmTable.m_footerBounds, m_hasOutOfRangeAlarm ? ALARM_RANGE_FOOTER_TEXT : FinderAlarm::FOOTER_TEXT, {});   // 범위 밖 알림이 있으면 그 뜻을 먼저 안내
         if (m_alarmCount == 0) PageLayout::DrawCardMessage(renderer, m_alarmTable.m_emptyBounds, ALARM_EMPTY_TEXT);   // 알림을 거는 방법 안내
     }
 }

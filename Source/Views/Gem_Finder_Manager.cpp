@@ -11,7 +11,6 @@ import LostArkMultiTool.Core.IntervalTimer;
 import LostArkMultiTool.Core.LocalTime;
 import LostArkMultiTool.Core.MarketAPI;
 import LostArkMultiTool.Core.Notifier;
-import LostArkMultiTool.Core.NumberFormat;
 import LostArkMultiTool.Core.Platform;
 import LostArkMultiTool.Core.TextEncoding;
 import LostArkMultiTool.Core.ToolContext;
@@ -23,49 +22,27 @@ import LostArkMultiTool.Models.RefreshSettings;
 import LostArkMultiTool.Services.AuctionGemPriceService;
 import LostArkMultiTool.Services.JSONGemDataRepository;
 import LostArkMultiTool.Services.RefreshScheduler;
-import LostArkMultiTool.Views.FinderFormat;
 import LostArkMultiTool.Views.FinderManagerBase;
+import LostArkMultiTool.Views.FinderNotice;   // 저장 파일 · 목표가 알림 안내 (검색기 공용)
 import LostArkMultiTool.Views.FinderViewBase;
 import LostArkMultiTool.Views.GemFinderView;
 import LostArkMultiTool.Views.MarketFinderViewBase;
+import LostArkMultiTool.Views.ViewCommon;   // 알림 제목 · 저장 오류 · 금액 글자 (탭 공용)
 
 namespace LostArkMultiTool::Views
 {
     namespace
     {
-        using FinderFormat::ToWideMessage;   // 예외 메시지(UTF-8) → 화면 문구 (검색기 공용)
-
         constexpr std::wstring_view TAB_TITLE{ L"보석 최저가 검색기" };
-        constexpr int AMOUNT_DECIMALS{ 0 };
 
         // ===== 문구 =====
         constexpr std::wstring_view FULL_REFRESHING_TEXT{ L"전체 시세 조회 중..." };
         constexpr std::wstring_view WATCH_REFRESHING_TEXT{ L"감시 보석 조회 중..." };
         constexpr std::wstring_view BACKGROUND_STATUS_FORMAT{ L"보석: 알림 보석은 {}초, 전체는 {}분마다 확인해요." };
 
-        constexpr std::wstring_view NOTICE_TITLE{ L"알림" };
-        constexpr std::wstring_view LOAD_WARNING_TITLE{ L"저장 파일 안내" };   // 손상 복구 · 이전 위치 기록 가져오기
-        constexpr std::wstring_view SAVE_ERROR_TITLE{ L"저장 오류" };
-        constexpr std::wstring_view SAVE_ERROR_TEXT{ L"저장에 실패했어요.\n" };
-        constexpr std::wstring_view PRICE_SAVE_ERROR_TEXT{ L"시세는 갱신됐지만 파일 저장에 실패했어요.\n" };
         constexpr std::wstring_view AUTO_REFRESH_FAILED_TITLE{ L"시세 자동 갱신 실패" };
         constexpr std::wstring_view RATE_SHORTAGE_FORMAT{ L"남은 호출이 부족해서 잠시 쉬고 있어요.\n{} 이후 다시 시도해 주세요." };
-        constexpr std::wstring_view EMPTY_TARGET_TEXT{ L"목표가를 입력해 주세요." };
-        constexpr std::wstring_view NO_ALARM_SELECTED_TEXT{ L"삭제할 알림을 목록에서 먼저 선택해 주세요." };
-        constexpr std::wstring_view REMOVE_ALARM_TITLE{ L"알림 삭제" };
-        constexpr std::wstring_view REMOVE_ALARM_FORMAT{ L"'{}' 알림 (목표가 {})을 삭제할까요?" };
-        constexpr std::wstring_view REACHED_TITLE{ L"💎 목표가 도달" };
-        constexpr std::wstring_view REACHED_LINE_FORMAT{ L"{}: {} 골드 (목표 {})" };
-        constexpr std::wstring_view HIDDEN_ALARMS_FORMAT{ L"외 {}개 (창을 열어 확인)" };
-        constexpr wchar_t LINE_BREAK{ L'\n' };
         constexpr std::wstring_view REFRESH_DONE_TEXT{ L"보석 시세를 갱신했어요." };       // 수동 갱신이 끝났을 때 토스트
-        constexpr std::wstring_view ALARM_SAVED_FORMAT{ L"'{}' 알림을 저장했어요. (목표가 {})" };   // 알림 추가 · 변경 토스트
-        constexpr std::wstring_view ALARM_REMOVED_FORMAT{ L"'{}' 알림을 삭제했어요." };            // 알림 삭제 토스트
-
-        [[nodiscard]] std::wstring FormatAmount(std::int64_t value)
-        {
-            return Core::NumberFormat::FormatNumber(static_cast<double>(value), AMOUNT_DECIMALS);
-        }
 
         [[nodiscard]] std::wstring ToDisplayName(const Models::GemSelection& gem)
         {
@@ -111,10 +88,7 @@ namespace LostArkMultiTool::Views
         m_view->SetOnChartGemChanged([this] { RefreshChart(); });
 
         // 저장 파일이 손상돼 복구했으면 알림 (원본 MainForm_Load)
-        if (const std::optional<std::string>& warning{ m_repository->GetLoadWarning() }; warning.has_value())
-        {
-            context.m_notifier.ShowMessage(std::wstring{ LOAD_WARNING_TITLE }, ToWideMessage(warning->c_str()), Core::NoticeKind::NOTICE_WARNING, nullptr);
-        }
+        FinderNotice::ShowLoadWarning(context.m_notifier, m_repository->GetLoadWarning());   // 문제가 없었으면 띄우지 않음
 
         // 지난번에 자동 갱신을 켜 둔 채 종료했으면 첫 프레임에 다시 켬 (실행 직후 서버 확인 · 키 입력보다 요청이 앞서지 않게)
         m_isAutoRestorePending = settings.IsAutoRefreshEnabled();
@@ -205,7 +179,7 @@ namespace LostArkMultiTool::Views
             if (!isAuto && plan.m_decision == Services::RefreshDecision::DECISION_SKIP_RATE_LIMIT)
             {
                 const std::optional<std::int64_t> resetAt{ rate.GetResetAtLocal() };
-                m_context->m_notifier.ShowMessage(std::wstring{ NOTICE_TITLE },
+                m_context->m_notifier.ShowMessage(std::wstring{ ViewCommon::NOTICE_TITLE },
                     std::format(RATE_SHORTAGE_FORMAT, Core::LocalTime::FormatClock(resetAt.value_or(now))), Core::NoticeKind::NOTICE_INFO, nullptr);
             }
             return;
@@ -289,15 +263,15 @@ namespace LostArkMultiTool::Views
             const Core::RefreshResult result{ m_service->ApplyPrices(prices, m_runningMode == Services::RefreshMode::REFRESH_FULL) };
             SharePrices(prices);   // 전투력 탭도 함께 쓰게
 
-            NotifyAlarms(result.m_reachedAlarms);   // 저장 실패와 상관없이 알림은 항상 표시
+            FinderNotice::NotifyReached(m_context->m_platform, result.m_reachedAlarms);   // 저장 실패와 상관없이 알림은 항상 표시
             m_scheduler.ClearPause();               // 조회 성공 → 일시정지 해제
 
             if (result.m_saveError.has_value())
             {
                 // 시세는 정상 반영됨 → "갱신 실패"가 아니라 "저장 실패"로 안내
-                const std::wstring message{ std::wstring{ PRICE_SAVE_ERROR_TEXT } + ToWideMessage(result.m_saveError->c_str()) };
-                if (isAuto) ShowAutoError(SAVE_ERROR_TITLE, message);
-                else m_context->m_notifier.ShowMessage(std::wstring{ SAVE_ERROR_TITLE }, message, Core::NoticeKind::NOTICE_WARNING, nullptr);
+                const std::wstring message{ FinderNotice::MakePriceSaveError(*result.m_saveError) };
+                if (isAuto) ShowAutoError(ViewCommon::SAVE_ERROR_TITLE, message);
+                else m_context->m_notifier.ShowMessage(std::wstring{ ViewCommon::SAVE_ERROR_TITLE }, message, Core::NoticeKind::NOTICE_WARNING, nullptr);
             }
             else
             {
@@ -413,7 +387,7 @@ namespace LostArkMultiTool::Views
         const std::int64_t targetPrice{ m_view->GetTargetPrice() };
         if (targetPrice <= 0)
         {
-            m_context->m_notifier.ShowMessage(std::wstring{ NOTICE_TITLE }, std::wstring{ EMPTY_TARGET_TEXT }, Core::NoticeKind::NOTICE_INFO, nullptr);
+            FinderNotice::ShowEmptyTarget(m_context->m_notifier);   // 입력 요청
             return;
         }
 
@@ -421,7 +395,7 @@ namespace LostArkMultiTool::Views
         {
             m_service->SetAlarm(*gem, targetPrice);
             m_selectedAlarmKey = Models::GemCatalog::MakeKey(*gem);   // 방금 추가한 알림을 선택 상태로
-            m_context->m_notifier.ShowToast(std::format(ALARM_SAVED_FORMAT, ToDisplayName(*gem), FormatAmount(targetPrice)), Core::NoticeKind::NOTICE_SUCCESS);
+            FinderNotice::ShowAlarmSaved(m_context->m_notifier, ToDisplayName(*gem), targetPrice);   // 완료 토스트
         }
         catch (const std::exception& error)
         {
@@ -444,12 +418,12 @@ namespace LostArkMultiTool::Views
 
         if (selected == alarms.end())
         {
-            m_context->m_notifier.ShowMessage(std::wstring{ NOTICE_TITLE }, std::wstring{ NO_ALARM_SELECTED_TEXT }, Core::NoticeKind::NOTICE_INFO, nullptr);
+            FinderNotice::ShowNoAlarmSelected(m_context->m_notifier);   // 선택 요청
             return;
         }
 
-        const std::wstring question{ std::format(REMOVE_ALARM_FORMAT, ToDisplayName(selected->GetGem()), FormatAmount(selected->GetTargetPrice())) };
-        m_context->m_notifier.AskYesNo(std::wstring{ REMOVE_ALARM_TITLE }, question, [this, gemKey = selected->GetGemKey(), removedName = ToDisplayName(selected->GetGem())](bool isYes)
+        const std::wstring removedName{ ToDisplayName(selected->GetGem()) };   // 질문 · 토스트에 쓸 이름
+        FinderNotice::AskRemoveAlarm(m_context->m_notifier, removedName, selected->GetTargetPrice(), [this, gemKey = selected->GetGemKey(), removedName](bool isYes)
         {
             if (!isYes || !m_service) return;   // 답하기 전에 프로그램이 닫혔으면 무시
 
@@ -457,7 +431,7 @@ namespace LostArkMultiTool::Views
             {
                 m_service->RemoveAlarm(gemKey);
                 m_selectedAlarmKey.reset();
-                m_context->m_notifier.ShowToast(std::format(ALARM_REMOVED_FORMAT, removedName), Core::NoticeKind::NOTICE_SUCCESS);
+                FinderNotice::ShowAlarmRemoved(m_context->m_notifier, removedName);   // 완료 토스트
             }
             catch (const std::exception& error)
             {
@@ -480,32 +454,8 @@ namespace LostArkMultiTool::Views
         UpdateRateLimitText();
     }
 
-    // 새로 도달한 알림을 트레이 풍선으로 한 번에 (게임 중에도 보이게 창 상태와 상관없이, 원본과 같음)
-    void GemFinderManager::NotifyAlarms(const std::vector<Core::ReachedAlarm>& reached)
-    {
-        if (reached.empty()) return;
-
-        // 풍선 글자 수 제한 때문에 앞의 몇 줄만 보여 주고 나머지는 개수로 표시
-        std::wstring text;
-        const std::size_t shownCount{ std::min(reached.size(), Core::APPConstants::MAX_BALLOON_LINES) };
-        for (std::size_t index{}; index < shownCount; ++index)
-        {
-            const Core::ReachedAlarm& alarm{ reached[index] };
-            if (!text.empty()) text.push_back(LINE_BREAK);
-            text += std::format(REACHED_LINE_FORMAT, ToWideMessage(alarm.m_displayName.c_str()), FormatAmount(alarm.m_price), FormatAmount(alarm.m_targetPrice));
-        }
-        if (const std::size_t hiddenCount{ reached.size() - shownCount }; hiddenCount > 0)
-        {
-            text.push_back(LINE_BREAK);
-            text += std::format(HIDDEN_ALARMS_FORMAT, hiddenCount);
-        }
-
-        m_context->m_platform.ShowTrayBalloon(REACHED_TITLE, text, Core::NoticeKind::NOTICE_SUCCESS);
-    }
-
     void GemFinderManager::ShowSaveError(const std::exception& error)
     {
-        m_context->m_notifier.ShowMessage(std::wstring{ SAVE_ERROR_TITLE }, std::wstring{ SAVE_ERROR_TEXT } + ToWideMessage(error.what()),
-            Core::NoticeKind::NOTICE_ERROR, nullptr);
+        ViewCommon::ShowSaveError(m_context->m_notifier, FinderNotice::SAVE_ERROR_TEXT, error);   // 설정 · 알림 저장 실패 공통
     }
 }

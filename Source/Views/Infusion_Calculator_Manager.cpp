@@ -9,10 +9,8 @@ module LostArkMultiTool.Views.InfusionCalculatorManager;  // 마력 주입 계�
 import std;  // 표준 라이브러리 모듈 가져오기
 import LostArkMultiTool.Core.AppLogger;     // 종료 중 저장 실패 기록
 import LostArkMultiTool.Core.CharacterArmoryStore;   // 다른 탭과 함께 쓰는 무기고 조회
-import LostArkMultiTool.Core.Input;         // 입력 모듈
 import LostArkMultiTool.Core.Notifier;      // 알림 (저장 오류 · 불러오기 경고)
 import LostArkMultiTool.Core.Platform;      // 플랫폼 (화면 생성)
-import LostArkMultiTool.Core.Renderer;      // 렌더러
 import LostArkMultiTool.Core.TextEncoding;  // UTF-8 ↔ 화면 글자
 import LostArkMultiTool.Core.ToolContext;   // 공용 서비스 묶음
 import LostArkMultiTool.Models.CharacterArmory;   // 캐릭터 무기고 (장신구 · 팔찌 · 인장 · 성물 위상 · 마력 주입 줄)
@@ -24,6 +22,7 @@ import LostArkMultiTool.Views.InfusionCalculatorDisplay;   // 카드 · 표 행 
 import LostArkMultiTool.Views.InfusionCalculatorFormat;    // 숫자 · 옵션 글자, 입력 변환
 import LostArkMultiTool.Views.InfusionCalculatorView;      // 화면
 import LostArkMultiTool.Views.MaterialPriceProvider;       // 마력핵 시세
+import LostArkMultiTool.Views.ViewCommon;   // 안내 문구 · 저장 실패 안내 (탭 공용)
 
 namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 {
@@ -31,6 +30,8 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 
     namespace  // 파일 내부 전용 상수 · 보조 함수 영역 시작
     {
+        using ViewCommon::LOAD_WARNING_TITLE;   // 저장 파일 불러오기 안내 제목 (탭 공용)
+
         namespace PhaseData = Models::CombatPhaseData;   // 옵션 종류 · 등급 · 수치 (짧게 쓰기)
         namespace Calc = Services::InfusionCalculator;   // 계산 (짧게 쓰기)
         namespace Data = Models::InfusionData;           // 확률 · 비용 표 (짧게 쓰기)
@@ -41,8 +42,6 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr double SAVE_DELAY_SECONDS{ 1.0 };   // 마지막 입력 뒤 이만큼 입력이 없으면 저장 (글자마다 파일을 쓰지 않게)
 
         // 알림
-        constexpr std::wstring_view LOAD_WARNING_TITLE{ L"저장 파일 안내" };   // 불러오기 경고 제목
-        constexpr std::wstring_view SAVE_ERROR_TITLE{ L"저장 오류" };          // 저장 오류 제목
         constexpr std::wstring_view SAVE_ERROR_TEXT{ L"마력 주입 계산기 입력을 저장하지 못했어요.\n" };   // 저장 오류 앞 문구
         constexpr std::wstring_view NO_PRICE_PROVIDER_TEXT{ L"시세를 받을 곳이 연결되지 않았어요." };     // 시세 제공자 없음
         constexpr std::wstring_view CALCULATION_FAILED_TEXT{ L"마력 주입 계산을 끝내지 못했어요. 입력을 다시 바꿔 주세요." };   // 계산 실패 안내
@@ -61,6 +60,11 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
     std::wstring_view InfusionCalculatorManager::GetTabTitle() const noexcept
     {
         return TAB_TITLE;   // "마력 주입 계산기"
+    }
+
+    FinderViewBase* InfusionCalculatorManager::GetFinderView() const noexcept   // 탭 전달에 쓰는 화면
+    {
+        return m_view.get();   // Initialize 전 · Shutdown 뒤에는 nullptr
     }
 
     void InfusionCalculatorManager::Initialize(Core::ToolContext& context)
@@ -120,11 +124,6 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         m_context = nullptr;  // 공용 서비스 해제
     }
 
-    void InfusionCalculatorManager::OnActivated()
-    {
-        if (m_view) m_view->RestoreFocus();   // 입력 포커스 복원
-    }
-
     void InfusionCalculatorManager::OnDeactivated()
     {
         if (m_view) m_view->SuspendFocus();      // 포커스 내려놓기 (한글 조합 확정)
@@ -150,21 +149,6 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         if (!m_isDirty) return;   // 저장할 것 없음
         m_saveDelaySeconds += deltaSeconds;   // 마지막 입력 뒤 시간
         if (m_saveDelaySeconds >= SAVE_DELAY_SECONDS) SaveData();   // 입력이 멈췄으면 저장
-    }
-
-    void InfusionCalculatorManager::Render(Core::Renderer& renderer, const Core::RectF& contentArea)
-    {
-        if (m_view) m_view->Render(renderer, contentArea);   // 화면 그리기
-    }
-
-    bool InfusionCalculatorManager::HandleInput(const Core::InputEvent& event)
-    {
-        return m_view && m_view->HandleInput(event);   // 화면에 입력 전달
-    }
-
-    Core::CursorShape InfusionCalculatorManager::GetCursor() const noexcept
-    {
-        return m_view ? m_view->GetCursor() : Core::CursorShape::CURSOR_ARROW;   // 화면 커서 (없으면 화살표)
     }
 
     // ===================== 사용자 동작 =====================
@@ -360,8 +344,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         }
         catch (const std::exception& error)   // 저장 실패
         {
-            if (m_context) m_context->m_notifier.ShowMessage(std::wstring{ SAVE_ERROR_TITLE }, std::wstring{ SAVE_ERROR_TEXT } + ToWideMessage(error.what()),
-                Core::NoticeKind::NOTICE_ERROR, nullptr);   // 저장 오류 안내
+            if (m_context) ViewCommon::ShowSaveError(m_context->m_notifier, SAVE_ERROR_TEXT, error);   // 저장 오류 안내
         }
         m_isDirty = false;          // 실패해도 같은 오류를 반복해서 띄우지 않음 (다음 입력 때 다시 시도)
         m_saveDelaySeconds = 0.0;   // 지연 초기화

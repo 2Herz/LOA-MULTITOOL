@@ -3,6 +3,7 @@ export module LostArkMultiTool.Views.RefineSimulatorCommon;
 import std;
 import LostArkMultiTool.Models.RefineData;
 import LostArkMultiTool.Models.RefinePlan;
+import LostArkMultiTool.Views.ViewCommon;   // 알림 제목 (탭 공용)
 
 // 재련 시뮬레이터 매니저의 구현 파일들(Refine_Simulator_Manager*.cpp)이 함께 쓰는 상수 · 문구 · 글자 변환
 // 재련 시뮬레이터 매니저 구현 파일만 import함 → 다른 모듈은 쓰지 않음
@@ -20,7 +21,7 @@ export namespace LostArkMultiTool::Views::RefineSimulatorCommon
     inline constexpr int GOLD_DECIMALS{ 0 };   // 골드 · 수량 소수 자리
 
     // ===== 알림 제목 =====
-    inline constexpr std::wstring_view NOTICE_TITLE{ L"알림" };                 // 일반 안내
+    inline constexpr std::wstring_view NOTICE_TITLE{ ViewCommon::NOTICE_TITLE };   // 일반 안내
     inline constexpr std::wstring_view ERROR_TITLE{ L"오류" };                  // 오류
     inline constexpr std::wstring_view RATE_LIMIT_TITLE{ L"호출 한도" };        // API 호출 한도 초과
     inline constexpr std::wstring_view MAINTENANCE_TITLE{ L"API 서버 점검" };   // API 서버 점검

@@ -12,13 +12,11 @@ import LostArkMultiTool.Core.APIErrorNotice;   // 조회 오류 → 종류 · �
 import LostArkMultiTool.Core.BackgroundTask;
 import LostArkMultiTool.Core.GrowthCalculator;
 import LostArkMultiTool.Core.GrowthDataRepository;
-import LostArkMultiTool.Core.Input;
 import LostArkMultiTool.Core.IntervalTimer;
 import LostArkMultiTool.Core.LocalTime;
 import LostArkMultiTool.Core.MarketAPI;
 import LostArkMultiTool.Core.Notifier;
 import LostArkMultiTool.Core.Platform;
-import LostArkMultiTool.Core.Renderer;
 import LostArkMultiTool.Core.RosterService;
 import LostArkMultiTool.Core.TextEncoding;
 import LostArkMultiTool.Core.TextTools;   // 공백 정리 · 화면 문구 · 날짜 글자 (탭 공용)
@@ -31,6 +29,7 @@ import LostArkMultiTool.Services.JSONGrowthDataRepository;
 import LostArkMultiTool.Services.RosterChangeService;
 import LostArkMultiTool.Views.FinderViewBase;   // 화면 공통 바탕 (갱신 · 입력 전달)
 import LostArkMultiTool.Views.TrackerView;
+import LostArkMultiTool.Views.ViewCommon;   // 안내 문구 · 저장 실패 안내 (탭 공용)
 
 namespace LostArkMultiTool::Views
 {
@@ -38,19 +37,19 @@ namespace LostArkMultiTool::Views
 
     namespace
     {
+        using ViewCommon::NOTICE_TITLE;   // 일반 안내 제목 (탭 공용)
+        using ViewCommon::LOAD_WARNING_TITLE;   // 저장 파일 불러오기 안내 제목 (탭 공용)
+        using ViewCommon::EMPTY_NAME_TEXT;   // 이름이 비었을 때 안내 (탭 공용)
+        using ViewCommon::ROSTER_NOT_FOUND_TEXT;   // 원정대를 못 찾았을 때 (탭 공용)
+        using ViewCommon::ROSTER_ERROR_TEXT;   // 원정대 동기화 오류 앞 글자 (탭 공용)
+        using ViewCommon::ROSTER_DONE_FORMAT;   // 원정대 동기화 완료 (탭 공용)
+
         constexpr std::wstring_view TAB_TITLE{ L"낙원력 트래커" };
 
         // ===== 문구 =====
-        constexpr std::wstring_view LOAD_WARNING_TITLE{ L"저장 파일 안내" };   // 손상 복구 · 원본 낙원력 트래커 기록 가져오기
-        constexpr std::wstring_view NOTICE_TITLE{ L"알림" };
-        constexpr std::wstring_view SAVE_ERROR_TITLE{ L"저장 오류" };
         constexpr std::wstring_view SAVE_ERROR_TEXT{ L"저장에 실패했어요. 입력한 값은 화면에 남아 있고 다음 저장 때 다시 시도해요.\n" };
         constexpr std::wstring_view MAINTENANCE_TITLE{ L"서버 점검" };   // 다른 탭은 "API 서버 점검"
-        constexpr std::wstring_view EMPTY_NAME_TEXT{ L"캐릭터 이름을 입력해 주세요." };
         constexpr std::wstring_view RENAMING_TEXT{ L"닉네임 변경 확인을 먼저 마쳐 주세요." };
-        constexpr std::wstring_view ROSTER_NOT_FOUND_TEXT{ L"캐릭터 정보를 찾을 수 없어요." };
-        constexpr std::wstring_view ROSTER_ERROR_TEXT{ L"오류 발생: " };
-        constexpr std::wstring_view ROSTER_DONE_FORMAT{ L"총 {}개의 캐릭터 연동 완료!" };
         constexpr std::wstring_view ROSTER_RENAMED_FORMAT{ L" (닉네임 변경 {}건의 기록을 옮겼어요)" };
         constexpr std::wstring_view RENAME_TITLE{ L"닉네임 변경 확인" };
         constexpr std::wstring_view RENAME_QUESTION_FORMAT{
@@ -66,6 +65,11 @@ namespace LostArkMultiTool::Views
     std::wstring_view TrackerManager::GetTabTitle() const noexcept
     {
         return TAB_TITLE;
+    }
+
+    FinderViewBase* TrackerManager::GetFinderView() const noexcept   // 탭 전달에 쓰는 화면
+    {
+        return m_view.get();   // Initialize 전 · Shutdown 뒤에는 nullptr
     }
 
     void TrackerManager::Initialize(Core::ToolContext& context)
@@ -121,11 +125,6 @@ namespace LostArkMultiTool::Views
         m_context = nullptr;
     }
 
-    void TrackerManager::OnActivated()
-    {
-        if (m_view) m_view->RestoreFocus();
-    }
-
     void TrackerManager::OnDeactivated()
     {
         if (!m_view) return;
@@ -155,21 +154,6 @@ namespace LostArkMultiTool::Views
         if (!m_scheduleTimer.Poll()) return;              // 1분마다만
         CheckSchedule();                                  // 수요일 06시 점검 시각이 지나면 주차 전환
         UpdateOverview();                                 // 마감까지 남은 시간 · 이번 주 진행
-    }
-
-    void TrackerManager::Render(Core::Renderer& renderer, const Core::RectF& contentArea)
-    {
-        if (m_view) m_view->Render(renderer, contentArea);
-    }
-
-    bool TrackerManager::HandleInput(const Core::InputEvent& event)
-    {
-        return m_view && m_view->HandleInput(event);
-    }
-
-    Core::CursorShape TrackerManager::GetCursor() const noexcept
-    {
-        return m_view ? m_view->GetCursor() : Core::CursorShape::CURSOR_ARROW;
     }
 
     // 원정대 동기화 시작 (원본 Button1_Click 앞부분)
@@ -300,8 +284,7 @@ namespace LostArkMultiTool::Views
         }
         catch (const std::exception& error)
         {
-            m_context->m_notifier.ShowMessage(std::wstring{ SAVE_ERROR_TITLE }, std::wstring{ SAVE_ERROR_TEXT } + ToWideMessage(error.what()),
-                Core::NoticeKind::NOTICE_ERROR, nullptr);
+            ViewCommon::ShowSaveError(m_context->m_notifier, SAVE_ERROR_TEXT, error);   // 저장 오류 안내
         }
     }
 

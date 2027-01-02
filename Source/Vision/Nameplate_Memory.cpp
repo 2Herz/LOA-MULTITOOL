@@ -32,9 +32,6 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         constexpr int MIN_YELLOW_CHANNEL{ 150 };               // 빨강 · 초록 하한
         constexpr int MIN_BLUE_GAP{ 15 };                      // 파랑이 이만큼 낮아야 노란 기운
         constexpr int MAX_RED_GREEN_GAP{ 25 };                 // 빨강 · 초록 차이 상한 (주황 제외)
-        constexpr int CHANNEL_BLUE{ 0 };                       // BGRA 파랑 위치
-        constexpr int CHANNEL_GREEN{ 1 };                      // BGRA 초록 위치
-        constexpr int CHANNEL_RED{ 2 };                        // BGRA 빨강 위치
 
         // ----- 글자 줄 · 덩어리 -----
         constexpr int MIN_ROW_PIXELS{ 2 };                     // 줄에 노란 픽셀이 이만큼 있어야 글자 줄

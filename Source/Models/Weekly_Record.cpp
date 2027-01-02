@@ -18,11 +18,6 @@ namespace LostArkMultiTool::Models
         return m_weekNumber;
     }
 
-    void WeeklyRecord::SetWeekNumber(int weekNumber) noexcept
-    {
-        m_weekNumber = weekNumber;
-    }
-
     const std::map<std::string, double>& WeeklyRecord::GetScores() const noexcept
     {
         return m_scores;

@@ -16,7 +16,6 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
 {
     namespace  // 이 파일 전용 상수
     {
-        constexpr std::chrono::milliseconds MIN_INTERVAL{ 100 };          // 감시 주기 하한 (CPU 보호)
         constexpr std::chrono::milliseconds CAPTURE_POLL_INTERVAL{ 50 };  // 한 장 캡처 때 프레임 확인 간격
         constexpr std::chrono::milliseconds RESTART_DELAY{ 5000 };        // 오류로 감시가 끊기면 이만큼 쉬고 다시 시작
         constexpr std::string_view RESTART_TEXT{ "화면 인식에 문제가 생겨 잠시 뒤 다시 시작해요." };   // 감시가 끊긴 동안의 안내
@@ -344,11 +343,6 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         m_samples.clear();   // 다음엔 "바뀜"
     }
 
-    void ScreenWatcher::SetInterval(std::chrono::milliseconds interval) noexcept
-    {
-        m_intervalMs = std::max(interval, MIN_INTERVAL).count();   // 하한 적용 후 저장
-    }
-
     void ScreenWatcher::SetCharacterNames(std::vector<std::wstring> names, std::vector<CharacterAlias> aliases, std::shared_ptr<NameplateMemory> memory, std::vector<double> itemLevels)   // 원정대 이름 바꾸기
     {
         const std::scoped_lock lock{ m_mutex };       // 감시 스레드와 공유
@@ -372,11 +366,6 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
     void ScreenWatcher::SetPreviewEnabled(bool isEnabled) noexcept
     {
         m_isPreviewEnabled = isEnabled;   // 다음 주기부터
-    }
-
-    void ScreenWatcher::SetBossScanEnabled(bool isEnabled) noexcept
-    {
-        m_isBossScanEnabled = isEnabled;   // 다음 주기부터
     }
 
     std::optional<BossHealthSample> ScreenWatcher::GetBossHealth() const
@@ -547,12 +536,10 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
 
         while (!stopToken.stop_requested())                                        // 멈춤 요청 전까지
         {
-            const std::chrono::milliseconds interval{ m_intervalMs.load() };       // 이번 주기
-
             if (PrepareGame(state)) ScanFrame(state);                              // 게임이 맨 앞이고 캡처 중이면 차례가 온 인식만
 
             std::unique_lock lock{ m_mutex };                                      // 대기용 잠금
-            m_wakeUp.wait_for(lock, stopToken, interval, [] { return false; });    // 주기만큼 쉬기 (멈춤 요청이면 바로 깸)
+            m_wakeUp.wait_for(lock, stopToken, DEFAULT_INTERVAL, [] { return false; });   // 주기만큼 쉬기 (멈춤 요청이면 바로 깸)
         }
         m_isRunning = false;   // 감시 끝
     }
@@ -590,7 +577,7 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
     {
         const auto planNow = std::chrono::steady_clock::now();             // 이번 주기에 할 일이 있는지 보는 시각
         const bool isFrameNeeded = (m_isPreviewEnabled && planNow >= state.m_nextPreview)   // 미리 보기
-            || (m_isBossScanEnabled && planNow >= state.m_nextBossScan)                 // 보스 체력
+            || planNow >= state.m_nextBossScan                                            // 보스 체력
             || (m_isCombatScanEnabled && planNow >= state.m_nextCombatScan)             // 전투 분석기
             || (m_isBuffScanEnabled && planNow >= state.m_nextBuffScan)                 // 버프 · 디버프
             || (m_isCharacterScanEnabled && state.m_characterTracker.IsDue(planNow));      // 캐릭터 확인
@@ -605,7 +592,7 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         if (m_isPreviewEnabled && std::chrono::steady_clock::now() >= state.m_nextPreview) UpdatePreview(state, *frame);   // 미리 보기 그림 (설정 탭이 보일 때만)
 
         const auto steadyNow = std::chrono::steady_clock::now();               // 지금 (캐릭터 확인 주기용)
-        if (m_isBossScanEnabled && steadyNow >= state.m_nextBossScan) ScanBoss(state, *frame, steadyNow);           // 보스 체력 (커서와 상관없이)
+        if (steadyNow >= state.m_nextBossScan) ScanBoss(state, *frame, steadyNow);           // 보스 체력 (커서와 상관없이)
         if (m_isCombatScanEnabled && steadyNow >= state.m_nextCombatScan) ScanCombat(state, *frame, steadyNow);     // 전투 분석기 (커서와 상관없이)
         if (m_isBuffScanEnabled && steadyNow >= state.m_nextBuffScan) ScanBuffs(state, *frame, steadyNow);          // 버프 · 디버프 (커서와 상관없이, OCR 없는 픽셀 계산)
         if (m_isCharacterScanEnabled && state.m_characterTracker.IsDue(steadyNow)) ScanCharacter(state, *frame, steadyNow);   // 캐릭터 확인할 때 (커서와 상관없이)

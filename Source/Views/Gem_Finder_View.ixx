@@ -6,6 +6,7 @@ import LostArkMultiTool.Core.Platform;
 import LostArkMultiTool.Core.Renderer;
 import LostArkMultiTool.Models.GemCatalog;
 import LostArkMultiTool.Models.GemQuote;
+export import LostArkMultiTool.Views.FinderAlarm;     // 알림 목록 한 행 · 상태 (예전처럼 이 모듈로도 보임)
 import LostArkMultiTool.Views.MarketFinderViewBase;   // 갱신 버튼 · 자동 갱신 체크 · 프레임 전달 공통 바탕
 import LostArkMultiTool.Views.PageLayout;
 import LostArkMultiTool.Views.UI.Button;
@@ -19,24 +20,6 @@ import LostArkMultiTool.Views.UI.TextBox;
 
 export namespace LostArkMultiTool::Views
 {
-    // 알림 목록 한 행의 상태 (위에서부터 순서대로 판정, 원본 FillAlarmRow)
-    enum class AlarmState
-    {
-        ALARM_OUT_OF_RANGE,   // 조회 범위 밖 (삭제 권장)
-        ALARM_NOT_CHECKED,    // 이번 실행에서 아직 확인 전
-        ALARM_REACHED,        // 목표가 도달
-        ALARM_WAITING         // 대기
-    };
-
-    // 알림 목록 한 행
-    struct AlarmRow
-    {
-        std::wstring m_name;                          // "10레벨 겁화"
-        std::int64_t m_targetPrice{};
-        std::optional<std::int64_t> m_currentPrice;   // 없으면 "-"
-        AlarmState m_state{ AlarmState::ALARM_NOT_CHECKED };
-    };
-
     // 상단 바 호출 한도 글자의 강조 정도
     enum class RateLimitLevel
     {
@@ -134,7 +117,6 @@ export namespace LostArkMultiTool::Views
 
         // ===== 알림 =====
         void ShowAlarms(const std::vector<AlarmRow>& rows);
-        [[nodiscard]] std::optional<std::size_t> GetSelectedAlarmIndex() const noexcept;
         void SelectAlarm(std::optional<std::size_t> alarmIndex);   // 코드에서 바꿈 (알림 없음)
 
         [[nodiscard]] std::optional<Models::GemSelection> GetAlarmGem() const;
@@ -232,13 +214,7 @@ namespace LostArkMultiTool::Views::GemFinderViewParts
     inline constexpr float TREND_COLUMN_WEIGHT{ 84.0f };      // 추이 선 64 + 20
 
     // ===== 알림 표 =====
-    inline constexpr float ALARM_GEM_WEIGHT{ 98.0f };         // "10레벨 광휘" 77 + 20
-    inline constexpr float ALARM_TARGET_WEIGHT{ 89.0f };      // "99,999,999" 68 + 20
-    inline constexpr float ALARM_CURRENT_WEIGHT{ 91.0f };     // 머리글 "현재 최저가" 70 + 20
-    inline constexpr float ALARM_STATE_WEIGHT{ 68.0f };       // "확인 전" · "범위 밖" 47 + 20
-
-    // ===== 글자 =====
-    inline constexpr std::wstring_view NO_LISTING_TEXT{ L"매물 없음" };
+    inline constexpr float ALARM_GEM_WEIGHT{ 98.0f };         // "10레벨 광휘" 77 + 20 (나머지 열은 FinderAlarm 공통)
 
     [[nodiscard]] std::wstring FormatAmount(std::int64_t value);   // 골드 금액 "12,345"
 }

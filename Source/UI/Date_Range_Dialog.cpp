@@ -6,6 +6,7 @@ import LostArkMultiTool.Core.Notifier;
 import LostArkMultiTool.Core.Platform;
 import LostArkMultiTool.Core.Renderer;
 import LostArkMultiTool.Core.TextEncoding;
+import LostArkMultiTool.Core.TextTools;   // 날짜 글자 "11/12(수)" (공용)
 import LostArkMultiTool.Views.Theme;
 import LostArkMultiTool.Views.UI.Button;
 import LostArkMultiTool.Views.UI.Dialog;
@@ -16,6 +17,8 @@ namespace LostArkMultiTool::Views::UI
 {
     namespace
     {
+        using Core::TextTools::ToDateLabel;   // 날짜 → "11/12(수)" (공용)
+
         // ===== 문구 =====
         constexpr std::wstring_view CONFIRM_TEXT{ L"확인" };
         constexpr std::wstring_view CANCEL_TEXT{ L"취소" };
@@ -27,8 +30,6 @@ namespace LostArkMultiTool::Views::UI
         constexpr std::wstring_view INVALID_END_TEXT{ L"종료일이 올바른 날짜가 아니에요!" };
         constexpr std::wstring_view END_BEFORE_START_TEXT{ L"종료일은 시작일보다 앞설 수 없어요!" };
         constexpr std::wstring_view PREVIEW_FORMAT{ L"총 {}주 · {} ~ {}" };
-        constexpr std::wstring_view DATE_LABEL_FORMAT{ L"{:02}/{:02}({})" };
-        constexpr std::array<std::wstring_view, 7> WEEKDAY_NAMES{ L"일", L"월", L"화", L"수", L"목", L"금", L"토" };   // c_encoding 순서 (일요일 = 0)
 
         // ===== 배치 (DIP) =====
         constexpr float DIALOG_WIDTH{ 420.0f };
@@ -65,14 +66,6 @@ namespace LostArkMultiTool::Views::UI
         [[nodiscard]] std::wstring ToDateText(const std::chrono::year_month_day& date)
         {
             return Core::TextEncoding::UTF8ToWide(Core::LocalTime::MakeDateKey(date));
-        }
-
-        // "11/12(수)"
-        [[nodiscard]] std::wstring ToDateLabel(const std::chrono::year_month_day& date)
-        {
-            const std::chrono::weekday weekday{ std::chrono::sys_days{ date } };
-            return std::format(DATE_LABEL_FORMAT, static_cast<unsigned>(date.month()), static_cast<unsigned>(date.day()),
-                WEEKDAY_NAMES.at(weekday.c_encoding()));
         }
     }
 

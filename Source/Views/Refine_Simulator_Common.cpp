@@ -6,6 +6,7 @@ import std;
 import LostArkMultiTool.Core.NumberFormat;
 import LostArkMultiTool.Core.TextTools;   // 공백 정리 · 화면 문구 · 날짜 글자 (탭 공용)
 import LostArkMultiTool.Models.RefinePlan;
+import LostArkMultiTool.Views.ViewCommon;   // 골드 글자 (탭 공용)
 
 namespace LostArkMultiTool::Views::RefineSimulatorCommon
 {
@@ -35,7 +36,7 @@ namespace LostArkMultiTool::Views::RefineSimulatorCommon
 
     [[nodiscard]] std::wstring FormatGold(double value)
     {
-        return std::format(GOLD_FORMAT, Core::NumberFormat::FormatNumber(value, GOLD_DECIMALS));
+        return ViewCommon::FormatGold(value);   // 공용 글자 ("1,234 G")
     }
 
     // 부위별 비용: 만 골드 이상이면 "59.0만 G"

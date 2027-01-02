@@ -66,7 +66,6 @@ namespace LostArkMultiTool::Views
         constexpr std::array<std::wstring_view, SCROLL_PART_ITEM_COUNT - 1> SCROLL_PART_NAMES{ L"목걸이", L"귀걸이", L"반지" };   // ScrollPart 순서의 부위 이름
 
         // ===== 표시 형식 =====
-        constexpr std::wstring_view EMPTY_TEXT{ L"-" };   // 값 없음
         constexpr std::wstring_view TRADE_COUNT_FORMAT{ L"{}회" };   // "2회"
         constexpr std::wstring_view NO_TRADE_LEFT_TEXT{ L"0회 · 거래 불가" };   // 남은 거래 0회
         constexpr int NO_TRADE_LEFT{ 0 };     // 더 거래할 수 없는 횟수
@@ -97,11 +96,8 @@ namespace LostArkMultiTool::Views
         constexpr std::wstring_view EMPTY_NONE_HINT{ L"등급을 '전체 등급'으로 바꾸거나, 부위를 바꿨다면 [검색]을 다시 눌러 주세요." };
 
         // ===== 히어로 · KPI =====
-        constexpr std::wstring_view PRICE_FORMAT{ L"{} G" };                      // 금액
         constexpr std::wstring_view HERO_LABEL{ L"가장 싼 주문서" };   // 히어로 이름
-        constexpr std::wstring_view HERO_EMPTY_VALUE{ L"아직 조회 전" };   // 한 번도 검색하지 않았을 때 값
         constexpr std::wstring_view HERO_EMPTY_SUB{ L"[검색]을 누르면 채워져요" };   // 검색 전 히어로 설명: 다음에 할 일
-        constexpr std::wstring_view HERO_NO_LISTING{ L"매물 없음" };   // 검색했지만 살 수 있는 주문서가 없을 때 값
         constexpr std::wstring_view HERO_NO_LISTING_SUB{ L"지금 조건에 맞는 매물이 없어요" };   // 매물이 없을 때 설명
         constexpr std::wstring_view KPI_COUNT_LABEL{ L"찾은 주문서" };   // KPI 1칸 이름
         constexpr std::wstring_view KPI_COUNT_FORMAT{ L"{}개" };   // 찾은 주문서 수 형식
@@ -168,7 +164,7 @@ namespace LostArkMultiTool::Views
         // 남은 거래 횟수 글자 (2회 · 1회 · 0회 거래 불가, 정보 없음 = "-")
         [[nodiscard]] std::wstring FormatTradeCount(const std::optional<int>& count)
         {
-            if (!count.has_value()) return std::wstring{ EMPTY_TEXT };             // 정보 없음
+            if (!count.has_value()) return std::wstring{ FinderTexts::EMPTY_TEXT };             // 정보 없음
             if (*count <= NO_TRADE_LEFT) return std::wstring{ NO_TRADE_LEFT_TEXT };   // 더 거래할 수 없음
             return std::format(TRADE_COUNT_FORMAT, *count);                        // "2회"
         }
@@ -354,7 +350,7 @@ namespace LostArkMultiTool::Views
 
             // 분류 칩: "목걸이 · 1등급"
             const auto partIndex{ static_cast<std::size_t>(quote.m_info.m_part) };                                   // 부위 번호
-            const std::wstring_view partName{ partIndex < SCROLL_PART_NAMES.size() ? SCROLL_PART_NAMES[partIndex] : EMPTY_TEXT };   // 부위 이름
+            const std::wstring_view partName{ partIndex < SCROLL_PART_NAMES.size() ? SCROLL_PART_NAMES[partIndex] : FinderTexts::EMPTY_TEXT };   // 부위 이름
             m_listingGrid.SetCellText(row, COL_GRADE, std::format(CHIP_FORMAT, partName, quote.m_info.m_grade));
             m_listingGrid.SetCellStyle(row, COL_GRADE, UI::GridCellStyle{ Theme::CELL_BACK_COLOR, gradeColor, Core::FontWeight::NORMAL,
                 UI::GridDecoration::DECORATION_CHIP, {}, gradeColor });
@@ -447,24 +443,24 @@ namespace LostArkMultiTool::Views
     {
         if (m_stats.m_lowestPrice.has_value())   // 살 수 있는 주문서가 하나라도 있음
         {
-            return PageLayout::HeroCard{ std::wstring{ HERO_LABEL }, std::format(PRICE_FORMAT, FormatAmount(static_cast<double>(*m_stats.m_lowestPrice))), m_stats.m_lowestName };   // 최저가 + 그 주문서 이름
+            return PageLayout::HeroCard{ std::wstring{ HERO_LABEL }, ViewCommon::FormatGold(static_cast<double>(*m_stats.m_lowestPrice)), m_stats.m_lowestName };   // 최저가 + 그 주문서 이름
         }
         const bool isSearched{ m_hasSearched && !m_stats.m_needsSearch };   // 고른 부위를 조회했는지
-        return PageLayout::HeroCard{ std::wstring{ HERO_LABEL }, std::wstring{ isSearched ? HERO_NO_LISTING : HERO_EMPTY_VALUE },   // 매물 없음 또는 아직 조회 전
+        return PageLayout::HeroCard{ std::wstring{ HERO_LABEL }, std::wstring{ isSearched ? FinderTexts::NO_LISTING_TEXT : ViewCommon::HERO_EMPTY_VALUE },   // 매물 없음 또는 아직 조회 전
             std::wstring{ isSearched ? HERO_NO_LISTING_SUB : HERO_EMPTY_SUB }, Theme::MUTED_TEXT_COLOR };   // 검색 전 · 매물 없음
     }
 
     // KPI 3칸: 찾은 주문서 · 평균가 · 마지막 검색 (검색 전이면 "-")
     std::vector<PageLayout::KpiItem> AccessoryFinderView::BuildKpis() const
     {
-        const std::wstring emptyText{ EMPTY_TEXT };                       // 값 없음
+        const std::wstring emptyText{ FinderTexts::EMPTY_TEXT };                       // 값 없음
         const bool hasAverage{ m_stats.m_averagePrice.has_value() };      // 매물이 있는지
         const bool hasCount{ m_hasSearched && (m_totalCount > 0 || !m_stats.m_needsSearch) };   // 받지 않은 부위를 "0개"로 보이지 않게
 
         std::vector<PageLayout::KpiItem> items;                           // 결과
         items.push_back(PageLayout::KpiItem{ std::wstring{ KPI_COUNT_LABEL }, hasCount ? std::format(KPI_COUNT_FORMAT, FormatAmount(m_totalCount)) : emptyText,   // 조건에 맞는 주문서 수
             hasCount ? std::wstring{ KPI_COUNT_SUB } : std::wstring{} });   // 아래 설명 (찾은 수가 "-"면 비움)
-        items.push_back(PageLayout::KpiItem{ std::wstring{ KPI_AVERAGE_LABEL }, hasAverage ? std::format(PRICE_FORMAT, FormatAmount(static_cast<double>(*m_stats.m_averagePrice))) : emptyText,   // 살 수 있는 주문서의 평균 최저가
+        items.push_back(PageLayout::KpiItem{ std::wstring{ KPI_AVERAGE_LABEL }, hasAverage ? ViewCommon::FormatGold(static_cast<double>(*m_stats.m_averagePrice)) : emptyText,   // 살 수 있는 주문서의 평균 최저가
             hasAverage ? std::format(KPI_AVERAGE_SUB_FORMAT, m_stats.m_listedCount) : std::wstring{} });   // 아래에 평균에 넣은 주문서 수
         items.push_back(PageLayout::KpiItem{ std::wstring{ KPI_TIME_LABEL }, m_searchedAtText.empty() ? emptyText : m_searchedAtText, std::wstring{} });   // 검색을 마친 시각
         return items;

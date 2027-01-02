@@ -6,6 +6,7 @@ import LostArkMultiTool.Core.APIErrorNotice;   // 조회 오류 → 종류 · �
 import LostArkMultiTool.Core.BackgroundTask;
 import LostArkMultiTool.Core.BoundGemRepository;
 import LostArkMultiTool.Core.LocalTime;
+import LostArkMultiTool.Core.MarketAlarmBook;   // 알림 판정용 시세
 import LostArkMultiTool.Core.MarketAPI;
 import LostArkMultiTool.Core.Notifier;
 import LostArkMultiTool.Core.NumberFormat;
@@ -18,6 +19,7 @@ import LostArkMultiTool.Core.ToolContext;
 import LostArkMultiTool.Models.BoundGemData;
 import LostArkMultiTool.Models.BoundGemRosterData;
 import LostArkMultiTool.Models.CharacterInfo;
+import LostArkMultiTool.Models.MarketAlarm;     // 거래소 품목 알림
 import LostArkMultiTool.Models.MarketItem;
 import LostArkMultiTool.Models.PriceHistory;
 import LostArkMultiTool.Models.ArkGemQuote;
@@ -26,10 +28,13 @@ import LostArkMultiTool.Services.JSONPriceHistoryRepository;
 import LostArkMultiTool.Services.MarketArkGemPriceService;
 import LostArkMultiTool.Views.ArkGemFinderView;
 import LostArkMultiTool.Views.FinderFormat;
+import LostArkMultiTool.Views.FinderNotice;     // 저장 파일 안내 · 기록 저장 (검색기 공용)
+import LostArkMultiTool.Views.FinderTable;      // 등락 · 변동률 계산 (거래소 시세 표 공용)
 import LostArkMultiTool.Views.MarketFinderManagerBase;
 import LostArkMultiTool.Views.MarketFinderViewBase;
 import LostArkMultiTool.Views.PriceHistoryChart;
 import LostArkMultiTool.Views.UI.LineChart;
+import LostArkMultiTool.Views.ViewCommon;   // 알림 제목 · 저장 오류 · 금액 글자 (탭 공용)
 
 namespace LostArkMultiTool::Views
 {
@@ -38,21 +43,12 @@ namespace LostArkMultiTool::Views
         using FinderFormat::ToWideMessage;   // 예외 메시지(UTF-8) → 화면 문구 (검색기 공용)
 
         constexpr std::wstring_view TAB_TITLE{ L"젬 시세 검색기" };
-        constexpr double PERCENT_SCALE{ 100.0 };   // 비율 → 퍼센트
 
         // ===== 문구 =====
-        constexpr std::wstring_view NOT_UPDATED_TEXT{ L"아직 조회하지 않았어요." };
-        constexpr std::wstring_view STATUS_FORMAT{ L"마지막 갱신 {}" };
-        constexpr std::size_t TREND_DAYS{ 14 };   // 표 추이 선에 쓰는 최근 기록 일수
 
-        constexpr std::wstring_view NOTICE_TITLE{ L"알림" };
         constexpr std::wstring_view ERROR_TITLE{ L"오류" };
-        constexpr std::wstring_view LOAD_WARNING_TITLE{ L"저장 파일 안내" };
-        constexpr std::wstring_view SAVE_ERROR_TITLE{ L"저장 오류" };
         constexpr std::wstring_view SAVE_ERROR_TEXT{ L"귀속 젬 수량을 저장하지 못했어요.\n" };
         constexpr std::wstring_view PRICE_SAVE_ERROR_TEXT{ L"젬 시세 기록을 저장하지 못했어요.\n" };
-        constexpr std::wstring_view PRICE_CHART_TITLE_FORMAT{ L"{} 최저가 추이" };               // 시세 그래프 제목 (젬 이름)
-        constexpr std::wstring_view PRICE_CHART_EMPTY_FORMAT{ L"{} — 아직 기록이 없어요" };      // 고른 젬에 기록이 없을 때
         constexpr std::wstring_view PRICE_CHART_HINT_TEXT{ L"젬 표에서 행을 고르면 일별 최저가 그래프가 보여요" };   // 아직 아무것도 고르지 않았을 때
 
         // 공통 조회 흐름에 넘길 젬 검색기 글자 (트레이 안내 · 조회 중 · 자동 갱신 실패 · 완료 토스트)
@@ -62,12 +58,8 @@ namespace LostArkMultiTool::Views
         constexpr std::size_t ROSTER_ALL_INDEX{ 0 };          // 캐릭터 선택 0번 = ★ 원정대 전체 ★
         constexpr std::size_t FIRST_CHARACTER_INDEX{ 1 };     // 1번부터 캐릭터 (레벨 높은 순)
         constexpr std::wstring_view ROSTER_ALL_TEXT{ L"★ 원정대 전체 ★" };
-        constexpr std::wstring_view EMPTY_NAME_TEXT{ L"캐릭터 이름을 입력해 주세요." };
-        constexpr std::wstring_view ROSTER_NOT_FOUND_TEXT{ L"캐릭터 정보를 찾을 수 없어요." };
         constexpr double MIN_GEM_ITEM_LEVEL{ 1700.0 };   // 귀속 젬 계산기에 불러올 최소 아이템 레벨
         constexpr std::wstring_view NO_GEM_CHARACTER_FORMAT{ L"아이템 레벨 {} 이상인 캐릭터가 없어요." };
-        constexpr std::wstring_view ROSTER_ERROR_TEXT{ L"오류 발생: " };
-        constexpr std::wstring_view ROSTER_DONE_FORMAT{ L"총 {}개의 캐릭터 연동 완료!" };
         constexpr std::wstring_view UNASSIGNED_MOVED_FORMAT{ L"예전에 입력한 귀속 젬 수량을 {}에게 옮겼어요." };
 
         // ===== 그래프 =====
@@ -88,32 +80,12 @@ namespace LostArkMultiTool::Views
             return unitPrice;
         }
 
-        // 일별 최저가 기록(날짜 오름차순) → 최근 TREND_DAYS일의 값 (추이 선용)
-        [[nodiscard]] std::vector<double> BuildTrend(const std::map<std::string, std::int64_t>& days)
-        {
-            std::vector<double> trend;
-            trend.reserve(days.size());
-            for (const auto& [dateKey, price] : days) trend.push_back(static_cast<double>(price));   // 날짜 순서 그대로
-            if (trend.size() > TREND_DAYS) trend.erase(trend.begin(), trend.end() - static_cast<std::ptrdiff_t>(TREND_DAYS));   // 최근 것만 남김
-            return trend;
-        }
-
         // 시세 하나 → 표 한 행 (등락 = 직전 갱신 대비, 변동률 = 전일 평균가 대비)
         [[nodiscard]] ArkGemRow MakeRow(const Models::ArkGemQuote& quote)
         {
             const Models::MarketItem& item{ quote.m_item };
-            ArkGemRow row{ ToWideMessage(item.m_name.c_str()), item.m_gradeName, item.m_currentMinPrice, std::nullopt,
-                item.m_yesterdayAvgPrice, item.m_recentPrice, std::nullopt, item.m_name };
-
-            if (quote.m_previousMinPrice.has_value() && *quote.m_previousMinPrice > 0.0 && item.m_currentMinPrice > 0.0)
-            {
-                row.m_diff = item.m_currentMinPrice - *quote.m_previousMinPrice;
-            }
-            if (item.m_yesterdayAvgPrice > 0.0 && item.m_currentMinPrice > 0.0)
-            {
-                row.m_dayChangeRate = (item.m_currentMinPrice - item.m_yesterdayAvgPrice) / item.m_yesterdayAvgPrice * PERCENT_SCALE;
-            }
-            return row;
+            return ArkGemRow{ ToWideMessage(item.m_name.c_str()), item.m_gradeName, item.m_currentMinPrice, FinderTable::CalculateDiff(item, quote.m_previousMinPrice),   // 이름 · 등급 · 최저가 · 직전 대비
+                item.m_yesterdayAvgPrice, item.m_recentPrice, FinderTable::CalculateDayRate(item), item.m_name };   // 전일 평균가 · 최근 거래가 · 전일 대비 · 키
         }
     }
 
@@ -143,14 +115,8 @@ namespace LostArkMultiTool::Views
 
         // 모델: 젬별 일별 최저가 기록 (ArkGemFinderData.json, 손상되면 백업으로 복구하고 안내)
         m_priceHistoryRepository = std::make_unique<Services::JSONPriceHistoryRepository>(Services::PriceHistoryFiles::ARK_GEM_FILE_NAME);
-        if (const std::optional<std::string>& warning{ m_priceHistoryRepository->GetLoadWarning() }; warning.has_value())
-        {
-            context.m_notifier.ShowMessage(std::wstring{ LOAD_WARNING_TITLE }, ToWideMessage(warning->c_str()), Core::NoticeKind::NOTICE_WARNING, nullptr);
-        }
-        if (const std::optional<std::string>& warning{ m_boundGemRepository->GetLoadWarning() }; warning.has_value())
-        {
-            context.m_notifier.ShowMessage(std::wstring{ LOAD_WARNING_TITLE }, ToWideMessage(warning->c_str()), Core::NoticeKind::NOTICE_WARNING, nullptr);
-        }
+        FinderNotice::ShowLoadWarning(context.m_notifier, m_priceHistoryRepository->GetLoadWarning());   // 문제가 없었으면 띄우지 않음
+        FinderNotice::ShowLoadWarning(context.m_notifier, m_boundGemRepository->GetLoadWarning());       // 귀속 젬 수량 파일도 마찬가지
 
         // 화면: 사용자 동작을 매니저 함수로 연결
         m_view = std::make_unique<ArkGemFinderView>(context.m_platform);
@@ -162,6 +128,8 @@ namespace LostArkMultiTool::Views
         m_view->SetOnSyncRoster([this](const std::wstring& mainCharacterName) { SyncRoster(mainCharacterName); });
         m_view->SetOnCharacterSelected([this] { SelectCharacter(); });
         m_view->SetOnPriceRowSelected([this](bool isOrder, std::size_t row) { SelectPriceRow(isOrder, row); });   // 시세 표 행을 고르면 그 젬의 그래프
+
+        ConnectAlarmControls(Models::MarketAlarmTab::TAB_ARK_GEM);   // 목표가 알림 카드 → 공통 알림 흐름
 
         LoadCharacterList();
         RefreshTables();
@@ -176,17 +144,7 @@ namespace LostArkMultiTool::Views
         m_rosterTask.Wait();
 
         // 저장하지 못한 시세 기록이 남아 있으면 마지막으로 한 번 더 저장 (종료 중이라 실패해도 알리지 않음)
-        if (m_priceHistoryRepository && m_isPriceHistoryDirty)
-        {
-            try
-            {
-                m_priceHistoryRepository->Save();
-            }
-            catch (const std::exception&)
-            {
-                // 종료 중에는 알림을 띄울 수 없어 건너뜀
-            }
-        }
+        if (m_priceHistoryRepository && m_isPriceHistoryDirty) FinderNotice::SaveHistoryQuietly(*m_priceHistoryRepository);
 
         m_view.reset();
         m_priceHistoryRepository.reset();
@@ -223,6 +181,25 @@ namespace LostArkMultiTool::Views
         if (isApplied) RecordHistory();        // 새 시세로 계산한 원정대 총 가치를 오늘 기록으로
     }
 
+    std::vector<Core::MarketAlarmQuote> ArkGemFinderManager::MakeAlarmQuotes() const   // 표에 보이는 젬
+    {
+        std::vector<Core::MarketAlarmQuote> quotes;   // 결과
+        for (const Models::ArkGemQuote& quote : m_service->GetQuotes())   // 젬마다
+        {
+            const Models::MarketItem& item{ quote.m_item };   // 거래소 원본
+            if (item.m_gradeName != Core::APPConstants::EPIC_GRADE_NAME) continue;   // 시세 표와 같은 영웅 등급만
+            quotes.push_back(Core::MarketAlarmQuote{ Models::MarketAlarmItem{ Models::MarketAlarmTab::TAB_ARK_GEM, item.m_name, item.m_gradeName },   // 탭 · 이름 · 등급
+                Models::ToAlarmPrice(item.m_currentMinPrice) });   // 매물이 없으면 시세 없음
+        }
+        return quotes;   // 서비스가 정한 순서
+    }
+
+    void ArkGemFinderManager::ShowAlarmItem(const Models::MarketAlarmItem& item)   // 알림을 골랐을 때
+    {
+        m_selectedPriceKey = item.m_name;   // 그래프 대상
+        RefreshTables();                    // 표 선택 · 그래프를 맞춤
+    }
+
     // 시세 조회 결과 반영 뒤 · 자동 갱신 주기 앞에 원정대 동기화 결과 확인
     void ArkGemFinderManager::PollExtraTasks()
     {
@@ -240,7 +217,7 @@ namespace LostArkMultiTool::Views
         {
             if (quote.m_item.m_gradeName != Core::APPConstants::EPIC_GRADE_NAME) continue;   // 시세 표는 영웅만 (다른 등급은 계산기 단가로만 사용)
             ArkGemRow row{ MakeRow(quote) };
-            row.m_trend = BuildTrend(m_priceHistoryRepository->GetHistory().GetDays(row.m_key));   // 일별 최저가 기록 → 추이 선
+            row.m_trend = FinderFormat::MakeTrend(m_priceHistoryRepository->GetHistory().GetDays(row.m_key));   // 일별 최저가 기록 → 추이 선
             (quote.m_kind == Models::ArkGemKind::GEM_ORDER ? orderRows : chaosRows).push_back(std::move(row));
         }
         m_view->ShowOrder(orderRows);
@@ -278,10 +255,10 @@ namespace LostArkMultiTool::Views
 
         if (!lastUpdated.has_value())
         {
-            m_view->SetStatusText(std::wstring{ NOT_UPDATED_TEXT });
+            m_view->SetStatusText(std::wstring{ ViewCommon::INITIAL_STATUS_TEXT });
             return;
         }
-        m_view->SetStatusText(std::format(STATUS_FORMAT, Core::LocalTime::FormatClock(*lastUpdated)));
+        m_view->SetStatusText(std::format(FinderTexts::UPDATED_STATUS_FORMAT, Core::LocalTime::FormatClock(*lastUpdated)));
     }
 
     // 젬 · 등급마다 시세 찾기 (이름은 띄어쓰기를 무시하고 비교) → 고른 대상의 수량 × 단가 + 원정대 총 가치
@@ -372,7 +349,7 @@ namespace LostArkMultiTool::Views
         const std::wstring_view trimmedName{ Core::TextTools::TrimSpaces(mainCharacterName) };
         if (trimmedName.empty())
         {
-            m_context->m_notifier.ShowMessage(std::wstring{ NOTICE_TITLE }, std::wstring{ EMPTY_NAME_TEXT }, Core::NoticeKind::NOTICE_INFO, nullptr);
+            m_context->m_notifier.ShowMessage(std::wstring{ ViewCommon::NOTICE_TITLE }, std::wstring{ ViewCommon::EMPTY_NAME_TEXT }, Core::NoticeKind::NOTICE_INFO, nullptr);
             return;
         }
         if (m_rosterTask.IsRunning()) return;
@@ -396,13 +373,13 @@ namespace LostArkMultiTool::Views
         {
             const Core::APIErrorInfo info{ Core::DescribeAPIError(error) };   // 종류 · 문구
             if (info.m_kind == Core::APIErrorKind::API_ERROR_KEY) Core::AskAPIKeyAgain(*m_context, info.m_message);   // 키 재입력 질문
-            else m_context->m_notifier.ShowMessage(std::wstring{ ERROR_TITLE }, std::wstring{ ROSTER_ERROR_TEXT } + info.m_message, Core::NoticeKind::NOTICE_ERROR, nullptr);   // 한도 · 점검도 이 탭은 같은 제목
+            else m_context->m_notifier.ShowMessage(std::wstring{ ERROR_TITLE }, std::wstring{ ViewCommon::ROSTER_ERROR_TEXT } + info.m_message, Core::NoticeKind::NOTICE_ERROR, nullptr);   // 한도 · 점검도 이 탭은 같은 제목
             return;
         }
 
         if (roster.empty())
         {
-            m_context->m_notifier.ShowMessage(std::wstring{ NOTICE_TITLE }, std::wstring{ ROSTER_NOT_FOUND_TEXT }, Core::NoticeKind::NOTICE_WARNING, nullptr);
+            m_context->m_notifier.ShowMessage(std::wstring{ ViewCommon::NOTICE_TITLE }, std::wstring{ ViewCommon::ROSTER_NOT_FOUND_TEXT }, Core::NoticeKind::NOTICE_WARNING, nullptr);
             return;
         }
 
@@ -410,7 +387,7 @@ namespace LostArkMultiTool::Views
         std::erase_if(roster, [](const Models::CharacterInfo& info) { return info.GetNumericItemLevel() < MIN_GEM_ITEM_LEVEL; });
         if (roster.empty())
         {
-            m_context->m_notifier.ShowMessage(std::wstring{ NOTICE_TITLE }, std::format(NO_GEM_CHARACTER_FORMAT, MIN_GEM_ITEM_LEVEL),
+            m_context->m_notifier.ShowMessage(std::wstring{ ViewCommon::NOTICE_TITLE }, std::format(NO_GEM_CHARACTER_FORMAT, MIN_GEM_ITEM_LEVEL),
                 Core::NoticeKind::NOTICE_INFO, nullptr);
             return;
         }
@@ -423,7 +400,7 @@ namespace LostArkMultiTool::Views
         TrySave();
         RecordHistory();   // 원정대가 바뀌면 총 가치도 바뀜 (시세가 있을 때만 기록)
 
-        m_context->m_notifier.ShowToast(std::format(ROSTER_DONE_FORMAT, roster.size()), Core::NoticeKind::NOTICE_SUCCESS);
+        m_context->m_notifier.ShowToast(std::format(ViewCommon::ROSTER_DONE_FORMAT, roster.size()), Core::NoticeKind::NOTICE_SUCCESS);
         if (isUnassignedMoved && !data.GetCharacters().empty())
         {
             m_context->m_notifier.ShowToast(std::format(UNASSIGNED_MOVED_FORMAT, ToWideMessage(data.GetCharacters().front().m_name.c_str())),
@@ -486,8 +463,7 @@ namespace LostArkMultiTool::Views
         }
         catch (const std::exception& error)
         {
-            m_context->m_notifier.ShowMessage(std::wstring{ SAVE_ERROR_TITLE }, std::wstring{ SAVE_ERROR_TEXT } + ToWideMessage(error.what()),
-                Core::NoticeKind::NOTICE_ERROR, nullptr);
+            ViewCommon::ShowSaveError(m_context->m_notifier, SAVE_ERROR_TEXT, error);   // 저장 실패 안내
         }
     }
 
@@ -511,8 +487,7 @@ namespace LostArkMultiTool::Views
         {
             isSaved = false;
             data.SetQuantity(gemIndex, gradeIndex, previous);
-            m_context->m_notifier.ShowMessage(std::wstring{ SAVE_ERROR_TITLE }, std::wstring{ SAVE_ERROR_TEXT } + ToWideMessage(error.what()),
-                Core::NoticeKind::NOTICE_ERROR, nullptr);
+            ViewCommon::ShowSaveError(m_context->m_notifier, SAVE_ERROR_TEXT, error);   // 저장 실패 안내
         }
         RefreshBoundGems();
 
@@ -541,16 +516,7 @@ namespace LostArkMultiTool::Views
     // 시세 기록 저장 (실패하면 알리고, 다음 조회 · 종료 때 다시 시도)
     void ArkGemFinderManager::SavePriceHistory()
     {
-        try
-        {
-            m_priceHistoryRepository->Save();   // 임시 파일 → 교체 방식 저장
-            m_isPriceHistoryDirty = false;
-        }
-        catch (const std::exception& error)
-        {
-            m_isPriceHistoryDirty = true;       // 다음 기회에 다시 저장
-            m_context->m_notifier.ShowToast(std::wstring{ PRICE_SAVE_ERROR_TEXT } + ToWideMessage(error.what()), Core::NoticeKind::NOTICE_ERROR);
-        }
+        m_isPriceHistoryDirty = !FinderNotice::SaveHistory(*m_priceHistoryRepository, m_context->m_notifier, PRICE_SAVE_ERROR_TEXT);   // 실패했으면 다음 기회에 다시 저장
     }
 
     // 시세 표에서 행을 골랐을 때: 그 행의 젬이 그래프 대상
@@ -561,6 +527,7 @@ namespace LostArkMultiTool::Views
 
         m_selectedPriceKey = keys[row];
         RefreshPriceChart();
+        SelectAlarmItem(*m_selectedPriceKey, Core::APPConstants::EPIC_GRADE_NAME);   // 알림 입력칸에도 그 젬 · 현재 최저가
     }
 
     // 고른 젬의 일별 최저가 그래프 (고르지 않았으면 안내 문구)
@@ -575,6 +542,6 @@ namespace LostArkMultiTool::Views
 
         const std::map<std::string, std::int64_t>& days{ m_priceHistoryRepository->GetHistory().GetDays(*m_selectedPriceKey) };
         const std::wstring name{ ToWideMessage(m_selectedPriceKey->c_str()) };
-        m_view->SetPriceChart(days.empty() ? std::format(PRICE_CHART_EMPTY_FORMAT, name) : std::format(PRICE_CHART_TITLE_FORMAT, name), BuildPriceChartPoints(days));
+        m_view->SetPriceChart(days.empty() ? std::format(FinderTexts::PRICE_CHART_EMPTY_FORMAT, name) : std::format(FinderTexts::PRICE_CHART_FORMAT, name), BuildPriceChartPoints(days));
     }
 }

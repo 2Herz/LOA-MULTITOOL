@@ -191,7 +191,6 @@ export namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 �
         ScreenWatcher(const ScreenWatcher&) = delete;              // 복사 금지
         ScreenWatcher& operator=(const ScreenWatcher&) = delete;   // 복사 대입 금지
 
-        void SetInterval(std::chrono::milliseconds interval) noexcept;// 감시 주기 (다음 주기부터)
         // 현재 캐릭터 인식에 쓸 원정대 이름 · 별칭 · 이름표 모양 기억 (이름이 비면 로딩 화면만 봄)
         // itemLevels: 저장된 아이템 레벨 (이름과 같은 순서, 정보 창에서 비슷한 이름을 가릴 때 씀)
         void SetCharacterNames(std::vector<std::wstring> names, std::vector<CharacterAlias> aliases = {}, std::shared_ptr<NameplateMemory> memory = nullptr, std::vector<double> itemLevels = {});   // 원정대 이름 바꾸기
@@ -199,7 +198,6 @@ export namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 �
         void SetCharacterInterval(std::chrono::milliseconds interval) noexcept;   // 현재 캐릭터 확인 간격 (같은 캐릭터를 계속 보면 두 배로 늘어남)
         void SetPreviewEnabled(bool isEnabled) noexcept;              // 미리 보기 그림 만들기 켜기 · 끄기 (설정 탭이 보일 때만)
         [[nodiscard]] WatcherDiagnostics GetDiagnostics() const;      // 감시 상태 복사본
-        void SetBossScanEnabled(bool isEnabled) noexcept;             // 보스 체력 읽기 켜기 · 끄기
         [[nodiscard]] std::optional<BossHealthSample> GetBossHealth() const;   // 마지막 보스 체력 (보스가 안 보인 지 오래면 nullopt)
         void SetCombatScanEnabled(bool isEnabled) noexcept;           // 전투 분석기 읽기 켜기 · 끄기 (딜 지분 패널이 켜져 있을 때만)
         [[nodiscard]] std::optional<CombatSample> GetCombatStats() const;      // 마지막 전투 분석기 (안 보인 지 오래면 nullopt)
@@ -237,11 +235,9 @@ export namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 �
         std::condition_variable_any m_wakeUp;                          // 주기 대기 · 멈춤 알림
         std::vector<ScanResult> m_results;                             // 확정 결과 큐
         WatcherStatus m_status;                                        // 지금 상태
-        std::atomic<std::int64_t> m_intervalMs{ DEFAULT_INTERVAL.count() };   // 감시 주기 (밀리초)
         std::atomic<bool> m_isCharacterScanEnabled{ true };            // 현재 캐릭터 확인 켜짐
         std::atomic<std::int64_t> m_characterIntervalMs{ 2000 };      // 현재 캐릭터 확인 간격 (밀리초)
         std::atomic<bool> m_isPreviewEnabled{};                        // 미리 보기 그림 만들기
-        std::atomic<bool> m_isBossScanEnabled{ true };                 // 보스 체력 읽기
         std::optional<BossHealthSample> m_bossHealth;                  // 마지막 보스 체력 (m_mutex로 보호)
         std::atomic<bool> m_isCombatScanEnabled{};                     // 전투 분석기 읽기
         std::optional<CombatSample> m_combatStats;                     // 마지막 전투 분석기 (m_mutex로 보호)

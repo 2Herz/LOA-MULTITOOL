@@ -3,6 +3,7 @@ module LostArkMultiTool.Views.VisionManager;  // 화면 인식 매니저 모듈 
 import std;  // 표준 라이브러리 모듈 가져오기
 import LostArkMultiTool.Core.Notifier;  // 알림 가져오기
 import LostArkMultiTool.Core.TextEncoding;  // UTF-8 ⇄ 넓은 글자 가져오기
+import LostArkMultiTool.Core.TextTools;  // 오류 글자 → 화면 문구 가져오기 (탭 공용)
 import LostArkMultiTool.Core.ToolContext;  // 공용 서비스 가져오기
 import LostArkMultiTool.Models.Character;  // 저장된 캐릭터 (직업 · 레벨) 가져오기
 import LostArkMultiTool.Views.RosterProvider;  // 원정대 이름 목록 · 원정대 갱신 (귀속재료 계산기가 구현하는 인터페이스) 가져오기
@@ -23,22 +24,8 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         constexpr std::wstring_view ALIAS_SAVED_FORMAT{ L"'{}'(으)로 읽히는 이름을 {}(으)로 기억했어요. 다음부터는 바로 알아봐요." };   // 별칭 기억
         constexpr std::wstring_view SHAPE_SAVED_FORMAT{ L"{}의 머리 위 이름표 모양을 기억했어요. 다음부터는 바로 알아봐요." };       // 이름표 모양 기억
         constexpr std::wstring_view REFRESH_NO_CHARACTER_TEXT{ L"현재 캐릭터를 아직 모르겠어요. 먼저 [변경]으로 골라 주세요." };     // [갱신] 실패
-        constexpr std::wstring_view UNKNOWN_ERROR_TEXT{ L"(알 수 없는 오류)" };                                                     // 바꿀 수 없는 오류 글자
         constexpr std::chrono::seconds ALIAS_CANDIDATE_LIFETIME{ 120 };   // 못 맞춘 이름을 별칭 후보로 쓰는 시간 (정보 창을 본 뒤 이 안에 고르면 기억)
         constexpr double ITEM_LEVEL_TOLERANCE{ 0.005 };                   // 아이템 레벨이 이만큼 넘게 다르면 [갱신] 필요
-
-        // 오류 글자(UTF-8) → 화면 문구 (바꿀 수 없으면 기본 문구)
-        [[nodiscard]] std::wstring ToWideMessage(const std::string& message)
-        {
-            try
-            {
-                return Core::TextEncoding::UTF8ToWide(message);   // 변환
-            }
-            catch (const std::exception&)
-            {
-                return std::wstring{ UNKNOWN_ERROR_TEXT };        // 기본 문구
-            }
-        }
     }
 
     VisionManager::VisionManager(RosterProvider& roster)   // 생성 (원정대 목록 제공자를 받아 둠)
@@ -331,7 +318,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         const Vision::WatcherStatus status{ m_screenWatcher->GetStatus() };   // 감시 상태
         if (status.m_state == Vision::WatcherState::WATCHER_UNSUPPORTED)      // 이 PC에서 못 씀 (창 캡처 · OCR 없음)
         {
-            m_context->m_notifier.ShowToast(ToWideMessage(status.m_message), Core::NoticeKind::NOTICE_WARNING);   // 이유 안내
+            m_context->m_notifier.ShowToast(Core::TextTools::ToWideMessage(status.m_message), Core::NoticeKind::NOTICE_WARNING);   // 이유 안내
             m_screenWatcher.reset();                                          // 감시 정리 (설정은 그대로 → 환경을 고치면 다음 실행에 다시 시도)
             return;                                                           // 끝
         }

@@ -28,9 +28,6 @@ namespace LostArkMultiTool::Vision  // 화면 인식 네임스페이스 시작
         constexpr int NAME_RED_OVER_BLUE{ 40 };           // R - B 하한
         constexpr std::uint8_t INK{ 0 };                  // 글자 = 검정
         constexpr std::uint8_t PAPER{ 255 };              // 바탕 = 흰색
-        constexpr int CHANNEL_BLUE{ 0 };                  // BGRA 파랑
-        constexpr int CHANNEL_GREEN{ 1 };                 // BGRA 초록
-        constexpr int CHANNEL_RED{ 2 };                   // BGRA 빨강
         constexpr int CHANNEL_ALPHA{ 3 };                 // BGRA 알파
         constexpr int SECONDS_PER_MINUTE{ 60 };           // 분 → 초
         constexpr int SECONDS_PER_HOUR{ 3600 };           // 시 → 초

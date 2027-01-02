@@ -40,16 +40,6 @@ namespace LostArkMultiTool::Models
     {
         m_previousBottomQty = previousBottomQty;
     }
-
-    double ItemData::GetTopQtyChange() const noexcept
-    {
-        return m_topQty - m_previousTopQty;
-    }
-    double ItemData::GetBottomQtyChange() const noexcept
-    {
-        return m_bottomQty - m_previousBottomQty;
-    }
-
     double ItemData::GetCalculatedTopValue() const noexcept
     {
         return m_calculatedTopValue;

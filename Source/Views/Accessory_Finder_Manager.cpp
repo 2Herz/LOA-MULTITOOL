@@ -15,6 +15,7 @@ import LostArkMultiTool.Views.AccessoryFinderView;
 import LostArkMultiTool.Views.FinderFormat;
 import LostArkMultiTool.Views.FinderManagerBase;
 import LostArkMultiTool.Views.FinderViewBase;
+import LostArkMultiTool.Views.ViewCommon;   // 알림 제목 · 저장 오류 · 금액 글자 (탭 공용)
 
 namespace LostArkMultiTool::Views
 {
@@ -36,7 +37,6 @@ namespace LostArkMultiTool::Views
         constexpr std::wstring_view PART_CHANGED_TEXT{ L"부위를 바꿨어요. [검색]을 눌러 그 부위 주문서를 불러와 주세요." };   // 받아 둔 목록에 없는 부위
         constexpr std::wstring_view PAGE_INFO_FORMAT{ L"{} / {} 페이지 (총 {}개)" };        // 페이지 글자
 
-        constexpr std::wstring_view NOTICE_TITLE{ L"알림" };
         constexpr std::wstring_view RATE_SHORTAGE_FORMAT{ L"남은 호출이 부족해서 이번 검색은 건너뛰었어요.\n{} 이후 다시 시도해 주세요." };
 
         // 받아 둔 목록이 지금 고른 부위를 담고 있는지 (전체로 받았으면 모든 부위, 부위로 받았으면 같은 부위만)
@@ -220,7 +220,7 @@ namespace LostArkMultiTool::Views
         const Models::RateLimitState rate{ m_context->m_marketAPI.GetRateLimit() };
         if (!rate.IsExhausted(now)) return true;
 
-        m_context->m_notifier.ShowMessage(std::wstring{ NOTICE_TITLE },
+        m_context->m_notifier.ShowMessage(std::wstring{ ViewCommon::NOTICE_TITLE },
             std::format(RATE_SHORTAGE_FORMAT, Core::LocalTime::FormatClock(rate.GetResetAtLocal().value_or(now))), Core::NoticeKind::NOTICE_INFO, nullptr);
         return false;
     }

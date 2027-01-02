@@ -4,15 +4,14 @@ import std;
 import LostArkMultiTool.Core.BackgroundTask;
 import LostArkMultiTool.Core.GrowthCalculator;
 import LostArkMultiTool.Core.GrowthDataRepository;
-import LostArkMultiTool.Core.Input;
 import LostArkMultiTool.Core.IntervalTimer;
-import LostArkMultiTool.Core.Renderer;
 import LostArkMultiTool.Core.RosterService;
 import LostArkMultiTool.Core.ToolContext;
-import LostArkMultiTool.Core.ToolManager;
 import LostArkMultiTool.Models.CharacterInfo;
 import LostArkMultiTool.Models.Season;
 import LostArkMultiTool.Views.TrackerView;
+import LostArkMultiTool.Views.FinderManagerBase;   // 탭 전달 공통 바탕 (시세 검색기와 함께 씀)
+import LostArkMultiTool.Views.FinderViewBase;      // 화면 공통 바탕
 export import LostArkMultiTool.Views.ParadiseSummaryProvider;   // 낙원력 요약 형식(TrackerOverlayRow · TrackerOverlaySummary) · 제공 인터페이스 (형식은 예전처럼 이 모듈로도 보임)
 
 export namespace LostArkMultiTool::Views
@@ -21,7 +20,7 @@ export namespace LostArkMultiTool::Views
     // ToolManager(탭으로 동작) + ParadiseSummaryProvider(오버레이에 낙원력 요약 제공) 다중 상속, Application이 하나만 만들어 소유
     // 화면구성 · 렌더링 = TrackerView, 모델 = GrowthDataRepository(저장 파일) + GrowthCalculator(통계) + RosterService(닉네임 변경 · 원정대 제외)
     // 매니저는 사용자 동작 → 모델 변경 → 화면 갱신을 이어 줌 (원본 Form1의 이벤트 처리 부분)
-    class TrackerManager final : public Core::ToolManager, public ParadiseSummaryProvider
+    class TrackerManager final : public FinderManagerBase, public ParadiseSummaryProvider
     {
     public:
         TrackerManager();                                        // 생성 (Application이 소유)
@@ -34,19 +33,16 @@ export namespace LostArkMultiTool::Views
         void Initialize(Core::ToolContext& context) override;
         void Shutdown() override;
 
-        void OnActivated() override;
         void OnDeactivated() override;
 
         void Update(double deltaSeconds) override;
         void UpdateBackground(double deltaSeconds) override;   // 안 보는 탭: 원정대 동기화 결과 · 주차 전환 확인만 (화면 갱신 뺌)
-        void Render(Core::Renderer& renderer, const Core::RectF& contentArea) override;
-
-        [[nodiscard]] bool HandleInput(const Core::InputEvent& event) override;
-        [[nodiscard]] Core::CursorShape GetCursor() const noexcept override;
 
         [[nodiscard]] TrackerOverlaySummary GetOverlaySummary() override;   // 인게임 오버레이 낙원력 패널용 이번 주 현황 (화면 스레드에서)
 
     private:
+        [[nodiscard]] FinderViewBase* GetFinderView() const noexcept override;   // 탭 전달(그리기 · 입력 · 커서 · 포커스)에 쓰는 화면
+
         // ===== 사용자 동작 =====
         void SyncRoster(const std::wstring& characterName);   // 원정대 동기화 (백그라운드)
         void AddWeek();
@@ -76,8 +72,6 @@ export namespace LostArkMultiTool::Views
         [[nodiscard]] bool IsWeekEditable(std::size_t weekIndex) const;   // 지금 시각 기준 (기간 없는 시즌은 항상 true)
 
         [[nodiscard]] Models::Season& GetCurrentSeason();
-
-        Core::ToolContext* m_context{};   // Application이 소유 (Initialize ~ Shutdown 동안만 유효)
 
         // 선언 순서 = 생성 순서 (화면은 모델을 쓰므로 반대 순서로 해제)
         std::unique_ptr<Core::GrowthDataRepository> m_repository;

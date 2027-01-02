@@ -4,6 +4,7 @@ import std;
 import LostArkMultiTool.Core.Input;
 import LostArkMultiTool.Core.Platform;
 import LostArkMultiTool.Core.Renderer;
+import LostArkMultiTool.Views.MarketAlarmCard;        // 목표가 알림 카드
 import LostArkMultiTool.Views.MarketFinderViewBase;   // 갱신 버튼 · 자동 갱신 체크 · 프레임 전달 공통 바탕
 import LostArkMultiTool.Views.PageLayout;
 import LostArkMultiTool.Views.UI.Button;
@@ -63,8 +64,11 @@ export namespace LostArkMultiTool::Views
         bool m_isSelected{};                      // 표에서 고른 각인서인지
     };
 
+    // "유물 여신의 가호 각인서" → "여신의 가호" (좁은 칸에서 이름이 잘리지 않게: 보조 숫자 · 알림 목록)
+    [[nodiscard]] std::wstring ToShortBookName(std::wstring_view name);
+
     // 유각 시세 검색기 화면 구성
-    // 위에서부터: 입력 줄 → 히어로 띠 → (왼쪽 시세 표 | 오른쪽 그래프 · 요약), 좁으면 오른쪽 카드를 아래로 내리고 세로 스크롤
+    // 위에서부터: 입력 줄 → 히어로 띠 → (왼쪽 시세 표 | 오른쪽 그래프 · 목표가 알림 · 요약), 좁으면 오른쪽 카드를 아래로 내리고 세로 스크롤
     // 부품 배치 · 표시 형식만 알고, 조회 · 검색 · 정렬 · 자동 갱신 일정은 EngravingFinderManager가 맡음
     // 갱신 버튼 · 자동 갱신 체크 · 프레임 전달은 MarketFinderViewBase가 맡음
     class EngravingFinderView : public MarketFinderViewBase
@@ -116,6 +120,7 @@ export namespace LostArkMultiTool::Views
         UI::CheckBox& m_autoRefreshBox;
         UI::Button& m_refreshButton;
         UI::Grid& m_priceGrid;
+        MarketAlarmCard& m_alarmCard;   // 목표가 알림 (바탕 화면이 소유)
         UI::LineChart& m_chart;      // 고른 각인서의 일별 최저가 그래프
 
         // 마지막 배치 (Render에서 카드 · 글자를 그림)

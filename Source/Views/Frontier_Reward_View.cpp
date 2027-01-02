@@ -16,6 +16,9 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 {
     namespace  // 파일 내부 전용 상수 · 보조 함수 영역 시작
     {
+        using ViewCommon::SYNC_TEXT;   // 원정대 동기화 버튼 (탭 공용)
+        using ViewCommon::SYNC_BUSY_TEXT;   // 동기화 중 버튼 (탭 공용)
+
         // ===== 캐릭터 표 열 =====
         constexpr std::size_t COL_NAME{ 0 };       // 캐릭터
         constexpr std::size_t COL_DETAIL{ 1 };     // 직업 · 레벨 (두 줄)
@@ -52,8 +55,6 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         // ===== 글자 =====
         constexpr std::wstring_view NAME_LABEL_TEXT{ L"대표 캐릭터" };                                    // 이름 칸 위 작은 글자
         constexpr std::wstring_view NAME_PLACEHOLDER{ L"캐릭터 닉네임" };                                 // 이름 칸 안내
-        constexpr std::wstring_view SYNC_TEXT{ L"원정대 동기화" };                                        // 동기화 버튼
-        constexpr std::wstring_view SYNC_BUSY_TEXT{ L"동기화 중..." };                                    // 동기화 중 버튼
         constexpr std::wstring_view MATERIAL_LABEL_TEXT{ L"모든 캐릭터 재료" };                           // 재료 선택 위 작은 글자
         constexpr std::wstring_view MATERIAL_MIXED_TEXT{ L"모든 캐릭터 재료 (지금은 캐릭터마다 달라요)" };  // 재료가 섞여 있을 때
         constexpr std::array<std::wstring_view, 2> MATERIAL_ITEMS{ L"장비 재료", L"장신구 재료" };        // 재료 선택 항목 (택1 재료 번호 순서)
@@ -179,8 +180,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 
     void FrontierRewardView::SetSyncBusy(bool isBusy)  // 동기화 중이면 버튼을 잠금
     {
-        m_syncButton.SetText(std::wstring{ isBusy ? SYNC_BUSY_TEXT : SYNC_TEXT });  // 진행 상태 글자
-        m_syncButton.SetEnabled(!isBusy);                                          // 겹쳐 누르지 않게
+        ViewCommon::SetButtonBusy(m_syncButton, isBusy, SYNC_BUSY_TEXT, SYNC_TEXT);   // 동기화 중에는 잠그고 글자를 바꿈
     }
 
     void FrontierRewardView::SetRows(const std::vector<FrontierCharacterRow>& rows)  // 캐릭터 표 채우기 (모든 캐릭터 재료 선택 상자도 맞춤)

@@ -32,17 +32,6 @@ export namespace LostArkMultiTool::Views::PageLayout
     inline constexpr float CHART_CARD_MIN_HEIGHT{ 260.0f };   // 그래프 카드 최소 높이
     inline constexpr float CHART_CARD_MAX_HEIGHT{ 360.0f };   // 그래프 카드 최대 높이 (세로로 긴 창에서도 이보다 늘리지 않음)
 
-    // 통계 카드 한 장의 내용 (예전 화면용)
-    struct StatCard
-    {
-        std::wstring m_icon;          // 아이콘 글자 (예: L"▤", L"↗", L"◎", L"◷")
-        Core::Color m_iconColor;      // 아이콘 · 아이콘 바탕 색
-        std::wstring m_label;         // 작은 회색 이름 (예: "평균 시세 변동")
-        std::wstring m_value;         // 큰 값 (예: "+2.4%")
-        std::wstring m_sub;           // 값 오른쪽 작은 글자 (예: "최근 7일", 비우면 없음)
-        Core::Color m_subColor;       // 작은 글자 색 (등락이면 상승 · 하락 색)
-    };
-
     // 히어로: 이 화면에서 가장 중요한 답 하나
     struct HeroCard
     {
@@ -157,13 +146,6 @@ export namespace LostArkMultiTool::Views::PageLayout
 
     // 요약 카드용 "이름 … 값" 줄 목록 (rect = DrawCardTitle이 준 본문 영역, 좌우 여백은 안에서 뺌, 높이가 모자라면 줄 간격을 좁힘)
     void DrawKeyValueRows(Core::Renderer& renderer, const Core::RectF& rect, std::span<const KeyValueRow> rows);
-
-    // 카드 + 머리말 (예전 화면용: eyebrow는 받기만 하고 그리지 않음) → 머리말 아래 본문 영역
-    Core::RectF DrawCardWithHeader(Core::Renderer& renderer, const Core::RectF& rect, std::wstring_view eyebrow, std::wstring_view title,
-        std::wstring_view rightText = {}, bool isLive = false);
-
-    // 통계 카드 한 장 (예전 화면용: 아이콘 상자 · 이름 · 큰 값 · 작은 글자)
-    void DrawStatCard(Core::Renderer& renderer, const Core::RectF& rect, const StatCard& card);
 
     // 표 아래 줄: 왼쪽 "총 N개의 검색 결과" · 오른쪽 기준 설명 (회색 작은 글자)
     void DrawTableFooter(Core::Renderer& renderer, const Core::RectF& rect, std::wstring_view leftText, std::wstring_view rightText);

@@ -18,15 +18,14 @@ import LostArkMultiTool.Services.RefreshScheduler;
 import LostArkMultiTool.Views.FinderFormat;   // 추이 선 · 변동률 정렬 (검색기 공용)
 import LostArkMultiTool.Views.GemFinderView;
 import LostArkMultiTool.Views.UI.LineChart;
+import LostArkMultiTool.Views.ViewCommon;   // 알림 제목 · 저장 오류 · 금액 글자 (탭 공용)
 
 namespace LostArkMultiTool::Views
 {
     namespace
     {
         // ===== 상태 줄 · 호출 한도 · 그래프 문구 =====
-        constexpr std::wstring_view NOT_UPDATED_TEXT{ L"아직 조회하지 않았어요." };
         constexpr std::wstring_view FULL_NOT_YET_TEXT{ L"전체 -" };
-        constexpr std::wstring_view AUTO_OFF_TEXT{ L"자동 갱신 꺼짐" };
         constexpr std::wstring_view PAUSE_RATE_LIMIT_TEXT{ L"호출 한도 초과" };
         constexpr std::wstring_view PAUSE_MAINTENANCE_TEXT{ L"API 서버 점검 중" };
         constexpr std::wstring_view FULL_STATUS_FORMAT{ L"전체 {}" };
@@ -36,7 +35,6 @@ namespace LostArkMultiTool::Views
         constexpr std::wstring_view REMAINING_CALLS_FORMAT{ L"남은 호출 {}/{} · " };
         constexpr std::wstring_view ESTIMATE_FORMAT{ L"예상 분당 약 {}회" };
         constexpr std::wstring_view CHART_TITLE_FORMAT{ L"{} 일별 최저가" };   // 그래프 카드 제목
-        constexpr std::wstring_view CHART_EMPTY_FORMAT{ L"{} — 아직 기록이 없어요" };   // 그래프 자리 안내
 
         // ===== 표 계산 =====
         constexpr int YESTERDAY_OFFSET_DAYS{ -1 };                                            // 전일 = 게임 날짜(오전 6시 기준)의 하루 전
@@ -283,7 +281,7 @@ namespace LostArkMultiTool::Views
         for (const auto& [dateKey, price] : history) points.push_back(UI::ChartPoint{ Core::TextTools::ToChartDateLabel(dateKey), static_cast<double>(price) });
 
         const std::wstring name{ ToDisplayName(*gem) };
-        m_view->SetChart(history.empty() ? std::format(CHART_EMPTY_FORMAT, name) : std::format(CHART_TITLE_FORMAT, name), std::move(points));
+        m_view->SetChart(history.empty() ? std::format(FinderTexts::PRICE_CHART_EMPTY_FORMAT, name) : std::format(CHART_TITLE_FORMAT, name), std::move(points));
     }
 
     // 전체 · 감시 갱신 시각을 따로 표시
@@ -293,7 +291,7 @@ namespace LostArkMultiTool::Views
         const std::optional<std::int64_t>& lastWatch{ m_service->GetLastWatchUpdated() };
         if (!lastFull.has_value() && !lastWatch.has_value())
         {
-            m_view->SetStatusText(std::wstring{ NOT_UPDATED_TEXT });
+            m_view->SetStatusText(std::wstring{ ViewCommon::INITIAL_STATUS_TEXT });
             return;
         }
 
@@ -334,7 +332,7 @@ namespace LostArkMultiTool::Views
 
         const int estimated{ Services::RefreshScheduler::EstimateRequestsPerMinute(m_service->GetAllTargets().size(),
             m_service->GetWatchedTargets().size(), m_view->GetWatchIntervalSeconds(), m_view->GetFullIntervalMinutes()) };
-        text += isAutoEnabled ? std::format(ESTIMATE_FORMAT, estimated) : std::wstring{ AUTO_OFF_TEXT };
+        text += isAutoEnabled ? std::format(ESTIMATE_FORMAT, estimated) : std::wstring{ FinderTexts::AUTO_REFRESH_OFF_TEXT };
 
         // 예상치가 한도에 가까우면 주황색으로 경고
         const bool isNearLimit{ isAutoEnabled && estimated > Core::APPConstants::RATE_LIMIT_PER_MINUTE - Core::APPConstants::RATE_LIMIT_SAFETY_MARGIN };

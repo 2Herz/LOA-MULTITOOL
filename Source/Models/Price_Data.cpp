@@ -13,11 +13,6 @@ namespace LostArkMultiTool::Models
     {
         m_current = current;
     }
-
-    double PriceData::GetPrevious() const noexcept
-    {
-        return m_previous;
-    }
     void PriceData::SetPrevious(double previous) noexcept
     {
         m_previous = previous;

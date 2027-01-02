@@ -1,9 +1,11 @@
 export module LostArkMultiTool.Views.RefineBookFinderManager;
 
 import std;
+import LostArkMultiTool.Core.MarketAlarmBook;   // 알림 판정용 시세
 import LostArkMultiTool.Core.MarketAPI;
 import LostArkMultiTool.Core.RefineBookPriceService;
 import LostArkMultiTool.Core.ToolContext;
+import LostArkMultiTool.Models.MarketAlarm;     // 거래소 품목 알림
 import LostArkMultiTool.Models.MarketItem;
 import LostArkMultiTool.Views.MarketFinderManagerBase;   // 조회 · 자동 갱신 · 오류 안내 공통 흐름
 import LostArkMultiTool.Views.MarketFinderViewBase;
@@ -33,6 +35,10 @@ export namespace LostArkMultiTool::Views
         [[nodiscard]] FetchWork MakeFetchWork(Core::MarketAPI& marketAPI) const override;
         void ApplyQuotes(QuoteList quotes) override;
         void RefreshQuotes(bool isApplied) override;
+
+        // ===== 목표가 알림 (MarketFinderManagerBase) =====
+        [[nodiscard]] std::vector<Core::MarketAlarmQuote> MakeAlarmQuotes() const override;
+        void ShowAlarmItem(const Models::MarketAlarmItem& item) override;   // 표에서 그 책을 선택
 
         // ===== 화면 갱신 =====
         void RefreshTables();   // 종류별로 나눠 두 표에 채움 + 상태 글자

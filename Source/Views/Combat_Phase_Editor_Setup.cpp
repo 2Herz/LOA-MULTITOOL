@@ -7,6 +7,7 @@ import LostArkMultiTool.Core.CombatPhaseModel;  // 2부 상대 모델 가져오�
 import LostArkMultiTool.Models.CombatExtraState;  // 코어 등급 · 젬 효과 이름 가져오기
 import LostArkMultiTool.Models.CombatPhaseData;  // 2부 수치 데이터 가져오기
 import LostArkMultiTool.Views.CombatSimulatorView;  // 카드 행 형식 가져오기
+import LostArkMultiTool.Views.ViewCommon;  // 숫자 글자 읽기 가져오기 (화면 공용)
 
 namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
 {
@@ -161,15 +162,7 @@ namespace LostArkMultiTool::Views  // 화면 네임스페이스 시작
         // 젬 효과 칸에 넣은 숫자 → 레벨 합 (최고 레벨로 맞춤, 비었거나 숫자가 아니면 nullopt)
         [[nodiscard]] std::optional<int> ParseGemLevel(std::wstring_view text) noexcept  // 젬 레벨 글자 해석
         {
-            constexpr int DECIMAL_BASE{ 10 };  // 십진수 자리 올림
-            if (text.empty()) return std::nullopt;  // 비어 있으면 값 없음
-            int level{};  // 읽은 레벨
-            for (const wchar_t character : text)  // 글자마다
-            {
-                if (character < L'0' || character > L'9') return std::nullopt;  // 숫자가 아니면 값 없음
-                level = std::min(level * DECIMAL_BASE + static_cast<int>(character - L'0'), Data::MAX_ARK_GEM_LEVEL);  // 최고 레벨을 넘으면 최고 레벨로 (긴 숫자도 넘치지 않음)
-            }
-            return level;  // 레벨 반환
+            return ViewCommon::ParseCappedDigits(text, Data::MAX_ARK_GEM_LEVEL);  // 최고 레벨을 넘으면 최고 레벨로
         }
 
         // 선택 행 채우기 (되돌리기 + 선택지, 목표 글자와 같은 선택지를 표시)

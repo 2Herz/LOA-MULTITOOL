@@ -22,6 +22,7 @@ import LostArkMultiTool.Models.UserData;
 import LostArkMultiTool.Services.JSONDataRepository;
 import LostArkMultiTool.Views.RefineSimulatorCommon;   // 함께 쓰는 상수 · 문구 · 글자 변환
 import LostArkMultiTool.Views.RefineSimulatorView;
+import LostArkMultiTool.Views.ViewCommon;   // 안내 문구 (탭 공용)
 
 namespace LostArkMultiTool::Views
 {
@@ -29,11 +30,12 @@ namespace LostArkMultiTool::Views
 
     namespace
     {
+        using ViewCommon::EMPTY_NAME_TEXT;   // 이름이 비었을 때 안내 (탭 공용)
+
         namespace RefineData = Models::RefineData;   // 재련 표 별칭
         using RefineData::RefineMaterial;
 
         // ===== 캐릭터 조회 =====
-        constexpr std::wstring_view EMPTY_NAME_TEXT{ L"캐릭터 이름을 입력해 주세요." };   // 이름 입력 요청 안내
         constexpr std::wstring_view HOLDINGS_LOADED_FORMAT{ L"귀속재료 계산기에서 {}의 보유량을 불러왔어요." };   // 보유량 불러오기 완료 안내
         constexpr std::wstring_view LOOKUP_RATE_SHORTAGE_FORMAT{ L"남은 호출이 부족해서 이번 조회는 건너뛰었어요.\n{} 이후 다시 시도해 주세요." };   // 호출 한도 부족 안내
         constexpr std::wstring_view LOOKUP_DONE_FORMAT{ L"'{}' 슬롯 재련 단계를 불러왔어요 (아이템 레벨 {})" };   // 성공 상태 줄

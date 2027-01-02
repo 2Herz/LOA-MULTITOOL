@@ -20,6 +20,10 @@ namespace LostArkMultiTool::Views
 {
     namespace
     {
+        using ViewCommon::INITIAL_STATUS_TEXT;   // 처음 상태 줄 (탭 공용)
+        using ViewCommon::LOOKUP_TEXT;   // 조회 버튼 (탭 공용)
+        using ViewCommon::LOOKUP_BUSY_TEXT;   // 조회 중 버튼 (탭 공용)
+
         using ViewCommon::IsDecimalCharacter;   // 가격 · 수량 칸에 받을 글자 (숫자 · 소수점 · 쉼표)
         using ViewCommon::IsDigitCharacter;     // 단계 칸에 받을 글자 (숫자만)
         using ViewCommon::ToColumn;             // 열 열거값 → 열 번호
@@ -94,10 +98,7 @@ namespace LostArkMultiTool::Views
         // ===== 글자 =====
         constexpr std::wstring_view REFRESH_TEXT{ L"시세 갱신" };                    // 시세 갱신 버튼
         constexpr std::wstring_view AUTO_REFRESH_FORMAT{ L"{}분마다 자동 갱신" };    // 자동 갱신 체크
-        constexpr std::wstring_view INITIAL_STATUS_TEXT{ L"아직 조회하지 않았어요." };   // 처음 상태 줄
         constexpr std::wstring_view NAME_PLACEHOLDER{ L"캐릭터 이름" };              // 이름 입력 칸 안내 글자
-        constexpr std::wstring_view LOOKUP_TEXT{ L"조회" };                          // 조회 버튼 글자
-        constexpr std::wstring_view LOOKUP_BUSY_TEXT{ L"조회 중..." };               // 조회 중 버튼 글자
         constexpr std::wstring_view BULK_TARGET_PLACEHOLDER{ L"25" };                // 일괄 목표 칸 안내 글자
         constexpr std::wstring_view BULK_APPLY_TEXT{ L"적용" };                      // 일괄 목표 적용 버튼
         constexpr std::wstring_view CALCULATE_TEXT{ L"계산" };                       // 계산 버튼 글자
@@ -363,14 +364,12 @@ namespace LostArkMultiTool::Views
 
     void RefineSimulatorView::SetLookupBusy(bool isBusy)
     {
-        m_lookupButton.SetEnabled(!isBusy);   // 조회 중에는 버튼 비활성
-        m_lookupButton.SetText(std::wstring{ isBusy ? LOOKUP_BUSY_TEXT : LOOKUP_TEXT });   // 조회 중이면 "조회 중..."
+        ViewCommon::SetButtonBusy(m_lookupButton, isBusy, LOOKUP_BUSY_TEXT, LOOKUP_TEXT);   // 조회 중에는 잠그고 글자를 바꿈
     }
 
     void RefineSimulatorView::SetCalculateBusy(bool isBusy)
     {
-        m_calculateButton.SetEnabled(!isBusy);   // 계산 중에는 버튼 비활성
-        m_calculateButton.SetText(std::wstring{ isBusy ? CALCULATE_BUSY_TEXT : CALCULATE_TEXT });   // 계산 중이면 "계산 중..."
+        ViewCommon::SetButtonBusy(m_calculateButton, isBusy, CALCULATE_BUSY_TEXT, CALCULATE_TEXT);   // 계산 중에는 잠그고 글자를 바꿈
     }
 
     void RefineSimulatorView::SetSummaryText(std::wstring text, bool isError)
@@ -612,8 +611,7 @@ namespace LostArkMultiTool::Views
 
     void RefineSimulatorView::RequestLookup()
     {
-        m_nameBox.CommitComposition();   // 조합 중인 한글 마지막 글자까지 포함
-        if (const auto onLookup{ m_onLookup }) onLookup(m_nameBox.GetText());   // 등록된 콜백에 이름 알림
+        ViewCommon::SubmitText(m_nameBox, m_onLookup);   // 이름을 확정해 매니저에 알림
     }
 
     void RefineSimulatorView::RequestBulkTarget()

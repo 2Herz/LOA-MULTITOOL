@@ -12,7 +12,6 @@ export namespace LostArkMultiTool::Models
         explicit WeeklyRecord(int weekNumber = 0);
 
         [[nodiscard]] int GetWeekNumber() const noexcept;
-        void SetWeekNumber(int weekNumber) noexcept;
 
         // 캐릭터 이름 → 낙원력 (기록된 캐릭터만, 정렬 맵이라 저장 순서가 고정됨)
         [[nodiscard]] const std::map<std::string, double>& GetScores() const noexcept;

@@ -7,7 +7,7 @@ import LostArkMultiTool.Views.UI.ControlHost;     // 부품 묶음 (포커스 ·
 
 export namespace LostArkMultiTool::Views
 {
-    // 시세 검색기 5종 화면의 공통 바탕 (템플릿 메서드 패턴)
+    // 부품 묶음 하나로 이루어진 탭 화면의 공통 바탕 (시세 검색기 · 계산 탭, 템플릿 메서드 패턴)
     // 부품 묶음(m_host)을 가지고 프레임 갱신 · 입력 · 커서 · 포커스를 그대로 넘겨 줌
     // 화면마다 다른 그리기(Render)와 배치만 파생 화면이 구현함
     // 세로 스크롤: Render에서 LayoutPage를 부르고 PlacePage를 구현한 화면만 씀 (안 쓰는 화면은 예전과 같게 동작)

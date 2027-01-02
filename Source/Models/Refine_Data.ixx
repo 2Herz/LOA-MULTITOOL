@@ -102,8 +102,5 @@ export namespace LostArkMultiTool::Models::RefineData
     // 종류별 재료 (무기 · 완갑 = 파괴석 · 불씨, 방어구 = 수호석 · 바늘)
     [[nodiscard]] RefineMaterial GetStoneMaterial(EquipmentKind kind) noexcept;
     [[nodiscard]] RefineMaterial GetSupportMaterial(EquipmentKind kind) noexcept;
-    [[nodiscard]] int GetSupportCount(EquipmentKind kind, int fromStage) noexcept;   // 1회 시도에 넣는 선택 재료 전량 (단계마다 다름, 범위 밖이면 0)
 
-    // 단계가 범위(0 ~ 25) 안인지
-    [[nodiscard]] bool IsValidStage(int stage) noexcept;
 }

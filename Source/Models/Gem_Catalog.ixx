@@ -43,9 +43,6 @@ export namespace LostArkMultiTool::Models::GemCatalog
     // 이름으로 종류 찾기 (없으면 nullptr, 가리키는 대상은 GEM_TYPES라 항상 유효)
     [[nodiscard]] const GemType* FindType(std::string_view shortName) noexcept;
 
-    // 조회 범위(7 ~ 12레벨) 안의 레벨인지 (종류별 범위는 IsTrackedKey · GetAllGems가 GemType 범위로 확인)
-    [[nodiscard]] bool IsLevelInRange(int level) noexcept;
-
     // 보석 키 "광휘_10" (시세 · 기록 · 알림을 구분하는 문자열)
     [[nodiscard]] std::string MakeKey(std::string_view typeName, int level);
     [[nodiscard]] std::string MakeKey(const GemSelection& gem);

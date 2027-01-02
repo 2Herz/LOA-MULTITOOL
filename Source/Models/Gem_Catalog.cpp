@@ -16,11 +16,6 @@ namespace LostArkMultiTool::Models::GemCatalog
         return found != GEM_TYPES.end() ? &*found : nullptr;
     }
 
-    bool IsLevelInRange(int level) noexcept
-    {
-        return level >= Core::APPConstants::MIN_GEM_LEVEL && level <= Core::APPConstants::MAX_GEM_LEVEL;
-    }
-
     std::string MakeKey(std::string_view typeName, int level)
     {
         return std::format("{}{}{}", typeName, KEY_SEPARATOR, level);
