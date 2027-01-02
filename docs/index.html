@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LOATOOL 로스트아크 멀티툴</title>
+<meta name="claude:search" content="LOATOOL(로스트아크 멀티툴)의 안내 겸 다운로드 홈페이지. 설치와 첫 실행 방법, 탭 12개의 기능과 화면 사진, 버전별 업데이트 내역, 자주 겪는 문제 해결을 볼 수 있고 최신 버전 zip을 받는 버튼이 있다. 앱과 같은 어두운 상황판 모양에 청록색과 금색을 쓴다. 로아 시세, 전투력 시뮬레이터, 재련 계산기, 원정대 자산 관리 프로그램 소개 페이지.">
+<meta name="description" content="로스트아크 시세 · 전투력 · 재련 · 마력 주입 · 원정대 자산을 창 하나에서 보는 무료 Windows 프로그램">
+<meta property="og:title" content="LOATOOL · 로스트아크 멀티툴">
+<meta property="og:description" content="시세 · 스펙업 계산 · 원정대 자산을 창 하나에서">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://2herz.github.io/LOA-MULTITOOL/shots/og.jpg">
+<link rel="icon" href="shots/icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0b1015;--panel:#151c23;--line:#26313b;--ink:#eef4f6;--dim:#a9b7c0;--teal:#4fd8c4;--gold:#ffbf47}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:84px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "IBM Plex Sans KR","Malgun Gothic",sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:break-word}
+img{max-width:100%;height:auto;display:block}
+a{color:var(--teal)}
+h1,h2,h3,p,ul,ol,dl,dd{margin:0}
+h2{font-size:clamp(28px,4vw,40px);line-height:1.15;letter-spacing:-.02em}
+h3{font-size:22px;line-height:1.3}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px;border-radius:6px}
+.band{padding:clamp(48px,7vw,96px) max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+.lead{color:var(--dim);font-size:17px;max-width:62ch;margin-top:12px}
+header{position:sticky;top:0;z-index:5;background:#0b1015f2;border-bottom:1px solid var(--line);padding:0 max(5vw,16px)}
+header .in{display:flex;align-items:center;gap:20px}
+.logo{display:flex;align-items:center;gap:10px;color:var(--ink);font-weight:700;font-size:19px;text-decoration:none;flex:none;min-height:60px}
+.logo img{width:30px;height:30px}
+header nav{display:flex;margin-left:auto;overflow-x:auto;scrollbar-width:none}
+header nav a{flex:none;color:var(--ink);text-decoration:none;padding:0 12px;min-height:60px;display:flex;align-items:center}
+header nav a:hover{color:var(--teal)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;background:var(--teal);color:#04211d;font-weight:700;font-size:18px;text-decoration:none;border-radius:10px;padding:14px 26px;min-height:56px}
+.btn:hover{background:#7be9d8}
+.btn svg{width:22px;height:22px;flex:none}
+.fine{color:var(--dim);font-size:15px}
+.hero{padding-top:clamp(36px,5vw,72px);padding-bottom:clamp(40px,5vw,72px);background:linear-gradient(#10252a,var(--bg));overflow:hidden}
+.hero .in{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:clamp(28px,4vw,56px);align-items:center}
+.hero h1{font-size:clamp(44px,6vw,72px);line-height:1;letter-spacing:-.03em}
+.hero h1 small{display:block;font-size:20px;font-weight:600;letter-spacing:0;color:var(--teal);margin-top:14px;line-height:1.3}
+.hero p.say{font-size:clamp(19px,2vw,23px);line-height:1.5;margin:22px 0 28px}
+.hero .fine{margin-top:14px}
+.hero .win{width:118%;max-width:none}
+.win{border:1px solid #34424e;border-radius:12px;box-shadow:0 28px 70px #000a}
+.steps{list-style:none;padding:0;margin-top:36px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px;counter-reset:s}
+.steps li{background:var(--panel);border-radius:14px;padding:24px;counter-increment:s}
+.steps h3::before{content:counter(s);display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--gold);color:#2b1c00;font-size:17px;margin-right:12px}
+.steps h3{margin-bottom:12px}
+.steps p+p{margin-top:8px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(28px,4vw,56px);margin-top:56px}
+.two h3{margin-bottom:14px}
+.keys{display:grid;grid-template-columns:auto minmax(0,1fr)}
+.keys dt,.keys dd{padding:10px 0;border-bottom:1px solid var(--line)}
+.keys dt{padding-right:24px;font-weight:600;color:var(--gold)}
+.alt{background:#0f171d}
+.tabs{display:grid;grid-template-columns:190px minmax(0,1fr);gap:clamp(28px,4vw,56px);margin-top:40px}
+.menu{position:sticky;top:84px;align-self:start}
+.menu b{display:block;color:var(--dim);font-weight:400;font-size:14px;padding:12px 12px 4px}
+.menu a{display:flex;align-items:center;min-height:38px;padding:0 12px;border-radius:8px;color:var(--ink);text-decoration:none}
+.menu a:hover{background:#1e2932}.menu a.on{background:var(--teal);color:#04211d;font-weight:600}
+.group+.group{margin-top:72px}
+.group>h3{font-size:26px;color:var(--teal);padding-bottom:12px;border-bottom:1px solid var(--line)}
+article{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:28px;padding-top:32px}
+article h4{margin:0 0 4px;font-size:22px;line-height:1.3}
+article .q{color:var(--gold);margin-bottom:12px}
+article ul{padding-left:20px}article li+li{margin-top:6px}
+article .how{margin-top:14px;padding:12px 14px;background:var(--panel);border-radius:10px}
+.shot{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in;align-self:start}
+.shot img{border:1px solid var(--line);border-radius:10px;width:100%}
+.shot span{display:block;text-align:left;color:var(--dim);font:14px/1.5 inherit;font-family:inherit;padding-top:8px}
+dialog{max-width:min(1300px,96vw);padding:0;border:1px solid #34424e;border-radius:12px;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#000c}
+dialog .scroll{overflow:auto;max-height:calc(92vh - 60px)}dialog img{min-width:900px;width:100%;max-width:none}
+dialog form{display:flex;justify-content:space-between;align-items:center;padding:8px 8px 8px 18px;font-weight:600}
+dialog button,.find{font:inherit;color:var(--ink);background:#22303a;border:1px solid #3b4b57;border-radius:8px;min-height:44px;padding:0 18px}
+.now{background:var(--panel);border-radius:14px;padding:clamp(20px,3vw,36px);margin:36px 0 28px}
+.now h3{font-size:26px}.now h4{font-size:18px;margin:20px 0 6px;color:var(--gold)}.now ul{margin:0;padding-left:20px}
+.find{width:min(100%,420px);margin-bottom:16px;cursor:text}
+.ver{border-bottom:1px solid var(--line)}
+.ver summary{display:flex;gap:16px;align-items:baseline;cursor:pointer;min-height:56px;padding:14px 4px;font-size:19px;font-weight:700}
+.ver summary span{color:var(--dim);font-size:15px;font-weight:400}
+.ver summary::marker{color:var(--teal)}
+.ver ul{list-style:none;padding:0 0 18px}
+.ver li{display:grid;grid-template-columns:84px 104px minmax(0,1fr);gap:12px;padding:8px 4px}
+.ver li b{color:var(--teal)}.ver time{color:var(--dim)}
+.none{padding:16px 4px;color:var(--dim)}
+.get{background:#12343a}
+.get .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,5vw,72px);align-items:start}
+.get .btn{width:100%;font-size:20px;min-height:68px;margin:26px 0 18px}
+.facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 22px}.facts dt{color:#b3cdd0}.facts dd{overflow-wrap:anywhere}
+.get .fine{color:#b3cdd0}
+.get ol{padding-left:22px}.get li+li{margin-top:12px}
+.faq{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 clamp(28px,4vw,56px);margin-top:28px}
+.faq details{border-bottom:1px solid var(--line)}
+.faq summary{cursor:pointer;padding:16px 4px;font-weight:600;min-height:56px}.faq summary::marker{color:var(--teal)}
+.faq p{padding:0 4px 18px 22px;color:#cfd9de}
+footer{border-top:1px solid var(--line);padding:36px max(5vw,16px);color:var(--dim);font-size:15px}
+footer .in{display:flex;flex-wrap:wrap;gap:10px 32px;justify-content:space-between}footer p{max-width:70ch}
+@media(max-width:1000px){article{grid-template-columns:minmax(0,1fr);gap:18px}}
+@media(max-width:800px){
+.hero .in,.two,.get .in,.faq{grid-template-columns:minmax(0,1fr)}.hero .win{width:100%}
+.tabs{grid-template-columns:minmax(0,1fr)}.menu{display:none}
+header .in{gap:8px}.logo span{display:none}header nav{margin-left:0}header nav a{padding:0 10px}
+.ver li{grid-template-columns:72px minmax(0,1fr)}.ver li p{grid-column:1/-1}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header><div class="in">
+<a class="logo" href="#top"><img src="shots/icon.png" alt=""><span>LOATOOL</span></a>
+<nav aria-label="페이지 메뉴"><a href="#guide">사용법</a><a href="#tabs">탭별 기능</a><a href="#updates">업데이트</a><a href="#download">다운로드</a><a href="#help">문제 해결</a></nav>
+</div></header>
+
+<main id="top">
+<section class="band hero"><div class="in">
+<div>
+<h1>LOATOOL<small>로스트아크 멀티툴</small></h1>
+<p class="say">시세 확인, 스펙업 계산, 원정대 자산 관리를 창 하나에서 해결하는 무료 Windows 프로그램이에요.</p>
+<a class="btn" href="https://github.com/2Herz/LOA-MULTITOOL/releases/latest/download/LostArk-MultiTool.zip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 21h16"/></svg>다운로드</a>
+<p class="fine">v1.28.0 · 1.9MB · 2027-01-02 배포</p>
+</div>
+<img class="win" src="shots/hero.webp" width="1424" height="861" alt="전투력 시뮬레이터 화면. 예상 전투력과 골드당 전투력 순위가 보인다">
+</div></section>
+
+<section class="band alt" id="guide"><div class="in">
+<h2>처음이라면 이 순서대로</h2>
+<p class="lead">로스트아크 공식 API 키가 하나 필요해요. 무료이고, 처음 한 번만 넣으면 돼요.</p>
+<ol class="steps">
+<li><h3>받아서 압축 풀기</h3><p><a href="https://github.com/2Herz/LOA-MULTITOOL/releases/latest/download/LostArk-MultiTool.zip">zip 파일</a>을 받아 원하는 폴더에 풀어요. 설치 과정은 따로 없어요.</p></li>
+<li><h3>API 키 발급받기</h3><p><a href="https://developer-lostark.game.onstove.com/">로스트아크 개발자 센터</a>에 로그인하고 <b>GET ACCESS TO LOSTARK API</b> 메뉴에서 클라이언트를 만들면 키가 나와요.</p></li>
+<li><h3>실행하고 키 넣기</h3><p><b>LOA-MULTITOOL.exe</b>를 실행해요. 입력 창이 뜨면 키를 붙여넣고 <b>[저장 및 시작]</b>을 눌러요.</p><p>모든 탭이 키 하나를 같이 써요.</p></li>
+<li><h3>원정대 불러오기</h3><p>귀속재료 · 낙원력 · 젬 탭에서 아무 캐릭터 이름이나 적고 <b>[원정대 동기화]</b>를 누르면 내 캐릭터가 모두 나와요.</p></li>
+<li><h3>트레이로 보내 두기</h3><p>창을 최소화하면 트레이에서 계속 돌아가요. 자동 갱신과 목표가 알림도 그대로 작동해요.</p><p>끝낼 때는 트레이 아이콘을 우클릭해서 종료해요.</p></li>
+<li><h3>게임 위에 띄우기</h3><p><b>Ctrl+Shift+O</b>로 오버레이를 켜요. 게임은 창 모드나 전체 창 모드여야 해요.</p><p>자리를 옮길 때는 <b>Ctrl+Shift+I</b>를 눌러요.</p></li>
+</ol>
+<div class="two">
+<div><h3>알아 두면 편한 단축키</h3><dl class="keys">
+<dt>Ctrl+K</dt><dd>탭 검색</dd><dt>Alt+↑ / ↓</dt><dd>위아래 탭으로 이동</dd><dt>Ctrl+1 ~ 9</dt><dd>메뉴 순서대로 바로 이동</dd><dt>Ctrl+Shift+O</dt><dd>오버레이 켜기 · 끄기</dd><dt>Ctrl+Shift+I</dt><dd>오버레이 옮기기(조작 모드)</dd><dt>Ctrl+Shift+F5</dt><dd>게임 중 시세 갱신</dd><dt>Ctrl+Shift+F6</dt><dd>딜 지분 패널 켜기 · 끄기</dd></dl></div>
+<div><h3>게임은 건드리지 않아요</h3><dl class="keys">
+<dt>게임 조작</dt><dd>키보드나 마우스 입력을 게임에 보내지 않아요.</dd><dt>게임 정보</dt><dd>메모리와 패킷을 읽지 않아요. 오버레이는 화면에 보이는 것만 알아봐요.</dd><dt>시세 · 캐릭터</dt><dd>로스트아크 공식 API로 받아요.</dd><dt>API 키</dt><dd>내 PC에 암호화해서 저장하고, 공식 API를 부를 때만 써요.</dd><dt>내 기록</dt><dd>내 PC에만 저장돼요. 새 버전으로 바꿔도 그대로 남아요.</dd></dl></div>
+</div>
+</div></section>
+
+<section class="band" id="tabs"><div class="in">
+<h2>탭 12개로 할 수 있는 일</h2>
+<p class="lead">탭마다 가장 궁금한 답 하나가 맨 위에 크게 나와요. 사진을 누르면 크게 볼 수 있어요. 사진 속 캐릭터 이름과 보유 수량은 예시예요.</p>
+<div class="tabs"><nav class="menu" id="menu" aria-label="탭 목록"></nav><div id="list"></div></div>
+</div></section>
+
+<section class="band alt" id="updates"><div class="in">
+<h2>업데이트 내역</h2>
+<p class="lead">첫 버전부터 지금까지 96번 업데이트했어요. 새 버전이 나오면 프로그램을 켤 때 알려 주고, [예]를 누르면 자동으로 바뀌어요.</p>
+<div class="now"><h3>v1.28.0 <span class="fine">2027-01-02</span></h3>
+<h4>목표가 알림</h4><ul>
+<li><b>유각 · 젬 · 강화책</b> 탭에도 목표가 알림을 걸 수 있어요. 지금까지는 보석만 됐어요.</li>
+<li>표에서 품목을 누르고 목표가를 적은 뒤 <b>[추가/변경]</b>을 누르면 돼요. 최저가가 목표가 이하로 내려오면 알려 드려요.</li>
+<li>걸어 둔 알림은 프로그램을 껐다 켜도 그대로 남아요.</li>
+</ul><h4>내부 정리</h4><ul>
+<li>탭마다 따로 있던 같은 코드를 한곳으로 모으고, 안 쓰는 코드를 지웠어요. 기능과 계산 결과는 그대로예요.</li></ul>
+</div>
+<input class="find" id="find" type="search" placeholder="버전이나 기능 이름으로 찾기" aria-label="업데이트 내역 검색">
+<div id="vers">
+<details class="ver" open><summary>v1.28 <span>2027-01-02 · 1개</span></summary><ul><li><b>1.28.0</b><time>2027-01-02</time><p>유각 · 젬 · 강화책 목표가 알림 추가, 중복 코드 정리</p></li></ul></details>
+<details class="ver" open><summary>v1.27 <span>2026-12-30 ~ 2027-01-02 · 2개</span></summary><ul><li><b>1.27.1</b><time>2027-01-02</time><p>화면 인식 · 오버레이 CPU 사용량 줄이기, 중복 실행 막기, 조회 중 바로 종료, 응답 압축, 이름을 LOATOOL로 변경</p></li><li><b>1.27.0</b><time>2026-12-30</time><p>프로그램 내부 정리 (1부 전투력 계수 제거 · 오류 안내와 공용 함수 통합 · 큰 파일과 긴 함수 나누기)</p></li></ul></details>
+<details class="ver"><summary>v1.26 <span>2026-12-29 ~ 2026-12-30 · 4개</span></summary><ul><li><b>1.26.3</b><time>2026-12-30</time><p>게임과 함께 켤 때 CPU 사용 줄이기 · 마력 주입 계산 중 멈춤 해결 · 화면 인식 오류 뒤 자동 재시작</p></li><li><b>1.26.2</b><time>2026-12-29</time><p>마력 주입 계산기 위상 계산에 변성 경험치 · 즉시 상승 확률 추가</p></li><li><b>1.26.1</b><time>2026-12-29</time><p>전투력 시뮬레이터에서 새로 열리는 연마 줄을 공식 확률 평균으로 계산</p></li><li><b>1.26.0</b><time>2026-12-29</time><p>마력 주입 계산기 줄별 기댓값 · 등급 조합 추가 · 전투력 시뮬레이터 연마 효과 카드 개선</p></li></ul></details>
+<details class="ver"><summary>v1.25 <span>2026-12-29 · 1개</span></summary><ul><li><b>1.25.0</b><time>2026-12-29</time><p>전투력 시뮬레이터 계산식을 실제 전투력에 맞춰 새로 적용 · 코어 칸 오류 수정</p></li></ul></details>
+<details class="ver"><summary>v1.24 <span>2026-12-28 ~ 2026-12-29 · 6개</span></summary><ul><li><b>1.24.5</b><time>2026-12-29</time><p>전투력 시뮬레이터 서포터 17P 미만 코어 추가 · 보주 점수 수정</p></li><li><b>1.24.4</b><time>2026-12-29</time><p>전투력 시뮬레이터 코어 칸별 값 · 17P 미만 코어 · 각인 종류 · 스킬 계산식 개선</p></li><li><b>1.24.3</b><time>2026-12-28</time><p>전투력 시뮬레이터 에스더 무기 엘라 1 ~ 3단계 추가 · 각인 교체 안내</p></li><li><b>1.24.2</b><time>2026-12-28</time><p>전투력 시뮬레이터 보주 계산 추가 · 서포터 마력 주입 계산 개선</p></li><li><b>1.24.1</b><time>2026-12-28</time><p>전투력 시뮬레이터 목표 등급에 에스더 무기(엘라 효과) 추가</p></li><li><b>1.24.0</b><time>2026-12-28</time><p>전투력 시뮬레이터 목표 등급 · 연마 단계 · 계산 정확도 개선, 재련 단계별 재료 · 비용표, 현재 캐릭터 오인식 수정</p></li></ul></details>
+<details class="ver"><summary>v1.23 <span>2026-12-27 · 1개</span></summary><ul><li><b>1.23.0</b><time>2026-12-27</time><p>가디언 프론티어 보상 탭 추가 (캐릭터별 최고 단계 → 원정대 총합 보상)</p></li></ul></details>
+<details class="ver"><summary>v1.22 <span>2026-12-27 · 1개</span></summary><ul><li><b>1.22.0</b><time>2026-12-27</time><p>전투력 시뮬레이터에 각인 · 아크 그리드 목표 비교 추가</p></li></ul></details>
+<details class="ver"><summary>v1.21 <span>2026-12-27 · 1개</span></summary><ul><li><b>1.21.0</b><time>2026-12-27</time><p>귀속재료 계산기 캐릭터 목록에 원정대 총합 추가</p></li></ul></details>
+<details class="ver"><summary>v1.20 <span>2026-12-25 · 2개</span></summary><ul><li><b>1.20.1</b><time>2026-12-25</time><p>2부 캐릭터 정보창에서 이름 · 장착 아이템 레벨 인식</p></li><li><b>1.20.0</b><time>2026-12-25</time><p>전체 화면 새 디자인 (탭 11개 · 인게임 오버레이), 캐릭터 조회 · 보석 시세 공유, 서포터 고정 버프 칸 인식, 저장 형식 번호 · 구조 정리</p></li></ul></details>
+<details class="ver"><summary>v1.19 <span>2026-12-25 · 1개</span></summary><ul><li><b>1.19.0</b><time>2026-12-25</time><p>전투력 시뮬레이터 골드당 전투력 순위 추가 (보석 · 위상 · 옵션 다시 뽑기)</p></li></ul></details>
+<details class="ver"><summary>v1.18 <span>2026-12-25 · 3개</span></summary><ul><li><b>1.18.2</b><time>2026-12-25</time><p>마력 주입 계산기 큰 수 표기 (조 단위 · 마력핵 개수 잘림 수정)</p></li><li><b>1.18.1</b><time>2026-12-25</time><p>마력 주입 계산기 배치 개선 (글자 잘림 수정 · 좁은 창 스크롤)</p></li><li><b>1.18.0</b><time>2026-12-25</time><p>전투력 시뮬레이터 추정 계수 적용 (슬롯 재련 목표 · 공격 증폭력 · 보석 가속 · 서포터 계산)</p></li></ul></details>
+<details class="ver"><summary>v1.17 <span>2026-12-24 · 3개</span></summary><ul><li><b>1.17.2</b><time>2026-12-24</time><p>전투력 시뮬레이터 기량 계산 제외 (실제 전투력 1,200명 회귀 결과 반영)</p></li><li><b>1.17.1</b><time>2026-12-24</time><p>마력 주입 계산기 캐릭터 조회 (부위별 현재 위상 · 3줄, 달성 표시, 선택 부위 합계, 보구 · 장신구 제어기 분리)</p></li><li><b>1.17.0</b><time>2026-12-24</time><p>마력 주입 계산기 탭 추가 (위상 · 옵션 목표 주입 횟수 · 골드 · 마력핵 · 마력 제어기), 경매장 · 1부 화면 인식 잔재 정리, 보스 줄 수 인식 개선</p></li></ul></details>
+<details class="ver"><summary>v1.16 <span>2026-12-24 · 1개</span></summary><ul><li><b>1.16.0</b><time>2026-12-24</time><p>전투력 시뮬레이터 2부 개편 (실제 전투력 기준 계산, 위상 · 마력 주입 · 보석 · 기량 · 연마), 무기고 16부위 · 팔찌 주스탯 수정, 버프 · 디버프 · 광폭화 시간 인식 수정</p></li></ul></details>
+<details class="ver"><summary>v1.15 <span>2026-12-23 ~ 2026-12-24 · 2개</span></summary><ul><li><b>1.15.1</b><time>2026-12-24</time><p>버프 남은 시간 붙은 숫자 읽기 수정, 2부 원본 화면 검사 추가</p></li><li><b>1.15.0</b><time>2026-12-23</time><p>재련 시뮬레이터 2부 슬롯 재련 개편, 귀속재료 계산기 상위 · 하위 통합, 2부 이관 탭 삭제, 버프 2줄 인식</p></li></ul></details>
+<details class="ver"><summary>v1.14 <span>2026-12-23 · 2개</span></summary><ul><li><b>1.14.1</b><time>2026-12-23</time><p>귀속재료 계산기 운파 칸 삭제 (저장 수량은 보존), 장신구 · 보구 마력핵 칸 추가</p></li><li><b>1.14.0</b><time>2026-12-23</time><p>2부 대응: 오픈 API V11 반영, 악세 검색기 → 주문서 시세, 보석 광휘 · 성휘, 2부 재료 · 시즌 5 · 이관 공지 정정</p></li></ul></details>
+<details class="ver"><summary>v1.13 <span>2026-12-16 ~ 2026-12-17 · 4개</span></summary><ul><li><b>1.13.3</b><time>2026-12-17</time><p>API 키 칸 붙여넣기 시 전체 교체, 키 오류 창에 서버 설명 표시</p></li><li><b>1.13.2</b><time>2026-12-17</time><p>API 키 입력 보완: bearer · 공백 자동 정리, 키 형식 확인</p></li><li><b>1.13.1</b><time>2026-12-17</time><p>캐릭터 선택 화면에서 현재 캐릭터를 잡던 문제 수정 (접속한 뒤부터 인식)</p></li><li><b>1.13.0</b><time>2026-12-16</time><p>내부 구조 개편: 안 보는 탭 가벼운 갱신, 무기고 해석 경량화, 검색기 5종 공통화, 큰 파일 분리, 싱글톤 → 주입</p></li></ul></details>
+<details class="ver"><summary>v1.12 <span>2026-11-29 ~ 2026-12-16 · 15개</span></summary><ul><li><b>1.12.14</b><time>2026-12-16</time><p>성능: 글자 배치 LRU 캐시, 쓰지 않던 마우스 주변 화면 인식 코드 제거</p></li><li><b>1.12.13</b><time>2026-12-11</time><p>인게임 오버레이: 재시작 후 패널 위치가 초기화되던 문제 (작은 게임 창 무시 · 사용자 위치 따로 저장)</p></li><li><b>1.12.12</b><time>2026-12-06</time><p>JSON 처리를 nlohmann/json 라이브러리로 교체 (자체 파서 제거)</p></li><li><b>1.12.11</b><time>2026-12-02</time><p>2부 이관: 탭 위에 12/23 업데이트 D-day 안내</p></li><li><b>1.12.10</b><time>2026-12-02</time><p>낙원력 트래커: 화면 인식 자동 기록 제거, 다시 직접 입력 방식</p></li><li><b>1.12.9</b><time>2026-11-30</time><p>현재 캐릭터: 모양만으로 캐릭터를 정하지 않음, 창고 창이 열려 있으면 이름 인식 건너뜀</p></li><li><b>1.12.8</b><time>2026-11-30</time><p>현재 캐릭터: 이름표 모양이 닮아도 글자가 원정대 이름이 아니면 바꾸지 않음 (창고를 열면 다른 캐릭터로 바뀌던 문제)</p></li><li><b>1.12.7</b><time>2026-11-30</time><p>보스 체력: 남은 % 노란 글자 다시 표시</p></li><li><b>1.12.6</b><time>2026-11-30</time><p>보스 체력: 게임 숫자 자리에 체력바를 열마다 다시 그려 덮고 그 위에 글자 (검은 바탕 대신)</p></li><li><b>1.12.5</b><time>2026-11-30</time><p>보스 체력: 글자 뒤 검은 바탕을 더 투명하게 (82% → 60%)</p></li><li><b>1.12.4</b><time>2026-11-30</time><p>보스 체력: 검은 반투명 바탕 · 게임 글자 크기, 딜 지분: 가디언 이름만 있어도 4인 자동 인식</p></li><li><b>1.12.3</b><time>2026-11-30</time><p>보스 체력: 쉼표를 1로 읽어 최대 체력이 10배로 나오던 문제 수정, 바탕 없이 조 · 억 · 만 단위 글자만 표시</p></li><li><b>1.12.2</b><time>2026-11-30</time><p>보스 체력: 짧은 단위 표기(987.46억 / 1000억), 남은 % 노란 글자, 튄 값 · 최대 초과 값 거르기</p></li><li><b>1.12.1</b><time>2026-11-29</time><p>보스 체력 표시: 바탕 상자 없이 게임 숫자 자리만 막대 색으로 덮어 그림, 흰 글자 + 검은 테두리</p></li><li><b>1.12.0</b><time>2026-11-29</time><p>귀속재료 · 귀속 젬 계산기 직접 입력 방식 전환 (화면 인식 제거), 오버레이 화면 인식 · 현재 캐릭터를 계산기에서 분리</p></li></ul></details>
+<details class="ver"><summary>v1.11 <span>2026-11-28 ~ 2026-11-29 · 6개</span></summary><ul><li><b>1.11.5</b><time>2026-11-29</time><p>오버레이 재료 시세 · 자산 패널 제거 (도구 막대 버튼 · Ctrl+Shift+` · 설정 항목 포함)</p></li><li><b>1.11.4</b><time>2026-11-28</time><p>딜 지분: 전투 분석기 소수점 · 단위 글자를 놓쳐 피해량이 틀리게 나오던 문제 수정</p></li><li><b>1.11.3</b><time>2026-11-28</time><p>딜 지분 4인 · 8인 자동 인식 (가디언 토벌 잔영 · 레이드 보스 이름), 피해량 · DPS 축약 표기</p></li><li><b>1.11.2</b><time>2026-11-28</time><p>버프 타이머: 게임 화면 서폿 아이콘 · 크림 테두리 · 노란 글자 · 숫자 0~9, 서포터 직업별 스킬 버프 구분, 레이드 광폭화 원본 OCR</p></li><li><b>1.11.1</b><time>2026-11-28</time><p>보스 광폭화 · 토벌 남은 시간 (화면 타이머 · 관문별 광폭화 표), 딜 지분 DPS 10배 오인식 · 버프 · 딜 지분 패널 잘림 · 암수 인식 수정</p></li><li><b>1.11.0</b><time>2026-11-28</time><p>오버레이 버프 타이머 (암흑 수류탄 · 아드로핀 · 서폿 초각성기 · 초각성 스킬 · 공증 · 아덴 남은 시간)</p></li></ul></details>
+<details class="ver"><summary>v1.10 <span>2026-11-27 ~ 2026-11-28 · 9개</span></summary><ul><li><b>1.10.8</b><time>2026-11-28</time><p>화면 인식 속도 약 2배 (게임 영역만 복사 · 변경 감지 · 전투 분석기 띠 · 슬롯 자리 기억), 툴팁 수량 줄 · 슬롯 숫자 3배 확대 확인, 겹침 수량 대조</p></li><li><b>1.10.7</b><time>2026-11-28</time><p>낙원력 화면 인식 · 오버레이를 시즌 날짜 기준 이번 주차로 (마지막 칸에 넣던 문제 수정)</p></li><li><b>1.10.6</b><time>2026-11-28</time><p>캐릭터 변경 때 이름표 글자로 다시 확인(이전 캐릭터에 덮어쓰기 수정), 일반 아비도스 융화 재료 슬롯 인식</p></li><li><b>1.10.5</b><time>2026-11-27</time><p>딜 지분 단축키 Ctrl+Shift+D → Ctrl+Shift+F6</p></li><li><b>1.10.4</b><time>2026-11-27</time><p>오버레이 단축키(Ctrl+Shift+` 재료 시세 · Ctrl+Shift+D 딜 지분), 보스 체력 게임 막대 색 · 글자 모양, 슬롯 숫자 오인식 · 인식 속도 개선</p></li><li><b>1.10.3</b><time>2026-11-27</time><p>창고 · 소지품 슬롯 바로 인식(융화 재료 · 용암/빙하의 숨결), 캐릭터 확인 뒤에 수량 넣기(캐릭터 변경 때 덮어쓰기 수정), 젬 전체 보유 수량 거래 타입 구분 없이</p></li><li><b>1.10.2</b><time>2026-11-27</time><p>딜 지분 패널 (전투 분석기 피해량 · DPS · 지분 · 몇 인분 · 투사/강투/잔혈, 8인/4인), 젬 계산기 귀속 + 거래 가능 + 가공 젬 합산, 띄어 읽은 수량 수정</p></li><li><b>1.10.1</b><time>2026-11-27</time><p>귀속 젬 계산기 화면 인식, 보스 체력 체력바 위 고정, 화면 인식 수량 오인식(개 → 74) 수정</p></li><li><b>1.10.0</b><time>2026-11-27</time><p>보스 체력 패널 (조 · 억 · 만 · 남은 % · 줄 수 · 공대 DPS · 남은 시간), 캡처 · 방송에서 오버레이 숨기기, 시세 갱신 단축키 Ctrl+Shift+F5</p></li></ul></details>
+<details class="ver"><summary>v1.9 <span>2026-11-27 · 4개</span></summary><ul><li><b>1.9.3</b><time>2026-11-27</time><p>오버레이 · 인식 설정 탭 (현재 캐릭터 · UI 구성 요소별 투명도/기본 위치 · 인식 화면 미리 보기), 현재 캐릭터 인식 가볍게, 메뉴 로고 아이콘</p></li><li><b>1.9.2</b><time>2026-11-27</time><p>현재 캐릭터 인식 (머리 위 이름표 모양 기억 · 캐릭터 정보 창 · 로딩 화면), 오버레이 현재 캐릭터 패널 ([변경] · [갱신]), 새 아이콘</p></li><li><b>1.9.1</b><time>2026-11-27</time><p>인게임 오버레이 탭 미니 모드 (◀ ▶ 탭 바꾸기 · 크기 조절 · 메인 창 사용 중 안내)</p></li><li><b>1.9.0</b><time>2026-11-27</time><p>인게임 오버레이 (재료 시세 · 자산 패널, 낙원력 주간 현황 패널, 게임 위 알림, 단축키 · 조작 모드)</p></li></ul></details>
+<details class="ver"><summary>v1.8 <span>2026-11-26 ~ 2026-11-27 · 3개</span></summary><ul><li><b>1.8.2</b><time>2026-11-27</time><p>화면 인식 운명의 파편 읽기 개선 (커서 위치와 상관없이 재화 줄 따로 읽기)</p></li><li><b>1.8.1</b><time>2026-11-27</time><p>귀속재료 계산기 · 낙원력 트래커 화면 인식 (재료 툴팁 · 상단바 파편 · 현재 낙원력)</p></li><li><b>1.8.0</b><time>2026-11-26</time><p>화면 인식 기반 (게임 창 캡처 · 숫자 읽기 · 한국어 OCR · 게임 화면 저장 옵션)</p></li></ul></details>
+<details class="ver"><summary>v1.7 <span>2026-11-22 ~ 2026-11-25 · 6개</span></summary><ul><li><b>1.7.5</b><time>2026-11-25</time><p>2부 이관 탭 팔찌 카드 안내 문구 수정 (11/25 공지 기준)</p></li><li><b>1.7.4</b><time>2026-11-25</time><p>2부 이관 탭을 11/25 공식 공지 기준으로 갱신 (서포터 3옵션 · 스톤 유효 각인 · 팔찌 제외 · 에스더 재련/환급 · 티어 3 보석)</p></li><li><b>1.7.3</b><time>2026-11-23</time><p>운명의 파편 단가를 소수점 넷째 자리까지 계산 · 표시</p></li><li><b>1.7.2</b><time>2026-11-23</time><p>재료 단가를 오늘 평균 거래가로 계산, 운명의 파편은 주머니 소 · 중 · 대 중 가장 싼 단가</p></li><li><b>1.7.1</b><time>2026-11-22</time><p>2부 이관 탭 이관 뒤 평균 레벨에 상승 · 하락 수치 표시</p></li><li><b>1.7.0</b><time>2026-11-22</time><p>2부 이관 탭 추가 (장비 · 장신구 · 팔찌 · 보석 · 스톤 이관 미리 보기)</p></li></ul></details>
+<details class="ver"><summary>v1.6 <span>2026-11-13 ~ 2026-11-21 · 8개</span></summary><ul><li><b>1.6.7</b><time>2026-11-21</time><p>전투력 시뮬레이터 서포터 아크 패시브를 전투력 수준별로 계산 (서포터 최대 오차 0.19%)</p></li><li><b>1.6.6</b><time>2026-11-21</time><p>전투력 시뮬레이터 서포터 지원, 악세 검색기 딜러 · 서포터 역할, 측정 데이터 한 파일로 통합</p></li><li><b>1.6.5</b><time>2026-11-19</time><p>재련 시뮬레이터 보유 재료를 비용 계산에 반영</p></li><li><b>1.6.4</b><time>2026-11-19</time><p>귀속재료 계산기 원정대 자산 파편 · 숨결 총합 표기, 재련 시뮬레이터 보유량 불러오기 · 편집</p></li><li><b>1.6.3</b><time>2026-11-16</time><p>악세 검색기 옵션 칸 간소화 · 주스탯 조건, 유각 시세 검색기 즐겨찾기</p></li><li><b>1.6.2</b><time>2026-11-16</time><p>실행 파일 버전 정보 추가 (백신 오탐 줄이기)</p></li><li><b>1.6.1</b><time>2026-11-14</time><p>전투력 시뮬레이터 회귀 검증 (빌드마다 자동)</p></li><li><b>1.6.0</b><time>2026-11-13</time><p>피그마 새 디자인 · 도구 검색 · 자동 업데이트 · 문제 보고 · 시세 기록 확대</p></li></ul></details>
+<details class="ver"><summary>v1.5 <span>2026-11-13 · 6개</span></summary><ul><li><b>1.5.5</b><time>2026-11-13</time><p>보석 최저가 · 유각 시세 검색기 등급 색 표시</p></li><li><b>1.5.4</b><time>2026-11-13</time><p>전투력 시뮬레이터 아크 패시브 트리별 랭크 계산</p></li><li><b>1.5.3</b><time>2026-11-13</time><p>전투력 시뮬레이터 전설 각인서 · 스톤 계산 개선</p></li><li><b>1.5.2</b><time>2026-11-13</time><p>전투력 시뮬레이터 아크 패시브 · 아바타 계산 개선</p></li><li><b>1.5.1</b><time>2026-11-13</time><p>전투력 시뮬레이터 각인서 · 스톤 계산 개선</p></li><li><b>1.5.0</b><time>2026-11-13</time><p>새 디자인 (왼쪽 메뉴 · 위 막대 · 페이지 머리말 · 카드 테마)</p></li></ul></details>
+<details class="ver"><summary>v1.4 <span>2026-11-08 ~ 2026-11-12 · 4개</span></summary><ul><li><b>1.4.3</b><time>2026-11-12</time><p>전투력 시뮬레이터 완갑 등급(한계 해방) 선택 추가</p></li><li><b>1.4.2</b><time>2026-11-09</time><p>전투력 시뮬레이터 완갑 한계 해방 추가 효과 반영</p></li><li><b>1.4.1</b><time>2026-11-08</time><p>재련 시뮬레이터 캐릭터 조회 추가</p></li><li><b>1.4.0</b><time>2026-11-08</time><p>전투력 시뮬레이터 탭 추가</p></li></ul></details>
+<details class="ver"><summary>v1.3 <span>2026-11-06 · 1개</span></summary><ul><li><b>1.3.0</b><time>2026-11-06</time><p>최초 배포</p></li></ul></details>
+</div><p class="none" id="none" hidden>찾는 내용이 없어요.</p>
+</div></section>
+
+<section class="band get" id="download"><div class="in">
+<div>
+<h2>v1.28.0 받기</h2>
+<a class="btn" href="https://github.com/2Herz/LOA-MULTITOOL/releases/latest/download/LostArk-MultiTool.zip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 21h16"/></svg>LostArk-MultiTool.zip 다운로드</a>
+<dl class="facts"><dt>크기</dt><dd>1.9MB</dd><dt>배포일</dt><dd>2027-01-02</dd><dt>사용 환경</dt><dd>Windows 10 · 11 (64비트)</dd><dt>가격</dt><dd>무료</dd><dt>SHA-256</dt><dd class="fine">611109f0f662f08373747ed9f238b9caee50da3d7e949b765844b2a3e7839eb4</dd></dl>
+</div>
+<div>
+<h3>받은 다음에는</h3><br>
+<ol><li>압축을 풀고 <b>LOA-MULTITOOL.exe</b>를 실행해요.</li><li>API 키를 붙여넣고 <b>[저장 및 시작]</b>을 눌러요.</li><li>예전 버전에서 바꾸는 거라면 먼저 트레이에서 완전히 종료한 다음 덮어써요.</li></ol><br>
+<h3>백신이 막는다면</h3><br>
+<p>서명이 없는 개인 배포 프로그램이라 백신이 잘못 잡을 때가 있어요. 이 페이지에서 받은 파일이 맞는지 위의 SHA-256 값으로 확인한 다음, 백신에서 예외로 추가해 주세요.</p><br>
+<p class="fine"><a href="https://github.com/2Herz/LOA-MULTITOOL/releases">이전 버전과 소스 코드는 GitHub</a>에 있어요.</p>
+</div>
+</div></section>
+
+<section class="band" id="help"><div class="in">
+<h2>문제가 생겼을 때</h2>
+<div class="faq">
+<details open><summary>API 키가 유효하지 않다고 나와요</summary><p>왼쪽 메뉴 아래의 [API 키]를 눌러 다시 붙여넣어 주세요. 개발자 센터에서 키를 새로 만들었다면 새 키를 넣어야 해요.</p></details>
+<details open><summary>표에 "매물 없음"이나 "-"가 나와요</summary><p>지금 거래소에 올라온 매물이나 거래 기록이 없다는 뜻이에요.</p></details>
+<details><summary>호출 한도를 초과했다고 나와요</summary><p>공식 API는 1분에 100번까지 부를 수 있어요. 잠시 기다리거나 보석 탭의 확인 간격을 늘려 주세요. 같은 키를 쓰는 다른 프로그램이 있으면 한도를 나눠 써요.</p></details>
+<details><summary>서버 점검 중이라고 나와요</summary><p>로스트아크 점검이나 LOATOOL 업데이트 중이에요. 끝난 뒤 다시 켜 주세요.</p></details>
+<details><summary>압축을 풀 때 복사할 수 없다고 나와요</summary><p>이전 버전이 켜져 있으면 그래요. 트레이 아이콘을 우클릭해 종료한 다음 다시 풀어 주세요. 바이러스라는 말이 있으면 백신이 막은 거예요.</p></details>
+<details><summary>젬 탭에 캐릭터가 안 나와요</summary><p>귀속 젬 계산기는 아이템 레벨 1700 이상 캐릭터만 불러와요.</p></details>
+<details><summary>오버레이가 안 보여요</summary><p>게임이 창 모드나 전체 창 모드인지, 게임이 맨 앞에 있는지 확인해 주세요.</p></details>
+<details><summary>프로그램이 꺼지거나 이상해요</summary><p>왼쪽 메뉴 아래의 [문제 보고]를 누르면 기록 폴더가 열려요. app.log와 crash로 시작하는 파일을 함께 보내 주세요.</p></details>
+</div>
+</div></section>
+</main>
+
+<footer><div class="in"><p>LOATOOL은 개인이 만든 비공식 프로그램이에요. 로스트아크의 저작권은 스마일게이트 RPG에 있고, 이 프로그램은 스마일게이트 RPG와 관련이 없어요.</p><p><a href="https://github.com/2Herz/LOA-MULTITOOL">GitHub</a></p></div></footer>
+
+<dialog id="zoom" aria-label="크게 보기"><form method="dialog"><span id="ztitle"></span><button>닫기</button></form><div class="scroll"><img id="zimg" alt=""></div></dialog>
+
+<script>
+{
+// 탭 설명: [주소 이름, 탭 이름, 한 줄 질문, 기능들, 쓰는 법]
+const TABS=[
+['시세',[
+['gem','보석','지금 보석이 얼마일까?',['7 ~ 10레벨 광휘와 11 · 12레벨 성휘 보석의 최저가를 한 번에 봐요.','한 레벨 올리는 데 드는 차액과 일별 최저가 그래프가 나와요.','목표가를 걸면 그 가격 이하 매물이 나왔을 때 알려 줘요.'],'[시세 갱신]을 누르고, 계속 지켜보려면 [자동 갱신]을 켜요.'],
+['eng','유각','유물 각인서, 지금 사도 될까?',['유물 각인서 43종의 최저가, 전일 평균가, 변동률과 추이를 봐요.','자주 보는 각인서는 즐겨찾기로 맨 위에 모아요.','목표가 알림을 걸 수 있어요.'],'각인서를 누르고 목표가를 적은 뒤 [추가/변경]을 누르면 알림이 걸려요.'],
+['acc','주문서','내 부위에 맞는 주문서가 얼마일까?',['목걸이 · 귀걸이 · 반지의 마력 주입 주문서 시세를 봐요.','같은 주문서도 남은 거래 횟수별로 나눠서 보여 줘요.'],'부위와 등급을 고르고 [검색]을 눌러요.'],
+['book','강화책','재련 보조 재료, 어떤 게 쌀까?',['위대한 불씨와 위대한 바늘의 최저가와 변동률을 비교해요.','목표가 알림을 걸 수 있어요.'],'[5분마다 자동 갱신]을 켜 두면 알림도 계속 확인해요.'],
+['ark','젬','내 귀속 젬까지 치면 얼마일까?',['질서 · 혼돈의 젬 6종 시세를 봐요.','캐릭터마다 가진 귀속 젬 수를 적으면 원정대 전체 가치를 계산해요.','영웅 젬에 목표가 알림을 걸 수 있어요.'],'[원정대 동기화]로 캐릭터를 불러온 다음 수량을 적어요.']]],
+['계산',[
+['combat','전투력','다음에 뭘 올리면 가장 이득일까?',['재련, 위상, 보석, 각인, 연마, 아크 그리드를 바꿨을 때 전투력이 얼마나 오르는지 미리 봐요.','전투력 1%를 올리는 데 골드가 적게 드는 순서로 줄 세워 줘요.','실제 전투력을 기준으로 계산하는 추정값이에요.'],'캐릭터 이름으로 [조회]한 다음 표의 목표 칸을 바꿔요.'],
+['refine','재련','목표 단계까지 골드가 얼마나 들까?',['슬롯 8개를 0 ~ 25단계까지 계산해요.','평균 시도, 장기백, 운이 나쁠 때의 비용이 함께 나와요.','가진 귀속 재료를 빼고 모자란 만큼만 비용으로 계산해요.'],'[조회]로 지금 단계를 불러오고 목표를 적은 뒤 [계산]을 눌러요.'],
+['infuse','마력 주입','원하는 옵션까지 얼마나 들까?',['위상과 옵션 목표까지의 평균 주입 횟수와 골드를 계산해요.','줄마다 옵션과 등급을 골라 확률과 기댓값을 봐요.','마력 제어기가 몇 개 필요한지도 나와요.'],'[조회]하면 부위별 지금 위상과 옵션이 채워져요. 노릴 옵션만 고르면 돼요.']]],
+['내 원정대',[
+['bound','귀속재료','우리 원정대 재료, 전부 얼마일까?',['캐릭터마다 가진 재료를 적으면 지금 시세로 자산을 계산해요.','원정대 총자산이 날짜별 그래프로 쌓여요.','여기 적은 수량은 재련 탭에서도 불러와 써요.'],'[원정대 동기화] 다음 캐릭터를 골라 보유수량 칸을 눌러 적어요.'],
+['para','낙원력','이번 주 누가 아직 안 했지?',['캐릭터별 낙원력을 주차마다 기록하고 전주와 비교해요.','아직 안 한 캐릭터와 마감까지 남은 시간이 보여요.','시즌별로 기록이 남아요.'],'표의 칸을 누르고 낙원력을 적으면 바로 저장돼요.'],
+['front','프론티어','이번 주 원정대가 받을 보상은?',['캐릭터별 최고 단계를 적으면 주간 보상을 원정대 합계로 보여 줘요.','받은 보석을 합성하면 몇 레벨이 되는지 계산해요.','처음 완료할 때 받는 보상도 따로 더해 줘요.'],'최고 단계 칸에 0 ~ 15를 적고, 받을 재료를 장비나 장신구로 골라요.']]],
+['게임 중',[
+['over','오버레이','게임 위에 뭘 띄울까?',['보스 체력과 남은 시간, 버프 남은 시간, 딜 지분, 현재 캐릭터, 낙원력 현황을 게임 위에 띄워요.','탭을 게임 위에서 작은 창으로 쓸 수도 있어요.','캡처나 방송에는 안 보이게 숨길 수 있어요.'],'[UI 구성]에서 띄울 것과 투명도를 고르고, [편집]을 눌러 자리를 옮겨요.']]]];
+const $=i=>document.getElementById(i);
+$('menu').innerHTML=TABS.map(([g,a])=>`<b>${g}</b>`+a.map(t=>`<a href="#tab-${t[0]}">${t[1]}</a>`).join('')).join('');
+$('list').innerHTML=TABS.map(([g,a])=>`<section class="group"><h3>${g}</h3>`+a.map(([id,n,q,f,h])=>`<article id="tab-${id}"><button class="shot" data-id="${id}" data-n="${n}"><img src="shots/${id}.webp" width="1216" height="861" loading="lazy" alt="${n} 탭 화면"><span>눌러서 크게 보기</span></button><div><h4>${n}</h4><p class="q">${q}</p><ul>${f.map(x=>`<li>${x}</li>`).join('')}</ul><p class="how">${h}</p></div></article>`).join('')+'</section>').join('');
+// 사진 크게 보기
+$('list').addEventListener('click',e=>{const b=e.target.closest('.shot');if(!b)return;$('zimg').src=`shots/${b.dataset.id}.webp`;$('zimg').alt=b.dataset.n+' 탭 화면';$('ztitle').textContent=b.dataset.n;$('zoom').showModal()});
+$('zoom').addEventListener('click',e=>{if(e.target===$('zoom'))$('zoom').close()});
+// 왼쪽 메뉴에서 지금 보는 탭 표시
+const links=[...$('menu').querySelectorAll('a')];
+const spy=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting)links.forEach(a=>a.classList.toggle('on',a.hash==='#'+e.target.id))},{rootMargin:'-20% 0px -70% 0px'});
+document.querySelectorAll('article').forEach(a=>spy.observe(a));
+// 업데이트 내역 검색 (지우면 처음 펼침 상태로)
+const vers=[...$('vers').querySelectorAll('details')],was=vers.map(d=>d.open);
+$('find').addEventListener('input',()=>{const q=$('find').value.trim().toLowerCase().replace(/^v(?=\d)/,'');let n=0;vers.forEach((d,i)=>{let k=0;for(const l of d.querySelectorAll('li')){const ok=l.textContent.toLowerCase().includes(q);l.hidden=!ok;l.style.display=ok?'':'none';k+=ok}d.hidden=!k;d.open=q?!!k:was[i];n+=k});$('none').hidden=!!n});
+}
+</script>
+</body>
+</html>
